@@ -40,7 +40,7 @@ export default function FinanceAllocationPanel({ method, ponds, preview, selecte
   return <View style={styles.panel}>
     <Text style={styles.title}>{method === 'active_pond_area' ? copy.production : copy.selectPonds}</Text>
     <Text style={styles.detail}>{method === 'active_pond_area' ? copy.areaHint : copy.plHint}</Text>
-    {method === 'pl_quantity' ? <TouchableOpacity accessibilityRole="button" style={styles.selector} onPress={() => { setSearch(''); setOpen(true); }}><Text style={styles.white}>{copy.selectPonds} · {selectedIds.length} {copy.selected}</Text></TouchableOpacity> : preview.error ? <Text style={styles.detail}>{ponds.length} {copy.ponds}</Text> : null}
+    <TouchableOpacity accessibilityRole="button" style={styles.selector} onPress={() => { setSearch(''); setOpen(true); }}><Text style={styles.white}>{copy.selectPonds} · {selectedIds.length} {copy.selected}</Text></TouchableOpacity>
     {usingSaved && <><Text style={styles.detail}>{copy.saved}</Text>{onRecalculate && <TouchableOpacity accessibilityRole="button" style={styles.toggle} onPress={onRecalculate}><Text style={styles.link}>{copy.recalculate}</Text></TouchableOpacity>}</>}
     {preview.error && preview.error !== 'invalidAmount' && <Text accessibilityRole="alert" style={styles.error}>{copy[preview.error]}</Text>}
     {!preview.error && <><Text style={styles.detail}>{preview.allocations.length} {preview.allocations.length === 1 ? copy.pond : copy.ponds} · {preview.blockCount} {preview.blockCount === 1 ? copy.block : copy.blocks}</Text>
@@ -49,16 +49,16 @@ export default function FinanceAllocationPanel({ method, ponds, preview, selecte
       <FinanceAllocationBreakdown rows={preview.allocations} copy={copy} formatCurrency={formatCurrency} /></>}
     <Modal visible={open} transparent animationType="slide" onRequestClose={() => setOpen(false)}>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.overlay}><SafeAreaView edges={['bottom']} style={styles.sheet}>
-        <View style={styles.header}><Text style={styles.heading}>{copy.selectPonds}</Text><TouchableOpacity accessibilityRole="button" accessibilityLabel={copy.close} onPress={() => setOpen(false)} style={styles.toggle}><Text style={styles.link}>×</Text></TouchableOpacity></View>
+        <View style={styles.header}><Text style={styles.heading}>{copy.selectPonds}</Text><TouchableOpacity accessibilityRole="button" accessibilityLabel={copy.close} onPress={() => setOpen(false)} style={styles.close}><Text style={styles.closeText}>×</Text></TouchableOpacity></View>
         <TextInput accessibilityLabel={copy.search} placeholder={copy.search} value={search} onChangeText={setSearch} style={styles.input} />
-        <ScrollView keyboardShouldPersistTaps="handled" style={styles.options}>{Array.from(groups, ([key, group]) => <View key={key}>
+        <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" style={styles.options}>{Array.from(groups, ([key, group]) => <View key={key}>
           <View style={styles.group}><Text style={styles.title}>{group.name}</Text><TouchableOpacity accessibilityRole="button" style={styles.toggle} onPress={() => toggle(group.ponds.map(pond => pond.id))}><Text style={styles.link}>{group.ponds.every(pond => selectedIds.includes(pond.id)) ? copy.clearBlock : copy.selectBlock}</Text></TouchableOpacity></View>
           {group.ponds.map(pond => <View key={pond.id} style={styles.option}>
             <TouchableOpacity accessibilityRole="checkbox" accessibilityLabel={`${pond.pondName}, ${pond.cycleName || pond.cycleId}`} accessibilityState={{ checked: selectedIds.includes(pond.id) }} style={styles.checkboxRow} onPress={() => toggle([pond.id])}>
               <View style={[styles.checkbox, selectedIds.includes(pond.id) && styles.checked]}><Text style={styles.white}>{selectedIds.includes(pond.id) ? '✓' : ''}</Text></View>
               <View style={styles.rowLabel}><Text style={styles.title}>{pond.pondName}</Text><Text style={styles.detail}>{pond.cycleName || pond.cycleId}</Text></View>
             </TouchableOpacity>
-            {selectedIds.includes(pond.id) && <View style={styles.quantity}><Text style={styles.detail}>{copy.quantity}</Text><TextInput accessibilityLabel={`${pond.pondName} ${copy.quantity}`} keyboardType="number-pad" value={String(quantities[pond.id] ?? pondPlQuantity(pond) ?? '')} onChangeText={value => onQuantity(pond.id, value)} style={[styles.input, styles.quantityInput]} /></View>}
+            {method === 'pl_quantity' && selectedIds.includes(pond.id) && <View style={styles.quantity}><Text style={styles.detail}>{copy.quantity}</Text><TextInput accessibilityLabel={`${pond.pondName} ${copy.quantity}`} keyboardType="number-pad" value={String(quantities[pond.id] ?? pondPlQuantity(pond) ?? '')} onChangeText={value => onQuantity(pond.id, value)} style={[styles.input, styles.quantityInput]} /></View>}
           </View>)}
         </View>)}{!visiblePonds.length && <Text style={styles.detail}>{copy.noPonds}</Text>}</ScrollView>
         <View style={styles.footer}><Text style={styles.detail}>{selectedIds.length} {copy.ponds} {copy.selected}</Text><TouchableOpacity accessibilityRole="button" style={styles.selector} onPress={() => setOpen(false)}><Text style={styles.white}>{copy.done}</Text></TouchableOpacity></View>
@@ -71,13 +71,14 @@ const styles = StyleSheet.create({
   panel: { padding: 16, borderWidth: 1, borderColor: '#d9e6ee', borderRadius: 12, backgroundColor: '#f6f9fb', gap: 8 },
   title: { color: '#17394f', fontSize: 14, fontWeight: '600' }, detail: { color: '#526b7c', fontSize: 14, lineHeight: 21 },
   link: { color: '#0f4c75', fontSize: 14, fontWeight: '600' }, white: { color: '#fff', fontSize: 14, fontWeight: '600' },
-  selector: { paddingHorizontal: 16, paddingVertical: 12, borderRadius: 8, backgroundColor: '#0f4c75' }, toggle: { paddingVertical: 12, paddingHorizontal: 4 },
+  close: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' }, closeText: { color: '#0f4c75', fontSize: 28 },
+  selector: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 16, paddingVertical: 12, borderRadius: 8, backgroundColor: '#0f4c75' }, toggle: { paddingVertical: 12, paddingHorizontal: 4 },
   breakdown: { marginTop: 8 }, row: { flexDirection: 'row', justifyContent: 'space-between', gap: 12, borderBottomWidth: 1, borderBottomColor: '#d9e6ee', paddingVertical: 10 }, rowLabel: { flex: 1 },
   error: { color: '#a13429', fontSize: 14, lineHeight: 21 }, overlay: { flex: 1, justifyContent: 'flex-end', backgroundColor: '#0f263b80' }, sheet: { backgroundColor: '#fff', padding: 20, borderTopLeftRadius: 20, borderTopRightRadius: 20, maxHeight: '88%' },
-  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }, heading: { color: '#17394f', fontSize: 20, fontWeight: '600' },
+  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }, heading: { flex: 1, color: '#17394f', fontSize: 20, fontWeight: '600' },
   input: { borderWidth: 1, borderColor: '#c7d9e6', borderRadius: 8, padding: 12, fontSize: 15, color: '#17394f', marginVertical: 12 }, options: { flexGrow: 0 },
   group: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', borderBottomWidth: 1, borderBottomColor: '#d9e6ee' },
   option: { paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: '#eef3f6' }, checkboxRow: { flexDirection: 'row', gap: 12, alignItems: 'center', minHeight: 44 },
   checkbox: { width: 24, height: 24, borderRadius: 5, borderWidth: 1, borderColor: '#8da9ba', alignItems: 'center', justifyContent: 'center' }, checked: { backgroundColor: '#0f4c75', borderColor: '#0f4c75' },
-  quantity: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12 }, quantityInput: { width: 145, marginVertical: 8 }, footer: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12, paddingTop: 12 },
+  quantity: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12 }, quantityInput: { width: 145, marginVertical: 8 }, footer: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 12, paddingTop: 12 },
 });

@@ -5,7 +5,7 @@ const en = {
   salary: 'Salary', consumption: 'Consumption', diesel: 'Solar / Diesel', petrol: 'Bensin / Petrol', seed: 'Seed / PL',
   production: 'Production operating expenses', selectPonds: 'Select ponds', search: 'Search pond, block or cycle',
   selected: 'selected', ponds: 'ponds', blocks: 'blocks', unassigned: 'Unassigned block', selectBlock: 'Select block', clearBlock: 'Clear block',
-  quantity: 'PL quantity', totalArea: 'Total active area', totalPl: 'Total PL', areaHint: 'Shared across active ponds by area.',
+  quantity: 'PL quantity', totalArea: 'Total selected area', totalPl: 'Total PL', areaHint: 'Shared across selected ponds by area.',
   plHint: 'Select the ponds supplied by this invoice. Shares follow PL quantity.', done: 'Done', close: 'Close',
   breakdown: 'Pond allocations', hpp: 'HPP by pond', unallocated: 'Unallocated production costs', billTotal: 'Invoice total',
   saved: 'Using the saved pond allocation.', recalculate: 'Use current active ponds',

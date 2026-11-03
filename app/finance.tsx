@@ -188,17 +188,23 @@ export default function FinancePage() {
   const isCompanyWideExpense = formType === 'expense' && isCompanyWideExpenseCategory(formData.category);
 
   const [selectedPlIds, setSelectedPlIds] = useState<string[]>([]);
+  const [selectedAreaIds, setSelectedAreaIds] = useState<string[] | null>(null);
   const [plQuantities, setPlQuantities] = useState<Record<string, string | number>>({});
   const [fixedAllocationPonds, setFixedAllocationPonds] = useState<ExpensePond[] | null>(null);
   const allocationMethod = formType === 'expense' ? productionAllocationMethod(formData.category) : null;
   const financePonds = ponds.map(pond => ({ ...pond, cycleName: pond.cycleName || cycles.find(cycle => cycle.id === pond.cycleId)?.cycleName }));
   const activeAreaPonds = fixedAllocationPonds || getActiveExpensePonds(financePonds, cycles, formData.date, company?.timeZone);
+  const selectableAreaPonds = getActiveExpensePonds(financePonds, cycles, '9999-12-31', company?.timeZone);
+  fixedAllocationPonds?.forEach(pond => { const index = selectableAreaPonds.findIndex(row => row.id === pond.id); if (index < 0) selectableAreaPonds.push(pond); else selectableAreaPonds[index] = pond; });
+  const areaIds = selectedAreaIds ?? activeAreaPonds.map(pond => pond.id);
+  const areaTargets = selectedAreaIds === null ? activeAreaPonds : areaIds.map(id => selectableAreaPonds.find(pond => pond.id === id)).filter((pond): pond is ExpensePond => Boolean(pond));
   const selectablePlPonds = [...getPlExpensePonds(financePonds, cycles, formData.date, company?.timeZone)];
   fixedAllocationPonds?.forEach(pond => { const index = selectablePlPonds.findIndex(row => row.id === pond.id); if (index < 0) selectablePlPonds.push(pond); else selectablePlPonds[index] = pond; });
   const plTargets = selectedPlIds.map(id => selectablePlPonds.find(pond => pond.id === id)).filter((pond): pond is ExpensePond => Boolean(pond));
   const allocationDecimals = editingExpense?.allocationDecimalPlaces ?? currencyConfig.decimalPlaces;
-  const allocationPreview = buildProductionAllocation(Number(formData.amount), allocationMethod || 'active_pond_area', allocationMethod === 'pl_quantity' ? plTargets : activeAreaPonds, plQuantities, allocationDecimals);
+  const allocationPreview = buildProductionAllocation(Number(formData.amount), allocationMethod || 'active_pond_area', allocationMethod === 'pl_quantity' ? plTargets : areaTargets, plQuantities, allocationDecimals);
   if (allocationMethod === 'pl_quantity' && plTargets.length !== selectedPlIds.length) allocationPreview.error = 'noPonds';
+  if (allocationMethod === 'active_pond_area' && areaTargets.length !== areaIds.length) allocationPreview.error = 'noPonds';
 
   const hasFinanceAccess = hasFarmPermission(user, 'viewFinance', company?.ownerId);
   const canManageFinance = hasFarmPermission(user, 'manageFinance', company?.ownerId);
@@ -349,6 +355,7 @@ export default function FinancePage() {
     });
     const allocation = isExpense ? (item as Expense) : null;
     setFixedAllocationPonds(allocation ? savedAllocationPonds(allocation) : null);
+    setSelectedAreaIds(null);
     setSelectedPlIds(allocation?.allocationMethod === 'pl_quantity' ? allocation.pondAllocations?.map(row => row.pondId) || [] : []);
     setPlQuantities(Object.fromEntries((allocation?.pondAllocations || []).filter(row => row.plQuantity !== undefined).map(row => [row.pondId, row.plQuantity!])));
     if (isExpense) setEditingExpense(item as Expense);
@@ -400,7 +407,7 @@ export default function FinancePage() {
       item: '', amount: '', paymentType: TRANSLATED_PAYMENT_TYPES[0], reference: '', linkedInventory: '', notes: '',
       cycleId: cycleScope === 'all' ? (activeCycles[0]?.id || '') : cycleScope,
     });
-    setSelectedPlIds([]); setPlQuantities({}); setFixedAllocationPonds(null);
+    setSelectedPlIds([]); setSelectedAreaIds(null); setPlQuantities({}); setFixedAllocationPonds(null);
     setEditingExpense(null);
     setEditingRevenue(null);
   };
@@ -896,10 +903,10 @@ export default function FinancePage() {
             <ScrollView style={styles.formContent} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
               <View style={styles.formGroup}>
                 <AppDatePicker
-                  label={`Date ${t.finance?.required || '*'}`}
+                  label={`${t.forms.date} ${t.finance?.required || '*'}`}
                   value={formData.date}
                   maximumDate={new Date()}
-                  onChange={(date) => { const dateKey = getFarmDateKey(date, company?.timeZone); if (dateKey !== formData.date) setFixedAllocationPonds(null); setFormData(current => ({ ...current, date: dateKey })); }}
+                  onChange={(date) => { const dateKey = getFarmDateKey(date, company?.timeZone); if (dateKey !== formData.date) { setFixedAllocationPonds(null); setSelectedAreaIds(null); } setFormData(current => ({ ...current, date: dateKey })); }}
                   cancelLabel={t.actions.cancel}
                   confirmLabel={t.actions.confirm}
                 />
@@ -912,7 +919,7 @@ export default function FinancePage() {
                   {(formType === 'expense' ? CATEGORIES : REVENUE_CATEGORIES).map(cat => (
                     <TouchableOpacity key={cat}
                       style={[styles.categoryOption, formData.category === cat && styles.categoryOptionActive]}
-                      onPress={() => { if (cat !== formData.category) setFixedAllocationPonds(null); setFormData(prev => ({ ...prev, category: cat })); }}>
+                      onPress={() => { if (cat !== formData.category) { setFixedAllocationPonds(null); setSelectedAreaIds(null); } setFormData(prev => ({ ...prev, category: cat })); }}>
                       <Text style={[styles.categoryOptionText, formData.category === cat && styles.categoryOptionTextActive]}>{categoryLabel(cat)}</Text>
                     </TouchableOpacity>
                   ))}
@@ -934,11 +941,11 @@ export default function FinancePage() {
               </View>
 
               {allocationMethod ? <View style={styles.formGroup}>
-                <FinanceAllocationPanel method={allocationMethod} ponds={allocationMethod === 'pl_quantity' ? selectablePlPonds : activeAreaPonds}
-                  preview={allocationPreview} selectedIds={selectedPlIds} quantities={plQuantities} onSelection={setSelectedPlIds}
+                <FinanceAllocationPanel method={allocationMethod} ponds={allocationMethod === 'pl_quantity' ? selectablePlPonds : selectableAreaPonds}
+                  preview={allocationPreview} selectedIds={allocationMethod === 'pl_quantity' ? selectedPlIds : areaIds} quantities={plQuantities} onSelection={allocationMethod === 'pl_quantity' ? setSelectedPlIds : setSelectedAreaIds}
                   onQuantity={(id, value) => setPlQuantities(current => ({ ...current, [id]: value }))}
                   copy={allocationCopy} formatCurrency={formatCurrency} currencySymbol={currencyConfig.symbol}
-                  usingSaved={Boolean(fixedAllocationPonds)} onRecalculate={allocationMethod === 'active_pond_area' ? () => setFixedAllocationPonds(null) : undefined} />
+                  usingSaved={Boolean(fixedAllocationPonds) && selectedAreaIds === null} onRecalculate={allocationMethod === 'active_pond_area' ? () => { setFixedAllocationPonds(null); setSelectedAreaIds(null); } : undefined} />
               </View> : <>
               <View style={styles.formGroup}>
                 <CycleSelector
