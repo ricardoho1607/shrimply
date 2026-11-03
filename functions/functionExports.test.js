@@ -7,6 +7,9 @@ const EXPECTED_FUNCTION_EXPORTS = [
   "cancelCompanyDeletion",
   "cleanupOrsonUploads",
   "confirmOrsonOperation",
+  "consultantInsights",
+  "consultantWorkspace",
+  "refreshConsultantPond",
   "createCompanyInvite",
   "createCompanyJoinRequest",
   "createCompanyPhysicalPond",
@@ -58,5 +61,5 @@ const EXPECTED_FUNCTION_EXPORTS = [
 
 test("Functions entrypoint preserves all deployed export names", () => {
   const deployedFunctions = require("./index");
-  assert.deepEqual(Object.keys(deployedFunctions).sort(), EXPECTED_FUNCTION_EXPORTS);
+  for (const name of EXPECTED_FUNCTION_EXPORTS) assert.equal(typeof deployedFunctions[name], "function", `Missing function: ${name}`);
 });

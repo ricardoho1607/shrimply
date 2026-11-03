@@ -1,0 +1,472 @@
+.workspace {
+  --navy: #0d2137;
+  --ink: #253c4e;
+  --line: #dce5ec;
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.5;
+  padding: 12px 4px 40px;
+  position: relative;
+}
+.workspace h1 {
+  font-size: 34px;
+  letter-spacing: -1px;
+  margin: 5px 0;
+  color: var(--navy);
+}
+.workspace h2 {
+  font-size: 20px;
+  letter-spacing: -0.3px;
+  margin: 20px 0 12px;
+  color: var(--navy);
+}
+.workspace h3 {
+  font-size: 16px;
+  margin: 20px 0 10px;
+}
+.workspace button,
+.workspace input,
+.workspace select,
+.workspace textarea {
+  font: inherit;
+}
+.workspace button {
+  cursor: pointer;
+  border: 1px solid var(--line);
+  background: white;
+  border-radius: 9px;
+  padding: 9px 13px;
+  color: var(--navy);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 40px;
+}
+.workspace button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.workspace button:focus-visible,
+.workspace input:focus-visible,
+.workspace select:focus-visible,
+.workspace textarea:focus-visible {
+  outline: 3px solid #399bc2;
+  outline-offset: 3px;
+}
+.workspace .primary {
+  background: var(--navy);
+  color: white;
+  border-color: var(--navy);
+}
+.workspace input:not([type="checkbox"]),
+.workspace select,
+.workspace textarea {
+  padding: 10px 12px;
+  border: 1px solid #b9c9d5;
+  border-radius: 8px;
+  background: #fff;
+  color: var(--ink);
+  min-width: 0;
+  max-width: 100%;
+}
+.workspace textarea {
+  min-height: 95px;
+  resize: vertical;
+  width: 100%;
+}
+.workspace label:not(.check) {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 12px 0;
+  font-weight: 600;
+}
+.workspace fieldset {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  margin: 16px 0;
+  padding: 14px;
+}
+.workspace small {
+  font-size: 12px;
+  color: #647585;
+  display: block;
+  font-weight: 400;
+}
+.header,
+.inlineRow {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.header {
+  margin-bottom: 22px;
+}
+.eyebrow {
+  font-size: 11px;
+  letter-spacing: 1.8px;
+  color: #496d85;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+}
+.subtle {
+  color: #617485;
+  font-size: 13px;
+}
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.tabs {
+  display: flex;
+  gap: 4px;
+  border-bottom: 1px solid var(--line);
+  overflow: auto;
+  margin: 22px 0;
+}
+.tabs button {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  white-space: nowrap;
+  padding: 12px 18px;
+  border-bottom: 3px solid transparent;
+}
+.tabs button[aria-current="page"] {
+  border-bottom-color: #0f4c75;
+  color: #0f4c75;
+  font-weight: 700;
+}
+.summary {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  margin-bottom: 20px;
+}
+.summary > div {
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.summary span {
+  font-size: 12px;
+  color: #647585;
+}
+.summary strong {
+  font-size: 29px;
+  color: var(--navy);
+  font-weight: 600;
+}
+.toolbar {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.toolbar > input {
+  flex: 1;
+  min-width: 200px !important;
+}
+.panel,
+.client,
+.note {
+  border: 1px solid var(--line);
+  background: #fff;
+  border-radius: 12px;
+  margin: 12px 0;
+  padding: 18px;
+}
+.panel h2:first-child {
+  margin-top: 0;
+}
+.client {
+  padding: 0;
+  overflow: hidden;
+}
+.workspace .clientHeader {
+  width: 100%;
+  border: 0;
+  border-radius: 0;
+  justify-content: space-between;
+  text-align: left;
+  padding: 18px;
+  gap: 18px;
+  background: #fff;
+}
+.clientHeader > span:first-child {
+  min-width: 150px;
+  flex: 1;
+}
+.clientHeader > span {
+  font-weight: 600;
+}
+.clientHeader strong {
+  font-size: 16px;
+}
+.pondRow {
+  background: #fff;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px;
+  border-bottom: 1px solid #e8eef3;
+  flex-wrap: wrap;
+}
+.workspace .pondName {
+  display: flex;
+  align-items: flex-start;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 145px;
+  border: 0;
+  padding: 0;
+  text-align: left;
+}
+.readings {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(80px, 1fr));
+  gap: 16px;
+  flex: 1;
+}
+.readings strong {
+  display: block;
+  font-size: 15px;
+  color: var(--navy);
+  white-space: nowrap;
+}
+.detail .readings {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin: 16px 0;
+  gap: 18px;
+}
+.badges {
+  max-width: 175px;
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.warning,
+.mutedBadge {
+  display: inline-block;
+  padding: 3px 8px;
+  border-radius: 5px;
+  font-size: 11px;
+  font-weight: 600;
+  background: #fff2d9;
+  color: #80530c;
+}
+.mutedBadge {
+  background: #edf2f6;
+  color: #506779;
+}
+.workspace .iconButton {
+  border: 0;
+  padding: 8px;
+  background: transparent;
+}
+.check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  line-height: 1.5;
+  margin: 8px 0;
+}
+.check input {
+  width: 17px;
+  height: 17px;
+  flex-shrink: 0;
+}
+.empty {
+  text-align: center;
+  border: 1px dashed #c6d6e1;
+  background: #f7fafc;
+  padding: 30px;
+  border-radius: 12px;
+  color: #63798b;
+}
+.empty svg {
+  margin: auto;
+}
+.selection,
+.invitation {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  background: #eaf4f8;
+  border: 1px solid #c5dfe9;
+  padding: 14px 18px;
+  border-radius: 10px;
+  margin: 16px 0;
+}
+.invitation {
+  justify-content: space-between;
+}
+.invitation p {
+  margin: 4px 0;
+}
+.error {
+  background: #fff0ec;
+  color: #913c2c;
+  border: 1px solid #f3c9bf;
+  border-radius: 9px;
+  padding: 12px;
+  margin: 10px 0;
+}
+.tableScroll {
+  overflow: auto;
+  margin: 14px 0;
+}
+.workspace table {
+  border-collapse: collapse;
+  width: 100%;
+  text-align: left;
+  font-size: 13px;
+}
+.workspace th,
+.workspace td {
+  padding: 10px;
+  border-bottom: 1px solid var(--line);
+  white-space: nowrap;
+}
+.workspace th {
+  color: #506779;
+  font-weight: 600;
+  background: #f5f8fa;
+}
+.detail {
+  position: fixed;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  width: min(600px, 96vw);
+  z-index: 110;
+  background: #fff;
+  padding: 25px;
+  overflow: auto;
+  border-left: 1px solid var(--line);
+  box-shadow: -18px 0 45px #0d213720;
+}
+.editor {
+  position: fixed;
+  inset: 5vh auto auto 50%;
+  transform: translateX(-50%);
+  width: min(650px, 94vw);
+  max-height: 90vh;
+  overflow: auto;
+  z-index: 130;
+  background: #fff;
+  padding: 24px;
+  border: 1px solid #bbccd7;
+  box-shadow: 0 20px 100px #0d213755;
+  border-radius: 15px;
+}
+.editor h2 {
+  margin-top: 0;
+}
+.note p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.note button {
+  margin-top: 10px;
+}
+.answer {
+  white-space: pre-wrap;
+  background: #f1f7fa;
+  border-left: 3px solid #0f4c75;
+  padding: 15px;
+}
+.pondPicker {
+  max-height: 220px;
+  overflow: auto;
+}
+.targetGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+@media (max-width: 850px) {
+  .readings {
+    min-width: 100%;
+    order: 3;
+  }
+  .badges {
+    max-width: none;
+  }
+  .summary {
+    gap: 8px;
+  }
+  .summary > div {
+    padding: 12px;
+  }
+  .clientHeader > span:nth-child(5) {
+    display: none;
+  }
+  .pondRow {
+    gap: 10px;
+  }
+  .pondName {
+    flex: 1;
+  }
+}
+@media (max-width: 560px) {
+  .workspace h1 {
+    font-size: 28px;
+  }
+  .summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .clientHeader {
+    flex-wrap: wrap;
+  }
+  .clientHeader > span:first-child {
+    min-width: 80%;
+    order: -1;
+  }
+  .clientHeader > span {
+    flex: 1;
+  }
+  .clientHeader svg {
+    display: none;
+  }
+  .readings {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+  .toolbar select {
+    flex: 1;
+  }
+  .detail {
+    width: 100vw;
+    padding: 18px;
+  }
+  .tabs button {
+    padding: 12px;
+  }
+  .header {
+    align-items: flex-start;
+  }
+  .targetGrid {
+    grid-template-columns: 1fr;
+  }
+  .editor {
+    padding: 18px;
+  }
+  .workspace .pondName {
+    min-width: 100px;
+  }
+  .actions button {
+    min-height: 44px;
+  }
+}

@@ -33,6 +33,16 @@ test('area shares use pond area rather than equal blocks, and exclude ended, fut
   assert.equal(buildProductionAllocation(800, 'active_pond_area', []).error, 'noPonds');
 });
 
+test('explicit selection can allocate a preparation expense to a future-stocked pond', () => {
+  const future = { ...ponds[0], id: 'future', docStart: '2026-10-01' };
+  const candidates = getActiveExpensePonds([...ponds, future], cycles, '9999-12-31');
+  assert.equal(getActiveExpensePonds([future], cycles, '2026-09-10').length, 0);
+  const selected = candidates.filter(pond => pond.id === 'future');
+  const preview = buildProductionAllocation(800, 'active_pond_area', selected);
+  assert.deepEqual(preview.allocations.map(row => [row.pondId, row.amount]), [['future', 800]]);
+  assert(hasValidExpenseAllocations({ amount: 800, ...productionExpenseFields(preview, 'active_pond_area', 'IDR', 0) }));
+});
+
 test('PL uses only selected ponds and recorded quantities, with explicit valid invoice overrides', () => {
   assert.deepEqual(buildProductionAllocation(10000000, 'pl_quantity', ponds).allocations.map(row => row.amount), [4000000, 6000000]);
   assert.deepEqual(buildProductionAllocation(10000000, 'pl_quantity', ponds, { p1: '100000', p2: '100000' }).allocations.map(row => row.amount), [5000000, 5000000]);

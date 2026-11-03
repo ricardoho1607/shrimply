@@ -10,7 +10,7 @@ import { useLanguage } from '../context/LanguageContext';
 import OnboardingProgress from './components/onboarding/OnboardingProgress';
 
 interface RoleOption {
-  id: 'owner' | 'co-owner' | 'technician' | 'manager' | 'admin' | 'buyer' | 'mechanic';
+  id: 'owner' | 'co-owner' | 'technician' | 'manager' | 'admin' | 'buyer' | 'mechanic' | 'consultant';
   title: string;
   description: string;
   icon: string;
@@ -27,6 +27,7 @@ export default function RoleSelectionScreen() {
   const [selectedRole, setSelectedRole] = useState<string | null>(null);
 
   const roles: RoleOption[] = [
+    { id: 'consultant', title: 'Consultant', description: 'Monitor and advise multiple farm companies.', icon: 'people-outline', color: '#0F4C75', features: ['Approved client access', 'Compare ponds', 'Advice and follow-ups', 'Personal watchlist'], requiresCompany: false },
     {
       id: 'owner',
       title: t.roleSelection.farmOwner,
@@ -134,6 +135,7 @@ export default function RoleSelectionScreen() {
     console.log('Role selection started:', role.id);
 
     try {
+      if (role.id === 'consultant') { await completeRoleSelection(role.id); router.replace('/consultants' as any); return; }
       // If buyer role is selected, navigate to buyer setup
       if (role.id === 'buyer') {
         await completeRoleSelection(role.id);

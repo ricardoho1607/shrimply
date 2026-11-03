@@ -28,7 +28,7 @@ import { getSystemTimeZone, isValidTimeZone, resolveFarmTimeZone } from '../../.
 import { isCompanyProfileComplete, isUserOnboardingComplete } from '../../../shared/onboarding';
 import type { FarmPermissionOverrides } from '../../../shared/permissions';
 
-type UserRole = 'owner' | 'co-owner' | 'technician' | 'manager' | 'admin' | 'buyer' | 'mechanic';
+type UserRole = 'owner' | 'co-owner' | 'technician' | 'manager' | 'admin' | 'buyer' | 'mechanic' | 'consultant';
 type StaffRole = 'co-owner' | 'manager' | 'technician' | 'admin' | 'mechanic';
 
 const OWNER_ROLES: UserRole[] = ['owner', 'co-owner'];
@@ -671,9 +671,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const completeRoleSelection = async (role: UserRole) => {
     if (!user) return;
-    const updatedData = { role, lastActive: serverTimestamp() };
+    const updatedData = { role, ...(role === 'consultant' ? { hasCompletedSetup: true } : {}), lastActive: serverTimestamp() };
     await updateDoc(doc(db, 'users', user.uid), updatedData);
-    setUser({ ...user, role, lastActive: new Date().toISOString() });
+    setUser({ ...user, ...updatedData, lastActive: new Date().toISOString() });
   };
 
   const resetRoleSelection = async () => {

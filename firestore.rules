@@ -78,7 +78,7 @@ service cloud.firestore {
     }
 
     function validRoleValue(value) {
-      return value == null || value in ['owner', 'co-owner', 'manager', 'technician', 'admin', 'buyer', 'mechanic'];
+      return value == null || value in ['owner', 'co-owner', 'manager', 'technician', 'admin', 'buyer', 'mechanic', 'consultant'];
     }
 
     function validStaffRoleValue(value) {
@@ -1558,6 +1558,16 @@ service cloud.firestore {
     match /companies/{companyId}/orsonOperations/{operationId} {
       allow read, write: if false;
     }
+
+    // Consultant grants, invitations, preferences, advice and safe pond summaries
+    // are server-owned. All access goes through consultantWorkspace, which checks
+    // the active company/pond grant on every request. Clients never write these.
+    match /consultantAccess/{id} { allow read, write: if false; }
+    match /consultantInvitations/{id} { allow read, write: if false; }
+    match /consultantPreferences/{id} { allow read, write: if false; }
+    match /consultantCompanies/{id} { allow read, write: if false; }
+    match /companies/{companyId}/consultantNotes/{id} { allow read, write: if false; }
+    match /companies/{companyId}/consultantPonds/{id} { allow read, write: if false; }
 
     match /{document=**} {
       allow read, write: if false;

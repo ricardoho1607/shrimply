@@ -24,7 +24,7 @@ export const FARM_PERMISSION_DEFINITIONS = [
 ] as const;
 
 export type FarmPermissionKey = typeof FARM_PERMISSION_DEFINITIONS[number]['key'];
-export type FarmUserRole = 'owner' | 'co-owner' | 'manager' | 'technician' | 'admin' | 'mechanic' | 'buyer';
+export type FarmUserRole = 'owner' | 'co-owner' | 'manager' | 'technician' | 'admin' | 'mechanic' | 'buyer' | 'consultant';
 export const FARM_STAFF_ROLES = ['co-owner', 'manager', 'technician', 'admin', 'mechanic'] as const;
 export type FarmStaffRole = typeof FARM_STAFF_ROLES[number];
 export type FarmPermissionSet = Record<FarmPermissionKey, boolean>;
@@ -55,6 +55,7 @@ export const FARM_ROLE_PERMISSION_DEFAULTS: Record<FarmUserRole, FarmPermissionS
     'viewReports', 'exportReports', 'useOrson', 'submitDiseaseReports', 'manageMarketplace',
   ),
   mechanic: enabled('viewFarm', 'viewAssets', 'logAssetMaintenance'),
+  consultant: enabled(),
   buyer: enabled('manageMarketplace'),
 };
 

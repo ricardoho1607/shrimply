@@ -91,3 +91,20 @@ test('lab trigger checks its writer rather than borrowing the verified owner ide
   assert.equal((await processReport('legacy', null)).insights.generatedBy, 'deterministic_fallback');
   assert.equal(providerCalls, 1);
 });
+
+
+test('consultant AI requires explicit active scoped access and shares the account budget', async () => {
+  const { key } = require('./consultantPolicy');
+  const ref = db.doc(`consultantAccess/${key('b', 'owner')}`);
+  const reserveConsultant = () => require('./shared/paidAiSafety').reservePaidAiRequest(db, 'owner', 'b', { allowConsultant: true });
+  await assert.rejects(reserveConsultant(), { code: 'permission-denied' });
+  await ref.set({ companyId: 'b', consultantId: 'owner', status: 'active', permissions: { useOrson: true } });
+  await reserveConsultant();
+  await assert.rejects(reserve('b'), { code: 'permission-denied' });
+  await ref.update({ status: 'revoked' });
+  await assert.rejects(reserveConsultant(), { code: 'permission-denied' });
+  await ref.update({ status: 'active', permissions: { useOrson: false } });
+  await assert.rejects(reserveConsultant(), { code: 'permission-denied' });
+  await reserve();
+  await assert.rejects(reserve(), { code: 'resource-exhausted' });
+});

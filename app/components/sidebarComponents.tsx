@@ -446,6 +446,7 @@ export const RegularSidebar: React.FC = () => {
                 )}
 
                 <View style={styles.separator} />
+                <MenuButton icon="people-outline" text="Consultant workspace" onPress={() => navigateAndClose('/consultants')} color="#0d2137" />
                 <MenuButton icon="settings" text={t.nav.settings} onPress={() => navigateAndClose('/settings')} color="#0d2137" />
                 <MenuButton icon="help-circle-outline" text={t.sidebar.helpSupport} onPress={() => navigateAndClose('/help-support')} color="#0d2137" />
                 <MenuButton icon="logout" text={t.sidebar.signOut} onPress={handleSignOut} color="#ff3b30" />
@@ -556,6 +557,7 @@ export const BuyerSidebar: React.FC = () => {
                 <MenuButton icon="notifications" text={t.sidebar.notifications} onPress={() => navigateAndClose('/notifications')} />
 
                 <View style={styles.separator} />
+                <MenuButton icon="people-outline" text="Consultant workspace" onPress={() => navigateAndClose('/consultants')} color="#0d2137" />
                 <MenuButton icon="settings" text={t.nav.settings} onPress={() => navigateAndClose('/settings')} color="#0d2137" />
                 <MenuButton icon="help-circle-outline" text={t.sidebar.helpSupport} onPress={() => navigateAndClose('/help-support')} color="#0d2137" />
                 <MenuButton icon="logout" text={t.sidebar.signOut} onPress={handleSignOut} color="#ff3b30" />
@@ -653,6 +655,7 @@ export const StaticSidebar: React.FC = () => {
             </>
           )}
           <View style={styles.separator} />
+          <MenuButton icon="people-outline" text="Consultant workspace" onPress={() => navigateTo('/consultants')} color="#0d2137" />
           <MenuButton icon="settings" text={t.nav.settings} onPress={() => navigateTo('/settings')} color="#0d2137" />
           <MenuButton icon="logout" text={t.sidebar.signOut} onPress={handleSignOut} color="#ff3b30" />
         </View>
@@ -698,6 +701,7 @@ export const StaticBuyerSidebar: React.FC = () => {
           <MenuButton icon="business" text="Suppliers" onPress={() => navigateTo('/indexbuyer')} active color="#27AE60" />
           <MenuButton icon="marketplace" text="Marketplace" onPress={() => navigateTo('/marketplace')} color="#27AE60" />
           <View style={styles.separator} />
+          <MenuButton icon="people-outline" text="Consultant workspace" onPress={() => navigateTo('/consultants')} color="#0d2137" />
           <MenuButton icon="settings" text={t.nav.settings} onPress={() => navigateTo('/settings')} color="#0d2137" />
           <MenuButton icon="logout" text={t.sidebar.signOut} onPress={handleSignOut} color="#ff3b30" />
         </View>

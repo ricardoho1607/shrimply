@@ -1,6 +1,6 @@
-export type OnboardingRole = 'owner' | 'co-owner' | 'technician' | 'manager' | 'admin' | 'buyer' | 'mechanic';
+export type OnboardingRole = 'owner' | 'co-owner' | 'technician' | 'manager' | 'admin' | 'buyer' | 'mechanic' | 'consultant';
 
-export type SetupDestination = 'company' | 'buyer' | 'join';
+export type SetupDestination = 'company' | 'buyer' | 'join' | 'consultant';
 
 export interface OnboardingUserLike {
   role?: OnboardingRole | null;
@@ -36,6 +36,7 @@ export const isCompanyProfileComplete = (company?: CompanyProfileLike | null): b
 );
 
 export const getSetupDestination = (role?: OnboardingRole | null): SetupDestination | null => {
+  if (role === 'consultant') return 'consultant';
   if (role === 'owner') return 'company';
   if (role === 'buyer') return 'buyer';
   if (role) return 'join';
@@ -48,7 +49,7 @@ export const isUserOnboardingComplete = (
   companyResolved = true,
 ): boolean => {
   if (!user?.role || !user.hasCompletedSetup) return false;
-  if (user.role === 'buyer') return true;
+  if (user.role === 'buyer' || user.role === 'consultant') return true;
   if (!user.companyId || !companyResolved || !company) return false;
   return user.role === 'owner' ? isCompanyProfileComplete(company) : true;
 };

@@ -14,7 +14,7 @@ const positiveLimit = (value, fallback) => {
   return parsed;
 };
 
-async function reservePaidAiRequest(db, uid, companyId) {
+async function reservePaidAiRequest(db, uid, companyId, options = {}) {
   if (!uid || !companyId) throw new HttpsError('unauthenticated', 'Sign in to use AI.');
   if (process.env.AI_GENERATION_PAUSED === 'true') {
     throw new HttpsError('unavailable', 'AI generation is temporarily paused.');
@@ -26,7 +26,14 @@ async function reservePaidAiRequest(db, uid, companyId) {
     throw new HttpsError('permission-denied', 'Verify your email address before using AI.');
   }
   const profile = (await db.collection('users').doc(uid).get()).data();
-  if (profile?.companyId !== companyId || profile.founderAccessSuspended === true) {
+  let consultantAllowed = false;
+  if (options.allowConsultant === true && profile?.companyId !== companyId) {
+    const { key } = require('../consultantPolicy');
+    const access = (await db.collection('consultantAccess').doc(key(companyId, uid)).get()).data();
+    consultantAllowed = access?.status === 'active' && access.companyId === companyId
+      && access.consultantId === uid && access.permissions?.useOrson === true;
+  }
+  if (!profile || (profile.companyId !== companyId && !consultantAllowed) || profile.founderAccessSuspended === true) {
     throw new HttpsError('permission-denied', 'Finish setup for your current company before using AI.');
   }
   await enforceFixedWindowLimits({ db, admin, limits: [

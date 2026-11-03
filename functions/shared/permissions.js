@@ -16,6 +16,7 @@ const ROLE_DEFAULTS = Object.freeze({
   ],
   mechanic: ["viewFarm", "viewAssets", "logAssetMaintenance"],
   buyer: ["manageMarketplace"],
+  consultant: [],
 });
 
 const hasUserPermission = ({ company, user, uid, permission }) => {

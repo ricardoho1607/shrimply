@@ -96,6 +96,7 @@ const NAV_STRUCTURE = (t: DashboardTranslations, copy: (text: string) => string)
     },
   ],
   system: [
+    { label: 'Consultant workspace', icon: 'company-details', href: '/dashboard/consultants' },
     { label: getString(t.nav.settings, 'Settings'), icon: 'settings', href: '/dashboard/settings' },
   ]
 });
@@ -203,6 +204,13 @@ function DashboardLayoutShell({ children }: { children: React.ReactNode }) {
     };
   })();
 
+  if (user?.role === 'consultant') {
+    visibleNavigation.management = [{ label: 'My clients', icon: 'company-details', href: '/dashboard/consultants' }];
+    visibleNavigation.appServices = [];
+    visibleNavigation.business = [];
+    visibleNavigation.system = navigation.system.filter(item => !isNavLink(item) || item.href !== '/dashboard/consultants');
+  }
+
   const toggleGroup = (id: string) => {
     setExpandedGroups(prev =>
       prev.includes(id) ? prev.filter(g => g !== id) : [...prev, id]
@@ -233,6 +241,7 @@ function DashboardLayoutShell({ children }: { children: React.ReactNode }) {
       router.push('/roleselection');
       return;
     }
+    if (user?.role === 'consultant' && pathname === '/dashboard') { router.replace('/dashboard/consultants'); return; }
     if (needsSetup) {
       router.push(getRequiredSetupRoute(user?.role));
       return;
@@ -624,7 +633,7 @@ function DashboardLayoutShell({ children }: { children: React.ReactNode }) {
         <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', flex: 1, overflowY: 'auto', padding: '10px 2px 0 0' }}>
           <div className="sidebar-company-row" style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
             <Link
-              href="/dashboard/company"
+              href={user?.role === 'consultant' ? '/dashboard/settings' : '/dashboard/company'}
               className={`sidebar-link ${pathname === '/dashboard/company' ? 'active' : ''}`}
               aria-current={pathname === '/dashboard/company' ? 'page' : undefined}
               style={{
@@ -647,10 +656,10 @@ function DashboardLayoutShell({ children }: { children: React.ReactNode }) {
               </span>
               <div className="sidebar-company-copy" style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ overflow: 'hidden', color: 'inherit', fontSize: '0.8rem', fontWeight: pathname === '/dashboard/company' ? 600 : 500, lineHeight: 1.2, textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                  {company?.companyName || copy('Company Details')}
+                  {user?.role === 'consultant' ? user.name || 'My account' : company?.companyName || copy('Company Details')}
                 </div>
                 <div style={{ overflow: 'hidden', color: '#94a3b8', fontSize: '0.62rem', fontWeight: 500, lineHeight: 1.2, textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                  {company?.farmType || copy('Company Details')}
+                  {user?.role === 'consultant' ? 'Consultant' : company?.farmType || copy('Company Details')}
                 </div>
               </div>
             </Link>
