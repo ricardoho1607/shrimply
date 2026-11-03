@@ -109,8 +109,15 @@ export const downloadMobilePdf = async ({
       const pdf = new jsPDF({ compress, unit: 'pt', format: [physicalWidth, physicalHeight], orientation });
       for (const [index, page] of pages.entries()) {
         const canvas = await html2canvas(page, { scale: 3, useCORS: true, backgroundColor: '#fff', width: pageWidth, height: pageHeight, windowWidth: pageWidth });
-        if (index) pdf.addPage([physicalWidth, physicalHeight], orientation);
-        pdf.addImage(canvas.toDataURL('image/png'), 'PNG', 0, 0, physicalWidth, physicalHeight);
+        try {
+          if (index) pdf.addPage([physicalWidth, physicalHeight], orientation);
+          pdf.addImage(canvas.toDataURL('image/png'), 'PNG', 0, 0, physicalWidth, physicalHeight);
+        } finally {
+          // jsPDF has consumed the PNG synchronously. Release the large 3x
+          // bitmap before rendering the next page, including on export errors.
+          canvas.width = 0;
+          canvas.height = 0;
+        }
       }
       pdf.save(filename);
       return;

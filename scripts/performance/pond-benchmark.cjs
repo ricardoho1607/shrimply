@@ -1,7 +1,11 @@
 // Run against either checkout with the same Node version and fixture.
 require('../register-typescript.cjs');
 const { performance } = require('node:perf_hooks');
-const { calculatePondMetricsWithHarvest } = require('../../shared/pondCalculations.ts');
+const path = require('node:path');
+// Optional snapshot/module path permits the same fixture to compare deployed
+// Functions JavaScript and the shared app source without copying benchmark logic.
+const calculationModule = process.argv[2] ? path.resolve(process.argv[2]) : path.resolve(__dirname, '../../shared/pondCalculations.ts');
+const { calculatePondMetricsWithHarvest } = require(calculationModule);
 const { getFarmDateKeyAtRollover } = require('../../shared/farmDate.ts');
 const now = new Date('2026-10-28T05:00:00Z');
 const ponds = Array.from({ length: 24 }, (_, p) => ({
@@ -30,4 +34,4 @@ for (let run = 0; run < 6; run++) {
 }
 const dateStart = performance.now();
 for (let i = 0; i < 2000; i++) getFarmDateKeyAtRollover(now, 'Asia/Jakarta', 3);
-console.log(JSON.stringify({ fixture: '24 ponds, 80 daily records each; five warm runs', node: process.version, dashboardMedianMs: median(samples), dashboardRunsMs: samples, date2000Ms: performance.now() - dateStart, checksum }, null, 2));
+console.log(JSON.stringify({ fixture: '24 ponds, 80 daily records each; five warm runs', node: process.version, calculationModule, dashboardMedianMs: median(samples), dashboardRunsMs: samples, date2000Ms: performance.now() - dateStart, checksum }, null, 2));

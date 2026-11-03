@@ -4,18 +4,45 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.isDateKeyInRange = exports.getFarmPeriodDateKeys = exports.getFarmOperationalDateKey = exports.getFarmDateKeyAtRollover = exports.shiftDateKey = exports.differenceInFarmCalendarDays = exports.normalizeFarmDateKey = exports.getFarmDateKey = exports.getSupportedTimeZones = exports.getCompanyTimeZone = exports.resolveFarmTimeZone = exports.getSystemTimeZone = exports.isValidTimeZone = exports.FARM_OPERATIONAL_DAY_ROLLOVER_HOUR = exports.DEFAULT_FARM_TIME_ZONE = void 0;
 exports.DEFAULT_FARM_TIME_ZONE = 'UTC';
 exports.FARM_OPERATIONAL_DAY_ROLLOVER_HOUR = 3;
+// Cache formatters, never dates or farm records. The same formatter handles DST
+// and rollover on every call. Bound both caches for long-running clients.
+const CACHE_LIMIT = 64;
+const validTimeZones = new Map();
+const dateFormatters = new Map();
+const hourFormatters = new Map();
+const cacheEntry = (cache, key, value) => {
+    if (cache.size >= CACHE_LIMIT)
+        cache.delete(cache.keys().next().value);
+    cache.set(key, value);
+    return value;
+};
 const isValidTimeZone = (value) => {
     if (typeof value !== 'string' || !value.trim())
         return false;
+    const timeZone = value.trim();
+    const cached = validTimeZones.get(timeZone);
+    if (cached !== undefined)
+        return cached;
     try {
-        new Intl.DateTimeFormat('en-US', { timeZone: value.trim() }).format(new Date());
-        return true;
+        new Intl.DateTimeFormat('en-US', { timeZone });
+        return cacheEntry(validTimeZones, timeZone, true);
     }
     catch {
-        return false;
+        return cacheEntry(validTimeZones, timeZone, false);
     }
 };
 exports.isValidTimeZone = isValidTimeZone;
+const getFormatter = (timeZone, hourOnly = false) => {
+    const cache = hourOnly ? hourFormatters : dateFormatters;
+    const cached = cache.get(timeZone);
+    if (cached)
+        return cached;
+    return cacheEntry(cache, timeZone, new Intl.DateTimeFormat('en-CA', hourOnly ? {
+        timeZone, hour: '2-digit', hourCycle: 'h23',
+    } : {
+        timeZone, year: 'numeric', month: '2-digit', day: '2-digit',
+    }));
+};
 const getSystemTimeZone = () => {
     try {
         const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -50,12 +77,7 @@ const getSupportedTimeZones = () => {
 };
 exports.getSupportedTimeZones = getSupportedTimeZones;
 const getDateParts = (date, timeZone) => {
-    const parts = new Intl.DateTimeFormat('en-CA', {
-        timeZone,
-        year: 'numeric',
-        month: '2-digit',
-        day: '2-digit',
-    }).formatToParts(date);
+    const parts = getFormatter(timeZone).formatToParts(date);
     return Object.fromEntries(parts.map((part) => [part.type, part.value]));
 };
 const getFarmDateKey = (date = new Date(), timeZone) => {
@@ -124,11 +146,7 @@ const getFarmDateKeyAtRollover = (date = new Date(), timeZone, rolloverHour = 0)
         : 0;
     if (safeRolloverHour === 0)
         return calendarDateKey;
-    const parts = new Intl.DateTimeFormat('en-CA', {
-        timeZone: (0, exports.resolveFarmTimeZone)(timeZone),
-        hour: '2-digit',
-        hourCycle: 'h23',
-    }).formatToParts(safeDate);
+    const parts = getFormatter((0, exports.resolveFarmTimeZone)(timeZone), true).formatToParts(safeDate);
     const localHour = Number(parts.find((part) => part.type === 'hour')?.value);
     return Number.isFinite(localHour) && localHour < safeRolloverHour
         ? (0, exports.shiftDateKey)(calendarDateKey, -1)

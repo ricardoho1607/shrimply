@@ -96,10 +96,10 @@ function useCompanySubcollection<T>(
   return { ...state, data, ...dashboardContext };
 }
 
-export function useCompanyPonds<T>(sort: 'asc' | 'desc' = 'desc') {
+export function useCompanyPonds<T>(sort: 'asc' | 'desc' = 'desc', enabled = true) {
   const constraints = useMemo(() => [orderBy('createdAt', sort)], [sort]);
-  const state = useCompanySubcollection<T>('ponds', constraints);
-  const harvests = useCompanyHarvestRecords<HarvestRecordForReadiness>();
+  const state = useCompanySubcollection<T>('ponds', constraints, enabled);
+  const harvests = useCompanyHarvestRecords<HarvestRecordForReadiness>('desc', enabled);
   const data = useMemo(() => state.data.map(pond => !harvests.loading && !harvests.error
     ? withFinalHarvestDates(pond as T & PondCycleIdentity, harvests.data)
     : pond), [state.data, harvests.data, harvests.loading, harvests.error]);
@@ -111,9 +111,9 @@ export function useCompanyPhysicalPonds<T>(sort: 'asc' | 'desc' = 'asc') {
   return useCompanySubcollection<T>('physicalPonds', constraints);
 }
 
-export function useCompanyBlocks<T>(sort: 'asc' | 'desc' = 'asc') {
+export function useCompanyBlocks<T>(sort: 'asc' | 'desc' = 'asc', enabled = true) {
   const constraints = useMemo(() => [orderBy('createdAt', sort)], [sort]);
-  return useCompanySubcollection<T>('blocks', constraints);
+  return useCompanySubcollection<T>('blocks', constraints, enabled);
 }
 
 export function useCompanyCycles<T>(sort: 'asc' | 'desc' = 'asc', enabled = true) {
@@ -129,9 +129,9 @@ export function useCompanyAdditives<T>() {
   return useCompanySubcollection<T>('additives');
 }
 
-export function useCompanyHarvestRecords<T>(sort: 'asc' | 'desc' = 'desc') {
+export function useCompanyHarvestRecords<T>(sort: 'asc' | 'desc' = 'desc', enabled = true) {
   const constraints = useMemo(() => [orderBy('date', sort)], [sort]);
-  const state = useCompanySubcollection<T>('harvestRecords', constraints);
+  const state = useCompanySubcollection<T>('harvestRecords', constraints, enabled);
   const data = useMemo(() => state.data.filter(item => !(item as { voided?: boolean }).voided), [state.data]);
   return { ...state, data };
 }

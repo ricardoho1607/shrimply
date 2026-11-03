@@ -1,0 +1,152 @@
+# Coding and release workflow
+
+The companion command runs local checks and keeps a release checklist. It never commits,
+pushes, deploys, publishes OTA updates, changes credentials, or edits global agent settings.
+An explicit user release request still authorizes the existing release workflow. Discussing
+or editing the workflow does not authorize a release.
+
+## Start with the same tools
+
+Use the repository's `.nvmrc` (Node 24.19.0) and its matching npm. The helper supports Node 22
+or newer. `npm run workflow -- doctor` checks local tools
+without contacting production. Child processes use the current Node executable and put its
+directory first on their PATH. It never installs anything or changes your shell.
+
+For this Mac, if `node` or `npm` is missing from the shell PATH, bootstrap with:
+
+```sh
+/Users/ricardoho/.nvm/versions/node/v24.19.0/bin/node scripts/workflow/cli.cjs doctor
+```
+
+The other examples use the normal npm command:
+
+```sh
+npm run workflow -- check workflow-tests
+npm run workflow -- check workflow-tests --fresh
+npm run workflow -- check --tests scripts/dependency-compatibility.test.cjs
+npm run workflow -- check android-integrity
+npm run workflow -- check functions-syntax
+```
+
+Only the standard-library workflow tests may reuse success. Reuse requires identical source,
+test inventory, command, runtime binary, environment, lockfiles and runner inputs. Failed,
+interrupted or changed-during-execution checks cannot be reused. Emulator, full-app,
+environment-sensitive and mandatory release checks always run fresh. The full compact gate
+still includes Git, secret/signing metadata, Android identity, integrity, changed-code checks
+and relevant risk checks; a single helper check does not replace it.
+
+State is private and ignored under `.workflow-state/`. Output is bounded in memory; raw logs
+and environment values are not saved. Corrupt/symlinked state is rejected. A stale write lock
+is not automatically removed: confirm its recorded PID has stopped before deleting the lock.
+
+## Keep coding packets small
+
+Give the implementer a goal, relevant paths, acceptance criteria and exact checks. Keep
+step checks narrow; do not list a file both in a broad test command and a second overlapping
+command. Retain required checkpoints, reviews and final checks. Reuse a passing result only
+when its relevant inputs are unchanged and existing policy permits it. On failed starts,
+diagnose tool/access failures first; do not weaken permissions. Resume saved work only after
+confirming the old worker stopped. Do not restart completed steps without a reason.
+
+`npm run workflow -- handoff` prints local tool information and the next recorded release
+stage. Include only the goal, changed files, check results and unresolved issues in agent
+handoffs; omit full transcripts and routine passing logs.
+
+## Test scheduling and measurements
+
+`npm test` keeps serial test groups by default: a local same-revision comparison measured
+22.2 seconds serial versus 28.5 seconds parallel. `--parallel` is an explicit experiment,
+not the default. A total budget of at most four Node test workers (also bounded by available
+CPU count) is shared across active groups. Discovery,
+TypeScript preload, each group's working directory and failures are preserved. An ordinary
+failure does not skip the other group. Interruptions terminate the groups and their descendants
+on macOS/Linux. Tests that launch their own subprocesses can exceed the test-worker budget.
+
+```sh
+npm test -- --serial
+npm test -- --parallel --workers=4
+```
+
+Group and total durations are printed. Compare the same revision, Node version, worker
+budget and test inventory. Parallel execution is not a promise of faster execution on a
+CPU-bound machine. No AI-token or financial savings are inferred from test durations.
+
+## Start and resume a release checklist
+
+Before the compact gate, freeze the intended file scope and the base commit representing
+the start of this release. Files must exactly match committed changes since that base plus
+pending source changes. Do not guess the base as `HEAD~1` if the release spans several commits.
+Existing unrelated source changes must be isolated first. Untracked generated `output/`,
+`tmp/` and `artifacts/` files are not included. Credentials and generated files cannot be selected.
+
+```sh
+npm run workflow -- release start pushweb --base BASE_SHA --files web/src/example.tsx
+npm run workflow -- release status
+```
+
+`shipall` is an alias for `pushall`. A new record requires `--replace` when one already exists;
+the previous record is archived locally. Do not replace a record merely to retry a failed stage.
+Source, configuration, commit or branch mismatches stop resumption. All source inputs are
+fingerprinted, so an unrelated source change also requires a new record. Deletions are supported.
+
+The authorized coordinator performs each existing release operation and verifies it before
+recording bounded metadata from a local JSON file:
+
+```sh
+npm run workflow -- release record gate --evidence /absolute/path/gate.json
+```
+
+Gate metadata is `{"passed":true,"checks":{"git":true,"secrets":true,"androidIdentity":true,
+"androidIntegrity":true,"changedCode":true}}`. It attests that the complete compact gate and
+applicable risk checks passed for the frozen sources. Gates expire after 15 minutes; a long
+or resumed release may need a fresh gate before continuing. Commit metadata is `{"sha":"FULL_SHA"}`;
+the helper independently checks HEAD, the changed-file scope and uncommitted source changes.
+
+| Stage | Required evidence |
+| --- | --- |
+| `push` | `sha`, `branch`, `remoteVerified:true`, verified against remote Git |
+| `vercel` | `project:"out"`, `status:"READY"`, `commit`, `deploymentUrl` ending in `.vercel.app` |
+| `firebase` | Exact sorted `targets`, `verified:true`; if none, `targets:[]` and `skipped:true` |
+| `android` | `platform:"android"`, `channel:"production"`, `commit`, Expo `url`, update `group`, `channelVerified:true` |
+| `verify` | `pushedSha`, `domain:"https://www.shrimplytech.com"`, exact `deploymentUrl`, `domainMapped:true`, successful numeric `httpStatus`; PUSHALL also needs current `androidGroup` |
+
+Records are coordinator-supplied evidence, **not independent remote verification**. Never put
+tokens, environment values, credentials, raw logs or URLs with secret query parameters in evidence.
+After a failure, inspect `release status` and continue the first unfinished stage. Missing
+verification evidence is a reason to inspect the existing deployment, not blindly redeploy it.
+Reverify live Git, domain and applicable Android channel pointers on every resumed release.
+Final verification also expires after 15 minutes. `recordedComplete` only describes the record.
+
+## Preserve release rules
+
+For PUSHALL, SHIPALL and PUSHWEB, a failed required check pauses release actions. Diagnose
+and repair a clear defect within the intended release scope without weakening assertions or
+safety checks. Rerun the failed check and checks affected by the fix. If sources change,
+refresh the explicit file scope and replace the journal, then run the fresh compact gate.
+Continue the already authorized release when green; do not request the same authorization
+again. Reverify completed remote stages before resuming and avoid duplicate deployments.
+Report a blocker after two focused unsuccessful repair attempts, unavailable credentials or
+external services, or a repair needing material product decisions or destructive work outside
+the release scope. Never bypass a failing required check.
+
+PUSHWEB: fresh compact gate, intended commit, Git push, Vercel production, exact custom-domain
+verification. It forbids Firebase deployment, Android/iOS OTA, native builds, merges and store
+submission. The helper rejects detected Firebase and native app changes for this mode.
+
+PUSHALL/SHIPALL: same Git/Vercel stages, affected Firebase targets only, then Android-only OTA
+on the production channel and verification. No iOS OTA without an explicit request. No native
+builds, store submission, branch merges or unrelated data mutations.
+
+Always deploy Vercel from the repository root: `npx vercel@latest link --project out --yes`,
+then `npx vercel@latest --prod --yes`. Never deploy the separate `web` project. On `Not authorized`,
+refresh the link once and retry; stop if authentication still fails or the deployment is not
+READY. Verify `https://www.shrimplytech.com` maps to that exact deployment and returns success.
+Never commit `.env.local` or credential files created during linking.
+
+Firebase targets are inferred conservatively from the explicit release scope and current
+configuration. Changes to `firebase.json`, `.firebaserc`, unknown rules mappings or complex
+database layouts require manual target planning through the existing workflow; the helper
+blocks rather than guessing. This limitation must not be used to skip required Firebase work.
+
+The helper does not verify cloud credentials or execute remote stages. This keeps existing
+deployment verification in the authorized coordinator and avoids a second deployment engine.

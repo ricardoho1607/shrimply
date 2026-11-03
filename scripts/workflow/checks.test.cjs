@@ -1,0 +1,74 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { fixture } = require('./fixtures.cjs');
+const { runCheck, childEnvironment } = require('./checks.cjs');
+const state = require('./state.cjs');
+
+test('reuse only an unchanged successful eligible check; changes and deletions invalidate it', async t => {
+  const f = fixture(t); let calls = 0;
+  const runner = async () => { calls++; return { exitCode: 0 }; };
+  assert.equal((await runCheck(f.root, 'workflow-tests', { runner })).reused, false);
+  assert.equal((await runCheck(f.root, 'workflow-tests', { runner })).reused, true);
+  for (const [name, content] of [['scripts/workflow/new.cjs', '// untracked'], ['package-lock.json', '{"changed":true}'], ['scripts/run-tests.cjs', '// changed runner']]) {
+    f.put(name, content);
+    assert.equal((await runCheck(f.root, 'workflow-tests', { runner })).reused, false);
+  }
+  fs.unlinkSync(path.join(f.root, 'scripts/workflow/new.cjs'));
+  assert.equal((await runCheck(f.root, 'workflow-tests', { runner })).reused, false);
+  assert.equal(calls, 5);
+  assert.equal((await runCheck(f.root, 'workflow-tests', { runner, fresh: true })).reused, false);
+});
+
+test('failures, changed-during-run inputs, and interrupted checks never become reusable', async t => {
+  const f = fixture(t);
+  assert.equal((await runCheck(f.root, 'workflow-tests', { runner: async () => ({ exitCode: 1 }) })).passed, false);
+  assert.equal((await runCheck(f.root, 'workflow-tests', { runner: async () => { f.put('scripts/workflow/new.cjs', '// changed'); return { exitCode: 0 }; } })).passed, false);
+  await assert.rejects(runCheck(f.root, 'workflow-tests', { runner: async () => { throw Error('interrupted'); } }), /interrupted/);
+  assert.equal(state.readState(f.root, 'check-workflow-tests.json').passed, false);
+  const fresh = await runCheck(f.root, 'workflow-tests', { runner: async () => ({ exitCode: 0 }) });
+  assert.equal(fresh.reused, false);
+});
+
+test('mandatory checks always run; arbitrary commands and unsafe target files are rejected', async t => {
+  const f = fixture(t); let calls = 0;
+  f.put('scripts/check-android-release-integrity.js', '// check');
+  for (let i = 0; i < 2; i++) assert.equal((await runCheck(f.root, 'android-integrity', { runner: async () => { calls++; return { exitCode: 0 }; } })).reused, false);
+  assert.equal(calls, 2);
+  await assert.rejects(runCheck(f.root, 'deploy'), /Unknown check/);
+  await assert.rejects(runCheck(f.root, 'targeted', { tests: ['../evil.test.cjs'] }), /Unsafe/);
+  await assert.rejects(runCheck(f.root, 'targeted', { tests: ['functions/live.emulator.test.cjs'] }), /Not a local/);
+  assert.ok(childEnvironment().PATH.startsWith(path.dirname(process.execPath)));
+});
+
+test('state refuses corrupt records, symlinks and concurrent writes', async t => {
+  const f = fixture(t);
+  await state.locked(f.root, async () => { await assert.rejects(state.locked(f.root, async () => {}), /locked/); });
+  state.writeState(f.root, 'example.json', { value: 1 });
+  fs.writeFileSync(path.join(f.root, '.workflow-state/example.json'), '{broken');
+  assert.throws(() => state.readState(f.root, 'example.json'));
+  fs.unlinkSync(path.join(f.root, '.workflow-state/example.json'));
+  fs.symlinkSync(path.join(f.root, 'package.json'), path.join(f.root, '.workflow-state/example.json'));
+  assert.throws(() => state.readState(f.root, 'example.json'), /Symlink/);
+  assert.throws(() => state.fileManifest(f.root, ['.env.local']), /Credential/);
+});
+
+test('environment changes and incomplete success records invalidate reuse', async t => {
+  const f = fixture(t); const runner = async () => ({ exitCode: 0 });
+  await runCheck(f.root, 'workflow-tests', { runner });
+  const old = process.env.SHRIMPLY_WORKFLOW_CACHE_TEST;
+  try {
+    process.env.SHRIMPLY_WORKFLOW_CACHE_TEST = 'different-environment';
+    assert.equal((await runCheck(f.root, 'workflow-tests', { runner })).reused, false);
+    const record = state.readState(f.root, 'check-workflow-tests.json'); record.running = true;
+    state.writeState(f.root, 'check-workflow-tests.json', record);
+    assert.equal((await runCheck(f.root, 'workflow-tests', { runner })).reused, false);
+  } finally { if (old === undefined) delete process.env.SHRIMPLY_WORKFLOW_CACHE_TEST; else process.env.SHRIMPLY_WORKFLOW_CACHE_TEST = old; }
+});
+
+test('an empty workflow test inventory cannot fall back to implicit full-repository discovery', async t => {
+  const f = fixture(t);
+  fs.unlinkSync(path.join(f.root, 'scripts/workflow/example.test.cjs'));
+  await assert.rejects(runCheck(f.root, 'workflow-tests'), /No workflow tests found/);
+});

@@ -53,6 +53,7 @@ expo-env.d.ts
 .vercel
 .env*
 qa-reports/
+.workflow-state/
 
 # Local isolated SOP emulator harness
 .sop-emulator/

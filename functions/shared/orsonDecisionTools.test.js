@@ -1092,7 +1092,9 @@ test('createOrsonAppDataReader integrates decision tools and routes execution', 
   assert.equal(ownerFeedSummary.finance.recordedOperatingExpenseSubtotal, 750);
 });
 
-test('evaluate_inventory_replenishment: evaluates single feed replenishment with burn rate and runway', async () => {
+test('evaluate_inventory_replenishment: evaluates single feed replenishment with burn rate and runway', async (t) => {
+  // Keep the October 6–7 fixture inside the default 14-day usage window.
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-10-08T12:00:00Z') });
   const db = buildMockDb(createTestFarmFixture());
   const context = {
     db,
@@ -1120,6 +1122,28 @@ test('evaluate_inventory_replenishment: evaluates single feed replenishment with
   assert.equal(item.burnRate.completeness, 'partial');
   assert.equal(item.guardrails.noProcurementExecuted, true);
   assert.equal(item.guardrails.advisoryOnly, true);
+});
+
+test('evaluate_inventory_replenishment: old usage cannot establish a current burn rate or runway', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-11-03T12:00:00Z') });
+  const result = await evaluateInventoryReplenishment(
+    { itemId: 'feed-starter', itemType: 'feed', plannedDays: 7 },
+    {
+      db: buildMockDb(createTestFarmFixture()),
+      company: { timeZone: 'UTC' },
+      companyId: 'farm-1',
+      allowed: (permission) => permission === 'viewFarm',
+      enterpriseScoped: false,
+      timeZone: 'UTC',
+    },
+  );
+
+  assert.equal(result.status, 'ok');
+  const item = result.items[0];
+  assert.equal(item.stockStatus.availableStock, 100);
+  assert.equal(item.burnRate.kgPerDay, null);
+  assert.equal(item.runway.daysOfSupply, null);
+  assert.equal(item.guardrails.noProcurementExecuted, true);
 });
 
 test('evaluate_inventory_replenishment: flags zero stock with critical shortfall against required dose and immediate urgency', async () => {

@@ -6,6 +6,8 @@ exports.buildProductionAllocation = buildProductionAllocation;
 exports.hasValidExpenseAllocations = hasValidExpenseAllocations;
 exports.expenseAmountForCycle = expenseAmountForCycle;
 exports.scopeExpenseRecords = scopeExpenseRecords;
+exports.scopeExpenseRecordsForPond = scopeExpenseRecordsForPond;
+exports.scopeExpenseRecordsForPonds = scopeExpenseRecordsForPonds;
 const financeIntegrity_1 = require("./financeIntegrity");
 const farmDate_1 = require("./farmDate");
 const requiresProductionAllocation = (record) => record.allocationMethod === 'active_pond_area' || record.allocationMethod === 'pl_quantity';
@@ -135,3 +137,26 @@ const savedAllocationPonds = (record) => {
     return record.pondAllocations.map(row => ({ id: row.pondId, pondName: row.pondName, pondCycleId: row.pondCycleId, cycleId: row.cycleId, cycleName: row.cycleName, blockId: row.blockId, blockName: row.blockName, pondArea: row.pondArea, initialPopulation: row.plQuantity }));
 };
 exports.savedAllocationPonds = savedAllocationPonds;
+/** Return only recorded amounts assigned to this pond run. Shared unallocated bills are excluded. */
+function scopeExpenseRecordsForPond(records, cycleId, pond, ponds = []) {
+    return records.filter(record => (0, exports.expenseMatchesCycle)(record, cycleId, ponds)).flatMap(record => {
+        const rows = record.pondAllocations || [];
+        if (rows.length) {
+            const matching = rows.filter(row => (0, exports.allocationCycleId)(row, record, ponds) === cycleId && (row.pondCycleId ? row.pondCycleId === (pond.pondCycleId || pond.id) : row.pondId === pond.id));
+            if (!matching.length)
+                return [];
+            const amount = hasValidExpenseAllocations(record) ? Math.round(matching.reduce((sum, row) => sum + Number(row.amount), 0) * 100) / 100 : Number.NaN;
+            return [{ ...record, amount, billAmount: (0, financeIntegrity_1.monetaryValue)(record.amount) ?? Number.NaN }];
+        }
+        const matches = record.pondCycleId ? record.pondCycleId === (pond.pondCycleId || pond.id) : record.pondId === pond.id;
+        return matches ? [{ ...record, amount: (0, financeIntegrity_1.monetaryValue)(record.amount) ?? Number.NaN }] : [];
+    });
+}
+/** Combine each bill's recorded shares once across the selected pond runs. */
+function scopeExpenseRecordsForPonds(records, cycleId, selectedPonds, ponds = []) {
+    const uniquePonds = [...new Map(selectedPonds.map(pond => [pond.id, pond])).values()];
+    return records.flatMap(record => {
+        const shares = uniquePonds.flatMap(pond => scopeExpenseRecordsForPond([record], cycleId, pond, ponds));
+        return shares.length ? [{ ...record, amount: shares.reduce((sum, share) => sum + Number(share.amount), 0), billAmount: (0, financeIntegrity_1.monetaryValue)(record.amount) ?? Number.NaN }] : [];
+    });
+}

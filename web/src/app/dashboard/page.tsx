@@ -600,10 +600,14 @@ export default function DashboardPage() {
   const operationalToday = useFarmDateKey(company?.timeZone, FARM_OPERATIONAL_DAY_ROLLOVER_HOUR);
   const hasPermission = useFarmPermissions();
   const canManageEnterpriseBlocks = hasPermission('manageEnterpriseBlocks');
+  const showEnterpriseDashboard = isEnterpriseOwner(company?.businessSize, user?.role)
+    || (company?.businessSize === 'enterprise' && canManageEnterpriseBlocks);
+  const needsPondData = Boolean(user && user.role !== 'buyer');
+  const needsOverviewData = needsPondData && !showEnterpriseDashboard;
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
-  const { data: ponds, loading: pondsLoading } = useCompanyPonds<Pond>('asc');
-  const { data: cycles } = useCompanyCycles<FarmCycle>();
-  const { data: blocks } = useCompanyBlocks<FarmBlock>('asc');
+  const { data: ponds, loading: pondsLoading } = useCompanyPonds<Pond>('asc', needsPondData);
+  const { data: cycles } = useCompanyCycles<FarmCycle>('desc', needsOverviewData);
+  const { data: blocks } = useCompanyBlocks<FarmBlock>('asc', needsOverviewData);
   const userData = user;
   const loading = authLoading || companyLoading || !userData || (userData.role !== 'buyer' && pondsLoading);
   const accessiblePonds = useMemo(() => filterEnterpriseRecordsForUser(ponds, {
@@ -613,8 +617,8 @@ export default function DashboardPage() {
     blocks,
   }), [blocks, company?.businessSize, ponds, userData?.role, userData?.uid]);
   const activePonds = useMemo(
-    () => filterActiveCyclePonds(accessiblePonds, cycles),
-    [accessiblePonds, cycles],
+    () => needsOverviewData ? filterActiveCyclePonds(accessiblePonds, cycles) : [],
+    [accessiblePonds, cycles, needsOverviewData],
   );
 
   // Scope record-derived values to this mounted farm, its current snapshot and day.
@@ -713,8 +717,7 @@ export default function DashboardPage() {
   ];
 
   if (userData?.role === 'buyer') return <BuyerDashboard t={t} user={userData} />;
-  if (isEnterpriseOwner(company?.businessSize, userData?.role)
-    || (company?.businessSize === 'enterprise' && canManageEnterpriseBlocks)) {
+  if (showEnterpriseDashboard) {
     return <EnterpriseDashboard ponds={ponds} timeZone={company?.timeZone} />;
   }
 

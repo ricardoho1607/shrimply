@@ -508,17 +508,18 @@ const datedGrowthSamplings = (pond: GrowthPond, timeZone?: string) => (pond.samp
   .sort((a, b) => a.date.localeCompare(b.date) || (getValidTime(a.sampling.date) ?? 0) - (getValidTime(b.sampling.date) ?? 0));
 
 /** Measured interval ADG for one sampling; daily feed/water logs are not growth samples. */
-export const calculateSamplingAdg = (
+const calculateSamplingAdgFromTimeline = (
   pond: GrowthPond,
   sampling: SharedSampling,
   timeZone?: string,
+  timeline?: ReturnType<typeof datedGrowthSamplings>,
 ): number | null => {
   const currentDate = normalizeFarmDateKey(sampling.date, timeZone);
   const currentWeight = getSamplingMbw(sampling);
   if (!currentDate || currentWeight <= 0 || isBaselineSampling(sampling)) return null;
 
   // Use the previous distinct farm date, never another record on the same day.
-  const earlier = datedGrowthSamplings(pond, timeZone).filter(item => item.date < currentDate).reverse();
+  const earlier = (timeline ?? datedGrowthSamplings(pond, timeZone)).filter(item => item.date < currentDate).reverse();
   const previous = earlier.find(item => !isBaselineSampling(item.sampling)) || earlier.find(item => isBaselineSampling(item.sampling));
   const baselineDate = normalizeFarmDateKey(pond.baselineDate, timeZone);
   const useBaseline = !previous && baselineDate && baselineDate < currentDate && toFiniteNumber(pond.baselineMbw) > 0;
@@ -531,16 +532,24 @@ export const calculateSamplingAdg = (
   return (currentWeight - previousWeight) / daysDiff;
 };
 
+export const calculateSamplingAdg = (
+  pond: GrowthPond,
+  sampling: SharedSampling,
+  timeZone?: string,
+): number | null => calculateSamplingAdgFromTimeline(pond, sampling, timeZone);
+
 /** Current ADG is the latest measured interval, not an average or smoothed trend. */
 export const calculateAdg = (pond: GrowthPond, timeZone?: string): number => {
-  const current = datedGrowthSamplings(pond, timeZone).reverse().find(item => !isBaselineSampling(item.sampling));
-  return current ? calculateSamplingAdg(pond, current.sampling, timeZone) ?? 0 : 0;
+  const timeline = datedGrowthSamplings(pond, timeZone);
+  const current = [...timeline].reverse().find(item => !isBaselineSampling(item.sampling));
+  return current ? calculateSamplingAdgFromTimeline(pond, current.sampling, timeZone, timeline) ?? 0 : 0;
 };
 
 /** Measured interval ADG or null if no valid growth interval is recorded. */
 export const getPondAdgOrNull = (pond: GrowthPond, timeZone?: string): number | null => {
-  const current = datedGrowthSamplings(pond, timeZone).reverse().find(item => !isBaselineSampling(item.sampling));
-  return current ? calculateSamplingAdg(pond, current.sampling, timeZone) : null;
+  const timeline = datedGrowthSamplings(pond, timeZone);
+  const current = [...timeline].reverse().find(item => !isBaselineSampling(item.sampling));
+  return current ? calculateSamplingAdgFromTimeline(pond, current.sampling, timeZone, timeline) : null;
 };
 
 /** Separate forecast trend; never display this as a sampling's measured ADG. */
@@ -729,17 +738,24 @@ export function evaluateDailyFeedRateBiomass(
     return null;
   }
 
+  // No estimate is possible without a feed record for this day. Avoid preparing
+  // the complete growth history for missing days in the five-day qualification.
+  const feedRecordsOnDate = (pond.samplings || []).filter((s) => {
+    if (isBaselineSampling(s)) return false;
+    const sDate = normalizeFarmDateKey(s.date, timeZone);
+    return sDate === dateKey && Boolean(s.feedData);
+  });
+  if (feedRecordsOnDate.length === 0) return null;
+
   const validSamplingsOnOrBefore = (pond.samplings || [])
     .filter((s) => !isBaselineSampling(s) && getSamplingMbw(s) > 0)
-    .filter((s) => {
-      const sDate = normalizeFarmDateKey(s.date, timeZone);
-      return sDate !== null && sDate <= dateKey;
+    .flatMap((sampling) => {
+      const date = normalizeFarmDateKey(sampling.date, timeZone);
+      return date !== null && date <= dateKey ? [{ sampling, date }] : [];
     })
     .sort((a, b) => {
-      const da = normalizeFarmDateKey(a.date, timeZone)!;
-      const db = normalizeFarmDateKey(b.date, timeZone)!;
-      return da.localeCompare(db) || (getValidTime(a.date) ?? 0) - (getValidTime(b.date) ?? 0);
-    });
+      return a.date.localeCompare(b.date) || (getValidTime(a.sampling.date) ?? 0) - (getValidTime(b.sampling.date) ?? 0);
+    }).map(item => item.sampling);
 
   if (validSamplingsOnOrBefore.length === 0) return null;
 
@@ -749,14 +765,6 @@ export function evaluateDailyFeedRateBiomass(
 
   const feedRatePercent = getFeedRateFromMbw(mbw);
   if (!feedRatePercent || feedRatePercent <= 0) return null;
-
-  const feedRecordsOnDate = (pond.samplings || []).filter((s) => {
-    if (isBaselineSampling(s)) return false;
-    const sDate = normalizeFarmDateKey(s.date, timeZone);
-    return sDate === dateKey && Boolean(s.feedData);
-  });
-
-  if (feedRecordsOnDate.length === 0) return null;
 
   const uniqueFeedRecords: SharedSampling[] = [];
   const seenIds = new Set<string>();

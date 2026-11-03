@@ -65,6 +65,7 @@ function fixture(hookName, ...args) {
   const flush = async () => { effects.splice(0).forEach(fn => fn()); await Promise.resolve(); return render(); };
   const snapshot = (ids) => ({ docs: ids.map(id => ({ id, data: () => ({ date: '2026-10-13' }) })), size: ids.length });
   return { render, flush, listeners, pendingReads, snapshot,
+    setArgs(...next) { args.splice(0, args.length, ...next); },
     switchCompany(id, uid = 'staff') { auth = id ? { user: { uid, companyId: id }, company: { id } } : { user: null, company: { id: 'a' } }; },
     setCompanyDocument(id) { auth = { ...auth, company: id ? { id } : null }; },
     replayEffects() { slots.forEach(slot => { if (slot?.fn) { slot.cleanup?.(); slot.cleanup = slot.fn(); } }); },
@@ -239,3 +240,21 @@ test('company queries wait for matching metadata before exposing records to role
   f.setCompanyDocument('b'); f.render(); await f.flush();
   assert.ok(f.listeners.some(item => !item.stopped && item.ref.path === 'companies/b/ponds'));
 });
+
+for (const [hook, count] of [['useCompanyPonds', 2], ['useCompanyBlocks', 1], ['useCompanyCycles', 1], ['useCompanyHarvestRecords', 1]]) {
+  test(`${hook}: disabled views open no listeners and release active subscriptions immediately`, async () => {
+    const f = fixture(hook, 'asc', false);
+    assert.deepEqual(f.render().data, []); await f.flush();
+    assert.equal(f.listeners.length, 0);
+    f.setArgs('asc', true); f.render(); await f.flush();
+    assert.equal(f.listeners.filter(item => !item.stopped).length, count);
+    const old = f.listeners[0]; old.next(f.snapshot(['visible']));
+    assert.equal(f.render().data.length, 1);
+    f.setArgs('asc', false);
+    assert.deepEqual(f.render().data, []); await f.flush();
+    assert.ok(f.listeners.every(item => item.stopped));
+    old.next(f.snapshot(['late']));
+    assert.deepEqual(f.render().data, []);
+    f.unmount();
+  });
+}

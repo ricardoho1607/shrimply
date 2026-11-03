@@ -1,4 +1,7 @@
-const fs = require('node:fs'), path = require('node:path'), { spawnSync } = require('node:child_process');
+const fs = require('node:fs'), path = require('node:path');
+const { availableParallelism } = require('node:os');
+const { performance } = require('node:perf_hooks');
+const { options, schedule } = require('./test-scheduler.cjs');
 const root = path.resolve(__dirname, '..');
 function discover(directory) {
   return fs.readdirSync(directory, { withFileTypes: true }).flatMap(entry => {
@@ -8,12 +11,14 @@ function discover(directory) {
   });
 }
 const groups = [
-  { cwd: root, files: ['app', 'shared', 'orson', 'functions', 'scripts'].flatMap(dir => discover(path.join(root, dir))).concat(path.join(__dirname, 'typescript-self-tests.cjs')) },
-  { cwd: path.join(root, 'web'), files: ['src', 'scripts'].flatMap(dir => discover(path.join(root, 'web', dir))) },
+  { name: 'app/backend', cwd: root, files: ['app', 'shared', 'orson', 'functions', 'scripts'].flatMap(dir => discover(path.join(root, dir))).concat(path.join(__dirname, 'typescript-self-tests.cjs')) },
+  { name: 'web', cwd: path.join(root, 'web'), files: ['src', 'scripts'].flatMap(dir => discover(path.join(root, 'web', dir))) },
 ];
-let failed = false;
-for (const group of groups) {
-  const result = spawnSync(process.execPath, ['--require', path.join(__dirname, 'register-typescript.cjs'), '--test', '--test-concurrency=4', ...group.files], { cwd: group.cwd, stdio: 'inherit' });
-  if (result.status !== 0) failed = true;
+async function main() {
+  const started = performance.now();
+  const config = options(process.argv.slice(2), availableParallelism());
+  const result = await schedule(groups, { ...config, preload: path.join(__dirname, 'register-typescript.cjs'), onResult: r => console.error(`[tests] ${r.name}: ${r.files} files, ${r.workers} workers, ${(r.durationMs / 1000).toFixed(2)}s, exit ${r.code}`) });
+  console.error(`[tests] total ${(performance.now() - started) / 1000}s`);
+  process.exitCode = result.exitCode;
 }
-process.exitCode = failed ? 1 : 0;
+main().catch(error => { console.error(error.message); process.exitCode = 1; });
