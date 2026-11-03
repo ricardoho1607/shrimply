@@ -17,9 +17,9 @@ export type FinanceAllocationCopy = typeof en;
 const translations: Record<string, Partial<FinanceAllocationCopy>> = {
   id: {
     pond: 'kolam', block: 'blok',
-    salary: 'Gaji', consumption: 'Konsumsi', diesel: 'Solar / Diesel', petrol: 'Bensin / Petrol', seed: 'Bibit / PL',
+    salary: 'Gaji', consumption: 'Konsumsi', diesel: 'Solar / Diesel', petrol: 'Bensin', seed: 'Bibit / PL',
     production: 'Biaya operasional produksi', selectPonds: 'Pilih kolam', search: 'Cari kolam, blok atau siklus', selected: 'dipilih', ponds: 'kolam', blocks: 'blok', unassigned: 'Tanpa blok', selectBlock: 'Pilih blok', clearBlock: 'Batalkan blok',
-    quantity: 'Jumlah PL', totalArea: 'Total luas aktif', totalPl: 'Total PL', areaHint: 'Dibagi ke kolam aktif berdasarkan luas.', plHint: 'Pilih kolam yang menerima PL dari faktur ini. Alokasi mengikuti jumlah PL.', done: 'Selesai', close: 'Tutup',
+    quantity: 'Jumlah PL', totalArea: 'Total luas terpilih', totalPl: 'Total PL', areaHint: 'Dibagi ke kolam terpilih berdasarkan luas.', plHint: 'Pilih kolam yang menerima PL dari faktur ini. Alokasi mengikuti jumlah PL.', done: 'Selesai', close: 'Tutup',
     breakdown: 'Alokasi per kolam', hpp: 'HPP per kolam', unallocated: 'Biaya produksi belum dialokasikan', billTotal: 'Total faktur', saved: 'Menggunakan alokasi kolam tersimpan.', recalculate: 'Gunakan kolam aktif saat ini',
     invalidAmount: 'Masukkan jumlah valid lebih besar dari nol.', noPonds: 'Tidak ada kolam yang memenuhi syarat. Pilih kolam atau periksa siklus aktif.', missingArea: 'Setiap kolam harus memiliki luas lebih besar dari nol. Perbaiki luas kolam sebelum menyimpan.', missingQuantity: 'Masukkan jumlah PL berupa bilangan bulat positif untuk setiap kolam terpilih.', missingCycle: 'Setiap kolam harus terkait dengan siklus produksi.',
   },
