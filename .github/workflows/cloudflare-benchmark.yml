@@ -25,8 +25,9 @@ jobs:
           cache-dependency-path: |
             package-lock.json
             web/package-lock.json
+            functions/package-lock.json
       - name: Install locked dependencies
-        run: npm ci && npm --prefix web ci
+        run: npm ci && npm --prefix web ci && npm --prefix functions ci
       - name: Compare first and repeated builds without deploying
         run: node scripts/benchmark-cloudflare-build.cjs
         env:
