@@ -85,3 +85,38 @@ test('mode/base tampering is rejected and generated output does not invalidate f
   state.writeState(f.root, 'release.json', record);
   assert.throws(() => release.status(f.root), /binding changed/);
 });
+
+test('Cloudflare PUSHWEB binds successful builds and live verification to the exact commit', async t => {
+  const f = fixture(t);
+  f.put('cloudflare/wrangler.jsonc', '{}'); f.git('add', '.'); f.git('commit', '-m', 'Cloudflare setup');
+  const base = f.git('rev-parse', 'HEAD'); f.put('web/page.js', 'Cloudflare change');
+  await release.start(f.root, { mode: 'pushweb', base, files: ['web/page.js'] });
+  assert.equal(release.status(f.root).hosting, 'cloudflare');
+  await release.record(f.root, 'gate', gate); f.git('add', '.'); f.git('commit', '-m', 'web release');
+  const commit = f.git('rev-parse', 'HEAD'); await release.record(f.root, 'commit', { sha: commit });
+  await release.record(f.root, 'push', { sha: commit, branch: 'workflow-test', remoteVerified: true });
+  assert.equal(release.status(f.root).next, 'cloudflare');
+  const evidence = { worker: 'shrimply-web', accountId: 'd54c227204771100a474a5b0117d7e93', status: 'SUCCESS', commit, versionId: '12345678-1234-1234-1234-123456789012', buildId: '87654321-1234-1234-1234-123456789012', deploymentUrl: release.DOMAIN, liveCommitVerified: true };
+  await assert.rejects(release.record(f.root, 'cloudflare', { ...evidence, commit: base }), /exact-commit/);
+  await assert.rejects(release.record(f.root, 'cloudflare', { ...evidence, worker: 'wrong-worker' }), /correct Worker/);
+  await release.record(f.root, 'cloudflare', evidence);
+  const verification = { pushedSha: commit, domain: release.DOMAIN, deploymentUrl: release.DOMAIN, domainMapped: true, httpStatus: 200, versionId: evidence.versionId, liveCommit: commit };
+  await assert.rejects(release.record(f.root, 'verify', { ...verification, liveCommit: base }), /Final verification/);
+  await release.record(f.root, 'verify', verification);
+  assert.equal(release.status(f.root).recordedComplete, true);
+});
+
+test('Cloudflare PUSHALL deploys backend changes before the automatic web push', () => {
+  assert.deepEqual(release.stages('pushall', 'cloudflare'), ['gate', 'commit', 'firebase', 'push', 'cloudflare', 'android', 'verify']);
+  assert.deepEqual(release.stages('pushweb', 'cloudflare'), ['gate', 'commit', 'push', 'cloudflare', 'verify']);
+});
+
+test('historical Vercel journals without a hosting property remain readable', async t => {
+  const f = await ready(t);
+  const journal = state.readState(f.root, 'release.json');
+  delete journal.hosting;
+  journal.binding = state.digest(JSON.stringify([journal.mode, journal.base, journal.startCommit, journal.branch, journal.files, journal.sourceFingerprint, journal.firebaseTargets]));
+  state.writeState(f.root, 'release.json', journal);
+  assert.equal(release.status(f.root).hosting, 'vercel');
+  assert.equal(release.status(f.root).next, 'gate');
+});

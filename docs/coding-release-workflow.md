@@ -105,10 +105,11 @@ the helper independently checks HEAD, the changed-file scope and uncommitted sou
 | Stage | Required evidence |
 | --- | --- |
 | `push` | `sha`, `branch`, `remoteVerified:true`, verified against remote Git |
-| `vercel` | `project:"out"`, `status:"READY"`, `commit`, `deploymentUrl` ending in `.vercel.app` |
+| `cloudflare` | `worker:"shrimply-web"`, account ID, `status:"SUCCESS"`, exact `commit`, `buildId`, `versionId`, `deploymentUrl:"https://www.shrimplytech.com"`, `liveCommitVerified:true` |
+| `vercel` (historical journals only) | `project:"out"`, `status:"READY"`, `commit`, `deploymentUrl` ending in `.vercel.app` |
 | `firebase` | Exact sorted `targets`, `verified:true`; if none, `targets:[]` and `skipped:true` |
 | `android` | `platform:"android"`, `channel:"production"`, `commit`, Expo `url`, update `group`, `channelVerified:true` |
-| `verify` | `pushedSha`, `domain:"https://www.shrimplytech.com"`, exact `deploymentUrl`, `domainMapped:true`, successful numeric `httpStatus`; PUSHALL also needs current `androidGroup` |
+| `verify` | `pushedSha`, `domain:"https://www.shrimplytech.com"`, exact `deploymentUrl`, `domainMapped:true`, successful numeric `httpStatus`; Cloudflare also needs matching `versionId` and `liveCommit`; PUSHALL needs current `androidGroup` |
 
 Records are coordinator-supplied evidence, **not independent remote verification**. Never put
 tokens, environment values, credentials, raw logs or URLs with secret query parameters in evidence.
@@ -129,19 +130,15 @@ Report a blocker after two focused unsuccessful repair attempts, unavailable cre
 external services, or a repair needing material product decisions or destructive work outside
 the release scope. Never bypass a failing required check.
 
-PUSHWEB: fresh compact gate, intended commit, Git push, Vercel production, exact custom-domain
-verification. It forbids Firebase deployment, Android/iOS OTA, native builds, merges and store
-submission. The helper rejects detected Firebase and native app changes for this mode.
+PUSHWEB: fresh compact gate, intended commit, Git push to `v4.1`, successful exact-commit Cloudflare build, and live custom-domain verification. It forbids Firebase deployment, Android/iOS OTA, native builds, merges and store submission. The helper rejects detected Firebase and native app changes for this mode.
 
-PUSHALL/SHIPALL: same Git/Vercel stages, affected Firebase targets only, then Android-only OTA
-on the production channel and verification. No iOS OTA without an explicit request. No native
-builds, store submission, branch merges or unrelated data mutations.
+PUSHALL/SHIPALL: fresh gate, intended commit, affected Firebase targets **before the Git push**, then push and verify Cloudflare, Android-only production OTA, and final verification. Backend deployment comes first because the Git push automatically releases the web client. No iOS OTA without an explicit request; no native builds, store submission, branch merges or unrelated data mutations.
 
-Always deploy Vercel from the repository root: `npx vercel@latest link --project out --yes`,
-then `npx vercel@latest --prod --yes`. Never deploy the separate `web` project. On `Not authorized`,
-refresh the link once and retry; stop if authentication still fails or the deployment is not
-READY. Verify `https://www.shrimplytech.com` maps to that exact deployment and returns success.
-Never commit `.env.local` or credential files created during linking.
+New journals detect `cloudflare/wrangler.jsonc` and use the Cloudflare stages. Historical Vercel journals retain their original bindings and stages. Hosting-provider changes cannot reuse an existing journal's evidence.
+
+Cloudflare Workers Builds uses the commands in `cloudflare/README.md`. Normal releases wait for the exact pushed commit's successful automatic build instead of deploying twice. `npm run cloudflare:verify` checks the clean commit in the public deployment metadata, Cloudflare response headers, private-page noindex, API no-store, missing-page status, and canonical redirect. Independently inspect the active version and build record before recording evidence. A successful Git push alone does not prove deployment. If verification fails after deployment, investigate and restore the previous known-good version when needed; a failed post-deploy check does not roll back automatically.
+
+Vercel automatic builds stay disabled and the old project is retained for rollback. Never deploy Vercel as the normal website release or commit `.env.local` or credentials.
 
 Firebase targets are inferred conservatively from the explicit release scope and current
 configuration. Changes to `firebase.json`, `.firebaserc`, unknown rules mappings or complex

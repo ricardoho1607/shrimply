@@ -2,6 +2,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const root = path.resolve(__dirname, '..');
+const { releaseMetadata } = require('./cloudflare-release.cjs');
 const source = path.join(root, 'web/out');
 const destination = path.join(root, 'output/cloudflare/site');
 const marker = path.join(destination, '.shrimply-artifact');
@@ -21,7 +22,7 @@ function inspect(directory) {
   }
 }
 inspect(source);
-if (files.length + 1 > 20000) throw Error('Static file count exceeds the Cloudflare free plan limit.');
+if (files.length + 2 > 20000) throw Error('Static file count exceeds the Cloudflare free plan limit.');
 for (const directory of [path.join(root, 'output'), path.dirname(destination), destination]) {
   if (fs.existsSync(directory) && fs.lstatSync(directory).isSymbolicLink()) throw Error('Refusing a symbolic-link staging directory.');
 }
@@ -29,6 +30,7 @@ if (fs.existsSync(destination) && !fs.existsSync(marker)) throw Error('Existing 
 const config = JSON.parse(fs.readFileSync(path.join(root, 'vercel.json'), 'utf8'));
 // Vercel supplied this HTTPS policy by default; retain it after the hosting move.
 const headerRoutes = new Map([['/*', new Map([['Strict-Transport-Security', 'max-age=63072000']])]]);
+headerRoutes.set('/deployment.json', new Map([['Cache-Control', 'no-store']]));
 for (const rule of config.headers) {
   const patterns = rule.source.endsWith('/:path*')
     ? [rule.source.replace(/\/:path\*$/, ''), rule.source.replace(/\/:path\*$/, '/*')]
@@ -45,6 +47,7 @@ fs.rmSync(destination, { force: true, recursive: true });
 fs.mkdirSync(destination, { recursive: true });
 fs.cpSync(source, destination, { recursive: true });
 fs.writeFileSync(path.join(destination, '_headers'), headers);
+fs.writeFileSync(path.join(destination, 'deployment.json'), JSON.stringify(releaseMetadata()) + '\n');
 fs.writeFileSync(marker, 'Generated public Cloudflare artifact.\n');
 fs.writeFileSync(path.join(destination, '.assetsignore'), '.shrimply-artifact\n.assetsignore\n');
-console.log(JSON.stringify({ directory: 'output/cloudflare/site', files: files.length + 1, bytes: files.reduce((sum, item) => sum + item.size, 0), largestFileBytes: Math.max(...files.map(item => item.size)), headers: headerRoutes.size }));
+console.log(JSON.stringify({ directory: 'output/cloudflare/site', files: files.length + 2, bytes: files.reduce((sum, item) => sum + item.size, 0), largestFileBytes: Math.max(...files.map(item => item.size)), headers: headerRoutes.size }));

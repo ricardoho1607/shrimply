@@ -48,7 +48,20 @@ The enabled zone redirect rule **Shrimply canonical HTTPS and www** uses:
 
 It sends a 301 to `concat("https://www.shrimplytech.com", http.request.uri.path)` and preserves the query string. The Worker route serves HTTPS www traffic without a Vercel origin.
 
-Future website releases require the prepare/check steps above, followed by `npx wrangler@4.157.0 deploy --config cloudflare/wrangler.jsonc`, and live-domain verification. A Git push alone does **not** update Cloudflare. Automatic Vercel Git deployments are disabled in `vercel.json` to avoid duplicate builds. The saved PUSHALL/PUSHWEB instructions still describe Vercel; deploying there alone no longer updates the live website. Firebase and Android release requirements still apply when relevant.
+Production pushes to `v4.1` use Cloudflare Workers Builds. Other branches do not publish to production. The saved PUSHALL/PUSHWEB instructions and workflow journal use Cloudflare. PUSHALL deploys affected Firebase targets before pushing, then waits for the exact-commit web build and publishes the Android OTA. PUSHWEB releases the web only. Vercel automatic builds remain disabled.
+
+### Hosted build settings
+
+- Repository: `ricardoho1607/shrimply`; Worker: `shrimply-web`; production branch: `v4.1`; root: `/`.
+- Build: `npm ci && npm --prefix web ci && npm run cloudflare:build`.
+- Deploy: `npx wrangler@4.157.0 deploy --config cloudflare/wrangler.jsonc && npm run cloudflare:verify`.
+- Node: `.nvmrc` (24.19.0). Set `SKIP_DEPENDENCY_INSTALL=1` so the explicit installs run once. Enable build caching; disable preview builds to avoid unnecessary builds.
+- Copy only the existing public web build settings (Google Places browser key and App Check site key where used). Do not copy backend secrets, Firebase admin credentials, user login sessions or Wrangler OAuth credentials.
+- Build failures stop publication. Post-deploy verification marks the build failed if the live site is wrong; it does not automatically roll back an already deployed version.
+- Every build runs Android signing/identity checks, Worker/proxy and workflow regression tests, existing web permission tests, and the normal Next.js type/build checks. It stages public assets only and publishes `/deployment.json` containing the Git commit and clean-tree status. No private values are written into this metadata.
+- Watch paths may exclude `docs/*`, `output/*`, `tmp/*`, and `.agents/*` to save build minutes. Keep all source paths included because web imports shared, app/PDF, assets, and functions/shared contracts. Empty commits intentionally trigger a build.
+
+Run `npm run cloudflare:build` locally with the same Node version, then use `npm run cloudflare:verify` after the corresponding committed version has deployed. Verify the Cloudflare build and active version match the exact pushed SHA. Do not manually deploy again when the automatic build succeeds. Keep Firebase runtime/data changes and Android OTA in their separate authorized release stages.
 
 The existing Vercel deployment remains available for rollback. Restore apex A `76.76.21.21` and www CNAME `cname.vercel-dns-0.com`, both **DNS only**, to return website traffic to Vercel; leave all other records untouched. Re-enable `git.deploymentEnabled` if automatic Vercel releases are wanted again. DNS caches can take several minutes to update.
 

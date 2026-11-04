@@ -3,6 +3,8 @@
   "main": "expo-router/entry",
   "version": "3.2.0",
   "scripts": {
+    "cloudflare:build": "node scripts/build-cloudflare.cjs",
+    "cloudflare:verify": "node scripts/verify-cloudflare.cjs",
     "start": "expo start",
     "android": "expo run:android",
     "ios": "expo run:ios",
