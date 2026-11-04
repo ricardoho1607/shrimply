@@ -50,10 +50,11 @@ test('finance provides a dedicated workspace navigation using existing translate
 });
 
 test('finance presents historical performance and recent transactions from scoped live records', () => {
-  assert.match(source, /const monthlyPerformance = useMemo/);
-  assert.match(source, /scopedIncome\.forEach/);
-  assert.match(source, /scopedExpenses\.forEach/);
-  assert.match(source, /const recentTransactions = useMemo/);
+  assert.match(source, /useWebFinanceView<Transaction, FinancePond>\(cycleScope/);
+  assert.match(source, /summary\?\.months/);
+  assert.match(source, /scopeRows\(financeView\.recent\)/);
+  assert.match(source, /scopeRows\(financeView\.page\)/);
+  assert.match(source, /financeView\.loadMore\(\)/);
   assert.match(source, /styles\.mobileLedger/);
 });
 

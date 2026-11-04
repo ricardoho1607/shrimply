@@ -1,3 +1,4 @@
+import { toResourceCards } from "@/lib/resourceCards";
 import Link from "next/link";
 import Cursor from "@/components/Cursor";
 import FooterTH from "@/components/FooterTH";
@@ -122,7 +123,7 @@ export default function ThaiResourcesPage() {
         </div>
       </section>
 
-      <ResourcesHub articles={resourceArticlesTH} locale="th" />
+      <ResourcesHub articles={toResourceCards(resourceArticlesTH)} locale="th" />
 
       <FooterTH />
     </main>

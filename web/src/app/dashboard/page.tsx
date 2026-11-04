@@ -1,4 +1,6 @@
 "use client";
+import { useWebPondOverview } from "@/hooks/useWebPondOverview";
+import { getWebPondStatus, type WebPondOverview } from "@/lib/webPondOverview";
 import { showAppAlert } from '@/lib/appDialogs';
 
 
@@ -36,7 +38,6 @@ import { useAuth } from '@/contexts/AuthContext';
 import {
   useCompanyBlocks,
   useCompanyCycles,
-  useCompanyPonds,
   useMarketplaceListings,
   useMonitoredCompanies,
 } from '@/hooks/useDashboardData';
@@ -44,9 +45,9 @@ import { filterActiveCyclePonds } from '@/lib/pondLifecycle';
 import {
   calculatePondMetricsWithHarvest,
   getLatestFeedResponseForDate,
-  getLatestValidMbwSampling,
   type SharedMortalityRecord,
 } from '../../../../shared/pondCalculations';
+import { calculateWebPondMetrics } from '../../../../shared/webPondOverview';
 import { useFarmDateKey } from '@/hooks/useFarmDateKey';
 import { FARM_OPERATIONAL_DAY_ROLLOVER_HOUR } from '../../../../shared/farmDate';
 import EnterpriseDashboard from '@/components/EnterpriseCycleDashboard';
@@ -99,6 +100,7 @@ interface Sampling {
 }
 
 interface Pond {
+  webOverview?: WebPondOverview;
   id: string; pondName: string; pondArea: number; density: number; initialPopulation: number;
   blockId?: string;
   blockName?: string;
@@ -124,52 +126,8 @@ interface FarmCycle {
 
 /* --- Calculation Utilities ----------------------------------- */
 
-const calculateMetrics = (pond: Pond, timeZone?: string, currentDateKey?: string) => {
-  const samplings = pond.samplings || [];
-  const validSamplings = samplings.filter(s => s.mbw > 0 || s.mortality > 0 || s.feed > 0 || s.feedData);
-  const sorted = [...validSamplings].sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
-  const latest = sorted[sorted.length - 1] || {};
-  const environmentalSamplings = samplings
-    .filter((sampling) => sampling.phMorning || sampling.phEvening || sampling.doMorning || sampling.doEvening || sampling.transparency || sampling.salinity || sampling.temp)
-    .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
-  const latestEnvironmental = environmentalSamplings[environmentalSamplings.length - 1] || {};
-  const latestValid = getLatestValidMbwSampling(pond);
-  const biologicalMetrics = calculatePondMetricsWithHarvest(pond, timeZone, { currentDateKey });
-
-    const phM = parseFloat(latestEnvironmental.phMorning || '');
-    const phE = parseFloat(latestEnvironmental.phEvening || '');
-    const validPhM = Number.isFinite(phM) && phM > 0 ? phM : null;
-    const validPhE = Number.isFinite(phE) && phE > 0 ? phE : null;
-    const ph = validPhM && validPhE ? (validPhM + validPhE) / 2 : (validPhM ?? validPhE);
-    const doM = parseFloat(latestEnvironmental.doMorning || '');
-    const doE = parseFloat(latestEnvironmental.doEvening || '');
-    const validDoM = Number.isFinite(doM) && doM > 0 ? doM : null;
-    const validDoE = Number.isFinite(doE) && doE > 0 ? doE : null;
-    const dissolvedOxygen = validDoM && validDoE ? (validDoM + validDoE) / 2 : (validDoM ?? validDoE);
-    const transparencyValue = parseFloat(latestEnvironmental.transparency || '');
-    const feedDataValue = parseFloat(latest.feedData?.totalDailyFeed || '');
-    const dailyFeed = latest.feed && latest.feed > 0
-      ? latest.feed
-      : Number.isFinite(feedDataValue) && feedDataValue > 0
-        ? feedDataValue
-        : null;
-
-    return {
-      biomass: biologicalMetrics.currentBiomass,
-      population: biologicalMetrics.currentPopulation,
-      sr: biologicalMetrics.adjustedSR,
-      doc: biologicalMetrics.doc,
-      size: biologicalMetrics.size,
-      mbw: biologicalMetrics.latestMbw,
-      adg: biologicalMetrics.adg,
-      latest,
-      latestValid,
-      ph,
-      transparency: Number.isFinite(transparencyValue) && transparencyValue > 0 ? transparencyValue : null,
-      dissolvedOxygen,
-      dailyFeed
-    };
-  };
+const calculateMetrics = (pond: Pond, timeZone?: string, currentDateKey?: string) =>
+  pond.webOverview?.metrics || calculateWebPondMetrics(pond, timeZone, currentDateKey);
 
 /* --- Sub-components ------------------------------------------- */
 
@@ -232,7 +190,7 @@ function PondCard({ pond, calculateMetrics, timeZone }: { pond: Pond; calculateM
   const { t } = useLanguage();
   const operationalToday = useFarmDateKey(timeZone, FARM_OPERATIONAL_DAY_ROLLOVER_HOUR);
   const m = calculateMetrics(pond, timeZone, operationalToday);
-  const pondStatus = getEnterprisePondStatus(
+  const pondStatus = getWebPondStatus(
     pond as Parameters<typeof getEnterprisePondStatus>[0],
     timeZone,
   );
@@ -605,7 +563,7 @@ export default function DashboardPage() {
   const needsPondData = Boolean(user && user.role !== 'buyer');
   const needsOverviewData = needsPondData && !showEnterpriseDashboard;
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
-  const { data: ponds, loading: pondsLoading } = useCompanyPonds<Pond>('asc', needsPondData);
+  const { data: ponds, loading: pondsLoading, error: pondsError, retry: retryPonds, saved: savedPonds } = useWebPondOverview<Pond>(needsPondData);
   const { data: cycles } = useCompanyCycles<FarmCycle>('desc', needsOverviewData);
   const { data: blocks } = useCompanyBlocks<FarmBlock>('asc', needsOverviewData);
   const userData = user;
@@ -644,7 +602,11 @@ export default function DashboardPage() {
       const m = getMetrics(pond);
       currentBiomass += m.biomass; currentSR += m.sr; currentPop += m.population;
 
-      if (sorted.length >= 2) {
+      if (pond.webOverview) {
+        prevBiomass += pond.webOverview.previous.currentBiomass;
+        prevSR += pond.webOverview.previous.adjustedSR;
+        prevPop += pond.webOverview.previous.currentPopulation;
+      } else if (sorted.length >= 2) {
         const previousSamplings = sorted.slice(0, -1);
         const previousSamplingTime = new Date(previousSamplings[previousSamplings.length - 1].date).getTime();
         const previousMortalityRecords = (pond.mortalityRecords || [])
@@ -717,12 +679,15 @@ export default function DashboardPage() {
   ];
 
   if (userData?.role === 'buyer') return <BuyerDashboard t={t} user={userData} />;
+  if (pondsError) return <div role="alert" style={{ padding: 40 }}><p>Farm data could not be loaded.</p><button type="button" onClick={retryPonds}>Try again</button></div>;
   if (showEnterpriseDashboard) {
-    return <EnterpriseDashboard ponds={ponds} timeZone={company?.timeZone} />;
+    const view = <EnterpriseDashboard ponds={ponds} timeZone={company?.timeZone} />;
+    return savedPonds ? <><p role="status">Unable to refresh. Showing saved farm data. Connect to refresh.</p>{view}</> : view;
   }
 
   return (
     <div className="dashboard-page">
+      {savedPonds && <p role="status">Unable to refresh. Showing saved farm data. Connect to refresh.</p>}
 
       {!companyLoading && (userData?.role === 'owner' || userData?.role === 'co-owner') ? (
         <DashboardOnboardingCard company={company} />

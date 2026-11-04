@@ -725,5 +725,11 @@
       ]
     }
   ],
-  "fieldOverrides": []
+  "fieldOverrides": [
+    {
+      "collectionGroup": "shards",
+      "fieldPath": "entries",
+      "indexes": []
+    }
+  ]
 }

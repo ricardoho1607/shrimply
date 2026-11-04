@@ -1,3 +1,4 @@
+import { toResourceCards } from "@/lib/resourceCards";
 import Link from "next/link";
 import Cursor from "@/components/Cursor";
 import Footer from "@/components/Footer";
@@ -116,7 +117,7 @@ export default function ResourcesPage() {
         </div>
       </section>
 
-      <ResourcesHub articles={resourceArticles} />
+      <ResourcesHub articles={toResourceCards(resourceArticles)} />
 
       <Footer />
     </main>

@@ -64,6 +64,7 @@ function harness({ mode = 'stockIn', lostAck = false, fail = false, permissions 
   };
   const env = { ...firestore, ...finance, removeUndefinedFields, requireAvailableStock, buildInventoryProductLabel, getFarmDateKey, resolveInventoryUsageDate,
     allocateExpenseAcrossCyclePonds, db, save, runTransaction,
+    financeView: { refresh: async () => {} },
     createRecordOnce: async (_db, ref, data) => runTransaction(_db, async tx => { if (!(await tx.get(ref)).exists()) tx.set(ref, removeUndefinedFields(data)); }),
     setDoc: async (ref, data, options) => runTransaction(db, async tx => tx.set(ref, data, options)),
     updateDoc: async (ref, data) => runTransaction(db, async tx => tx.update(ref, data)),

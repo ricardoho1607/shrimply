@@ -1,4 +1,5 @@
 "use client";
+import { getWebPondStatus } from "@/lib/webPondOverview";
 import { getUserErrorMessage } from '@/lib/userError';
 import { showAppAlert, confirmAppAction } from '@/lib/appDialogs';
 
@@ -35,7 +36,6 @@ import {
   useCompanyPhysicalPonds,
 } from '@/hooks/useDashboardData';
 import {
-  getEnterprisePondStatus,
   getEnterpriseTechnicianLabel,
   sortFarmBlocks,
   type EnterprisePond,
@@ -201,7 +201,7 @@ export default function EnterpriseCycleDashboard({ ponds, timeZone }: Enterprise
   }, [activePonds, assignedBlockIds, physicalPonds]);
   const statusByPond = useMemo(() => new Map(ponds.map((pond) => [
     pond.id,
-    getEnterprisePondStatus(pond, timeZone),
+    getWebPondStatus(pond, timeZone),
   ])), [ponds, timeZone]);
   const activePhysicalPondIds = useMemo(() => new Set(ponds
     .filter((pond) => pond.cycleStatus !== 'ended')

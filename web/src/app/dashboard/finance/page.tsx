@@ -36,10 +36,9 @@ import { useDashboardCopy } from '@/hooks/useDashboardCopy';
 import { useAuth } from '@/contexts/AuthContext';
 import {
   useCompanyCycles,
-  useCompanyPonds,
   useDebouncedValue,
-  useFinanceRecords,
 } from '@/hooks/useDashboardData';
+import { useWebFinanceView } from '@/hooks/useWebFinanceView';
 import { useFarmDateKey } from '@/hooks/useFarmDateKey';
 import {
   allocateExpenseAcrossCyclePonds,
@@ -99,13 +98,16 @@ export default function FinancePage() {
 
   const [activeTab, setActiveTab] = useState<'overview' | 'expenses' | 'income'>('overview');
   const { save, busy: savePending } = useSaveOperation();
-  const { expenses, revenues: income, loading } = useFinanceRecords<Transaction, Transaction>();
   const { data: cycles, loading: cyclesLoading, error: cyclesError } = useCompanyCycles<FinanceCycle>();
-  const { data: ponds, loading: pondsLoading, error: pondsError } = useCompanyPonds<FinancePond>();
   const activeCycles = useMemo(() => getOpenFinanceCycles(cycles), [cycles]);
   const [cycleScope, setCycleScope] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
   const debouncedSearchQuery = useDebouncedValue(searchQuery);
+  const financeView = useWebFinanceView<Transaction, FinancePond>(cycleScope, activeTab, debouncedSearchQuery, canViewFinance);
+  const { ponds, loading, error: pondsError } = financeView;
+  const pondsLoading = loading;
+  const expenses = financeView.records.filter(record => record.type === 'expense');
+  const income = financeView.records.filter(record => record.type === 'income');
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isInputMenuOpen, setInputMenuOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -172,72 +174,18 @@ export default function FinancePage() {
     setIsModalOpen(true);
   };
 
-  const scopedExpenses = useMemo(() => cycleScope === 'all'
-    ? expenses
-    : scopeExpenseRecords(expenses, cycleScope, ponds), [cycleScope, expenses, ponds]);
-  const scopedIncome = useMemo(() => cycleScope === 'all'
-    ? income
-    : income.filter((record) => record.cycleId === cycleScope), [cycleScope, income]);
-
-  const stats = useMemo(() => {
-    const totalExpense = scopedExpenses.reduce((sum, e) => sum + (monetaryValue(e.amount) ?? Number.NaN), 0);
-    const totalIncome = scopedIncome.reduce((sum, i) => sum + (monetaryValue(i.amount) ?? Number.NaN), 0);
-    const profit = totalIncome - totalExpense;
-    
-    return { totalExpense, totalIncome, profit, count: scopedExpenses.length + scopedIncome.length };
-  }, [scopedExpenses, scopedIncome]);
+  const summary = financeView.summary;
+  const stats = { totalExpense: summary?.totalExpense ?? Number.NaN, totalIncome: summary?.totalIncome ?? Number.NaN,
+    profit: summary?.profit ?? Number.NaN, count: summary?.count ?? 0 };
   const operatingMarginDisplay = getOperatingMarginDisplay(stats.totalIncome, stats.profit);
-
-  const monthlyPerformance = useMemo(() => {
-    const totalsByMonth = new Map<string, { income: number; expenses: number }>();
-    const addRecord = (record: Transaction, field: 'income' | 'expenses') => {
-      const date = new Date(record.date);
-      if (Number.isNaN(date.getTime())) return;
-      const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
-      const current = totalsByMonth.get(key) || { income: 0, expenses: 0 };
-      const amount = monetaryValue(record.amount);
-      if (amount !== null) current[field] += amount;
-      totalsByMonth.set(key, current);
-    };
-
-    scopedIncome.forEach((record) => addRecord(record, 'income'));
-    scopedExpenses.forEach((record) => addRecord(record, 'expenses'));
-
-    return [...totalsByMonth.entries()]
-      .sort(([left], [right]) => left.localeCompare(right))
-      .slice(-12)
-      .map(([key, totals]) => ({
-        key,
-        label: new Date(`${key}-01T00:00:00`).toLocaleDateString(undefined, { month: 'short' }),
-        ...totals,
-      }));
-  }, [scopedExpenses, scopedIncome]);
-
-  const monthlyScale = Math.max(
-    1,
-    ...monthlyPerformance.flatMap((month) => [month.income, month.expenses]),
-  );
-
-  const recentTransactions = useMemo(() => [
-    ...scopedExpenses.map((record) => ({ ...record, type: 'expense' as const })),
-    ...scopedIncome.map((record) => ({ ...record, type: 'income' as const })),
-  ]
-    .sort((left, right) => {
-      const leftTime = left.timestamp || new Date(left.date).getTime();
-      const rightTime = right.timestamp || new Date(right.date).getTime();
-      return rightTime - leftTime;
-    })
-    .slice(0, 5), [scopedExpenses, scopedIncome]);
-
-  const filteredTransactions = useMemo(() => {
-    const target = (activeTab === 'expenses' ? scopedExpenses : scopedIncome).map(record => ({ ...record, type: activeTab === 'expenses' ? 'expense' as const : 'income' as const }));
-    const normalizedSearch = debouncedSearchQuery.trim().toLowerCase();
-    if (!normalizedSearch) return target;
-    return target.filter(t => 
-      t.item.toLowerCase().includes(normalizedSearch) || 
-      t.category.toLowerCase().includes(normalizedSearch)
-    );
-  }, [scopedExpenses, scopedIncome, activeTab, debouncedSearchQuery]);
+  const monthlyPerformance = (summary?.months || []).map(month => ({ ...month,
+    label: new Date(`${month.key}-01T00:00:00`).toLocaleDateString(undefined, { month: 'short' }),
+  }));
+  const monthlyScale = Math.max(1, ...monthlyPerformance.flatMap(month => [month.income, month.expenses]));
+  const scopeRows = (rows: Transaction[]) => rows.flatMap(record => record.type === 'expense'
+    ? scopeExpenseRecords([record], cycleScope, ponds) : [record]);
+  const recentTransactions = scopeRows(financeView.recent);
+  const filteredTransactions = scopeRows(financeView.page);
 
   const handlePost = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -278,6 +226,7 @@ export default function FinancePage() {
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp()
       };
+      const savedId = editingTransaction?.id || save.id(`finance:${company.id}:${collectionName}`);
       if (editingTransaction) {
         const ref = doc(db, 'companies', company.id, collectionName, editingTransaction.id);
         await runTransaction(db, async tx => {
@@ -290,8 +239,9 @@ export default function FinancePage() {
           tx.update(ref, removeUndefinedFields(updated));
         });
       } else {
-        await createRecordOnce(db, doc(db, 'companies', company.id, collectionName, save.id(`finance:${company.id}:${collectionName}`)), removeUndefinedFields(payload));
+        await createRecordOnce(db, doc(db, 'companies', company.id, collectionName, savedId), removeUndefinedFields(payload));
       }
+      await financeView.refresh({ id: savedId, type: formType });
       setIsModalOpen(false);
       save.complete();
       resetForm();
@@ -345,6 +295,7 @@ export default function FinancePage() {
         if (!snapshot.exists()) throw new Error('Finance entry not found');
         tx.update(ref, removeUndefinedFields({ settlements: appendSettlement(snapshot.data(), payment), updatedAt: serverTimestamp() }));
       });
+      await financeView.refresh({ id: record.id, type });
       save.complete();
     } catch (error) { showAppAlert(getUserErrorMessage(error, 'Payment could not be recorded')); } finally {
       save.release();
@@ -359,6 +310,7 @@ export default function FinancePage() {
     const collectionName = type === 'expense' ? 'expenses' : 'revenues';
     try {
       await deleteDoc(doc(db, 'companies', company.id, collectionName, id));
+      await financeView.refresh({ id, type });
     } catch (err) {
       console.error(err);
     }
@@ -375,6 +327,7 @@ export default function FinancePage() {
     );
   }
 
+  if (financeView.error) return <div role="alert" style={{ padding: 40 }}><p>{getUserErrorMessage(financeView.error, 'Finance could not be loaded.')}</p><button type="button" onClick={() => void financeView.refresh()}>{copy('Try again')}</button></div>;
   if (loading || cyclesLoading || pondsLoading) return <div style={{ display: 'flex', justifyContent: 'center', padding: '100px' }}><Loader2 className="animate-spin" size={40} color="var(--primary)" /></div>;
 
   return (
@@ -454,8 +407,9 @@ export default function FinancePage() {
         </div>}
       </div>
 
+      {financeView.saved && <p role="status">Unable to refresh. Showing saved finance data. Connect to refresh.</p>}
       <p className={styles.balanceNote}>Recorded balance compares income with purchases and expenses. Use the P&amp;L report for profit and Cash Flow for confirmed payments. New entries require a separate payment confirmation.</p>
-      {[...expenses, ...income].some(row => monetaryValue(row.amount) === null) && <p className={styles.dataWarning} role="alert">Some finance amounts are missing or invalid. Totals are unavailable until these entries are corrected.</p>}
+      {(summary?.totalExpense === null || summary?.totalIncome === null) && <p className={styles.dataWarning} role="alert">Some finance amounts are missing or invalid. Totals are unavailable until these entries are corrected.</p>}
       {/* Summary Cards */}
       <div className={`responsive-card-grid ${styles.summaryGrid}`} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '24px' }}>
         <div className={`glass-card animate-fade-up ${styles.summaryCard} ${styles.incomeCard}`} style={{ padding: '20px', minHeight: '144px', background: 'linear-gradient(135deg, #ECFDF5 0%, #D1FAE5 100%)', color: '#065F46', border: '1px solid #A7F3D0' }}>
@@ -534,14 +488,14 @@ export default function FinancePage() {
               <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
                 <div style={{ fontSize: '14px', display: 'flex', justifyContent: 'space-between', fontWeight: 600 }}>
                   <span style={{ color: 'var(--text-muted)' }}>{copy('Income Records')}</span>
-                  <span style={{ fontWeight: 600, color: 'var(--primary)' }}>{income.length}</span>
+                  <span style={{ fontWeight: 600, color: 'var(--primary)' }}>{summary?.incomeCount ?? 0}</span>
                 </div>
                 <div style={{ fontSize: '14px', display: 'flex', justifyContent: 'space-between', fontWeight: 600 }}>
                   <span style={{ color: 'var(--text-muted)' }}>{copy('Expense Records')}</span>
-                  <span style={{ fontWeight: 600, color: '#ef4444' }}>{expenses.length}</span>
+                  <span style={{ fontWeight: 600, color: '#ef4444' }}>{summary?.expenseCount ?? 0}</span>
                 </div>
                 <div style={{ borderTop: '1px solid var(--border)', paddingTop: '20px', fontSize: '14px', color: 'var(--text-muted)', lineHeight: 1.6, fontWeight: 600 }}>
-                  {copy('You have logged')} <b>{expenses.length + income.length}</b> {copy('transactions this period. Your cash flow is')} <b style={{color: stats.profit >= 0 ? '#27AE60' : '#ef4444'}}>{stats.profit >= 0 ? copy('positive') : copy('negative')}</b>.
+                  {copy('You have logged')} <b>{stats.count}</b> {copy('transactions this period. Your cash flow is')} <b style={{color: stats.profit >= 0 ? '#27AE60' : '#ef4444'}}>{stats.profit >= 0 ? copy('positive') : copy('negative')}</b>.
                 </div>
               </div>
             </div>
@@ -662,6 +616,12 @@ export default function FinancePage() {
           </div>
         </div>
       )}
+
+      {activeTab !== 'overview' && financeView.hasMore && <div style={{ textAlign: 'center', margin: '16px 0' }}>
+        <button type="button" className="btn-secondary" disabled={financeView.loadingMore} onClick={() => void financeView.loadMore()}>
+          {financeView.loadingMore ? copy('Loading...') : copy('Load more')}
+        </button>
+      </div>}
 
       {/* Log Modal */}
       {isModalOpen && (

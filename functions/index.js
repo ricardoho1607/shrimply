@@ -26,3 +26,4 @@ exports.founderDashboardApi = require('./founderDashboard').founderDashboardApi;
 exports.reconcileFounderAccess = require('./founderDashboard').reconcileFounderAccess;
 
 Object.assign(exports, require("./sop"));
+Object.assign(exports, require('./webEfficiency'));

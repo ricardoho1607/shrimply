@@ -1,3 +1,4 @@
+import { toResourceCards } from "@/lib/resourceCards";
 import Link from "next/link";
 import Cursor from "@/components/Cursor";
 import FooterID from "@/components/FooterID";
@@ -116,7 +117,7 @@ export default function IndonesianResourcesPage() {
         </div>
       </section>
 
-      <ResourcesHub articles={resourceArticlesID} locale="id" />
+      <ResourcesHub articles={toResourceCards(resourceArticlesID)} locale="id" />
 
       <FooterID />
     </main>

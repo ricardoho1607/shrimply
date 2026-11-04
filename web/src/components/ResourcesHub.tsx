@@ -5,24 +5,12 @@ import { useMemo, useState } from "react";
 import type { ChangeEvent, FormEvent } from "react";
 import Image from "@/components/ResourceImage";
 import Link from "next/link";
-import type { ResourceArticle } from "@/data/resourceLibrary";
+import type { ResourceCard } from "@/lib/resourceCards";
 
 type ResourcesHubProps = {
-  articles: ResourceArticle[];
+  articles: ResourceCard[];
   locale?: "en" | "id" | "th" | "vi";
 };
-
-const searchableText = (article: ResourceArticle) => [
-  article.title,
-  article.description,
-  article.section,
-  article.label,
-  article.image?.alt ?? "",
-  ...(article.tags ?? []),
-  ...article.takeaways,
-  ...article.checklist,
-  ...article.sections.flatMap(section => [section.heading, ...section.body]),
-].join(" ").toLowerCase();
 
 export default function ResourcesHub({ articles, locale = "en" }: ResourcesHubProps) {
   const isId = locale === "id";
@@ -53,11 +41,11 @@ export default function ResourcesHub({ articles, locale = "en" }: ResourcesHubPr
 
     return sortedArticles.filter(article => {
       const matchesCategory = category === allCategory || article.section === category;
-      const matchesQuery = !normalizedQuery || searchableText(article).includes(normalizedQuery);
+      const matchesQuery = !normalizedQuery || article.searchText.includes(normalizedQuery);
 
       return matchesCategory && matchesQuery;
     });
-  }, [sortedArticles, category, query]);
+  }, [sortedArticles, category, query, allCategory]);
 
   return (
     <section id="library" className="section" style={{ background: "var(--white)", paddingTop: "96px" }}>

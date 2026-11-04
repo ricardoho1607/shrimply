@@ -1,10 +1,10 @@
 "use client";
+import { getWebPondStatus } from "@/lib/webPondOverview";
 
 import { useEffect, useMemo } from 'react';
 import { Maximize2, Minimize2 } from 'lucide-react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import {
-  getEnterprisePondStatus,
   sortFarmBlocks,
   type EnterprisePond,
   type EnterprisePondRisk,
@@ -43,7 +43,7 @@ export default function EnterpriseHealthDisplay({
   const { t } = useLanguage();
   const statusByPond = useMemo(() => new Map(ponds.map((pond) => [
     pond.id,
-    getEnterprisePondStatus(pond, timeZone),
+    getWebPondStatus(pond, timeZone),
   ])), [ponds, timeZone]);
   const unassignedPonds = useMemo(() => ponds.filter((pond) => !pond.blockId), [ponds]);
   const displayBlocks = useMemo(() => [

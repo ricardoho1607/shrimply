@@ -41,7 +41,7 @@ const {
   getOverwatchNotificationCopy,
   shouldNotifyPlanktonOverwatch,
 } = require("./planktonOverwatchContext");
-const { runDailySupervisorDelivery } = require('./orsonDailyDelivery');
+const { runScheduledDailySupervisor, ensureFarmSchedule } = require('./orsonDailySchedule');
 
 const DAY_MS = 1000 * 60 * 60 * 24;
 const SEVERITY_RANK = { info: 0, watch: 1, warning: 2, critical: 3 };
@@ -3341,12 +3341,16 @@ exports.orsonProactiveConsultant = onDocumentUpdated("companies/{companyId}/pond
  * Runs without the app open and turns Shrimply data into actionable notifications.
  */
 exports.orsonDailySupervisor = onSchedule({
-  schedule: "every 30 minutes",
+  // Cheap due-only dispatch also supports :30/:45 timezone offsets.
+  schedule: "every 15 minutes",
+  timeoutSeconds: 540,
+  concurrency: 1,
+  maxInstances: 1,
   timeZone: "UTC",
   region: "us-central1",
 }, async () => {
   const db = admin.firestore();
-  const summary = await runDailySupervisorDelivery({
+  const summary = await runScheduledDailySupervisor({
     db,
     now: new Date(),
     readers: {
@@ -3388,3 +3392,16 @@ if (process.env.NODE_ENV === "test") {
     createProactiveNotification,
   };
 }
+
+// Update private schedule state only when a farm is created or changes time zone.
+exports.onOrsonDailyScheduleCompanyChange = onDocumentWritten({
+  document: 'companies/{companyId}', region: 'us-central1', retry: true,
+}, async event => {
+  const before = event.data?.before.data(), eventAfter = event.data?.after.data();
+  if (before && eventAfter && before.timeZone === eventAfter.timeZone && before.timezone === eventAfter.timezone) return;
+  const current = await admin.firestore().doc(`companies/${event.params.companyId}`).get();
+  const after = current.exists ? current.data() : null;
+  if (!after) { await admin.firestore().doc(`orsonDailySchedules/${event.params.companyId}`).delete(); return; }
+  if (before && before.timeZone === after.timeZone && before.timezone === after.timezone) return;
+  await ensureFarmSchedule(admin.firestore(), event.params.companyId, after, new Date(), Boolean(before));
+});

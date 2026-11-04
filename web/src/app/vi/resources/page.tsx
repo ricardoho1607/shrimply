@@ -1,3 +1,4 @@
+import { toResourceCards } from "@/lib/resourceCards";
 import Link from "next/link";
 import Cursor from "@/components/Cursor";
 import FooterVI from "@/components/FooterVI";
@@ -122,7 +123,7 @@ export default function VietnameseResourcesPage() {
         </div>
       </section>
 
-      <ResourcesHub articles={resourceArticlesVI} locale="vi" />
+      <ResourcesHub articles={toResourceCards(resourceArticlesVI)} locale="vi" />
 
       <FooterVI />
     </main>
