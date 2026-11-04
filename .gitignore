@@ -58,3 +58,6 @@ qa-reports/
 # Local isolated SOP emulator harness
 .sop-emulator/
 android/sentry.properties
+
+# Cloudflare local state and generated runtime caches
+.wrangler/
