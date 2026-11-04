@@ -105,7 +105,8 @@ the helper independently checks HEAD, the changed-file scope and uncommitted sou
 | Stage | Required evidence |
 | --- | --- |
 | `push` | `sha`, `branch`, `remoteVerified:true`, verified against remote Git |
-| `cloudflare` | `worker:"shrimply-web"`, account ID, `status:"SUCCESS"`, exact `commit`, `buildProvider:"github"`, numeric-string `buildId`, exact GitHub `buildUrl`, `versionId`, `deploymentUrl:"https://www.shrimplytech.com"`, `liveCommitVerified:true` |
+| `cloudflare-start` | Exact `commit`, `branch:"v4.1"`, numeric-string `buildId`, exact repository `buildUrl`, `status:"queued"` or `"in_progress"`; completed runs also require `conclusion:"success"` |
+| `cloudflare` (later verification) | `worker:"shrimply-web"`, account ID, `status:"SUCCESS"`, exact `commit`, `buildProvider:"github"`, numeric-string `buildId`, exact GitHub `buildUrl`, `versionId`, `deploymentUrl:"https://www.shrimplytech.com"`, `liveCommitVerified:true` |
 | `vercel` (historical journals only) | `project:"out"`, `status:"READY"`, `commit`, `deploymentUrl` ending in `.vercel.app` |
 | `firebase` | Exact sorted `targets`, `verified:true`; if none, `targets:[]` and `skipped:true` |
 | `android` | `platform:"android"`, `channel:"production"`, `commit`, Expo `url`, update `group`, `channelVerified:true` |
@@ -117,6 +118,9 @@ After a failure, inspect `release status` and continue the first unfinished stag
 verification evidence is a reason to inspect the existing deployment, not blindly redeploy it.
 Reverify live Git, domain and applicable Android channel pointers on every resumed release.
 Final verification also expires after 15 minutes. `recordedComplete` only describes the record.
+For new Cloudflare journals, `handoffReady:true` means the accepted web run and other required
+shortcut actions are recorded. `deploymentPending:true` and `recordedComplete:false` make
+clear that web completion has not been verified. A handoff must never be reported as live success.
 
 ## Preserve release rules
 
@@ -130,13 +134,30 @@ Report a blocker after two focused unsuccessful repair attempts, unavailable cre
 external services, or a repair needing material product decisions or destructive work outside
 the release scope. Never bypass a failing required check.
 
-PUSHWEB: fresh compact gate, intended commit, Git push to `v4.1`, successful exact-commit Cloudflare build, and live custom-domain verification. It forbids Firebase deployment, Android/iOS OTA, native builds, merges and store submission. The helper rejects detected Firebase and native app changes for this mode.
+PUSHWEB: fresh compact gate, intended commit, Git push to `v4.1`, exact remote SHA and accepted exact-commit GitHub run. Return with the run URL/status while web deployment continues. It forbids Firebase deployment, Android/iOS OTA, native builds, merges and store submission. The helper rejects detected Firebase and native app changes for this mode.
 
-PUSHALL/SHIPALL: fresh gate, intended commit, affected Firebase targets **before the Git push**, then push and verify Cloudflare, Android-only production OTA, and final verification. Backend deployment comes first because the Git push automatically releases the web client. No iOS OTA without an explicit request; no native builds, store submission, branch merges or unrelated data mutations.
+PUSHALL/SHIPALL: fresh gate, intended commit, affected Firebase targets **before the Git push**, then push and record the accepted web run, publish and verify the Android-only production OTA, and return without waiting for Cloudflare. Do not skip Firebase or Android because the web run has started. No iOS OTA without an explicit request; no native builds, store submission, branch merges or unrelated data mutations.
 
-New journals detect `cloudflare/wrangler.jsonc` and use the Cloudflare stages. Historical Vercel journals retain their original bindings and stages. Hosting-provider changes cannot reuse an existing journal's evidence.
+New Cloudflare journals freeze `webHandoff:true`. Their stages are:
 
-GitHub Actions uses `.github/workflows/cloudflare.yml` and the commands in `cloudflare/README.md` to publish to Cloudflare. Normal releases wait for the exact pushed commit's successful automatic build instead of deploying twice. `npm run cloudflare:verify` checks the clean commit in the public deployment metadata, Cloudflare response headers, private-page noindex, API no-store, missing-page status, and canonical redirect. Independently inspect the active version and build record before recording evidence. A successful Git push alone does not prove deployment. If verification fails after deployment, investigate and restore the previous known-good version when needed; a failed post-deploy check does not roll back automatically.
+- PUSHWEB: gate → commit → push → cloudflare-start → cloudflare → verify.
+- PUSHALL: gate → commit → firebase → push → cloudflare-start → android → cloudflare → verify.
+
+The shortcut may return once `handoffReady` is true, leaving the later `cloudflare` and `verify` stages pending. Historical journals retain their original bindings/order and are not silently reinterpreted. Changing the frozen handoff mode invalidates the journal.
+
+GitHub Actions continues all checks in `.github/workflows/cloudflare.yml`, deploys the website, and runs `npm run cloudflare:verify` to check the live commit and key routes. Local checks reduce failures but cannot guarantee GitHub, network or Cloudflare availability. A failed build stops publication; a failed post-deploy check marks the run failed but does not automatically roll back an already deployed version.
+
+Locate the accepted exact-commit run without watching it to completion:
+
+```sh
+gh run list --repo ricardoho1607/shrimply --workflow cloudflare.yml --branch v4.1 --commit FULL_SHA --json databaseId,headSha,status,conclusion,url
+```
+
+Replace `FULL_SHA` with the remotely verified release SHA. Record the run ID/URL and observed queued/running status as `cloudflare-start`, then return once the other shortcut steps are complete. Completed runs must have a successful conclusion. Failed, canceled, timed-out or approval-blocked runs are blockers. Do not use `gh run watch`, poll for web completion, create a monitoring automation or promise a later update by default.
+
+Documentation-only pushes may be skipped by path filters. If no matching run exists, verify the remote `v4.1` head still equals the intended SHA, dispatch `gh workflow run cloudflare.yml --repo ricardoho1607/shrimply --ref v4.1`, and confirm that exact run was accepted. Do not dispatch a duplicate or substitute another commit's run.
+
+Report “web deployment queued/running; not yet verified live” with the run URL. If the user later asks for verification, inspect the successful exact-commit run and active Cloudflare version, run `npm run cloudflare:verify` from the matching clean checkout, and only then record `cloudflare`/`verify` evidence. Editing these definitions does not itself authorize a release.
 
 Vercel automatic builds stay disabled and the old project is retained for rollback. Never deploy Vercel as the normal website release or commit `.env.local` or credentials.
 

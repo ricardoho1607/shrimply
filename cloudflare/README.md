@@ -48,26 +48,44 @@ The enabled zone redirect rule **Shrimply canonical HTTPS and www** uses:
 
 It sends a 301 to `concat("https://www.shrimplytech.com", http.request.uri.path)` and preserves the query string. The Worker route serves HTTPS www traffic without a Vercel origin.
 
-Production pushes to `v4.1` use the GitHub Actions workflow `.github/workflows/cloudflare.yml` to deploy to Cloudflare. Other branches do not publish to production. The saved PUSHALL/PUSHWEB instructions and workflow journal use Cloudflare. PUSHALL deploys affected Firebase targets before pushing, then waits for the exact-commit web build and publishes the Android OTA. PUSHWEB releases the web only. Vercel automatic builds remain disabled.
+Production pushes to `v4.1` use the GitHub Actions workflow `.github/workflows/cloudflare.yml` to deploy to Cloudflare. Other branches do not publish to production. The saved PUSHALL/PUSHWEB instructions and workflow journal use Cloudflare. PUSHALL deploys affected Firebase targets before pushing, confirms the exact-commit web run was accepted, and publishes/verifies the Android OTA while the web build continues. PUSHWEB checks and submits the web release only. Both return with the GitHub run URL/status without waiting for web completion. Vercel automatic builds remain disabled.
 
 ### Automatic GitHub Actions releases
 
 - Repository: `ricardoho1607/shrimply` (private); production branch: `v4.1`; Worker: `shrimply-web`.
-- Workflow: `.github/workflows/cloudflare.yml`, on production pushes or an explicit manual dispatch. It uses a standard `ubuntu-24.04` runner, pinned official checkout/setup-node actions, `.nvmrc` (24.19.0), and npm's dependency cache.
+- Workflow: `.github/workflows/cloudflare.yml`, on production pushes or an explicit manual dispatch. It uses a standard `ubuntu-24.04` runner, pinned official checkout/setup-node/cache actions, `.nvmrc` (24.19.0), npm's dependency cache and `web/.next/cache`. The compiler-cache key includes the Node version, lockfiles, Next configuration and commit, with fallback to compatible earlier commits.
 - Install: `npm ci && npm --prefix web ci`; check/build: `npm run cloudflare:build`; deploy: pinned Wrangler 4.157.0; live checks: `npm run cloudflare:verify`.
 - Deployment credentials and public browser build settings are encrypted secrets in the `cloudflare-production` GitHub environment. Its deployment branch policy allows only `v4.1`. The Cloudflare token has Workers Scripts edit for the Shrimply account and Zone read/Workers Routes edit only for shrimplytech.com. No backend secrets, Firebase admin credentials, login sessions or Wrangler OAuth credentials are stored in GitHub.
 - The token is available only to the deploy step. Repository workflow permissions are contents-read only; checkout does not persist its GitHub credential. No pull-request/fork trigger receives deployment secrets.
 - Builds are serialized so two releases do not deploy at the same time. Build failures stop publication. Post-deploy verification marks the run failed if the live site is wrong; it does not automatically roll back an already deployed version.
-- Every build runs Android signing/identity checks, Worker/proxy and workflow regression tests, existing web permission tests, and normal Next.js type/build checks. It stages public assets only and publishes `/deployment.json` containing the Git commit and clean-tree status. No private values are written into this metadata.
+- Every build runs Android signing/identity checks, Worker/proxy, rollback, budget and workflow regression tests, existing web permission tests, and normal Next.js type/build checks. Size budgets cover 17 portal routes and 8 public routes. It stages public assets only and publishes `/deployment.json` containing the Git commit and clean-tree status. No private values are written into this metadata.
 - Documentation/generated-output-only pushes skip builds (`docs/**`, `output/**`, `tmp/**`, `.agents/**`). All source paths stay included because the web app imports shared, app/PDF, assets and functions/shared contracts. For an explicit release of a docs-only commit, dispatch the workflow for `v4.1` and verify that exact SHA rather than reusing an older build's evidence.
 - Cloudflare's native Git build connector is left disconnected, avoiding duplicate builds and its broader default build token. Vercel automatic builds also remain disabled.
 - Standard GitHub Actions minutes for a private repository use the account's included allowance; they are not unlimited as they are for public repositories. No paid runner, hosting-plan upgrade or subscription was added. The deployment API token has no separate fee.
 
-Run `npm run cloudflare:build` locally with the same Node version, then `npm run cloudflare:verify` after the corresponding committed version has deployed. Inspect the successful GitHub Actions run's SHA and the active Cloudflare version before recording release evidence. The workflow's console includes the Cloudflare version ID. Do not manually deploy a second time when the automatic run succeeds. Firebase runtime/data changes and Android OTA stay in their separate authorized release stages.
+Run `npm run cloudflare:build` locally with the same Node version, then `npm run cloudflare:verify` after the corresponding committed version has deployed. Record an accepted run as pending handoff evidence, not a verified live release. Inspect the successful run's SHA and active Cloudflare version only when later recording completed deployment evidence. The workflow's console includes the Cloudflare version ID. Do not manually deploy a second time when the automatic run succeeds. Firebase runtime/data changes and Android OTA stay in their separate authorized release stages.
 
 The existing Vercel deployment remains available for rollback. Restore apex A `76.76.21.21` and www CNAME `cname.vercel-dns-0.com`, both **DNS only**, to return website traffic to Vercel; leave all other records untouched. Re-enable `git.deploymentEnabled` if automatic Vercel releases are wanted again. DNS caches can take several minutes to update.
 
 Verification evidence is stored locally under `output/cloudflare/`: before/after DNS snapshots, HTTP checks and screenshots. The signed-in dashboard, finance summary, financial-report screen, synced Orson chat screen, and resource search loaded successfully. No new chat message, financial entry, or notification was created. Fresh email/Google sign-in and PDF generation were not exercised; auth and refresh proxy requests were checked for correct forwarding and no-store responses.
+
+## Performance and recovery
+
+Only versioned `/_next/static/*` assets receive `public, max-age=31536000, immutable`. A normal repeat visit can reuse unchanged JavaScript/CSS without a freshness request. This does not reduce their first download size. HTML retains its normal freshness policy; release metadata and API responses stay uncached. `cloudflare:verify` checks the live static-asset header as well as release metadata and routes.
+
+Cloudflare's free real-user monitoring was enabled globally on November 4, 2026. View it under the domain's **Speed → Real user monitoring**. Wait for enough comparable visits before drawing conclusions about page speed; small samples and different visitors are not a controlled before/after comparison.
+
+The build rejects gzip JavaScript above 300,000 bytes on public routes, 525,000 on auth, and 700,000 on other checked portal routes. Public HTML limits are 30,000 bytes for homepages and 130,000 for resource indexes. These are regression limits, not download-size reductions. Run `node scripts/performance/check-budgets.cjs web/out` after building.
+
+For a controlled build comparison, manually run **Compare cold and warm website builds** (`cloudflare-benchmark.yml`) on `v4.1`. It installs dependencies once, builds twice on the same runner, and prints the timings. The first build has no compiler cache; the second reuses it. Other warm-run effects can also affect timings. This workflow never deploys and only runs when explicitly dispatched. It uses standard GitHub Actions minutes.
+
+To prepare a recovery, find a known-good version with `npx wrangler@4.157.0 deployments list --config cloudflare/wrangler.jsonc`, then inspect the guarded command:
+
+```sh
+npm run cloudflare:rollback -- KNOWN_GOOD_VERSION_ID --dry-run
+```
+
+When a rollback is intended, repeat without `--dry-run`. The helper accepts only an exact version UUID and the configured Shrimply Worker/account. It restores that version's Worker and static assets; Firebase data and backend code have separate release histories. Verify the active version, its expected `/deployment.json` commit, and key live pages afterward. `cloudflare:verify` requires a matching clean checkout and that checkout's expected policies, so it is not a generic check for an arbitrary older version. No live rollback is performed during helper tests.
 
 ## Official references
 

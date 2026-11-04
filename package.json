@@ -5,6 +5,7 @@
   "scripts": {
     "cloudflare:build": "node scripts/build-cloudflare.cjs",
     "cloudflare:verify": "node scripts/verify-cloudflare.cjs",
+    "cloudflare:rollback": "node scripts/rollback-cloudflare.cjs",
     "start": "expo start",
     "android": "expo run:android",
     "ios": "expo run:ios",

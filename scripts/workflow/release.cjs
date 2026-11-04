@@ -11,8 +11,10 @@ const changed = (root, base, commit) => s.gitFiles(root, 'diff', '--no-renames',
 const branch = root => { const value = s.git(root, 'symbolic-ref', '--short', 'HEAD'); if (!value) throw Error('Release requires a branch'); return value; };
 // Old Vercel journals remain readable. New Cloudflare releases publish Firebase before
 // pushing, because that push automatically publishes the web client.
-const stages = (mode, hosting = 'vercel') => ['gate', 'commit', ...(hosting === 'cloudflare' && mode === 'pushall' ? ['firebase'] : []), 'push', hosting, ...(mode === 'pushall' ? [...(hosting === 'vercel' ? ['firebase'] : []), 'android'] : []), 'verify'];
-const binding = r => s.digest(JSON.stringify([r.mode, r.base, r.startCommit, r.branch, r.files, r.sourceFingerprint, r.firebaseTargets, ...(r.hosting ? [r.hosting] : [])]));
+const stages = (mode, hosting = 'vercel', webHandoff = false) => hosting === 'cloudflare' && webHandoff
+  ? ['gate', 'commit', ...(mode === 'pushall' ? ['firebase'] : []), 'push', 'cloudflare-start', ...(mode === 'pushall' ? ['android'] : []), 'cloudflare', 'verify']
+  : ['gate', 'commit', ...(hosting === 'cloudflare' && mode === 'pushall' ? ['firebase'] : []), 'push', hosting, ...(mode === 'pushall' ? [...(hosting === 'vercel' ? ['firebase'] : []), 'android'] : []), 'verify'];
+const binding = r => s.digest(JSON.stringify([r.mode, r.base, r.startCommit, r.branch, r.files, r.sourceFingerprint, r.firebaseTargets, ...(r.hosting ? [r.hosting] : []), ...(r.webHandoff !== undefined ? [r.webHandoff] : [])]));
 const https = value => { try { const u = new URL(value); return typeof value === 'string' && value.length < 2048 && u.protocol === 'https:' && !u.username && !u.password && !u.search && !u.hash; } catch { return false; } };
 
 function firebaseTargets(root, files) {
@@ -44,13 +46,14 @@ function validateCurrent(root, record) {
   if (!record || !['pushall', 'pushweb'].includes(record.mode) || !Array.isArray(record.files) || !record.files.length || !record.evidence || typeof record.evidence !== 'object' || Array.isArray(record.evidence) || !Array.isArray(record.firebaseTargets) || !/^[a-f0-9]{64}$/.test(record.sourceFingerprint) || !/^[a-f0-9]{40}$/.test(record.base) || !/^[a-f0-9]{40}$/.test(record.startCommit) || (record.commit && !/^[a-f0-9]{40}$/.test(record.commit))) throw Error('Malformed release record');
   if (record.binding !== binding(record)) throw Error('Release mode/base/scope binding changed; start a new record');
   if (record.hosting && !['vercel', 'cloudflare'].includes(record.hosting)) throw Error('Unknown release hosting provider');
+  if (record.webHandoff !== undefined && (record.webHandoff !== true || record.hosting !== 'cloudflare')) throw Error('Invalid web handoff mode');
   let missing = false;
-  for (const stage of stages(record.mode, record.hosting)) {
+  for (const stage of stages(record.mode, record.hosting, record.webHandoff)) {
     if (!record.evidence[stage]) { missing = true; continue; }
     if (missing || !Number.isFinite(Date.parse(record.evidence[stage].at)) || Date.parse(record.evidence[stage].at) > Date.now() + 1000) throw Error('Malformed release stage ordering or timestamp');
     evidenceFor(stage, record.evidence[stage], record, record.commit || record.startCommit);
   }
-  if (Object.keys(record.evidence).some(stage => !stages(record.mode, record.hosting).includes(stage))) throw Error('Malformed release stage');
+  if (Object.keys(record.evidence).some(stage => !stages(record.mode, record.hosting, record.webHandoff).includes(stage))) throw Error('Malformed release stage');
   if (branch(root) !== record.branch || s.sourceFingerprint(root) !== record.sourceFingerprint) throw Error('Release inputs or branch changed. Start a new release record; do not reuse old evidence.');
   const head = sha(root, 'HEAD');
   const expected = record.commit || record.startCommit;
@@ -79,7 +82,7 @@ async function start(root, { mode, base, files, replace = false }) {
     if (mode === 'pushweb' && targets.length) throw Error('PUSHWEB cannot release Firebase changes; choose the authorized release scope');
     if (mode === 'pushweb' && scope.some(n => /^(?:app|android|ios|orson)\/|^(?:app\.json|app\.config\.[cm]?js|eas\.json)$/.test(n))) throw Error('PUSHWEB cannot include native app changes');
     const hosting = fs.existsSync(path.join(root, 'cloudflare/wrangler.jsonc')) ? 'cloudflare' : 'vercel';
-    const record = { mode, hosting, base: baseCommit, startCommit, branch: branch(root), files: scope, sourceFingerprint: s.sourceFingerprint(root), firebaseTargets: targets, evidence: {}, createdAt: new Date().toISOString() };
+    const record = { mode, hosting, ...(hosting === 'cloudflare' ? { webHandoff: true } : {}), base: baseCommit, startCommit, branch: branch(root), files: scope, sourceFingerprint: s.sourceFingerprint(root), firebaseTargets: targets, evidence: {}, createdAt: new Date().toISOString() };
     record.binding = binding(record);
     if (previous) s.writeState(root, `release-archive-${Date.now()}.json`, previous);
     s.writeState(root, RECORD, record);
@@ -89,7 +92,7 @@ async function start(root, { mode, base, files, replace = false }) {
 
 function nextStage(record, now = Date.now()) {
   if (record.evidence.gate && now - Date.parse(record.evidence.gate.at) >= FRESH_MS) return 'gate';
-  return stages(record.mode, record.hosting).find(stage => !record.evidence[stage] || (stage === 'verify' && now - Date.parse(record.evidence.verify.at) >= FRESH_MS)) || null;
+  return stages(record.mode, record.hosting, record.webHandoff).find(stage => !record.evidence[stage] || (stage === 'verify' && now - Date.parse(record.evidence.verify.at) >= FRESH_MS)) || null;
 }
 
 function status(root) {
@@ -97,7 +100,8 @@ function status(root) {
   if (!record) return { release: null, next: 'start', note: 'No release record. No remote action has been performed.' };
   validateCurrent(root, record);
   const next = nextStage(record);
-  return { mode: record.mode, hosting: record.hosting || 'vercel', commit: record.commit || null, branch: record.branch, base: record.base, files: record.files, firebaseTargets: record.firebaseTargets, stages: stages(record.mode, record.hosting).map(name => ({ name, recorded: Boolean(record.evidence[name]), at: record.evidence[name]?.at || null })), next, recordedComplete: !next, vercelUrl: record.evidence.vercel?.deploymentUrl || null, cloudflareVersion: record.evidence.cloudflare?.versionId || null, androidUrl: record.evidence.android?.url || null, note: 'Records are coordinator-supplied evidence, not independent remote verification. Reverify live pointers when resuming. No Git or deployment commands are executed by this tool.' };
+  const handoffReady = record.webHandoff === true && !!record.evidence['cloudflare-start'] && (record.mode !== 'pushall' || !!record.evidence.android);
+  return { mode: record.mode, hosting: record.hosting || 'vercel', commit: record.commit || null, branch: record.branch, base: record.base, files: record.files, firebaseTargets: record.firebaseTargets, stages: stages(record.mode, record.hosting, record.webHandoff).map(name => ({ name, recorded: Boolean(record.evidence[name]), at: record.evidence[name]?.at || null })), next, handoffReady, deploymentPending: handoffReady && (!record.evidence.cloudflare || !record.evidence.verify), recordedComplete: !next, buildUrl: record.evidence['cloudflare-start']?.buildUrl || null, vercelUrl: record.evidence.vercel?.deploymentUrl || null, cloudflareVersion: record.evidence.cloudflare?.versionId || null, androidUrl: record.evidence.android?.url || null, note: 'Records are coordinator-supplied evidence, not independent remote verification. A handoff confirms submission, not a successful live deployment. Reverify live pointers when resuming. No Git or deployment commands are executed by this tool.' };
 }
 
 function evidenceFor(stage, input, record, head) {
@@ -118,6 +122,11 @@ function evidenceFor(stage, input, record, head) {
   if (stage === 'vercel') {
     if (e.project !== 'out' || e.status !== 'READY' || e.commit !== record.commit || !https(e.deploymentUrl) || !new URL(e.deploymentUrl).hostname.endsWith('.vercel.app')) throw Error('Vercel needs project out, READY, matching commit and deployment URL');
     return { project: 'out', status: 'READY', commit: e.commit, deploymentUrl: e.deploymentUrl };
+  }
+  if (stage === 'cloudflare-start') {
+    const validStatus = ['queued', 'in_progress', 'completed'].includes(e.status) && (e.status === 'completed' ? e.conclusion === 'success' : !e.conclusion);
+    if (e.commit !== record.commit || e.branch !== record.branch || e.branch !== 'v4.1' || typeof e.buildId !== 'string' || !/^\d{1,20}$/.test(e.buildId) || e.buildUrl !== `https://github.com/ricardoho1607/shrimply/actions/runs/${e.buildId}` || !validStatus) throw Error('Cloudflare handoff needs an accepted exact-commit production run with no known failure');
+    return { commit: e.commit, branch: e.branch, buildId: e.buildId, buildUrl: e.buildUrl, status: e.status, ...(e.status === 'completed' ? { conclusion: 'success' } : {}) };
   }
   if (stage === 'cloudflare') {
     const githubBuild = e.buildProvider === 'github';

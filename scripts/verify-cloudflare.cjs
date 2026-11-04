@@ -13,14 +13,21 @@ async function verifyRelease(expected, request = fetch) {
       && r.headers.get('strict-transport-security') === 'max-age=63072000'
       && (!pathname.startsWith('/dashboard') || r.headers.get('x-robots-tag')?.includes('noindex'))
       && (!pathname.startsWith('/api/') || r.headers.get('cache-control') === 'no-store');
-    await r.body?.cancel();
     if (!ok) throw Error(`Live check failed: ${pathname} (${r.status}).`);
+    if (pathname === '/') {
+      const html = await r.text();
+      const assetPath = html.match(/<script[^>]+src="(\/_next\/static\/[^"?]+\.js)"/)?.[1];
+      if (!assetPath) throw Error('Cannot identify a versioned static script for cache verification.');
+      const asset = await request(DOMAIN + assetPath, { signal: AbortSignal.timeout(15000) });
+      await asset.body?.cancel();
+      if (asset.status !== 200 || asset.headers.get('cache-control') !== 'public, max-age=31536000, immutable') throw Error('Versioned static assets do not have the expected immutable cache policy.');
+    } else await r.body?.cancel();
     checks.push({ path: pathname, status: r.status });
   }
   const redirect = await request('https://shrimplytech.com/resources?release-check=1', { redirect: 'manual', signal: AbortSignal.timeout(15000) });
   await redirect.body?.cancel();
   if (redirect.status !== 301 || redirect.headers.get('location') !== `${DOMAIN}/resources?release-check=1`) throw Error('Canonical redirect lost its path or query.');
-  return { commit: expected, domain: DOMAIN, checks, redirect: true };
+  return { commit: expected, domain: DOMAIN, checks, redirect: true, immutableAssets: true };
 }
 
 async function main() {

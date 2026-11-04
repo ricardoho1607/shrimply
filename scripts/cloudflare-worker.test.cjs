@@ -5,6 +5,19 @@ const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const worker = import(pathToFileURL(path.join(__dirname, '../cloudflare/worker.mjs')));
 
+test('only versioned static assets get immutable caching; release metadata and private pages retain their policies', () => {
+  const { buildHeaders } = require('./cloudflare-headers.cjs');
+  const config = JSON.parse(fs.readFileSync(path.join(__dirname, '../vercel.json'), 'utf8'));
+  const { text } = buildHeaders(config);
+  const immutableBlocks = text.trim().split(/\n\n/).filter(block => block.includes('immutable'));
+  assert.equal(immutableBlocks.length, 1);
+  assert.ok(immutableBlocks[0].startsWith('/_next/static/*\n'));
+  assert.match(text, /\/deployment\.json\n  Cache-Control: no-store/);
+  assert.match(text, /\/dashboard\/\*\n  X-Robots-Tag: noindex/);
+  assert.match(text, /\/auth\n  X-Robots-Tag: noindex/);
+  assert.throws(() => buildHeaders({ headers: [{ source: '/:unsupported', headers: [] }] }), /Unsupported/);
+});
+
 test('Cloudflare keeps every existing proxy destination, including path and query strings', async () => {
   const { getProxyTarget } = await worker;
   const config = JSON.parse(fs.readFileSync(path.join(__dirname, '../vercel.json'), 'utf8'));
