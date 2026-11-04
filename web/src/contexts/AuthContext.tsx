@@ -1,6 +1,6 @@
 "use client";
 
-import React, { createContext, useContext, useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import React, { createContext, useContext, useState, useEffect, useLayoutEffect, useCallback, useMemo, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   signInWithEmailAndPassword,
@@ -19,6 +19,7 @@ import {
 } from 'firebase/firestore';
 import { getFunctions, httpsCallable } from 'firebase/functions';
 import { app, auth, db } from '@/lib/firebase';
+import { clearWebSessionCache } from '@/lib/webSessionCache';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { requestVerificationEmail } from '../../../shared/verificationEmailClient';
 import { syncPublicCompanyMemberCount, syncPublicCompanyProfile } from '@/lib/publicCompanyProfile';
@@ -102,6 +103,7 @@ interface User {
   joinedDate?: string;
   lastActive?: string;
   permissionOverrides?: FarmPermissionOverrides;
+  founderAccessSuspended?: boolean;
 }
 
 interface Company {
@@ -286,6 +288,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const timeZoneMigrationRef = useRef<Set<string>>(new Set());
   const publicMemberCountSyncRef = useRef<Map<string, number>>(new Map());
   const router = useRouter();
+  const cacheIdentityRef = useRef<string | null>(null);
+  const cacheIdentity = user && company ? JSON.stringify([user.uid, user.companyId, user.role, user.permissionOverrides, user.founderAccessSuspended, company.id, company.ownerId, company.teamMembers]) : null;
+  useLayoutEffect(() => {
+    if (cacheIdentityRef.current !== cacheIdentity) {
+      clearWebSessionCache();
+      cacheIdentityRef.current = cacheIdentity;
+    }
+  }, [cacheIdentity]);
 
   const setupCompanyListener = useCallback((companyId: string, canSyncPublicProfile: boolean, authSessionId: number) => {
     const companySessionId = ++companySessionRef.current;
@@ -403,6 +413,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     let activeAuthUid: string | null = initialAuthUidRef.current;
 
     const unsubscribe = onAuthStateChanged(auth, (firebaseUser: FirebaseUser | null) => {
+      clearWebSessionCache();
       const authSessionId = ++authSessionRef.current;
       companySessionRef.current += 1;
 

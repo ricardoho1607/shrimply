@@ -1,5 +1,6 @@
 'use strict';
 
+const { isDeepStrictEqual } = require('node:util');
 const { onCall } = require('./shared/guardedCallable');
 const { HttpsError } = require('firebase-functions/v2/https');
 const { onDocumentWritten } = require('firebase-functions/v2/firestore');
@@ -22,7 +23,18 @@ const asRows = snapshot => snapshot.docs.map(doc => ({ ...doc.data(), id: doc.id
 const choices = pond => ({ ...Object.fromEntries(POND_FIELDS.filter(field => pond[field] !== undefined).map(field => [field, pond[field]])), id: pond.id });
 const db = () => admin.firestore();
 const index = () => createFinanceIndex(db(), admin.firestore.FieldValue);
-const notify = companyId => db().doc(`companies/${companyId}`).update({ webDataRevision: admin.firestore.FieldValue.increment(1) })
+// Initialize every targeted revision on the first event so missing fields do not
+// continue to fall back to the broad legacy revision indefinitely.
+function revisionChanges(source, before, after) {
+  const pond = source === 'pond' || source === 'harvest';
+  const pondChoices = source === 'harvest' || (source === 'pond' &&
+    (!before || !after || POND_FIELDS.some(field => field !== 'updatedAt' && !isDeepStrictEqual(before[field], after[field]))));
+  return { webDataRevision: 1, webPondRevision: Number(pond),
+    webFinanceRevision: Number(source === 'finance'), webPondChoicesRevision: Number(pondChoices) };
+}
+const notify = (companyId, source, before, after) => db().doc(`companies/${companyId}`).update(
+  Object.fromEntries(Object.entries(revisionChanges(source, before, after))
+    .map(([field, amount]) => [field, admin.firestore.FieldValue.increment(amount)])))
   .catch(error => { if (error.code !== 5 && error.code !== 'not-found') throw error; });
 
 async function loadPonds(companyId, overview = false, timeZone) {
@@ -101,14 +113,14 @@ for (const [collection, type] of [['expenses', 'expense'], ['revenues', 'income'
   exports[`onWeb${collection === 'expenses' ? 'Expense' : 'Revenue'}Change`] = onDocumentWritten(
     { document: `companies/{companyId}/${collection}/{recordId}`, region: 'us-central1', retry: true }, async event => {
       await index().sync(event.params.companyId, type, event.params.recordId);
-      await notify(event.params.companyId);
+      await notify(event.params.companyId, 'finance');
     });
 }
 exports.onWebPondChange = onDocumentWritten({ document: 'companies/{companyId}/ponds/{pondId}', region: 'us-central1', retry: true }, async event => {
   const before = event.data?.before.data(), after = event.data?.after.data();
   if (before?.cycleId !== after?.cycleId || before?.pondCycleId !== after?.pondCycleId) await index().invalidate(event.params.companyId);
-  await notify(event.params.companyId);
+  await notify(event.params.companyId, 'pond', before, after);
 });
-exports.onWebHarvestChange = onDocumentWritten({ document: 'companies/{companyId}/harvestRecords/{recordId}', region: 'us-central1', retry: true }, event => notify(event.params.companyId));
+exports.onWebHarvestChange = onDocumentWritten({ document: 'companies/{companyId}/harvestRecords/{recordId}', region: 'us-central1', retry: true }, event => notify(event.params.companyId, 'harvest'));
 
-if (process.env.NODE_ENV === 'test') exports.__test = { financeView, loadPonds, choices, buildOverview };
+if (process.env.NODE_ENV === 'test') exports.__test = { financeView, loadPonds, choices, buildOverview, revisionChanges };

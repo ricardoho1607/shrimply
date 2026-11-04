@@ -1,9 +1,10 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { getFunctions, httpsCallable } from 'firebase/functions';
 import { app, auth } from '@/lib/firebase';
 import { readWebView, saveWebView, removeWebView, isWebViewConnectionError } from '@/lib/webViewCache';
+import { clearWebSessionCache, readWebSession, requestWebSession, subscribeWebSession, webSessionGeneration, writeWebSession } from '@/lib/webSessionCache';
 import { useAuth } from '@/contexts/AuthContext';
 
 type FinanceRecord = { id: string; type: 'expense' | 'income' };
@@ -14,33 +15,54 @@ type View<T, P> = { summary: Summary; records: T[]; pageIds: string[]; recentIds
 export function useWebFinanceView<T extends FinanceRecord, P>(cycle: string, tab: 'overview' | 'expenses' | 'income', search: string, enabled: boolean) {
   const { user, company } = useAuth();
   const uid = user?.uid, companyId = company?.id;
-  const identity = enabled && uid && companyId && companyId === user?.companyId
-    ? JSON.stringify([uid, companyId, user?.role, user?.permissionOverrides, company?.ownerId]) : null;
+  const identity = enabled && !user?.founderAccessSuspended && uid && companyId && companyId === user?.companyId
+    ? JSON.stringify([uid, companyId, user?.role, user?.permissionOverrides, user?.founderAccessSuspended, company?.ownerId, company?.teamMembers]) : null;
   const type = tab === 'overview' ? 'overview' : tab === 'income' ? 'income' : 'expense';
+  const revisions = company as unknown as { webDataRevision?: number; webFinanceRevision?: number; webPondChoicesRevision?: number };
+  const financeRevision = revisions?.webFinanceRevision ?? revisions?.webDataRevision ?? 0;
+  const choicesRevision = revisions?.webPondChoicesRevision ?? revisions?.webDataRevision ?? 0;
   const queryKey = JSON.stringify([identity, cycle, type, search]);
-  const key = useMemo(() => ({ value: queryKey }), [queryKey]);
+  const sessionKey = JSON.stringify(["finance", queryKey, financeRevision, choicesRevision]);
+  const choicesKey = JSON.stringify(["choices", identity, choicesRevision]);
+  const key = useMemo(() => ({ value: sessionKey }), [sessionKey]);
   const current = useRef(key);
-  const revision = (company as unknown as { webDataRevision?: number })?.webDataRevision || 0;
+  useLayoutEffect(() => { current.current = key; }, [key]);
   const [state, setState] = useState<{ key: { value: string }; view: View<T, P>; saved?: boolean } | null>(null);
   const [failureState, setFailure] = useState<{ key: { value: string }; error: Error } | null>(null);
   const error = failureState?.key === key ? failureState.error : null;
   const [loadingMore, setLoadingMore] = useState(false);
   const requestNumber = useRef(0);
+  const origin = useRef({});
+  const [invalidation, setInvalidation] = useState(0);
+  useEffect(() => subscribeWebSession((domain, source, denial) => {
+    if (domain !== 'finance' || source === origin.current) return;
+    if (denial) { setState(null); setFailure({ key: current.current, error: denial instanceof Error ? denial : new Error('Finance could not be loaded.') }); }
+    else setInvalidation(value => value + 1);
+  }), []);
   const view = state?.key === key && identity ? state.view : null;
   const load = useCallback(async (cursor: string | null = null, changed?: { type: 'expense' | 'income'; id: string }) => {
     if (!identity || !companyId || !uid) return;
-    const captured = key, number = ++requestNumber.current;
+    const captured = key, number = ++requestNumber.current, generation = webSessionGeneration('finance');
     try {
       const get = httpsCallable<Record<string, unknown>, View<T, P>>(getFunctions(app), 'getWebFinanceView', { timeout: 540000 });
       const query = { companyId, scope: cycle, type, search, ...(changed ? { changed } : {}) };
-      let result = await get({ ...query, cursor, includePonds: !cursor });
+      const choices = readWebSession<P[]>(choicesKey);
+      const includePonds = !cursor && !choices;
+      const request = (requestCursor: string | null, include: boolean) => requestWebSession(JSON.stringify([sessionKey, requestCursor, include, changed]), () => get({ ...query, cursor: requestCursor, includePonds: include }));
+      let result = await request(cursor, includePonds);
       if (result.data.resetRequired && cursor) {
         cursor = null;
-        result = await get({ ...query, cursor: null, includePonds: true });
+        result = await request(null, !choices);
       }
-      if (current.current !== captured || auth.currentUser?.uid !== uid || number !== requestNumber.current) return;
+      if (current.current !== captured || auth.currentUser?.uid !== uid || number !== requestNumber.current || generation !== webSessionGeneration('finance')) return;
+      const ponds = result.data.ponds ?? choices;
+      if (result.data.ponds) writeWebSession(choicesKey, result.data.ponds, generation);
+      result = { ...result, data: { ...result.data, ponds } };
       setFailure(null);
-      if (!cursor) void saveWebView(`finance:${queryKey}`, result.data);
+      if (!cursor) {
+        writeWebSession(sessionKey, result.data, generation);
+        void saveWebView(`finance:${queryKey}`, result.data, () => generation === webSessionGeneration('finance') && auth.currentUser?.uid === uid);
+      }
       setState(previous => {
         const old = previous?.key === captured ? previous.view : null;
         return { key: captured, view: cursor && old ? { ...result.data, ponds: old.ponds,
@@ -49,29 +71,46 @@ export function useWebFinanceView<T extends FinanceRecord, P>(cycle: string, tab
         } : result.data };
       });
     } catch (failure) {
+      const valid = () => current.current === captured && auth.currentUser?.uid === uid && number === requestNumber.current && generation === webSessionGeneration('finance');
+      if (!valid()) return;
       if (isWebViewConnectionError(failure)) {
         const cached = await readWebView<View<T, P>>(`finance:${queryKey}`);
-        if (current.current === captured && auth.currentUser?.uid === uid && number === requestNumber.current && cached) {
+        if (!valid()) return;
+        if (cached) {
           setState(previous => ({ key: captured, view: previous?.key === captured ? previous.view : cached, saved: true }));
           setFailure(null);
           return;
         }
       }
-      if (!isWebViewConnectionError(failure)) await removeWebView(`finance:${queryKey}`);
-      if (current.current === captured && number === requestNumber.current) {
+      if (!isWebViewConnectionError(failure)) {
+        clearWebSessionCache('finance', origin.current, failure);
+        const deniedGeneration = webSessionGeneration('finance');
+        const validDenial = () => current.current === captured && auth.currentUser?.uid === uid && number === requestNumber.current && deniedGeneration === webSessionGeneration('finance');
+        await removeWebView(`finance:${queryKey}`, validDenial);
+        if (!validDenial()) return;
+      }
+      if (current.current === captured && auth.currentUser?.uid === uid && number === requestNumber.current) {
         setState(null);
         setFailure({ key: captured, error: failure instanceof Error ? failure : new Error('Finance could not be loaded.') });
       }
     }
-  }, [identity, companyId, uid, key, queryKey, cycle, type, search]);
+  }, [identity, companyId, uid, key, queryKey, sessionKey, choicesKey, cycle, type, search]);
+  useEffect(() => { if (!identity) clearWebSessionCache('finance', origin.current); }, [identity]);
   useEffect(() => {
-    current.current = key;
     if (!identity) return;
-    const timer = setTimeout(() => { void load(); }, 100);
-    const reconnect = () => { void load(); };
+    let active = true;
+    const generation = webSessionGeneration('finance');
+    const cached = readWebSession<View<T, P>>(sessionKey);
+    if (cached) void Promise.resolve(cached).then(view => {
+      if (active && auth.currentUser?.uid === uid && generation === webSessionGeneration('finance')) {
+        setState({ key, view }); setFailure(null);
+      }
+    });
+    const timer = cached ? undefined : setTimeout(() => { void load(); }, 100);
+    const reconnect = () => { clearWebSessionCache('finance', origin.current); void load(); };
     if (typeof window !== 'undefined') window.addEventListener('online', reconnect);
-    return () => { clearTimeout(timer); if (typeof window !== 'undefined') window.removeEventListener('online', reconnect); };
-  }, [identity, key, load, revision]);
+    return () => { active = false; clearTimeout(timer); if (typeof window !== 'undefined') window.removeEventListener('online', reconnect); };
+  }, [identity, key, load, sessionKey, uid, invalidation]);
   const loadMore = async () => {
     if (!view?.nextCursor || loadingMore) return;
     setLoadingMore(true);
@@ -81,5 +120,5 @@ export function useWebFinanceView<T extends FinanceRecord, P>(cycle: string, tab
   return { records: view?.records || [], page: find(view?.pageIds || []), recent: find(view?.recentIds || []),
     ponds: view?.ponds || [], summary: view?.summary, loading: Boolean(identity && !view && !error),
     saved: Boolean(view && state?.saved), error: identity ? error : null, hasMore: Boolean(view?.nextCursor), loadingMore, loadMore,
-    refresh: (changed?: { type: 'expense' | 'income'; id: string }) => load(null, changed) };
+    refresh: (changed?: { type: 'expense' | 'income'; id: string }) => { clearWebSessionCache('finance', origin.current); return load(null, changed); } };
 }

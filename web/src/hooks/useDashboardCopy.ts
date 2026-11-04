@@ -655,6 +655,44 @@ const INDONESIAN_DASHBOARD_COPY: Record<string, string> = {
   'Sign Out': 'Keluar',
 };
 
+const FINANCE_COPY: Partial<Record<Language, Record<string, string>>> = {
+  id: {
+    'Recorded balance': 'Saldo tercatat',
+    'Recorded balance compares income with purchases and expenses. Use the P&L report for profit and Cash Flow for confirmed payments. New entries require a separate payment confirmation.': 'Saldo tercatat membandingkan pendapatan dengan pembelian dan pengeluaran. Gunakan laporan Laba Rugi untuk laba dan Arus Kas untuk pembayaran yang telah dikonfirmasi. Entri baru memerlukan konfirmasi pembayaran terpisah.',
+    'You have logged {count} transactions this period. Your recorded balance is positive.': 'Anda telah mencatat {count} transaksi pada periode ini. Saldo tercatat Anda positif.',
+    'You have logged {count} transactions this period. Your recorded balance is zero.': 'Anda telah mencatat {count} transaksi pada periode ini. Saldo tercatat Anda nol.',
+    'You have logged {count} transactions this period. Your recorded balance is negative.': 'Anda telah mencatat {count} transaksi pada periode ini. Saldo tercatat Anda negatif.',
+    'You have logged {count} transactions this period. Your recorded balance is unavailable.': 'Anda telah mencatat {count} transaksi pada periode ini. Saldo tercatat Anda tidak tersedia.',
+  },
+  th: {
+    'Recorded balance': 'ยอดคงเหลือตามบันทึก',
+    'Recorded balance compares income with purchases and expenses. Use the P&L report for profit and Cash Flow for confirmed payments. New entries require a separate payment confirmation.': 'ยอดคงเหลือตามบันทึกเปรียบเทียบรายรับกับการซื้อและค่าใช้จ่าย ใช้รายงานกำไรขาดทุนเพื่อดูกำไร และรายงานกระแสเงินสดเพื่อดูการชำระเงินที่ยืนยันแล้ว รายการใหม่ต้องยืนยันการชำระเงินแยกต่างหาก',
+    'You have logged {count} transactions this period. Your recorded balance is positive.': 'คุณบันทึก {count} รายการในช่วงนี้ ยอดคงเหลือตามบันทึกเป็นบวก',
+    'You have logged {count} transactions this period. Your recorded balance is zero.': 'คุณบันทึก {count} รายการในช่วงนี้ ยอดคงเหลือตามบันทึกเป็นศูนย์',
+    'You have logged {count} transactions this period. Your recorded balance is negative.': 'คุณบันทึก {count} รายการในช่วงนี้ ยอดคงเหลือตามบันทึกเป็นลบ',
+    'You have logged {count} transactions this period. Your recorded balance is unavailable.': 'คุณบันทึก {count} รายการในช่วงนี้ ไม่มียอดคงเหลือตามบันทึก',
+  },
+  vi: {
+    'Recorded balance': 'Số dư đã ghi nhận',
+    'Recorded balance compares income with purchases and expenses. Use the P&L report for profit and Cash Flow for confirmed payments. New entries require a separate payment confirmation.': 'Số dư đã ghi nhận so sánh thu nhập với các khoản mua hàng và chi phí. Xem báo cáo Lãi lỗ để biết lợi nhuận và báo cáo Dòng tiền để biết các khoản thanh toán đã xác nhận. Mỗi mục mới cần được xác nhận thanh toán riêng.',
+    'You have logged {count} transactions this period. Your recorded balance is positive.': 'Bạn đã ghi nhận {count} giao dịch trong kỳ này. Số dư đã ghi nhận của bạn là số dương.',
+    'You have logged {count} transactions this period. Your recorded balance is zero.': 'Bạn đã ghi nhận {count} giao dịch trong kỳ này. Số dư đã ghi nhận của bạn bằng không.',
+    'You have logged {count} transactions this period. Your recorded balance is negative.': 'Bạn đã ghi nhận {count} giao dịch trong kỳ này. Số dư đã ghi nhận của bạn là số âm.',
+    'You have logged {count} transactions this period. Your recorded balance is unavailable.': 'Bạn đã ghi nhận {count} giao dịch trong kỳ này. Số dư đã ghi nhận của bạn không có sẵn.',
+  },
+};
+
+export const getFinanceBalanceMessage = (copy: (text: string, values?: Record<string, string | number>) => string, balance: number, count: number) => {
+  const text = !Number.isFinite(balance)
+    ? 'You have logged {count} transactions this period. Your recorded balance is unavailable.'
+    : balance === 0
+      ? 'You have logged {count} transactions this period. Your recorded balance is zero.'
+      : balance > 0
+        ? 'You have logged {count} transactions this period. Your recorded balance is positive.'
+        : 'You have logged {count} transactions this period. Your recorded balance is negative.';
+  return copy(text, { count });
+};
+
 const interpolate = (text: string, values?: Record<string, string | number>) => {
   if (!values) return text;
   return Object.entries(values).reduce(
@@ -668,13 +706,13 @@ export const getDashboardCopy = (language: Language) => (
   values?: Record<string, string | number>,
 ) => {
   const workflows = sopCopy(language);
-  const text = englishText === 'SOPs'
+  const text = FINANCE_COPY[language]?.[englishText] || (englishText === 'SOPs'
     ? workflows.sops
     : englishText === 'To-do'
       ? workflows.todo
       : language === 'id'
         ? INDONESIAN_DASHBOARD_COPY[englishText] || englishText
-        : englishText;
+        : englishText);
   return interpolate(text, values);
 };
 

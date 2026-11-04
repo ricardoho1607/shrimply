@@ -32,7 +32,7 @@ import {
 import { db } from '@/lib/firebase';
 import { useCurrency } from '@/contexts/CurrencyContext';
 import { useLanguage } from '@/contexts/LanguageContext';
-import { useDashboardCopy } from '@/hooks/useDashboardCopy';
+import { getFinanceBalanceMessage, useDashboardCopy } from '@/hooks/useDashboardCopy';
 import { useAuth } from '@/contexts/AuthContext';
 import {
   useCompanyCycles,
@@ -177,6 +177,10 @@ export default function FinancePage() {
   const summary = financeView.summary;
   const stats = { totalExpense: summary?.totalExpense ?? Number.NaN, totalIncome: summary?.totalIncome ?? Number.NaN,
     profit: summary?.profit ?? Number.NaN, count: summary?.count ?? 0 };
+  const balanceAvailable = Number.isFinite(stats.profit);
+  const balanceNeutral = !balanceAvailable || stats.profit === 0;
+  const balancePositive = balanceAvailable && stats.profit > 0;
+  const balanceColor = balanceNeutral ? 'var(--text-muted)' : balancePositive ? '#27AE60' : '#ef4444';
   const operatingMarginDisplay = getOperatingMarginDisplay(stats.totalIncome, stats.profit);
   const monthlyPerformance = (summary?.months || []).map(month => ({ ...month,
     label: new Date(`${month.key}-01T00:00:00`).toLocaleDateString(undefined, { month: 'short' }),
@@ -408,7 +412,7 @@ export default function FinancePage() {
       </div>
 
       {financeView.saved && <p role="status">Unable to refresh. Showing saved finance data. Connect to refresh.</p>}
-      <p className={styles.balanceNote}>Recorded balance compares income with purchases and expenses. Use the P&amp;L report for profit and Cash Flow for confirmed payments. New entries require a separate payment confirmation.</p>
+      <p className={styles.balanceNote}>{copy('Recorded balance compares income with purchases and expenses. Use the P&L report for profit and Cash Flow for confirmed payments. New entries require a separate payment confirmation.')}</p>
       {(summary?.totalExpense === null || summary?.totalIncome === null) && <p className={styles.dataWarning} role="alert">Some finance amounts are missing or invalid. Totals are unavailable until these entries are corrected.</p>}
       {/* Summary Cards */}
       <div className={`responsive-card-grid ${styles.summaryGrid}`} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '24px' }}>
@@ -422,12 +426,12 @@ export default function FinancePage() {
           <div className={styles.summaryValue}>{formatCurrency(stats.totalExpense)}</div>
         </div>
 
-        <div className={`glass-card animate-fade-up ${styles.summaryCard} ${stats.profit >= 0 ? styles.incomeCard : styles.expenseCard}`} style={{
+        <div className={`glass-card animate-fade-up ${styles.summaryCard} ${balanceNeutral ? '' : (balancePositive ? styles.incomeCard : styles.expenseCard)}`} style={{
           padding: '20px',
           minHeight: '144px',
-          background: stats.profit >= 0 ? 'linear-gradient(135deg, #F0FDF4 0%, #DCFCE7 100%)' : 'linear-gradient(135deg, #FFF1F2 0%, #FFE4E6 100%)', 
-          color: stats.profit >= 0 ? '#166534' : '#9F1239', 
-          border: stats.profit >= 0 ? '1px solid #BBF7D0' : '1px solid #FECDD3',
+          background: balanceNeutral ? 'var(--bg-mid)' : balancePositive ? 'linear-gradient(135deg, #F0FDF4 0%, #DCFCE7 100%)' : 'linear-gradient(135deg, #FFF1F2 0%, #FFE4E6 100%)',
+          color: balanceNeutral ? 'var(--text-muted)' : balancePositive ? '#166534' : '#9F1239',
+          border: balanceNeutral ? '1px solid var(--border)' : balancePositive ? '1px solid #BBF7D0' : '1px solid #FECDD3',
           animationDelay: '0.2s'
         }}>
           <div className={styles.summaryLabel}>{copy('Recorded balance')}</div>
@@ -475,7 +479,7 @@ export default function FinancePage() {
                 </div>
                 <div style={{ textAlign: 'right' }}>
                   <div style={{ fontSize: '11px', fontWeight: 600, color: 'var(--text-faint)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '4px' }}>{copy('Recorded balance')}</div>
-                  <div style={{ fontSize: '28px', fontWeight: 600, color: stats.profit >= 0 ? '#27AE60' : '#ef4444' }}>{formatCurrency(stats.profit)}</div>
+                  <div style={{ fontSize: '28px', fontWeight: 600, color: balanceColor }}>{formatCurrency(stats.profit)}</div>
                 </div>
               </div>
             </div>
@@ -495,7 +499,7 @@ export default function FinancePage() {
                   <span style={{ fontWeight: 600, color: '#ef4444' }}>{summary?.expenseCount ?? 0}</span>
                 </div>
                 <div style={{ borderTop: '1px solid var(--border)', paddingTop: '20px', fontSize: '14px', color: 'var(--text-muted)', lineHeight: 1.6, fontWeight: 600 }}>
-                  {copy('You have logged')} <b>{stats.count}</b> {copy('transactions this period. Your cash flow is')} <b style={{color: stats.profit >= 0 ? '#27AE60' : '#ef4444'}}>{stats.profit >= 0 ? copy('positive') : copy('negative')}</b>.
+                  {getFinanceBalanceMessage(copy, stats.profit, stats.count)}
                 </div>
               </div>
             </div>

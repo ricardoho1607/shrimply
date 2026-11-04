@@ -15,6 +15,7 @@ const run = (file, args) => {
 run(process.execPath, ['scripts/check-android-release-integrity.js']);
 const workflowTests = fs.readdirSync(path.join(root, 'scripts/workflow')).filter(n => n.endsWith('.test.cjs')).map(n => `scripts/workflow/${n}`);
 run(process.execPath, ['--test', 'scripts/cloudflare-worker.test.cjs', 'scripts/cloudflare-verify.test.cjs', 'scripts/performance/check-budgets.test.cjs', 'scripts/rollback-cloudflare.test.cjs', ...workflowTests]);
+run(process.execPath, ['--require', './scripts/register-typescript.cjs', '--test', 'functions/webRevision.test.cjs', 'web/src/hooks/webEfficientViews.test.cjs', 'web/src/contexts/authStartup.test.cjs', 'web/src/app/dashboard/finance/financeCopy.test.cjs', 'web/src/app/dashboard/finance/financeUi.test.cjs']);
 run(process.platform === 'win32' ? 'npm.cmd' : 'npm', ['--prefix', 'web', 'run', 'build']);
 run(process.execPath, ['scripts/performance/check-budgets.cjs', 'web/out']);
 run(process.execPath, ['scripts/prepare-cloudflare.cjs']);

@@ -219,6 +219,7 @@ function createAuthHarness(initialFirebaseUser = null, optionsOrRuntime = null) 
   let currentUser = initialFirebaseUser;
   let authCallback = null;
   let rejectSignOut = false;
+  let cacheClearCount = 0;
   const docListeners = new Map();
   const allCapturedListeners = [];
   const docWrites = [];
@@ -309,6 +310,7 @@ function createAuthHarness(initialFirebaseUser = null, optionsOrRuntime = null) 
     },
     Fragment: Symbol('Fragment'),
   };
+  mockReact.useLayoutEffect = mockReact.useEffect;
   mockReact.default = mockReact;
 
   const customRequire = (id) => {
@@ -388,6 +390,7 @@ function createAuthHarness(initialFirebaseUser = null, optionsOrRuntime = null) 
         httpsCallable: () => async () => ({ data: {} }),
       };
     }
+    if (id === '@/lib/webSessionCache') return { clearWebSessionCache() { cacheClearCount++; } };
     if (id === '@/lib/firebase') {
       return { app: {}, auth: mockAuth, db: mockDb };
     }
@@ -559,6 +562,7 @@ function createAuthHarness(initialFirebaseUser = null, optionsOrRuntime = null) 
 
   return {
     getContext: () => latestContextValue,
+    getCacheClearCount: () => cacheClearCount,
     emitSnapshot,
     emitError,
     triggerAuthChange,
@@ -1380,4 +1384,21 @@ test('actual AuthPage redirect effect awaits context loading and companyLoading 
     { loading: false, companyLoading: false, needsSetup: false }
   );
   assert.deepEqual(routesTransitionDashboard, ['/dashboard'], 'Resolving auth and company loading triggers pending dashboard redirect');
+});
+
+
+test('committed auth, permission, membership and suspension changes clear session views', () => {
+  const h = createAuthHarness({ uid: 'u', emailVerified: true });
+  const user = { id: 'u', uid: 'u', role: 'technician', companyId: 'farm', hasCompletedSetup: true };
+  const farm = { id: 'farm', ownerId: 'owner', teamMembers: ['u', 'owner'] };
+  h.emitSnapshot('users/u', user); h.emitSnapshot('companies/farm', farm);
+  let count = h.getCacheClearCount();
+  h.emitSnapshot('users/u', { ...user, permissionOverrides: { viewFinance: false } });
+  assert.ok(h.getCacheClearCount() > count); count = h.getCacheClearCount();
+  h.emitSnapshot('companies/farm', { ...farm, teamMembers: ['owner'] });
+  assert.ok(h.getCacheClearCount() > count); count = h.getCacheClearCount();
+  h.emitSnapshot('users/u', { ...user, founderAccessSuspended: true });
+  assert.ok(h.getCacheClearCount() > count); count = h.getCacheClearCount();
+  h.triggerAuthChange(null); h.triggerAuthChange({ uid: 'u', emailVerified: true });
+  assert.ok(h.getCacheClearCount() > count);
 });

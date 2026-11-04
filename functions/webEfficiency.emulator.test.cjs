@@ -196,3 +196,40 @@ test('local 6AM/6PM slots handle DST, half-hour/quarter-hour offsets, fallback a
   assert.equal(slot.timeZone, 'Asia/Jakarta');
   assert.equal(new Date(slot.nextCheckAt).toISOString(), '2026-10-02T11:00:00.000Z');
 });
+
+test('source triggers update targeted revisions and preserve the legacy revision', async () => {
+  const company = async () => (await db.doc('companies/farm').get()).data();
+  const revisions = async () => {
+    const data = await company();
+    return [data.webDataRevision, data.webPondRevision, data.webFinanceRevision, data.webPondChoicesRevision];
+  };
+  const pondRef = db.doc('companies/farm/ponds/p');
+  let before = await pondRef.get();
+  await pondRef.set({ pondName: 'P', cycleId: 'c1', createdAt: 1 });
+  let after = await pondRef.get();
+  const pondEvent = () => handlers.onWebPondChange.run({ params: { companyId: 'farm', pondId: 'p' }, data: { before, after } });
+  await pondEvent();
+  assert.deepEqual(await revisions(), [1, 1, 0, 1]);
+  before = after;
+  await pondRef.update({ samplings: [{ mbw: 2 }], updatedAt: 2 });
+  after = await pondRef.get();
+  await pondEvent();
+  assert.deepEqual(await revisions(), [2, 2, 0, 1]);
+  before = after;
+  await pondRef.update({ cycleId: 'c2' });
+  after = await pondRef.get();
+  await pondEvent();
+  assert.deepEqual(await revisions(), [3, 3, 0, 2]);
+  for (const [name, collection, id] of [['onWebExpenseChange', 'expenses', 'e'], ['onWebRevenueChange', 'revenues', 'r']]) {
+    await put(collection, id, { amount: 10, date: '2026-10-01' });
+    await handlers[name].run({ params: { companyId: 'farm', recordId: id } });
+  }
+  assert.deepEqual(await revisions(), [5, 3, 2, 2]);
+  await handlers.onWebHarvestChange.run({ params: { companyId: 'farm', recordId: 'h' } });
+  assert.deepEqual(await revisions(), [6, 4, 2, 3]);
+  before = after;
+  await pondRef.delete();
+  after = await pondRef.get();
+  await pondEvent();
+  assert.deepEqual(await revisions(), [7, 5, 2, 4]);
+});

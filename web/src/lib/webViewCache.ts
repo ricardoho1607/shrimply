@@ -33,10 +33,11 @@ export async function readWebView<T>(key: string): Promise<T | null> {
     });
   } catch { return null; } finally { db.close(); }
 }
-export async function saveWebView<T>(key: string, value: T): Promise<void> {
+export async function saveWebView<T>(key: string, value: T, valid: () => boolean = () => true): Promise<void> {
   const db = await database();
   if (!db) return;
   try {
+    if (!valid()) return;
     await new Promise<void>(resolve => {
       const transaction = db.transaction(STORE, 'readwrite'), store = transaction.objectStore(STORE);
       store.put({ key, savedAt: Date.now(), value });
@@ -58,10 +59,11 @@ export async function saveWebView<T>(key: string, value: T): Promise<void> {
   } catch { /* Private browsing and quota errors must not prevent the live view. */ }
   finally { db.close(); }
 }
-export async function removeWebView(key: string): Promise<void> {
+export async function removeWebView(key: string, valid: () => boolean = () => true): Promise<void> {
   const db = await database();
   if (!db) return;
   try {
+    if (!valid()) return;
     await new Promise<void>(resolve => {
       const transaction = db.transaction(STORE, 'readwrite');
       transaction.objectStore(STORE).delete(key);

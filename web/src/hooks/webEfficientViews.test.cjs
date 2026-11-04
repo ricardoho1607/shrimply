@@ -3,10 +3,10 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const ts = require('typescript');
-function harness(file, hookName, initialArgs) {
-  const cells = [], effects = [], timers = new Map(), calls = [];
-  const cache = new Map();
-  let cursor = 0, dirty = true, client, args = initialArgs, nextResponse, timerId = 0;
+function harness(file, hookName, initialArgs, shared = {}) {
+  const cells = [], effects = [], timers = new Map(), calls = shared.calls ||= [];
+  const cache = shared.cache ||= new Map();
+  let cursor = 0, dirty = true, client, args = initialArgs, nextResponse, timerId = 0, day = '2026-11-03', operationalDay = '2026-11-03';
   const auth = { currentUser: { uid: 'owner' } };
   const context = { user: { uid: 'owner', role: 'owner', companyId: 'farm' }, company: { id: 'farm', ownerId: 'owner', timeZone: 'UTC' } };
   const same = (a, b) => a && b && a.length === b.length && a.every((item, i) => item === b[i]);
@@ -17,8 +17,12 @@ function harness(file, hookName, initialArgs) {
     useMemo: memo, useCallback: (fn, deps) => memo(() => fn, deps),
     useEffect(fn, deps) { const index = cursor++; if (!same(cells[index]?.deps, deps)) { const old = cells[index]; cells[index] = { deps }; effects.push(() => { old?.cleanup?.(); cells[index].cleanup = fn(); }); } },
   };
-  const modules = { react, '@/lib/webViewCache': { readWebView: async key => cache.get(key) || null, saveWebView: async (key, value) => { cache.set(key, value); }, removeWebView: async key => { cache.delete(key); }, isWebViewConnectionError: error => error.code === 'functions/unavailable' }, '@/lib/firebase': { app: {}, auth }, '@/contexts/AuthContext': { useAuth: () => context },
-    './useFarmDateKey': { useFarmDateKey: () => '2026-11-03' }, '../../../shared/farmDate': { FARM_OPERATIONAL_DAY_ROLLOVER_HOUR: 3 },
+  react.useLayoutEffect = react.useEffect;
+  const sessionModule = shared.sessionModule ||= { exports: {} };
+  const sessionCode = ts.transpileModule(fs.readFileSync(path.join(__dirname, '../lib/webSessionCache.ts'), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
+  if (!sessionModule.loaded) { new Function('exports', 'module', 'window', sessionCode)(sessionModule.exports, sessionModule, {}); sessionModule.loaded = true; }
+  const modules = { react, '@/lib/webSessionCache': sessionModule.exports, '@/lib/webViewCache': { readWebView: async key => shared.read ? shared.read(key) : cache.get(key) || null, saveWebView: async (key, value) => { cache.set(key, value); }, removeWebView: async key => { cache.delete(key); }, isWebViewConnectionError: error => error.code === 'functions/unavailable' }, '@/lib/firebase': { app: {}, auth }, '@/contexts/AuthContext': { useAuth: () => context },
+    './useFarmDateKey': { useFarmDateKey: (_, hour) => hour ? operationalDay : day }, '../../../shared/farmDate': { FARM_OPERATIONAL_DAY_ROLLOVER_HOUR: 3 },
     'firebase/functions': { getFunctions: () => ({}), httpsCallable: (_, name) => async data => { calls.push({ name, data }); const result = nextResponse; nextResponse = undefined; return result || { data: name === 'getWebPondOverview' ? { ponds: [{ id: 'p' }] } : view() }; } },
   };
   const mod = { exports: {} };
@@ -34,7 +38,7 @@ function harness(file, hookName, initialArgs) {
       await Promise.resolve(); await Promise.resolve();
     }
   };
-  return { context, auth, calls, cache, settle, render, get client() { return client; }, response: response => { nextResponse = response; },
+  return { context, auth, calls, cache, settle, render, setDay: value => { day = value; dirty = true; }, setOperationalDay: value => { operationalDay = value; dirty = true; }, remount: () => { cells.forEach(cell => cell?.cleanup?.()); cells.length = 0; dirty = true; }, get client() { return client; }, response: response => { nextResponse = response; },
     rerender: next => { if (next) args = next; dirty = true; }, cleanup: () => cells.forEach(cell => cell?.cleanup?.()) };
 }
 function view(ids = ['a'], cursor = null) {
@@ -97,4 +101,91 @@ for (const [file, hook, args, rows] of [
   assert.equal(h.client.error, denied);
   assert.equal(rows(h.client).length, 0);
   assert.equal(h.cache.size, 0);
+});
+
+
+test('finance reuses choices across queries and caches unchanged revisits', async t => {
+  const h = harness('useWebFinanceView.ts', 'useWebFinanceView', ['all', 'expenses', '', true]); t.after(h.cleanup);
+  h.context.company.webFinanceRevision = 1; h.context.company.webPondChoicesRevision = 1;
+  await h.settle(); assert.equal(h.calls[0].data.includePonds, true);
+  h.response({ data: { ...view(['b']), ponds: undefined } });
+  h.rerender(['all', 'income', 'feed', true]); await h.settle();
+  assert.equal(h.calls[1].data.includePonds, false); assert.equal(h.client.ponds[0].id, 'p');
+  h.rerender(['all', 'expenses', '', true]); await h.settle(); assert.equal(h.calls.length, 2);
+  h.context.company.webDataRevision = 12; h.rerender(); await h.settle(); assert.equal(h.calls.length, 2);
+  h.context.company.webFinanceRevision++; h.rerender(); await h.settle(); assert.equal(h.calls.length, 3); assert.equal(h.calls[2].data.includePonds, false);
+  h.context.company.webPondChoicesRevision++; h.rerender(); await h.settle(); assert.equal(h.calls[3].data.includePonds, true);
+  await h.client.refresh({ type: 'expense', id: 'a' }); await h.settle(); assert.equal(h.calls.at(-1).data.includePonds, true);
+});
+
+test('pond overview refreshes on relevant revision and farm date, but not unrelated revision', async t => {
+  const h = harness('useWebPondOverview.ts', 'useWebPondOverview', [true]); t.after(h.cleanup);
+  h.context.company.webPondRevision = 1; h.context.company.webDataRevision = 1;
+  await h.settle(); h.context.company.webDataRevision++; h.rerender(); await h.settle(); assert.equal(h.calls.length, 1);
+  h.context.company.webPondRevision++; h.rerender(); await h.settle(); assert.equal(h.calls.length, 2);
+  h.setDay('2026-11-04'); await h.settle(); assert.equal(h.calls.length, 3);
+  h.setOperationalDay('2026-11-04'); await h.settle(); assert.equal(h.calls.length, 4);
+});
+
+test('session cache deduplicates requests and rejects writes after clearing', async () => {
+  const mod = { exports: {} };
+  const code = ts.transpileModule(fs.readFileSync(path.join(__dirname, '../lib/webSessionCache.ts'), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
+  new Function('exports', 'module', 'window', code)(mod.exports, mod, {});
+  const cache = mod.exports; let resolve, count = 0;
+  const fetcher = () => { count++; return new Promise(done => { resolve = done; }); };
+  const generation = cache.webSessionGeneration('finance');
+  const first = cache.requestWebSession('[\"finance\"]', fetcher), second = cache.requestWebSession('[\"finance\"]', fetcher);
+  assert.equal(count, 1); cache.clearWebSessionCache(); resolve('old');
+  assert.equal(await first, 'old'); assert.equal(await second, 'old');
+  cache.writeWebSession('[\"finance\"]', 'old', generation); assert.equal(cache.readWebSession('[\"finance\"]'), undefined);
+});
+
+
+for (const [file, hook, args] of [['useWebFinanceView.ts', 'useWebFinanceView', ['all', 'overview', '', true]], ['useWebPondOverview.ts', 'useWebPondOverview', [true]]]) {
+  test(`${hook} remount shares cache and concurrent consumers share a request`, async t => {
+    const shared = {}; const a = harness(file, hook, args, shared), b = harness(file, hook, args, shared); t.after(a.cleanup); t.after(b.cleanup);
+    let resolve; a.response(new Promise(done => { resolve = done; })); await a.settle(); await b.settle();
+    assert.equal(shared.calls.length, 1); resolve({ data: hook === 'useWebPondOverview' ? { ponds: [{ id: 'p' }] } : view() });
+    await a.settle(); await b.settle(); a.remount(); await a.settle(); assert.equal(shared.calls.length, 1);
+  });
+}
+
+test('session cache expires and evicts oldest entries', () => {
+  const mod = { exports: {} }; let now = 1000;
+  const code = ts.transpileModule(fs.readFileSync(path.join(__dirname, '../lib/webSessionCache.ts'), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
+  new Function('exports', 'module', 'window', 'Date', code)(mod.exports, mod, {}, { now: () => now });
+  const cache = mod.exports; const key = n => JSON.stringify(['finance', n]);
+  for (let n = 0; n < 41; n++) cache.writeWebSession(key(n), n);
+  assert.equal(cache.readWebSession(key(0)), undefined); assert.equal(cache.readWebSession(key(1)), 1);
+  now += 60000; assert.equal(cache.readWebSession(key(1)), undefined);
+});
+
+
+test('finance refresh replaces old choices and rejects an older in-flight result', async t => {
+  const h = harness('useWebFinanceView.ts', 'useWebFinanceView', ['all', 'expenses', '', true]); t.after(h.cleanup);
+  let resolve; h.response(new Promise(done => { resolve = done; })); await h.settle();
+  h.response({ data: { ...view(['new']), ponds: [{ id: 'new-pond' }] } }); await h.client.refresh({ type: 'expense', id: 'new' }); await h.settle();
+  resolve({ data: { ...view(['old']), ponds: [{ id: 'old-pond' }] } }); await h.settle();
+  assert.equal(h.client.records[0].id, 'new'); assert.equal(h.client.ponds[0].id, 'new-pond');
+  h.remount(); await h.settle(); assert.equal(h.client.records[0].id, 'new'); assert.equal(h.client.ponds[0].id, 'new-pond');
+});
+
+test('late offline fallback cannot overwrite a successful refresh', async t => {
+  const shared = {}; const h = harness('useWebFinanceView.ts', 'useWebFinanceView', ['all', 'expenses', '', true], shared); t.after(h.cleanup);
+  let resolve; shared.read = () => new Promise(done => { resolve = done; });
+  const offline = Object.assign(new Error('Offline'), { code: 'functions/unavailable' });
+  h.response(Promise.reject(offline)); await h.settle();
+  h.response({ data: view(['new']) }); await h.client.refresh(); await h.settle();
+  resolve(view(['old'])); await h.settle(); assert.equal(h.client.records[0].id, 'new'); assert.equal(h.client.saved, false);
+});
+
+test('a shared denied request stops all finance consumers without retry loops', async t => {
+  const shared = {}, args = ['all', 'expenses', '', true];
+  const a = harness('useWebFinanceView.ts', 'useWebFinanceView', args, shared), b = harness('useWebFinanceView.ts', 'useWebFinanceView', args, shared);
+  t.after(a.cleanup); t.after(b.cleanup);
+  let reject; a.response(new Promise((_, fail) => { reject = fail; })); await a.settle(); await b.settle();
+  reject(Object.assign(new Error('Denied'), { code: 'functions/permission-denied' }));
+  await a.settle(); await b.settle();
+  assert.equal(shared.calls.length, 1); assert.equal(a.client.error.message, 'Denied'); assert.equal(b.client.error.message, 'Denied');
+  assert.equal(a.client.loading, false); assert.equal(b.client.loading, false);
 });
