@@ -15,7 +15,7 @@ node --test scripts/cloudflare-worker.test.cjs
 npx wrangler@4.157.0 deploy --config cloudflare/wrangler.jsonc --dry-run
 ```
 
-The preparation script creates `output/cloudflare/site` from `web/out`. It copies public build files only, checks Cloudflare's free-plan file limits, and translates the existing `vercel.json` page headers into `_headers`. It never copies environment files or backend source. No new root package dependency is needed.
+The preparation script creates `output/cloudflare/site` from `web/out`. It copies public build files only, checks Cloudflare's free-plan file limits, and translates the existing `vercel.json` page headers into `_headers`. It also preserves Vercel's previous two-year HTTPS policy (HSTS) on static and proxy responses. It never copies environment files or backend source. No new root package dependency is needed.
 
 ## Preview
 

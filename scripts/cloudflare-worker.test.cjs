@@ -30,6 +30,7 @@ test('proxy preserves private request bodies and auth headers without forwarding
   assert.equal(forwarded.headers.get('cf-access-jwt-assertion'), null);
   assert.equal(response.status, 201);
   assert.equal(response.headers.get('cache-control'), 'no-store');
+  assert.equal(response.headers.get('strict-transport-security'), 'max-age=63072000');
   assert.deepEqual(await response.json(), { saved: true });
 });
 

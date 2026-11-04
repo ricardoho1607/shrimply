@@ -27,7 +27,8 @@ for (const directory of [path.join(root, 'output'), path.dirname(destination), d
 }
 if (fs.existsSync(destination) && !fs.existsSync(marker)) throw Error('Existing staging folder is not owned by this script.');
 const config = JSON.parse(fs.readFileSync(path.join(root, 'vercel.json'), 'utf8'));
-const headerRoutes = new Map();
+// Vercel supplied this HTTPS policy by default; retain it after the hosting move.
+const headerRoutes = new Map([['/*', new Map([['Strict-Transport-Security', 'max-age=63072000']])]]);
 for (const rule of config.headers) {
   const patterns = rule.source.endsWith('/:path*')
     ? [rule.source.replace(/\/:path\*$/, ''), rule.source.replace(/\/:path\*$/, '/*')]
