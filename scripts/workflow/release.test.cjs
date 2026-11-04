@@ -111,6 +111,13 @@ test('Cloudflare PUSHALL deploys backend changes before the automatic web push',
   assert.deepEqual(release.stages('pushweb', 'cloudflare'), ['gate', 'commit', 'push', 'cloudflare', 'verify']);
 });
 
+test('GitHub build evidence requires the exact repository run URL and commit', () => {
+  const base = { worker: 'shrimply-web', accountId: 'd54c227204771100a474a5b0117d7e93', status: 'SUCCESS', commit: 'a'.repeat(40), versionId: '12345678-1234-1234-1234-123456789012', buildProvider: 'github', buildId: '12345', buildUrl: 'https://github.com/ricardoho1607/shrimply/actions/runs/12345', deploymentUrl: release.DOMAIN, liveCommitVerified: true };
+  assert.equal(release.evidenceFor('cloudflare', base, { commit: base.commit }).buildProvider, 'github');
+  assert.throws(() => release.evidenceFor('cloudflare', { ...base, buildUrl: 'https://github.com/other/repo/actions/runs/12345' }, { commit: base.commit }), /exact-commit/);
+  assert.throws(() => release.evidenceFor('cloudflare', { ...base, commit: 'b'.repeat(40) }, { commit: base.commit }), /exact-commit/);
+});
+
 test('historical Vercel journals without a hosting property remain readable', async t => {
   const f = await ready(t);
   const journal = state.readState(f.root, 'release.json');

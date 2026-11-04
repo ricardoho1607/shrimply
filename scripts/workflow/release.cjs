@@ -120,8 +120,10 @@ function evidenceFor(stage, input, record, head) {
     return { project: 'out', status: 'READY', commit: e.commit, deploymentUrl: e.deploymentUrl };
   }
   if (stage === 'cloudflare') {
-    if (e.worker !== 'shrimply-web' || e.accountId !== 'd54c227204771100a474a5b0117d7e93' || e.status !== 'SUCCESS' || e.commit !== record.commit || !/^[a-f0-9-]{36}$/.test(e.versionId) || !/^[a-f0-9-]{36}$/.test(e.buildId) || e.deploymentUrl !== DOMAIN || e.liveCommitVerified !== true) throw Error('Cloudflare needs the correct Worker/account, successful exact-commit build, version, and live commit verification');
-    return { worker: e.worker, accountId: e.accountId, status: e.status, commit: e.commit, versionId: e.versionId, buildId: e.buildId, deploymentUrl: DOMAIN, liveCommitVerified: true };
+    const githubBuild = e.buildProvider === 'github';
+    const validBuild = githubBuild ? /^\d{1,20}$/.test(e.buildId) && e.buildUrl === `https://github.com/ricardoho1607/shrimply/actions/runs/${e.buildId}` : (!e.buildProvider || e.buildProvider === 'cloudflare') && /^[a-f0-9-]{36}$/.test(e.buildId);
+    if (e.worker !== 'shrimply-web' || e.accountId !== 'd54c227204771100a474a5b0117d7e93' || e.status !== 'SUCCESS' || e.commit !== record.commit || !/^[a-f0-9-]{36}$/.test(e.versionId) || !validBuild || e.deploymentUrl !== DOMAIN || e.liveCommitVerified !== true) throw Error('Cloudflare needs the correct Worker/account, successful exact-commit build, version, and live commit verification');
+    return { worker: e.worker, accountId: e.accountId, status: e.status, commit: e.commit, versionId: e.versionId, buildId: e.buildId, ...(githubBuild ? { buildProvider: 'github', buildUrl: e.buildUrl } : {}), deploymentUrl: DOMAIN, liveCommitVerified: true };
   }
   if (stage === 'firebase') {
     if (!equal(e.targets, record.firebaseTargets) || (record.firebaseTargets.length ? e.verified !== true : e.skipped !== true)) throw Error('Firebase evidence must match the affected targets, or explicitly confirm an empty skip');

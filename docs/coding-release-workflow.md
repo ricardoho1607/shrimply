@@ -105,7 +105,7 @@ the helper independently checks HEAD, the changed-file scope and uncommitted sou
 | Stage | Required evidence |
 | --- | --- |
 | `push` | `sha`, `branch`, `remoteVerified:true`, verified against remote Git |
-| `cloudflare` | `worker:"shrimply-web"`, account ID, `status:"SUCCESS"`, exact `commit`, `buildId`, `versionId`, `deploymentUrl:"https://www.shrimplytech.com"`, `liveCommitVerified:true` |
+| `cloudflare` | `worker:"shrimply-web"`, account ID, `status:"SUCCESS"`, exact `commit`, `buildProvider:"github"`, numeric-string `buildId`, exact GitHub `buildUrl`, `versionId`, `deploymentUrl:"https://www.shrimplytech.com"`, `liveCommitVerified:true` |
 | `vercel` (historical journals only) | `project:"out"`, `status:"READY"`, `commit`, `deploymentUrl` ending in `.vercel.app` |
 | `firebase` | Exact sorted `targets`, `verified:true`; if none, `targets:[]` and `skipped:true` |
 | `android` | `platform:"android"`, `channel:"production"`, `commit`, Expo `url`, update `group`, `channelVerified:true` |
@@ -136,7 +136,7 @@ PUSHALL/SHIPALL: fresh gate, intended commit, affected Firebase targets **before
 
 New journals detect `cloudflare/wrangler.jsonc` and use the Cloudflare stages. Historical Vercel journals retain their original bindings and stages. Hosting-provider changes cannot reuse an existing journal's evidence.
 
-Cloudflare Workers Builds uses the commands in `cloudflare/README.md`. Normal releases wait for the exact pushed commit's successful automatic build instead of deploying twice. `npm run cloudflare:verify` checks the clean commit in the public deployment metadata, Cloudflare response headers, private-page noindex, API no-store, missing-page status, and canonical redirect. Independently inspect the active version and build record before recording evidence. A successful Git push alone does not prove deployment. If verification fails after deployment, investigate and restore the previous known-good version when needed; a failed post-deploy check does not roll back automatically.
+GitHub Actions uses `.github/workflows/cloudflare.yml` and the commands in `cloudflare/README.md` to publish to Cloudflare. Normal releases wait for the exact pushed commit's successful automatic build instead of deploying twice. `npm run cloudflare:verify` checks the clean commit in the public deployment metadata, Cloudflare response headers, private-page noindex, API no-store, missing-page status, and canonical redirect. Independently inspect the active version and build record before recording evidence. A successful Git push alone does not prove deployment. If verification fails after deployment, investigate and restore the previous known-good version when needed; a failed post-deploy check does not roll back automatically.
 
 Vercel automatic builds stay disabled and the old project is retained for rollback. Never deploy Vercel as the normal website release or commit `.env.local` or credentials.
 
