@@ -45,7 +45,7 @@ export default function FinanceAllocationPanel({ method, ponds, preview, selecte
   return <section className={styles.panel} aria-label={copy.breakdown}>
     <strong>{method === 'active_pond_area' ? copy.production : copy.selectPonds}</strong>
     <p>{method === 'active_pond_area' ? copy.areaHint : copy.plHint}</p>
-    {method === 'pl_quantity' ? <button type="button" className={styles.selector} onClick={() => { setSearch(''); setOpen(true); }}>{copy.selectPonds} · {selectedIds.length} {copy.selected}</button> : preview.error ? <p>{ponds.length} {copy.ponds}</p> : null}
+    <button type="button" className={styles.selector} onClick={() => { setSearch(''); setOpen(true); }}>{copy.selectPonds} · {selectedIds.length} {copy.selected}</button>
     {usingSaved && <p>{copy.saved} {onRecalculate && <button type="button" className={styles.link} onClick={onRecalculate}>{copy.recalculate}</button>}</p>}
     {preview.error && preview.error !== 'invalidAmount' && <p className={styles.error} role="alert">{copy[preview.error]}</p>}
     {!preview.error && <><div className={styles.metrics}><span>{preview.allocations.length} {preview.allocations.length === 1 ? copy.pond : copy.ponds} · {preview.blockCount} {preview.blockCount === 1 ? copy.block : copy.blocks}</span>
@@ -59,7 +59,7 @@ export default function FinanceAllocationPanel({ method, ponds, preview, selecte
         <div className={styles.group}><strong>{group.name}</strong><button type="button" className={styles.link} onClick={() => toggle(group.ponds.map(pond => pond.id))}>{group.ponds.every(pond => selectedIds.includes(pond.id)) ? copy.clearBlock : copy.selectBlock}</button></div>
         {group.ponds.map(pond => <div className={styles.option} key={pond.id}>
           <label><input type="checkbox" checked={selectedIds.includes(pond.id)} onChange={() => toggle([pond.id])} /><span><strong>{pond.pondName}</strong><small>{pond.cycleName || pond.cycleId}</small></span></label>
-          {selectedIds.includes(pond.id) && <label className={styles.quantity}>{copy.quantity}<input type="number" min="1" step="1" value={quantities[pond.id] ?? pondPlQuantity(pond) ?? ''} onChange={event => onQuantity(pond.id, event.target.value)} /></label>}
+          {method === 'pl_quantity' && selectedIds.includes(pond.id) && <label className={styles.quantity}>{copy.quantity}<input type="number" min="1" step="1" value={quantities[pond.id] ?? pondPlQuantity(pond) ?? ''} onChange={event => onQuantity(pond.id, event.target.value)} /></label>}
         </div>)}
       </section>)}{!visiblePonds.length && <p>{copy.noPonds}</p>}</div>
       <footer><span>{selectedIds.length} {copy.ponds} {copy.selected}</span><button type="button" className={styles.done} onClick={() => setOpen(false)}>{copy.done}</button></footer>

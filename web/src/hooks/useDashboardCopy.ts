@@ -4,6 +4,15 @@ import type { Language } from '@/translations';
 import { sopCopy } from '../../../shared/sop/copy';
 
 const INDONESIAN_DASHBOARD_COPY: Record<string, string> = {
+  'Recorded balance': 'Saldo tercatat',
+  'Recorded balance compares income with purchases and expenses. Use the P&L report for profit and Cash Flow for confirmed payments. New entries require a separate payment confirmation.': 'Saldo tercatat membandingkan pendapatan dengan pembelian dan pengeluaran. Gunakan laporan laba rugi untuk melihat laba dan laporan arus kas untuk pembayaran yang sudah dikonfirmasi. Entri baru memerlukan konfirmasi pembayaran terpisah.',
+  'Enter an amount greater than 0.': 'Masukkan jumlah lebih besar dari 0.',
+  'Pond data could not be loaded. Try again before saving.': 'Data kolam tidak dapat dimuat. Coba lagi sebelum menyimpan.',
+  'Property': 'Properti',
+  'Interest': 'Bunga', 'Taxes': 'Pajak', 'Loan Payment': 'Pembayaran Pinjaman',
+  'Owner Withdrawal': 'Penarikan Pemilik', 'Dividend': 'Dividen',
+  'Labor': 'Tenaga Kerja', 'Pond Additives': 'Aditif Kolam',
+  'Loan Received': 'Pinjaman Diterima', 'Capital Contribution': 'Setoran Modal', 'Asset Sale': 'Penjualan Aset',
   'Reports': 'Laporan',
   'Inventory': 'Inventaris',
   'Treatment Mixes': 'Campuran Perawatan',
