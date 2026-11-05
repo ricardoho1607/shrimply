@@ -1,3 +1,4 @@
+import { PDF_REPORT_STYLES, paginatePdfRows, pdfTextLines } from '../../shared/pdfReportStyles';
 import { Asset } from 'expo-asset';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Print from 'expo-print';
@@ -39,12 +40,6 @@ const escapeHtml = (value: unknown) => String(value ?? '')
   .replace(/>/g, '&gt;')
   .replace(/"/g, '&quot;')
   .replace(/'/g, '&#39;');
-
-const chunks = <T,>(items: T[], size: number): T[][] => {
-  const result: T[][] = [];
-  for (let index = 0; index < items.length; index += size) result.push(items.slice(index, index + size));
-  return result;
-};
 
 const renderSparkline = (values: number[]) => {
   const valid = values.filter((value) => Number.isFinite(value) && value > 0);
@@ -109,14 +104,13 @@ export const generateCycleReportHtml = (
   const closureRow = (pond: CycleReportPond) => renderClosureRow(pond, language);
   const harvested = report.ponds.filter((pond) => !pond.isNonHarvestClosure && (pond.hasFinalHarvest || pond.harvestedBiomass > 0));
   const closures = report.ponds.filter((pond) => pond.isNonHarvestClosure);
-  const harvestedPages = chunks(harvested, 5);
-  if (harvestedPages.length === 0) harvestedPages.push([]);
-
-  const pondPages: { harvested: CycleReportPond[]; closures: CycleReportPond[] }[] = harvestedPages.map((items) => ({ harvested: items, closures: [] }));
-  const remainingClosures = [...closures];
-  const lastPondPage = pondPages[pondPages.length - 1];
-  if (lastPondPage.harvested.length <= 4) lastPondPage.closures = remainingClosures.splice(0, 3);
-  chunks(remainingClosures, 6).forEach((items) => pondPages.push({ harvested: [], closures: items }));
+  const harvestedPages = paginatePdfRows(harvested, 220, pond => Math.max(42, Math.max(pdfTextLines(pond.pondName, 12), pdfTextLines(pond.supplier, 16)) * 14 + 20));
+  const pondPages: { harvested: CycleReportPond[]; closures: CycleReportPond[] }[] = harvested.length
+    ? harvestedPages.map(items => ({ harvested: items, closures: [] })) : [];
+  if (closures.length) paginatePdfRows(closures, 220, pond => Math.max(42,
+    Math.max(pdfTextLines(pond.pondName, 12), pdfTextLines(pond.supplier, 16), pdfTextLines(pond.closureReason, 12)) * 14 + 20,
+  )).forEach(items => pondPages.push({ harvested: [], closures: items }));
+  if (!pondPages.length) pondPages.push({ harvested: [], closures: [] });
 
   const totalPopulation = report.ponds.reduce((sum, pond) => sum + pond.harvestedPopulation, 0);
   const totalInitialPopulation = report.ponds.reduce((sum, pond) => sum + pond.initialPopulation, 0);
@@ -226,7 +220,7 @@ export const generateCycleReportHtml = (
     ? reportStyles.replace(/(-?\d+(?:\.\d+)?)pt\b/g, '$1px')
     : reportStyles;
 
-  return localizePdfHtml(`<!DOCTYPE html><html><head><meta charset="utf-8"/><style>${normalizedReportStyles}</style></head><body>${bodies.map(renderPage).join('')}</body></html>`, language);
+  return localizePdfHtml(`<!DOCTYPE html><html><head><meta charset="utf-8"/><style>${normalizedReportStyles}${PDF_REPORT_STYLES}</style></head><body class="shrimply-pdf">${bodies.map(renderPage).join('')}</body></html>`, language);
 };
 
 export const exportCycleReportPDF = async (input: ExportCycleReportInput) => {

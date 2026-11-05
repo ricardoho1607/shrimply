@@ -1,3 +1,4 @@
+import { PDF_REPORT_STYLES } from '../../shared/pdfReportStyles';
 import { AppAlert as Alert } from '../../components/alerts/appAlert';
 // services/cashFlowExportService.ts
 import { Asset } from 'expo-asset';
@@ -472,9 +473,10 @@ const generateCashFlowHTML = (
           border: 1px solid #9CA3AF;
           border-left: 3px solid #4B5563;
         }
-      </style>
+      ${PDF_REPORT_STYLES}
+</style>
     </head>
-    <body>
+    <body class="shrimply-pdf">
       <div class="pdf-page">
         <img class="page-bg" src="data:image/png;base64,${brandAssets.backgroundBase64}" alt="" />
         <div class="report-content">

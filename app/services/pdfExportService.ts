@@ -1,3 +1,4 @@
+import { PDF_REPORT_STYLES } from '../../shared/pdfReportStyles';
 import { AppAlert as Alert } from '../../components/alerts/appAlert';
 // services/pdfExportService.ts
 import { Asset } from 'expo-asset';
@@ -339,9 +340,10 @@ const generateProfitLossHTML = (
         .analysis-line { min-height:24px; line-height:24px; font-size:12px; overflow-wrap:anywhere; }
         .analysis-gap { height:8px; }
         .footer { margin-top:auto; padding-top:12px; border-top:1px solid rgba(15,76,117,0.18); font-size:10px; text-align:center; }
-      </style>
+      ${PDF_REPORT_STYLES}
+</style>
     </head>
-    <body>
+    <body class="shrimply-pdf">
       ${renderedPages}
     </body>
     </html>

@@ -104,7 +104,7 @@ test('projection template escapes untrusted report text before DOM insertion', (
   const source = fs.readFileSync(root + '/web/src/app/dashboard/projections/page.tsx', 'utf8');
   const code = source.slice(source.indexOf('  const generateProjectionHTML ='), source.indexOf('  const handleExport ='));
   const i18n = load(root + '/shared/pdfReportI18n.ts');
-  const fn = new Function('currentLanguage', 'formatPdfDate', 'localizePdfHtml', 'formatCurrency', 'escapeReportText', 'formatNullableCurrency', ts.transpileModule(code, { compilerOptions: { target: ts.ScriptTarget.ES2020 } }).outputText + '\nreturn generateProjectionHTML;')('en', i18n.formatPdfDate, i18n.localizePdfHtml, String, integrity.escapeReportText, value => value === null || value === undefined ? 'N/A' : String(value));
+  const fn = new Function('PDF_REPORT_STYLES', 'currentLanguage', 'formatPdfDate', 'localizePdfHtml', 'formatCurrency', 'escapeReportText', 'formatNullableCurrency', ts.transpileModule(code, { compilerOptions: { target: ts.ScriptTarget.ES2020 } }).outputText + '\nreturn generateProjectionHTML;')(load(root + '/shared/pdfReportStyles.ts').PDF_REPORT_STYLES, 'en', i18n.formatPdfDate, i18n.localizePdfHtml, String, integrity.escapeReportText, value => value === null || value === undefined ? 'N/A' : String(value));
   const costs = { feed: 1, additives: 1, generalExpenses: 1 };
   const html = fn({ pondName: '<Farm>', companyName: '<Company>', insight: '<img src=x onerror=alert(1)>', operatingComparison: { decision: 'review_data', decisionReason: '<Reason>', costsToDate: costs, futureCosts: costs, feedDailyIncreaseRatePercent: 1, dailyMortalityRatePercent: 0.01 } });
   assert.doesNotMatch(html, /<img src=x/); assert.match(html, /&lt;img src=x/); assert.match(html, /&lt;Farm&gt;/);
@@ -122,9 +122,9 @@ test('register rejects missing amounts and invalid payments, and excludes voided
 test('daily PDF paginates all ponds with repeating headings and complete page numbering', () => {
   const report = daily.buildDailyOperationsReport({ reportDate: '2026-08-10', ponds: Array.from({ length: 25 }, (_, i) => ({ ...pond, id: `p${i}`, pondName: `QA pond ${i}`, samplings: [{ date: '2026-08-10', doMorning: 4, ammonia: 0 }] })) });
   const html = daily.generateDailyOperationsReportHTML(report, assets, 'en');
-  assert.equal((html.match(/class="pdf-page/g) || []).length, 6);
+  assert.equal((html.match(/class="pdf-page/g) || []).length, 7);
   assert.match(html, /QA pond 24/);
-  assert.match(html, /6 of 6/);
+  assert.match(html, /7 of 7/);
 });
 
 test('new accounting labels and the maintenance basis are localized as complete phrases', () => {
@@ -199,7 +199,7 @@ test('large cycle PDFs keep every pond and move long reviews to a complete extra
     companyName: 'Test & Farm', language: 'en', formatCurrency: value => `Rp ${value}`,
   }, '', '');
   const pages = html.split('<div class="pdf-page">').slice(1);
-  assert.equal(pages.length, 8);
+  assert.equal(pages.length, 10);
   assert.doesNotMatch(pages[0], /<div class="overview-columns">/);
   assert.match(pages[1], /Closure review/);
   assert.match(pages[1], /Survival review/);
@@ -207,7 +207,7 @@ test('large cycle PDFs keep every pond and move long reviews to a complete extra
   assert.equal((html.match(/24 Ponds<\/p>/g) || []).length, pages.length);
   assert.ok(!html.includes(report.ponds.map(item => item.pondName).join(', ')));
   assert.match(html, /Test &amp; Farm/);
-  assert.match(html, /Page 8 of 8/);
+  assert.match(html, /Page 10 of 10/);
   const localized = generateCycleReportHtml({ report: { ...report, pondScopeName: 'Selection' }, companyName: 'Test', language: 'id', formatCurrency: String }, '', '');
   assert.match(localized, /24 Kolam/);
 });

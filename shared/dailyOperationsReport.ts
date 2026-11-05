@@ -1,3 +1,4 @@
+import { PDF_REPORT_STYLES, paginatePdfRows, pdfTextLines } from './pdfReportStyles';
 import { buildPondReportSnapshot, type ReportHarvest } from './reportSnapshots.ts';
 import { getPondCurrentDoc, type MortalityObservationType } from './pondCalculations.ts';
 import { dailyOperationsTranslations, type DailyOperationsLanguage } from './dailyOperationsI18n.ts';
@@ -468,9 +469,8 @@ export const generateDailyOperationsReportHTML = (
     </div>
     <div class="divider"></div>
   `;
-  const pagesOf = <T,>(rows: T[], size: number): T[][] => rows.length ? Array.from({ length: Math.ceil(rows.length / size) }, (_, index) => rows.slice(index * size, (index + 1) * size)) : [[]];
-  const siponPages = pagesOf(data.siponRows, 12);
-  const waterPages = pagesOf(data.waterQualityRows, 12);
+  const siponPages = paginatePdfRows(data.siponRows, 240, row => Math.max(24, pdfTextLines(row.pondName, 12) * 13 + 12));
+  const waterPages = paginatePdfRows(data.waterQualityRows, 290, row => Math.max(24, Math.max(...[row.pondName, row.recordedBy, row.waterAppearanceMorning, row.waterAppearanceEvening].map(value => pdfTextLines(value, 5))) * 13 + 8));
   const totalPages = siponPages.length + waterPages.length;
   const renderFooter = (pageNumber: number) => `
     <div class="footer">
@@ -516,9 +516,10 @@ export const generateDailyOperationsReportHTML = (
       .note { margin-top: 10px; padding: 8px 10px; background: rgba(255,255,255,0.52); color: #92400E; font-size: 7px; line-height: 1.3; }
       .empty { padding: 28px; text-align: center; color: #4A5568; background: rgba(255,255,255,0.55); border-top: 1px solid rgba(15,76,117,0.18); border-bottom: 1px solid rgba(15,76,117,0.18); }
       .footer { margin-top: auto; padding-top: 7px; border-top: 1px solid rgba(15,76,117,0.18); display: flex; justify-content: space-between; gap: 10px; color: #4A5568; font-size: 7px; }
-    </style>
+    ${PDF_REPORT_STYLES}
+</style>
   </head>
-  <body>
+  <body class="shrimply-pdf">
     ${siponPages.map((pageRows, pageIndex) => `
     <div class="pdf-page">
       <img class="page-bg" src="data:image/png;base64,${assets.backgroundBase64}" alt="" />

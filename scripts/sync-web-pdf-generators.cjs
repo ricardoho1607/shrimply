@@ -24,7 +24,8 @@ const pdfI18nImport = `import {
   type PdfLanguage,
 } from '../../../../shared/pdfReportI18n';`;
 
-const cyclePdfI18nImport = `import {
+const cyclePdfI18nImport = `import { PDF_REPORT_STYLES, paginatePdfRows, pdfTextLines } from '../../../../shared/pdfReportStyles';
+import {
   formatPdfDate,
   formatPdfNumber,
   localizePdfHtml,
@@ -39,7 +40,9 @@ const buildGenerator = ({ sourcePath, definitionsStart, logicStart, exportStart,
   const source = read(sourcePath);
   let definitions = between(source, definitionsStart, 'const loadBase64Asset');
   let logic = between(source, logicStart, exportStart);
-  let output = `${generatedHeader}${pdfI18nImport}${extraImports ? `\n${extraImports}` : ''}\n\n${definitions}\n\n${logic}\n`;
+  const styleNames = ['PDF_REPORT_STYLES', 'paginatePdfRows', 'pdfTextLines'].filter(name => logic.includes(name));
+  const styleImport = `import { ${styleNames.join(', ')} } from '../../../../shared/pdfReportStyles';`;
+  let output = `${generatedHeader}${styleImport}\n${pdfI18nImport}${extraImports ? `\n${extraImports}` : ''}\n\n${definitions}\n\n${logic}\n`;
   replacements.forEach(([from, to]) => {
     output = output.replace(from, to);
   });

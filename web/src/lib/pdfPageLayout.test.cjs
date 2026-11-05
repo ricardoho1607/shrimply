@@ -31,7 +31,7 @@ test('flowing Pond Summary PDF uses the same platform-safe paper size', () => {
   assert.match(source, /Platform\.OS === 'ios'/);
   assert.match(source, /useIosPrintLayout = false/);
   assert.ok(source.includes("useIosPrintLayout ? '612px 792px' : '8.5in 11in'"));
-  assert.match(source, /@page\s*\{\s*size:\s*\$\{printPageSize\};?\s*margin:\s*0;?\s*\}/);
+  assert.match(source, /@page\s*\{\s*size:\s*\$\{printPageSize\};?\s*margin:\s*32px 40px;?\s*\}/);
 });
 
 test('Cycle PDF explicitly separates every fixed page', () => {

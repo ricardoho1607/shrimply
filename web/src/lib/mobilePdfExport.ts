@@ -53,8 +53,9 @@ export const downloadMobilePdf = async ({
   filename,
   orientation,
   compress = true,
-  preserveTemplateScale = false,
-  renderPagesSeparately = false,
+  preserveTemplateScale = true,
+  renderPagesSeparately = true,
+  paperFormat = 'letter',
 }: {
   html: string;
   filename: string;
@@ -62,14 +63,19 @@ export const downloadMobilePdf = async ({
   compress?: boolean;
   preserveTemplateScale?: boolean;
   renderPagesSeparately?: boolean;
+  paperFormat?: 'letter' | 'a4';
 }) => {
   const parsed = new DOMParser().parseFromString(html, 'text/html');
-  const physicalWidth = orientation === 'landscape' ? 792 : 612;
+  const physicalWidth = paperFormat === 'a4'
+    ? (orientation === 'landscape' ? 841.89 : 595.28)
+    : orientation === 'landscape' ? 792 : 612;
   const pageWidth = preserveTemplateScale ? physicalWidth * 4 / 3 : physicalWidth;
-  const physicalHeight = orientation === 'landscape' ? 612 : 792;
+  const physicalHeight = paperFormat === 'a4'
+    ? (orientation === 'landscape' ? 595.28 : 841.89)
+    : orientation === 'landscape' ? 612 : 792;
   const pageHeight = preserveTemplateScale ? physicalHeight * 4 / 3 : physicalHeight;
   const element = document.createElement('div');
-  element.className = 'mobile-pdf-document';
+  element.className = `mobile-pdf-document ${parsed.body.className}`;
   element.style.width = `${pageWidth}px`;
   element.style.height = 'auto';
   element.style.overflow = 'visible';
@@ -137,7 +143,7 @@ export const downloadMobilePdf = async ({
       jsPDF: {
         compress,
         unit: 'pt',
-        format: orientation === 'landscape' ? [792, 612] : [612, 792],
+        format: [physicalWidth, physicalHeight],
         orientation,
       },
       pagebreak: { mode: [] },

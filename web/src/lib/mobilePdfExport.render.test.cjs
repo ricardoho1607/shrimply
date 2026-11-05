@@ -49,3 +49,18 @@ test('PDF failures also release the canvas and temporary document', async () => 
   assert.equal(f.canvases.length, 1); assert.equal(f.canvases[0].width, 0); assert.equal(f.canvases[0].height, 0);
   assert.equal(f.removed(), 1); assert.equal(f.saves.length, 0);
 });
+
+test('default exports render each page at print scale', async () => {
+  const f = fixture();
+  await f.exportPdf({ html: '<html></html>', filename: 'default.pdf', orientation: 'portrait' });
+  assert.equal(f.canvases.length, 3);
+  assert.deepEqual(f.images[0], ['data:image/png;base64,page0', 'PNG', 0, 0, 612, 792]);
+  assert.deepEqual(f.saves, ['default.pdf']);
+});
+
+test('projection PDFs retain A4 paper dimensions', async () => {
+  const f = fixture();
+  await f.exportPdf({ html: '<html></html>', filename: 'projection.pdf', orientation: 'portrait', paperFormat: 'a4' });
+  assert.deepEqual(f.sizes[0], { dimensions: [595.28, 841.89], orientation: 'portrait' });
+  assert.deepEqual(f.images[0].slice(1), ['PNG', 0, 0, 595.28, 841.89]);
+});

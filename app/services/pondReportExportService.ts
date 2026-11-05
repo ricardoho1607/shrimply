@@ -1,3 +1,4 @@
+import { PDF_REPORT_STYLES } from '../../shared/pdfReportStyles';
 import { AppAlert as Alert } from '../../components/alerts/appAlert';
 // app/services/pondReportExportService.ts
 import * as Print from 'expo-print';
@@ -57,12 +58,12 @@ const generatePondReportHTML = (
       <title>Comprehensive Pond Report</title>
       <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
-        @page { size: ${printPageSize}; margin: 0; }
+        @page { size: ${printPageSize}; margin: 32px 40px; }
         html { width: 100%; }
         body { 
           width: 100%;
           font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; 
-          padding: 40px; 
+          padding: 0;
           color: #1B262C; 
           background: #ffffff; 
           font-size: 12px; 
@@ -149,9 +150,10 @@ const generatePondReportHTML = (
           text-align: center; 
         }
         .shrimply-brand { font-weight: 700; color: #315f57; }
-      </style>
+      ${PDF_REPORT_STYLES}
+</style>
     </head>
-    <body>
+    <body class="shrimply-pdf">
       <div class="header">
         <div class="header-left">
           <div class="title">Comprehensive Pond Report</div>

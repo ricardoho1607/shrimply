@@ -1,3 +1,4 @@
+import { PDF_REPORT_STYLES, paginatePdfRows, pdfTextLines } from '../../shared/pdfReportStyles';
 import { AppAlert as Alert } from '../../components/alerts/appAlert';
 import type { CogsReportDetails } from '../../shared/cogsReport';
 // app/services/cogsExportService.ts - Cost of Goods Sold Export Service
@@ -147,7 +148,6 @@ const generateCOGSHTML = (
   const section = (title: string, content: string) => `<section class="cogs-section"><h2>${title}</h2>${content}</section>`;
   const note = (text: string) => `<p class="cogs-note">${text}</p>`;
   const list = (items: string[]) => `<ul class="cogs-list">${items.map(text => `<li>${text}</li>`).join('')}</ul>`;
-  const chunks = <T,>(items: T[], count: number): T[][] => items.length ? Array.from({ length: Math.ceil(items.length / count) }, (_, index) => items.slice(index * count, (index + 1) * count)) : [[]];
   const basis = copy('Management report - consumption basis; provisional until production carry-forward and revenue are reconciled.', 'Laporan manajemen berbasis pemakaian; sementara sampai biaya produksi terbawa dan pendapatan direkonsiliasi.');
   pages.push({ title: 'Cost of Goods Sold', content:
     note(basis)
@@ -168,7 +168,7 @@ const generateCOGSHTML = (
       + line('Gross Profit Margin', margin))
     + note(copy('COGS/kg = total COGS divided by recorded harvest kg for the selected period. Revenue comes from finance entries; harvest sales are not added twice. This is not full-cycle unit cost, net profit, or cash flow.', 'HPP/kg = total HPP dibagi kg panen tercatat untuk periode terpilih. Pendapatan berasal dari catatan keuangan; penjualan panen tidak ditambahkan dua kali. Ini bukan biaya satuan siklus penuh, laba bersih, atau arus kas.'))
   });
-  chunks(categories, 10).forEach((entries, index) => pages.push({ title: 'COGS Cost Breakdown', content:
+  paginatePdfRows(categories, 230, ([category]) => Math.max(28, pdfTextLines(category, 28) * 13 + 14)).forEach((entries, index) => pages.push({ title: 'COGS Cost Breakdown', content:
     section(copy('Production cost categories', 'Kategori biaya produksi'),
       `<table class="cogs-table"><thead><tr><th>Category</th><th>${escapeCOGS(data.currencyCode)}</th><th>${copy('Share', 'Porsi')}</th></tr></thead><tbody>`
       + entries.map(([category, amount]) => `<tr><td>${escapeCOGS(categoryLabel(category))}</td><td>${money(amount)}</td><td>${productionCost > 0 ? numeric(amount / productionCost * 100, 1) + '%' : 'N/A'}</td></tr>`).join('')
@@ -181,7 +181,7 @@ const generateCOGSHTML = (
       + line('Total Cost of Goods Sold', money(data.totalCOGS), true)) : '')
     + note(copy('Category shares use production costs before carry-forward adjustments. Inventory stock purchases are excluded when usage costs already represent consumption.', 'Porsi kategori memakai biaya produksi sebelum penyesuaian biaya terbawa. Pembelian persediaan dikecualikan saat pemakaian sudah dicatat sebagai biaya.'))
   }));
-  chunks(details?.pondRows || [], 4).forEach(rows => pages.push({ title: copy('COGS by pond', 'HPP per kolam'), content:
+  paginatePdfRows(details?.pondRows || [], 4 * 44, row => Math.max(44, (pdfTextLines(row.pondName, 18) + pdfTextLines(row.cycleName, 18)) * 13 + 18)).forEach(rows => pages.push({ title: copy('COGS by pond', 'HPP per kolam'), content:
     note(copy('Amounts are in', 'Nilai dalam') + ` ${escapeCOGS(data.currencyCode)}. ` + copy('Only stored pond links and recorded allocations are used.', 'Hanya tautan kolam dan alokasi biaya yang sudah tersimpan yang digunakan.'))
     + section(copy('Pond production costs', 'Biaya produksi per kolam'),
       `<table class="cogs-table cogs-pond-table"><thead><tr><th>Pond</th><th>Feed</th><th>${copy('Additives', 'Aditif')}</th><th>Labor</th><th>${copy('Other', 'Lainnya')}</th><th>Total</th></tr></thead><tbody>`
@@ -282,7 +282,8 @@ const generateCOGSHTML = (
     .cogs-pond-table { font-size: 9px; }
     .cogs-table small { display: block; font-size: 8px; color: #526879; margin-top: 2px; }
     .cogs-footer { margin-top: auto; padding-top: 10px; border-top: 1px solid #b5c8d7; display: flex; justify-content: space-between; gap: 12px; font-size: 9px; flex-shrink: 0; }
-  </style></head><body>${pages.map((page, index) => `<div class="pdf-page cogs-page"><img class="cogs-bg" src="data:image/png;base64,${brandAssets.backgroundBase64}" alt=""/><div class="cogs-content"><header class="cogs-header"><img class="cogs-logo" src="data:image/png;base64,${brandAssets.logoBase64}" alt="Shrimply"/><h1 class="cogs-title">${page.title}</h1><p class="cogs-company">${escapeCOGS(data.companyName)}</p><p class="cogs-meta">${escapeCOGS(formatDate(data.startDate, language))} - ${escapeCOGS(formatDate(data.endDate, language))} | ${escapeCOGS(data.currencyCode)}</p><p class="cogs-meta">${escapeCOGS(details?.scopeLabel || data.period)}</p></header><div class="cogs-body">${page.content}</div><footer class="cogs-footer"><span>Shrimply | ${escapeCOGS(formatPdfDateTime(new Date(), language, { year: 'numeric', month: 'short', day: 'numeric' }))}</span><span>Page ${index + 1} of ${pages.length}</span></footer></div></div>`).join('')}</body></html>`, language);
+  ${PDF_REPORT_STYLES}
+</style></head><body class="shrimply-pdf">${pages.map((page, index) => `<div class="pdf-page cogs-page"><img class="cogs-bg" src="data:image/png;base64,${brandAssets.backgroundBase64}" alt=""/><div class="cogs-content"><header class="cogs-header"><img class="cogs-logo" src="data:image/png;base64,${brandAssets.logoBase64}" alt="Shrimply"/><h1 class="cogs-title">${page.title}</h1><p class="cogs-company">${escapeCOGS(data.companyName)}</p><p class="cogs-meta">${escapeCOGS(formatDate(data.startDate, language))} - ${escapeCOGS(formatDate(data.endDate, language))} | ${escapeCOGS(data.currencyCode)}</p><p class="cogs-meta">${escapeCOGS(details?.scopeLabel || data.period)}</p></header><div class="cogs-body">${page.content}</div><footer class="cogs-footer"><span>Shrimply | ${escapeCOGS(formatPdfDateTime(new Date(), language, { year: 'numeric', month: 'short', day: 'numeric' }))}</span><span>Page ${index + 1} of ${pages.length}</span></footer></div></div>`).join('')}</body></html>`, language);
 };
 
 export const exportCOGSPDF = async (data: COGSData, language: PdfLanguage = 'en') => {

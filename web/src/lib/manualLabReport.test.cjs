@@ -12,7 +12,7 @@ for (const reportType of ['water_quality', 'plankton', 'combined']) {
     const pondResults = ['A1', 'A2'].map((pondCode, index) => ({ pondId: pondCode, pondCode, measurementUnits: createManualLabUnits(), waterQuality: { hardnessCa: 200 + index * 10, hardnessMg: 150 - index * 21, phosphate: 0 } }));
     const html = generateManualLabReportHTML({ farmName: '<Farm>', reportType, pondResults }, assets);
     assert.deepEqual([...html.matchAll(/data-field="([^"]+)"/g)].map(match => match[1]), getManualLabColumns(reportType).map(column => column.path.join('.')));
-    assert.equal((html.match(/<table /g) || []).length, 1);
+    assert.equal((html.match(/<table /g) || []).length, Math.ceil(getManualLabColumns(reportType).length / 10));
     assert.match(html, /<th scope="col">Pond<\/th>/);
     assert.match(html, /<td>A1<\/td>/);
     assert.match(html, /<td>A2<\/td>/);
@@ -33,6 +33,14 @@ test('different source bases remain beside the correct pond values', () => {
   assert.match(html, /See cell/);
   assert.match(html, /0.25 mg\/L as PO4/);
   assert.match(html, /0.25 mg\/L as P<\/td>/);
+});
+
+test('later column groups keep each measurement heading with its own unit and basis', () => {
+  const html = generateManualLabReportHTML({ reportType: 'combined', pondResults: [{ pondId: 'A1',
+    waterQuality: { hardnessCa: 200 }, measurementUnits: createManualLabUnits(),
+  }] }, assets);
+  assert.match(html, /data-field="waterQuality.hardnessCa">Ca<small>mg\/L as CaCO3<\/small>/);
+  assert.match(html, /data-field="plankton.totalCellPerMl">Total plankton<small>cells\/mL<\/small>/);
 });
 test('long species entries continue without losing text and repeat the table headings', () => {
   const html = generateManualLabReportHTML({ reportType: 'plankton', pondResults: [{ pondId: '1', pondCode: 'A1', plankton: { chlorophytaSpecies: 'x'.repeat(1200) } }] }, assets);

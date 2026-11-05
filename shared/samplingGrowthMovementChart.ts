@@ -126,7 +126,7 @@ export const renderSamplingGrowthMovementChartSvg = (
   });
   const title = text('Recent Growth Movement');
   const subtitle = text('Previous and latest valid mean body weight by pond');
-  const fontFamily = 'Plus Jakarta Sans, Arial, sans-serif';
+  const fontFamily = 'Arial, Helvetica, sans-serif';
   const titleY = compact ? 19 : 34;
   const subtitleY = compact ? 33 : 56;
   const legendY = compact ? 49 : 78;
