@@ -17,7 +17,7 @@ test('dashboard KPI summary prioritizes labels and values without decorative ico
 
 test('farm health reports dissolved oxygen instead of temperature', () => {
   assert.match(source, /label: 'DO'/);
-  assert.match(source, /\.dissolvedOxygen/);
+  assert.match(source, /\['doMorning', 'doEvening'\]/);
   assert.match(source, /average\.toFixed\(1\).*mg\/L/);
   assert.doesNotMatch(source, /label: 'Temperature'/);
 });

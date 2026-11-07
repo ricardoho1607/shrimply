@@ -135,3 +135,26 @@ test('Daily Feed averages only today’s recorded amounts and counts fasting as 
     pond('baseline', [{ date: '2026-10-28', feed: 80, isBaselineEstimate: true }]),
   ]), '10kg');
 });
+
+test('Farm Health averages today’s water readings per pond and excludes missing and baseline records', () => {
+  const pond = (id, samplings) => ({
+    id, samplings,
+    webOverview: {
+      metrics: { biomass: 10, population: 100, sr: 90, ph: 9, transparency: 99, dissolvedOxygen: 8 },
+      previous: { currentBiomass: 10, currentPopulation: 100, adjustedSR: 90 },
+    },
+  });
+  const values = ponds => {
+    const { view } = render('owner', 'small', false, { ponds });
+    return descendants(view).filter(node => node.props.className === 'dashboard-health-item').map(item =>
+      descendants(item).find(node => node.type === 'strong').props.children,
+    );
+  };
+  assert.deepEqual(values([pond('old', [{ date: '2026-10-27', phMorning: '9', doMorning: '7', transparency: '50' }])]), ['N/A', 'N/A', 'N/A', 'N/A']);
+  assert.deepEqual(values([
+    pond('a', [{ date: '2026-10-28', phMorning: '7', phEvening: '9', doMorning: '0', doEvening: '4', transparencyMorning: '20', transparencyEvening: '40' }]),
+    pond('b', [{ date: '2026-10-28', phMorning: '6', doMorning: '6', transparency: '50' }]),
+    pond('missing', []),
+    pond('baseline', [{ date: '2026-10-28', phMorning: '12', doMorning: '12', transparency: '100', isBaselineEstimate: true }]),
+  ]), ['7.0', '40cm', '4.0mg/L', 'N/A']);
+});

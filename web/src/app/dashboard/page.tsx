@@ -82,6 +82,8 @@ interface Sampling {
   doMorning?: string;
   doEvening?: string;
   transparency?: string;
+  transparencyMorning?: string;
+  transparencyEvening?: string;
   salinity?: string;
   temp?: string;
   temperature?: string;
@@ -624,28 +626,50 @@ export default function DashboardPage() {
     return values.reduce((acc, value) => acc + value, 0) / values.length;
   };
 
+  const todayWaterAverage = (
+    pond: Pond,
+    fields: (keyof Sampling)[],
+    fallback?: keyof Sampling,
+  ): number | null => {
+    const records = [...(pond.samplings || [])].reverse().filter(
+      sampling => sampling.date === today && !isBaselineSampling(sampling),
+    );
+    const readField = (field: keyof Sampling): number | null => {
+      for (const record of records) {
+        const raw = record[field];
+        if (raw === null || raw === undefined || String(raw).trim() === '') continue;
+        const value = Number(raw);
+        if (Number.isFinite(value) && value >= 0) return value;
+      }
+      return null;
+    };
+    const values = fields.map(readField).filter((value): value is number => value !== null);
+    if (values.length > 0) return values.reduce((sum, value) => sum + value, 0) / values.length;
+    return fallback ? readField(fallback) : null;
+  };
+
   const farmHealthItems = [
     {
       label: copy('pH Level'),
       value: (() => {
-        const average = averageActivePondMetric((pond) => getMetrics(pond).ph);
-        return average === null ? '--' : average.toFixed(1);
+        const average = averageActivePondMetric(pond => todayWaterAverage(pond, ['phMorning', 'phEvening']));
+        return average === null ? 'N/A' : average.toFixed(1);
       })(),
       icon: Activity,
     },
     {
       label: copy('Transparency'),
       value: (() => {
-        const average = averageActivePondMetric((pond) => getMetrics(pond).transparency);
-        return average === null ? '--' : `${average.toFixed(0)}cm`;
+        const average = averageActivePondMetric(pond => todayWaterAverage(pond, ['transparencyMorning', 'transparencyEvening'], 'transparency'));
+        return average === null ? 'N/A' : `${average.toFixed(0)}cm`;
       })(),
       icon: Droplets,
     },
     {
       label: 'DO',
       value: (() => {
-        const average = averageActivePondMetric((pond) => getMetrics(pond).dissolvedOxygen);
-        return average === null ? '--' : `${average.toFixed(1)}mg/L`;
+        const average = averageActivePondMetric(pond => todayWaterAverage(pond, ['doMorning', 'doEvening']));
+        return average === null ? 'N/A' : `${average.toFixed(1)}mg/L`;
       })(),
       icon: Wind,
     },
