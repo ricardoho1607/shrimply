@@ -5,7 +5,6 @@ import { confirmAppAction } from '@/lib/appDialogs';
 import { dedupeOrsonNotifications, getOrsonAlertCaption } from '../../../../../shared/orsonNotification';
 import { useMemo, useState, useTransition } from 'react';
 import { 
-  Bell, 
   CheckCircle2, 
   Trash2, 
   Filter,
@@ -28,6 +27,7 @@ import { useDashboardCopy } from '@/hooks/useDashboardCopy';
 import { useCompanyNotifications } from '@/hooks/useDashboardData';
 import { getEffectiveNotificationPriority } from '../../../../../shared/orsonNotification';
 import styles from './NotificationsPage.module.css';
+import { DashboardIcon } from '@/components/DashboardIcon';
 
 /* --- Types --------------------------------------------------- */
 
@@ -353,7 +353,7 @@ export default function NotificationsPage() {
               color: 'var(--text-faint)',
               marginBottom: '8px'
             }}>
-              <Bell size={40} />
+              <DashboardIcon name="notifications" size={40} />
             </div>
             <h3 style={{ fontSize: '20px', fontWeight: 600 }}>
               {filter === 'unread'
