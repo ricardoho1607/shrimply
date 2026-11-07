@@ -124,9 +124,9 @@ test('authentication initialization keeps the route visible', () => {
 
 test('dashboard renders its shell and structured loading state while secure data resolves', () => {
   assert.doesNotMatch(dashboardLayout, /if \(loading\) return \(/);
-  assert.match(dashboardLayout, /loading \? <DashboardStartupState \/> : children/);
+  assert.match(dashboardLayout, /loading \? <DashboardStartupState \/> : hiddenWebPage \? null : children/);
   assert.doesNotMatch(dashboardPage, /if \(loading\) return \(/);
-  assert.match(dashboardPage, /pondsLoading \? \(/);
+  assert.match(dashboardPage, /overviewLoading \? \(/);
   assert.match(dashboardPage, /dashboard-summary-panel/);
 });
 
