@@ -41,7 +41,7 @@ import {
   useMarketplaceListings,
   useMonitoredCompanies,
 } from '@/hooks/useDashboardData';
-import { filterActiveCyclePonds } from '@/lib/pondLifecycle';
+import { isActivePondCycle, isOpenFarmCycle, type LifecycleCycle } from '@/lib/pondLifecycle';
 import {
   calculatePondMetricsWithHarvest,
   getLatestFeedResponseForDate,
@@ -121,9 +121,8 @@ interface Pond {
   updatedAt?: { toDate?: () => Date; seconds?: number };
 }
 
-interface FarmCycle {
-  id: string;
-  status?: 'planning' | 'stocking' | 'active' | 'closing' | 'closed';
+interface FarmCycle extends LifecycleCycle {
+  cycleName?: string;
 }
 
 /* --- Calculation Utilities ----------------------------------- */
@@ -538,21 +537,29 @@ export default function DashboardPage() {
   const needsPondData = Boolean(user && user.role !== 'buyer');
   const needsOverviewData = needsPondData && !showEnterpriseDashboard;
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
+  const [selectedCycleId, setSelectedCycleId] = useState('');
   const { data: ponds, loading: pondsLoading, error: pondsError, retry: retryPonds, saved: savedPonds } = useWebPondOverview<Pond>(needsPondData);
-  const { data: cycles } = useCompanyCycles<FarmCycle>('desc', needsOverviewData);
+  const { data: cycles, loading: cyclesLoading } = useCompanyCycles<FarmCycle>('desc', needsOverviewData);
   const { data: blocks } = useCompanyBlocks<FarmBlock>('asc', needsOverviewData);
   const userData = user;
-  const loading = authLoading || companyLoading || !userData || (userData.role !== 'buyer' && pondsLoading);
+  const overviewLoading = pondsLoading || cyclesLoading;
+  const loading = authLoading || companyLoading || !userData || overviewLoading;
   const accessiblePonds = useMemo(() => filterEnterpriseRecordsForUser(ponds, {
     businessSize: company?.businessSize,
     role: userData?.role,
     userId: userData?.uid,
     blocks,
   }), [blocks, company?.businessSize, ponds, userData?.role, userData?.uid]);
-  const activePonds = useMemo(
-    () => needsOverviewData ? filterActiveCyclePonds(accessiblePonds, cycles) : [],
-    [accessiblePonds, cycles, needsOverviewData],
-  );
+  const openCycles = useMemo(() => cycles.filter(isOpenFarmCycle), [cycles]);
+  const activePonds = useMemo(() => {
+    if (!needsOverviewData) return [];
+    const inactiveCycleIds = new Set(cycles.filter(cycle => !isOpenFarmCycle(cycle)).map(cycle => cycle.id));
+    return accessiblePonds.filter(pond =>
+      isActivePondCycle(pond) && (!pond.cycleId || !inactiveCycleIds.has(pond.cycleId)),
+    );
+  }, [accessiblePonds, cycles, needsOverviewData]);
+  const selectedCycle = openCycles.length > 1 ? openCycles.find(cycle => cycle.id === selectedCycleId) : undefined;
+  const visiblePonds = selectedCycle ? activePonds.filter(pond => pond.cycleId === selectedCycle.id) : activePonds;
 
   // Scope record-derived values to this mounted farm, its current snapshot and day.
   // Summary, health indicators and cards share the same calculation.
@@ -742,40 +749,58 @@ export default function DashboardPage() {
 
         {/* Left Column: Ponds List */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
-          <div className="dashboard-section-heading" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <h3 style={{ fontSize: '20px', lineHeight: '28px', fontWeight: 600, letterSpacing: '-0.02em' }}>{copy('Ponds')}</h3>
-            <div className="dashboard-view-toggle" style={{ display: 'flex', alignItems: 'center', gap: '0' }}>
-              <button
-                  onClick={() => setViewMode('grid')}
-                  aria-label={copy('Grid view')}
-                  aria-pressed={viewMode === 'grid'}
-                  style={{
-                    width: '36px', height: '36px', padding: '0', borderRadius: '8px', border: 'none',
-                    background: 'transparent',
-                    color: viewMode === 'grid' ? 'var(--primary)' : 'var(--text-faint)',
-                    cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'background-color 0.16s ease, color 0.16s ease'
-                  }}
+          <div className={`dashboard-section-heading ${styles.pondToolbar}`}>
+            <div className={styles.pondToolbarGroup}>
+              <h3 style={{ fontSize: '20px', lineHeight: '28px', fontWeight: 600, letterSpacing: '-0.02em' }}>{copy('Ponds')}</h3>
+              <Link className={styles.viewAllPonds} href="/dashboard/ponds">{copy('View all ponds')}</Link>
+            </div>
+            <div className={styles.pondToolbarGroup}>
+              {openCycles.length > 1 && (
+                <select
+                  aria-label={copy('Cycle')}
+                  className={styles.pondCycleSelect}
+                  value={selectedCycle?.id ?? ''}
+                  onChange={event => setSelectedCycleId(event.target.value)}
                 >
-                  <LayoutGrid size={17} />
-                </button>
-              <button
-                  onClick={() => setViewMode('list')}
-                  aria-label={copy('List view')}
-                  aria-pressed={viewMode === 'list'}
-                  style={{
-                    width: '36px', height: '36px', padding: '0', borderRadius: '8px', border: 'none',
-                    background: 'transparent',
-                    color: viewMode === 'list' ? 'var(--primary)' : 'var(--text-faint)',
-                    cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'background-color 0.16s ease, color 0.16s ease'
-                  }}
-                >
-                  <List size={17} />
-                </button>
+                  <option value="">{copy('All active ponds')}</option>
+                  {openCycles.map(cycle => (
+                    <option key={cycle.id} value={cycle.id}>{cycle.cycleName || copy('Cycle')}</option>
+                  ))}
+                </select>
+              )}
+              <div className="dashboard-view-toggle" style={{ display: 'flex', alignItems: 'center', gap: '0' }}>
+                <button
+                    onClick={() => setViewMode('grid')}
+                    aria-label={copy('Grid view')}
+                    aria-pressed={viewMode === 'grid'}
+                    style={{
+                      width: '36px', height: '36px', padding: '0', borderRadius: '8px', border: 'none',
+                      background: 'transparent',
+                      color: viewMode === 'grid' ? 'var(--primary)' : 'var(--text-faint)',
+                      cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'background-color 0.16s ease, color 0.16s ease'
+                    }}
+                  >
+                    <LayoutGrid size={17} />
+                  </button>
+                <button
+                    onClick={() => setViewMode('list')}
+                    aria-label={copy('List view')}
+                    aria-pressed={viewMode === 'list'}
+                    style={{
+                      width: '36px', height: '36px', padding: '0', borderRadius: '8px', border: 'none',
+                      background: 'transparent',
+                      color: viewMode === 'list' ? 'var(--primary)' : 'var(--text-faint)',
+                      cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'background-color 0.16s ease, color 0.16s ease'
+                    }}
+                  >
+                    <List size={17} />
+                  </button>
+              </div>
             </div>
           </div>
 
           <div className={`glass-card responsive-horizontal-scroll ${viewMode === 'list' ? 'dashboard-list-container' : ''}`} style={{ padding: '0', overflow: 'hidden', border: viewMode === 'list' ? '1px solid var(--border)' : 'none', background: viewMode === 'list' ? 'white' : 'transparent', boxShadow: viewMode === 'list' ? 'var(--shadow-card)' : 'none' }}>
-            {viewMode === 'list' && (
+            {viewMode === 'list' && visiblePonds.length > 0 && (
               <div className="dashboard-list-row dashboard-list-header" style={{
                 display: 'grid', 
                 gridTemplateColumns: '2fr 1.5fr 1.5fr 1.5fr 1fr 0.5fr', 
@@ -789,7 +814,7 @@ export default function DashboardPage() {
               </div>
             )}
             
-            {pondsLoading ? (
+            {overviewLoading ? (
               <div className="dashboard-pond-grid" aria-busy="true" aria-label={copy('Loading ponds')}>
                 {Array.from({ length: 3 }).map((_, index) => (
                   <div
@@ -799,6 +824,12 @@ export default function DashboardPage() {
                     style={{ width: '100%', height: '190px', borderRadius: '16px' }}
                   />
                 ))}
+              </div>
+            ) : visiblePonds.length === 0 && (selectedCycle || accessiblePonds.length > 0) ? (
+              <div className={`glass-card ${styles.emptyState}`}>
+                <h2 className={styles.emptyTitle}>
+                  {copy(selectedCycle ? 'No active ponds in this cycle' : 'No active ponds')}
+                </h2>
               </div>
             ) : activePonds.length === 0 ? (
               <div className={`glass-card ${styles.emptyState}`}>
@@ -822,7 +853,7 @@ export default function DashboardPage() {
                 gridTemplateColumns: viewMode === 'grid' ? 'repeat(auto-fill, minmax(280px, 1fr))' : '1fr',
                 gap: viewMode === 'grid' ? '16px' : '0'
               }}>
-              {activePonds.map((pond, idx) => {
+              {visiblePonds.map((pond, idx) => {
                 const m = getMetrics(pond);
                 return viewMode === 'grid' ? (
                   <PondCard key={pond.id} pond={pond} calculateMetrics={getMetrics} timeZone={company?.timeZone} />
@@ -833,7 +864,7 @@ export default function DashboardPage() {
                       gridTemplateColumns: '2fr 1.5fr 1.5fr 1.5fr 1fr 0.5fr', 
                       padding: '16px 32px',
                       alignItems: 'center',
-                      borderBottom: idx === activePonds.length - 1 ? 'none' : '1px solid var(--border)',
+                      borderBottom: idx === visiblePonds.length - 1 ? 'none' : '1px solid var(--border)',
                       transition: 'background 0.2s',
                       cursor: 'pointer'
                     }}

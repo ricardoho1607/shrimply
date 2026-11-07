@@ -6,26 +6,37 @@ const ts = require('typescript');
 
 // Execute the real page's initial render. Child screens are returned as JSX
 // elements, so no browser, network, or production farm data is involved.
-function render(role, businessSize, canManage = false) {
+function render(role, businessSize, canManage = false, farm = {}) {
   const reads = {};
   const pond = { id: 'p1', samplings: [{ date: '2026-10-01', mbw: 10 }], initialPopulation: 100000 };
   const jsx = (type, props) => ({ type, props });
-  const hook = name => (sort, enabled = true) => { reads[name] = enabled; return { data: enabled && name === 'ponds' ? [pond] : [], loading: false }; };
+  const data = { ponds: [pond], cycles: [], blocks: [], ...farm };
+  const hook = name => (sort, enabled = true) => {
+    reads[name] = enabled;
+    return { data: enabled ? data[name] : [], loading: false };
+  };
+  const state = [];
+  let stateIndex = 0;
+  const useState = initial => {
+    const index = stateIndex++;
+    return [state[index] ?? initial, value => { state[index] = value; }];
+  };
   const enterprise = function EnterpriseScreen() {};
   const modules = {
-    react: { useState: value => [typeof value === 'function' ? value() : value, () => {}], useMemo: fn => fn() },
+    react: { useState, useMemo: fn => fn() },
     'react/jsx-runtime': { jsx, jsxs: jsx },
     'lucide-react': {}, 'next/link': function Link() {}, 'firebase/firestore': {},
     '@/lib/appDialogs': {}, '@/lib/firebase': { db: {} },
     '@/hooks/useFarmPermissions': { useFarmPermissions: () => () => canManage },
-    '@/contexts/LanguageContext': { useLanguage: () => ({ t: {} }) },
+    '@/contexts/LanguageContext': { useLanguage: () => ({ t: { shrimp: { biomass: 'Biomass', survivalRate: 'Survival', population: 'Population' } } }) },
     '@/hooks/useDashboardCopy': { useDashboardCopy: () => text => text },
     '@/contexts/CurrencyContext': { useCurrency: () => ({ formatCurrency: String }) },
     '@/contexts/AuthContext': { useAuth: () => ({ user: { uid: 'user', role }, company: { businessSize }, loading: false, companyLoading: false }) },
     '@/hooks/useWebPondOverview': { useWebPondOverview: enabled => hook('ponds')(null, enabled) },
     '@/lib/webPondOverview': {},
     '@/hooks/useDashboardData': { useCompanyCycles: hook('cycles'), useCompanyBlocks: hook('blocks') },
-    '@/lib/pondLifecycle': { filterActiveCyclePonds: ponds => ponds },
+    '@/lib/pondLifecycle': require('../../lib/pondLifecycle.ts'),
+    './water/WaterQualityModel': {},
     '../../../../shared/webPondOverview': { calculateWebPondMetrics: () => { throw Error('Unused overview calculation executed'); } },
     '../../../../shared/pondCalculations': { calculatePondMetricsWithHarvest: () => { throw Error('Unused overview calculation executed'); } },
     '@/hooks/useFarmDateKey': { useFarmDateKey: () => '2026-10-28' },
@@ -42,7 +53,11 @@ function render(role, businessSize, canManage = false) {
     if (!Object.hasOwn(modules, name)) throw Error(`Unexpected dashboard dependency ${name}`);
     return modules[name];
   }, mod.exports, mod);
-  return { view: mod.exports.default(), reads, enterprise, pond };
+  const renderPage = () => {
+    stateIndex = 0;
+    return mod.exports.default();
+  };
+  return { view: renderPage(), renderPage, reads, enterprise, pond };
 }
 
 test('buyer dashboard does not request farm streams or calculate hidden farm overview metrics', () => {
@@ -58,4 +73,43 @@ test('enterprise owner and manager views retain ponds but leave overview streams
     assert.deepEqual(result.view.props.ponds, [result.pond]);
     assert.deepEqual(result.reads, { ponds: true, cycles: false, blocks: false });
   }
+});
+
+function descendants(node) {
+  if (Array.isArray(node)) return node.flatMap(descendants);
+  return node?.props ? [node, ...descendants(node.props.children)] : [];
+}
+
+test('Home shows active ponds across cycles and keeps farm totals when a cycle is selected', () => {
+  const pond = (id, cycleId, cycleStatus = 'active') => ({
+    id, cycleId, cycleStatus, samplings: [],
+    webOverview: {
+      metrics: { biomass: 10, population: 100, sr: 90, ph: 7.5 },
+      previous: { currentBiomass: 10, currentPopulation: 100, adjustedSR: 90 },
+    },
+  });
+  const { view, renderPage } = render('owner', 'small', false, {
+    cycles: [
+      { id: 'first', status: 'active', cycleName: 'First cycle' },
+      { id: 'second', status: 'active', cycleName: 'Second cycle' },
+      { id: 'closed', status: 'closed', cycleName: 'Closed cycle' },
+    ],
+    ponds: [
+      pond('p1', 'first'), pond('p2', 'second'), pond('legacy'),
+      pond('ended', 'first', 'ended'), pond('closed', 'closed'),
+    ],
+  });
+  const cardIds = tree => descendants(tree).filter(node => node.type?.name === 'PondCard').map(node => node.props.pond.id);
+  const totals = tree => descendants(tree)
+    .filter(node => node.props.className === 'dashboard-summary-value')
+    .map(node => node.props.children);
+  assert.deepEqual(cardIds(view), ['p1', 'p2', 'legacy']);
+  assert.equal(totals(view).at(-1), '3');
+  const cycleSelect = descendants(view).find(node => node.type === 'select' && node.props['aria-label'] === 'Cycle');
+  assert.deepEqual(descendants(cycleSelect).filter(node => node.type === 'option').map(node => node.props.value), ['', 'first', 'second']);
+
+  cycleSelect.props.onChange({ target: { value: 'second' } });
+  const filtered = renderPage();
+  assert.deepEqual(cardIds(filtered), ['p2']);
+  assert.deepEqual(totals(filtered), totals(view));
 });

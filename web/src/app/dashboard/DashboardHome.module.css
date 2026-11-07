@@ -1,3 +1,33 @@
+.pondToolbar,
+.pondToolbarGroup {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.pondToolbar {
+  justify-content: space-between;
+}
+
+.viewAllPonds {
+  color: var(--primary);
+  font-size: 13px;
+  font-weight: var(--weight-semibold);
+}
+
+.pondCycleSelect {
+  max-width: 200px;
+  min-height: 36px;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--bg-mid);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 13px;
+}
+
 .listPondCell {
   width: 100%;
   max-width: 100%;
