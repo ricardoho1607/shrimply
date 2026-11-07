@@ -5,6 +5,17 @@
   "main": "worker.mjs",
   "compatibility_date": "2026-11-04",
   "workers_dev": true,
+  "observability": {
+    "enabled": true,
+    "redact_query_string": true,
+    "logs": {
+      "enabled": true,
+      "invocation_logs": false
+    },
+    "traces": {
+      "enabled": false
+    }
+  },
   "assets": {
     "directory": "../output/cloudflare/site",
     "binding": "ASSETS",

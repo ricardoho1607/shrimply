@@ -59,7 +59,7 @@ test('token refresh and signed delegation headers keep their method and contents
   });
 });
 
-test('unknown API paths cannot become an open proxy; network errors reveal no private details', async () => {
+test('unknown API paths cannot become an open proxy', async () => {
   const { getProxyTarget, handleRequest } = await worker;
   for (const pathname of ['/firebase-auth/unknown', '/api/sites-mcp/unknown', '/?url=https://example.invalid']) assert.equal(getProxyTarget(new URL(`https://preview.example${pathname}`)), null);
   const constrained = getProxyTarget(new URL('https://preview.example/firebase-auth/identitytoolkit//example.invalid/secret'));
@@ -67,9 +67,58 @@ test('unknown API paths cannot become an open proxy; network errors reveal no pr
   let fetched = false;
   const missing = await handleRequest(new Request('https://preview.example/api/sites-mcp/unknown'), {}, async () => { fetched = true; });
   assert.equal(missing.status, 404); assert.equal(fetched, false);
-  const failure = await handleRequest(new Request('https://preview.example/api/sites-mcp/status'), {}, async () => { throw Error('fixture-private-token'); });
+});
+
+test('proxy warnings distinguish upstream failures and contain only approved fields', async (t) => {
+  const { handleRequest } = await worker;
+  const warn = t.mock.method(console, 'warn', () => {});
+  const upstreamError = await handleRequest(
+    new Request('https://preview.example/firebase-auth/securetoken/v1/fixture-path?key=fixture-query', {
+      method: 'POST',
+      headers: { authorization: 'Bearer fixture-header' },
+      body: 'refresh_token=fixture-body',
+    }),
+    {},
+    async () => new Response('fixture-upstream-body', { status: 502 }),
+  );
+  assert.equal(upstreamError.status, 502);
+  assert.equal(upstreamError.headers.get('cache-control'), 'no-store');
+  assert.equal(await upstreamError.text(), 'fixture-upstream-body');
+
+  const sitesRequest = new Request('https://preview.example/api/sites-mcp/status');
+  const failure = await handleRequest(sitesRequest, {}, async () => { throw Error('fixture-private-token'); });
   assert.equal(failure.status, 502);
   assert.ok(!(await failure.text()).includes('fixture-private-token'));
+
+  const lockedResponse = new Response('fixture-locked-body');
+  const reader = lockedResponse.body.getReader();
+  const responseFailure = await handleRequest(sitesRequest, {}, async () => lockedResponse);
+  reader.releaseLock();
+  assert.equal(responseFailure.status, 502);
+
+  const rejection = await handleRequest(sitesRequest, {}, async () => new Response(null, { status: 401 }));
+  assert.equal(rejection.status, 401);
+
+  const fields = warn.mock.calls.map(({ arguments: [entry, ...extraArguments] }) => {
+    assert.deepEqual(extraArguments, []);
+    const { upstreamMs, ...details } = entry;
+    assert.ok(Number.isInteger(upstreamMs) && upstreamMs >= 0);
+    return details;
+  });
+  assert.deepEqual(fields, [
+    { route: 'firebase-token-refresh', status: 502, outcome: 'upstream_error' },
+    { route: 'sites-status', status: 502, outcome: 'fetch_failed' },
+    { route: 'sites-status', status: 502, outcome: 'response_failed' },
+  ]);
+});
+
+test('Workers Logs redact request queries and disable automatic request logs and traces', () => {
+  const { observability } = JSON.parse(fs.readFileSync(path.join(__dirname, '../cloudflare/wrangler.jsonc'), 'utf8'));
+  assert.equal(observability.enabled, true);
+  assert.equal(observability.redact_query_string, true);
+  assert.equal(observability.logs.enabled, true);
+  assert.equal(observability.logs.invocation_logs, false);
+  assert.equal(observability.traces.enabled, false);
 });
 
 test('static routes use the asset service and configuration limits Worker execution to proxy routes', async () => {
