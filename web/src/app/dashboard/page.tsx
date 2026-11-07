@@ -15,6 +15,7 @@ import {
   TrendingUp, 
   ArrowUpRight, 
   ArrowDownRight,
+  ChevronDown,
   ChevronRight,
   Activity,
   Droplets,
@@ -752,50 +753,50 @@ export default function DashboardPage() {
           <div className={`dashboard-section-heading ${styles.pondToolbar}`}>
             <div className={styles.pondToolbarGroup}>
               <h3 style={{ fontSize: '20px', lineHeight: '28px', fontWeight: 600, letterSpacing: '-0.02em' }}>{copy('Ponds')}</h3>
-              <Link className={styles.viewAllPonds} href="/dashboard/ponds">{copy('View all ponds')}</Link>
-            </div>
-            <div className={styles.pondToolbarGroup}>
               {openCycles.length > 1 && (
-                <select
-                  aria-label={copy('Cycle')}
-                  className={styles.pondCycleSelect}
-                  value={selectedCycle?.id ?? ''}
-                  onChange={event => setSelectedCycleId(event.target.value)}
-                >
-                  <option value="">{copy('All active ponds')}</option>
-                  {openCycles.map(cycle => (
-                    <option key={cycle.id} value={cycle.id}>{cycle.cycleName || copy('Cycle')}</option>
-                  ))}
-                </select>
+                <div className={styles.pondCycleControl}>
+                  <select
+                    aria-label={copy('Cycle')}
+                    className={styles.pondCycleSelect}
+                    value={selectedCycle?.id ?? ''}
+                    onChange={event => setSelectedCycleId(event.target.value)}
+                  >
+                    <option value="">{copy('All active ponds')}</option>
+                    {openCycles.map(cycle => (
+                      <option key={cycle.id} value={cycle.id}>{cycle.cycleName || copy('Cycle')}</option>
+                    ))}
+                  </select>
+                  <ChevronDown className={styles.pondCycleArrow} size={14} aria-hidden="true" />
+                </div>
               )}
-              <div className="dashboard-view-toggle" style={{ display: 'flex', alignItems: 'center', gap: '0' }}>
-                <button
-                    onClick={() => setViewMode('grid')}
-                    aria-label={copy('Grid view')}
-                    aria-pressed={viewMode === 'grid'}
-                    style={{
-                      width: '36px', height: '36px', padding: '0', borderRadius: '8px', border: 'none',
-                      background: 'transparent',
-                      color: viewMode === 'grid' ? 'var(--primary)' : 'var(--text-faint)',
-                      cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'background-color 0.16s ease, color 0.16s ease'
-                    }}
-                  >
-                    <LayoutGrid size={17} />
-                  </button>
-                <button
-                    onClick={() => setViewMode('list')}
-                    aria-label={copy('List view')}
-                    aria-pressed={viewMode === 'list'}
-                    style={{
-                      width: '36px', height: '36px', padding: '0', borderRadius: '8px', border: 'none',
-                      background: 'transparent',
-                      color: viewMode === 'list' ? 'var(--primary)' : 'var(--text-faint)',
-                      cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'background-color 0.16s ease, color 0.16s ease'
-                    }}
-                  >
-                    <List size={17} />
-                  </button>
-              </div>
+            </div>
+            <div className="dashboard-view-toggle" style={{ display: 'flex', alignItems: 'center', gap: '0' }}>
+              <button
+                  onClick={() => setViewMode('grid')}
+                  aria-label={copy('Grid view')}
+                  aria-pressed={viewMode === 'grid'}
+                  style={{
+                    width: '36px', height: '36px', padding: '0', borderRadius: '8px', border: 'none',
+                    background: 'transparent',
+                    color: viewMode === 'grid' ? 'var(--primary)' : 'var(--text-faint)',
+                    cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'background-color 0.16s ease, color 0.16s ease'
+                  }}
+                >
+                  <LayoutGrid size={17} />
+                </button>
+              <button
+                  onClick={() => setViewMode('list')}
+                  aria-label={copy('List view')}
+                  aria-pressed={viewMode === 'list'}
+                  style={{
+                    width: '36px', height: '36px', padding: '0', borderRadius: '8px', border: 'none',
+                    background: 'transparent',
+                    color: viewMode === 'list' ? 'var(--primary)' : 'var(--text-faint)',
+                    cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'background-color 0.16s ease, color 0.16s ease'
+                  }}
+                >
+                  <List size={17} />
+                </button>
             </div>
           </div>
 

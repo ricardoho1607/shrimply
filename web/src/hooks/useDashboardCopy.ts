@@ -335,7 +335,6 @@ const INDONESIAN_DASHBOARD_COPY: Record<string, string> = {
   'Daily Feed': 'Pakan Harian',
   'Active Ponds': 'Kolam Aktif',
   'All active ponds': 'Semua kolam aktif',
-  'View all ponds': 'Lihat semua kolam',
   'No active ponds': 'Tidak ada kolam aktif',
   'No active ponds in this cycle': 'Tidak ada kolam aktif di siklus ini',
   'Farm Health': 'Kesehatan Tambak',
