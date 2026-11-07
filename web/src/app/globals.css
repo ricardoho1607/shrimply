@@ -3401,7 +3401,7 @@ nav.scrolled {
 }
 
 .feed-pond-metric {
-  min-height: 70px;
+  min-height: 58px;
   padding: 12px;
   display: flex;
   align-items: center;
@@ -3413,7 +3413,7 @@ nav.scrolled {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 2px;
 }
 
 .feed-pond-metric span {

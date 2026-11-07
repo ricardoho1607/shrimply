@@ -61,7 +61,7 @@ export function WaterQualityStyles() {
         .water-quality-page .wq-metric {
           display: flex;
           flex-direction: column;
-          gap: 10px;
+          gap: 2px;
         }
         .water-quality-page .wq-label {
           font-size: 0.65rem;
