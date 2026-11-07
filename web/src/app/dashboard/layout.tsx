@@ -65,8 +65,6 @@ const NAV_STRUCTURE = (t: DashboardTranslations, copy: (text: string) => string)
     { label: getString(t.nav.harvest, 'Harvest'), icon: 'harvest', href: '/dashboard/harvest' },
   ],
   appServices: [
-    { label: getString(t.nav.marketplace, 'Marketplace'), icon: 'marketplace', href: '/dashboard/marketplace' },
-    { label: getString(t.nav.diseaseReport, 'Disease Report'), icon: 'disease-report', href: '/dashboard/disease' },
     { label: getString(t.sidebar.aiAssistant, 'Orson AI'), icon: 'orson-ai', href: '/dashboard/ai' },
     { label: getString(t.financialReports.harvestProjection, 'Harvest Projections'), icon: 'harvest-projections', href: '/dashboard/projections' },
     { label: getString(t.nav.notifications, 'Notifications'), icon: 'notifications', href: '/dashboard/notifications' },
@@ -107,6 +105,8 @@ function DashboardLayoutShell({ children }: { children: React.ReactNode }) {
   useNotificationChecker(company?.id, user?.role);
   const pathname = usePathname();
   const router = useRouter();
+  const hiddenWebPage = ['/dashboard/marketplace', '/dashboard/disease']
+    .some(route => pathname === route || pathname?.startsWith(`${route}/`));
   const [isSidebarOpen, setSidebarOpen] = useState(false);
   const [isMobileNavigation, setMobileNavigation] = useState(false);
   const [todayLabel, setTodayLabel] = useState('');
@@ -238,6 +238,12 @@ function DashboardLayoutShell({ children }: { children: React.ReactNode }) {
       return;
     }
   }, [companyLoading, emailVerified, isAuthenticated, needsRoleSelection, needsSetup, loading, pathname, router, user?.role]);
+
+  useEffect(() => {
+    if (hiddenWebPage && !loading && isAuthenticated && emailVerified && !needsRoleSelection && !needsSetup) {
+      router.replace('/dashboard');
+    }
+  }, [hiddenWebPage, loading, isAuthenticated, emailVerified, needsRoleSelection, needsSetup, router]);
 
   useEffect(() => {
     queueMicrotask(() => setSidebarOpen(false));
@@ -892,7 +898,7 @@ function DashboardLayoutShell({ children }: { children: React.ReactNode }) {
           position: 'relative',
           overflowY: 'auto'
         }}>
-          {loading ? <DashboardStartupState /> : children}
+          {loading ? <DashboardStartupState /> : hiddenWebPage ? null : children}
         </main>
       </div>
     </div>

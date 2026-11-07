@@ -490,9 +490,6 @@ function BuyerDashboard({ t, user }: { t: ReturnType<typeof useLanguage>['t']; u
             <p style={{ fontSize: '0.95rem', color: 'var(--text-muted)', lineHeight: 1.7, marginBottom: '32px', fontWeight: 500 }}>
               {t.buyer.marketInsightsDescription.replace('{days}', Math.round(monitoredCompanies.reduce((sum, c) => sum + (c.avgDOC || 0), 0) / (monitoredCompanies.length || 1)).toString())}
             </p>
-            <Link href="/dashboard/marketplace">
-              <button className="btn-primary" style={{ width: '100%', borderRadius: '14px' }}>{t.buyer.viewMarketplace}</button>
-            </Link>
           </div>
           
           <div className="glass-card" style={{ padding: '32px' }}>
