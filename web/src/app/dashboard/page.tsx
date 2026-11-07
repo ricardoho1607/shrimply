@@ -45,6 +45,7 @@ import { filterActiveCyclePonds } from '@/lib/pondLifecycle';
 import {
   calculatePondMetricsWithHarvest,
   getLatestFeedResponseForDate,
+  isBaselineSampling,
   type SharedMortalityRecord,
 } from '../../../../shared/pondCalculations';
 import { calculateWebPondMetrics } from '../../../../shared/webPondOverview';
@@ -53,6 +54,7 @@ import { FARM_OPERATIONAL_DAY_ROLLOVER_HOUR } from '../../../../shared/farmDate'
 import EnterpriseDashboard from '@/components/EnterpriseCycleDashboard';
 import DashboardOnboardingCard from './DashboardOnboardingCard';
 import styles from './DashboardHome.module.css';
+import { hasWaterQualityHistory } from './water/WaterQualityModel';
 import {
   filterEnterpriseRecordsForUser,
   getEnterprisePondStatus,
@@ -196,23 +198,26 @@ function PondCard({ pond, calculateMetrics, timeZone }: { pond: Pond; calculateM
   );
   const today = useFarmDateKey(timeZone);
   const isHarvested = (pond.totalHarvestedPopulation || 0) >= (pond.initialPopulation * 0.9);
-    const todaySampling = pond.samplings?.find((s) => s.date === today);
-    const wqPosted = !!(todaySampling?.phMorning || todaySampling?.phEvening || todaySampling?.doMorning || todaySampling?.doEvening);
-    const todayFeedRecord = [...(pond.samplings || [])].reverse().find((sampling: Sampling) => (
-      sampling.date === today
-      && !sampling.isBaselineEstimate
-      && sampling.source !== 'midcycle_onboarding'
-      && (
-        sampling.feedEntryStatus === 'recorded'
-        || Number(sampling.feed) > 0
-        || Number(sampling.feedData?.totalDailyFeed) > 0
-      )
-    ));
-    const feedPosted = Boolean(todayFeedRecord);
-    const todayFeedResponse = getLatestFeedResponseForDate(pond.samplings, today, {
-      cycleId: pond.cycleId,
-      pondCycleId: pond.pondCycleId || pond.id,
-    });
+  const todaySamplings = pond.samplings?.filter(sampling => sampling.date === today && !isBaselineSampling(sampling)) ?? [];
+  const waterLogged = todaySamplings.some(hasWaterQualityHistory);
+  const todayFeedRecord = [...todaySamplings].reverse().find(sampling => (
+    sampling.feedEntryStatus === 'fasted'
+    || sampling.feedEntryStatus === 'recorded'
+    || Number(sampling.feed) > 0
+    || Number(sampling.feedData?.totalDailyFeed) > 0
+  ));
+  const feedFasted = todayFeedRecord?.feedEntryStatus === 'fasted';
+  const todayFeedResponse = getLatestFeedResponseForDate(todaySamplings, today, {
+    cycleId: pond.cycleId,
+    pondCycleId: pond.pondCycleId || pond.id,
+  });
+  const responseLabels = {
+    strong: t.feed.feedingResponseStrong,
+    normal: t.feed.feedingResponseNormal,
+    weak: t.feed.feedingResponseWeak,
+  };
+  const WaterStatusIcon = waterLogged ? Check : Minus;
+  const FeedStatusIcon = todayFeedRecord ? Check : Minus;
 
   return (
     <Link href={`/dashboard/ponds/detail?id=${pond.id}`} style={{ textDecoration: 'none' }}>
@@ -227,17 +232,9 @@ function PondCard({ pond, calculateMetrics, timeZone }: { pond: Pond; calculateM
             <div className="dashboard-pond-name-badge" title={pond.pondName}>
               {pond.pondName}
             </div>
-            <div style={{ minWidth: 0 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                <div className="ping" style={{ 
-                  width: '6px', height: '6px', borderRadius: '50%',
-                  background: isHarvested ? '#64748b' : '#16a34a' 
-                }} />
-                <span style={{ overflow: 'hidden', fontSize: '0.62rem', color: 'var(--text-muted)', fontWeight: 600, textOverflow: 'ellipsis', textTransform: 'uppercase', whiteSpace: 'nowrap', letterSpacing: '0.04em' }}>
-                  {isHarvested ? copy('Harvested') : `${copy('Active')} • DOC ${m.doc}`}
-                </span>
-              </div>
-            </div>
+            <span className={styles.pondDay}>
+              {isHarvested ? copy('Harvested') : `DOC ${m.doc}`}
+            </span>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flex: '0 0 auto' }}>
             {!isHarvested && pondStatus.risk !== 'stable' && (
@@ -265,68 +262,46 @@ function PondCard({ pond, calculateMetrics, timeZone }: { pond: Pond; calculateM
           </div>
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px 14px' }}>
+        <div className={styles.pondLogs}>
+          <span className={styles.pondLog} data-logged={waterLogged}>
+            <WaterStatusIcon size={14} aria-hidden="true" />
+            {copy(waterLogged ? 'Water logged' : 'Water not logged')}
+          </span>
+          <span className={styles.pondLog} data-logged={Boolean(todayFeedRecord)}>
+            <FeedStatusIcon size={14} aria-hidden="true" />
+            <span>
+              {copy(feedFasted ? 'Fasting logged' : todayFeedRecord ? 'Feed logged' : 'Feed not logged')}
+              {todayFeedRecord && !feedFasted && todayFeedResponse && (
+                <small title={t.feed.feedingResponse}>{responseLabels[todayFeedResponse]}</small>
+              )}
+            </span>
+          </span>
+        </div>
+
+        <div className={styles.pondMetrics}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
-            <span style={{ fontSize: '0.58rem', textTransform: 'uppercase', color: 'var(--text-faint)', letterSpacing: '0.08em', fontWeight: 600 }}>{copy('Avg Weight')}</span>
+            <span style={{ fontSize: '0.65rem', textTransform: 'uppercase', color: 'var(--text-muted)', letterSpacing: '0.08em', fontWeight: 600 }}>{copy('Avg Weight')}</span>
             <span style={{ fontSize: '0.88rem', color: 'var(--text-primary)', fontWeight: 600, fontFamily: "var(--jakarta)" }}>
               {m.mbw.toFixed(1)}<span style={{ fontSize: '0.7rem', fontWeight: 500, marginLeft: '2px' }}>g</span>
             </span>
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
-            <span style={{ fontSize: '0.58rem', textTransform: 'uppercase', color: 'var(--text-faint)', letterSpacing: '0.08em', fontWeight: 600 }}>{copy('Survival')}</span>
+            <span style={{ fontSize: '0.65rem', textTransform: 'uppercase', color: 'var(--text-muted)', letterSpacing: '0.08em', fontWeight: 600 }}>{copy('Survival')}</span>
             <span style={{ fontSize: '0.88rem', color: m.sr > 85 ? '#16a34a' : '#ef4444', fontWeight: 600, fontFamily: "var(--jakarta)" }}>
               {m.sr.toFixed(1)}<span style={{ fontSize: '0.7rem', fontWeight: 500, marginLeft: '2px' }}>%</span>
             </span>
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
-            <span style={{ fontSize: '0.58rem', textTransform: 'uppercase', color: 'var(--text-faint)', letterSpacing: '0.08em', fontWeight: 600 }}>{copy('Biomass')}</span>
+            <span style={{ fontSize: '0.65rem', textTransform: 'uppercase', color: 'var(--text-muted)', letterSpacing: '0.08em', fontWeight: 600 }}>{copy('Biomass')}</span>
             <span style={{ fontSize: '0.88rem', color: 'var(--text-primary)', fontWeight: 600, fontFamily: "var(--jakarta)" }}>
               {m.biomass.toLocaleString(undefined, {maximumFractionDigits:0})}<span style={{ fontSize: '0.7rem', fontWeight: 500, marginLeft: '2px' }}>kg</span>
             </span>
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
-            <span style={{ fontSize: '0.58rem', textTransform: 'uppercase', color: 'var(--text-faint)', letterSpacing: '0.08em', fontWeight: 600 }}>ADG</span>
+            <span style={{ fontSize: '0.65rem', textTransform: 'uppercase', color: 'var(--text-muted)', letterSpacing: '0.08em', fontWeight: 600 }}>ADG</span>
             <span style={{ fontSize: '0.88rem', color: 'var(--text-primary)', fontWeight: 600, fontFamily: "var(--jakarta)" }}>
               {m.adg.toFixed(2)}<span style={{ fontSize: '0.7rem', fontWeight: 500, marginLeft: '2px' }}>g/d</span>
             </span>
-          </div>
-        </div>
-
-        <div style={{ borderTop: '1px solid var(--border)', paddingTop: '10px' }}>
-          <div style={{ display: 'flex', gap: '8px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flex: 1 }}>
-              <div style={{ 
-                width: '18px', height: '18px', borderRadius: '50%', 
-                background: wqPosted ? 'rgba(22, 163, 74, 0.1)' : 'var(--bg-mid)',
-                color: wqPosted ? '#16a34a' : 'var(--text-faint)',
-                display: 'flex', alignItems: 'center', justifyContent: 'center',
-                border: wqPosted ? '1px solid rgba(22, 163, 74, 0.2)' : '1px solid var(--border)',
-                transition: 'all 0.3s ease'
-              }}>
-                {wqPosted ? <Check size={10} strokeWidth={4} /> : <div style={{ width: '4px', height: '4px', borderRadius: '50%', background: 'currentColor' }} />}
-              </div>
-              <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
-                <span style={{ fontSize: '0.58rem', fontWeight: 600, color: wqPosted ? 'var(--text-primary)' : 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.02em' }}>{copy('Water Quality')}</span>
-                {wqPosted && <span style={{ fontSize: '0.52rem', color: '#16a34a', fontWeight: 600 }}>{copy('POSTED')}</span>}
-              </div>
-            </div>
-            
-            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flex: 1 }}>
-              <div style={{ 
-                width: '18px', height: '18px', borderRadius: '50%', 
-                background: feedPosted ? 'rgba(22, 163, 74, 0.1)' : 'var(--bg-mid)',
-                color: feedPosted ? '#16a34a' : 'var(--text-faint)',
-                display: 'flex', alignItems: 'center', justifyContent: 'center',
-                border: feedPosted ? '1px solid rgba(22, 163, 74, 0.2)' : '1px solid var(--border)',
-                transition: 'all 0.3s ease'
-              }}>
-                {feedPosted ? <Check size={10} strokeWidth={4} /> : <div style={{ width: '4px', height: '4px', borderRadius: '50%', background: 'currentColor' }} />}
-              </div>
-              <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
-                <span style={{ fontSize: '0.58rem', fontWeight: 600, color: feedPosted ? 'var(--text-primary)' : 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.02em' }}>{copy('Feed status')}</span>
-                {feedPosted && <span style={{ fontSize: '0.52rem', color: '#16a34a', fontWeight: 600 }}>{todayFeedResponse ? copy(todayFeedResponse).toUpperCase() : copy('COMPLETED')}</span>}
-              </div>
-            </div>
           </div>
         </div>
       </div>
