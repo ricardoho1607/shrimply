@@ -756,6 +756,7 @@ export default function DashboardPage() {
               {openCycles.length > 1 && (
                 <div className={styles.pondCycleControl}>
                   <select
+                    data-custom-arrow
                     aria-label={copy('Cycle')}
                     className={styles.pondCycleSelect}
                     value={selectedCycle?.id ?? ''}
