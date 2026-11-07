@@ -74,7 +74,7 @@ export function WaterQualityStyles() {
           display: flex;
           align-items: center;
           gap: 12px;
-          font-size: 1.1rem;
+          font-size: 13px;
           font-weight: 600;
           color: var(--text-primary);
         }

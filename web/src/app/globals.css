@@ -3427,9 +3427,9 @@ nav.scrolled {
 
 .feed-pond-metric div div {
   color: var(--text-primary);
-  font-size: 19px;
+  font-size: 13px;
   font-weight: var(--weight-semibold);
-  line-height: 24px;
+  line-height: 18px;
 }
 
 .feed-pond-metric small {
