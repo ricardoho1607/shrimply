@@ -528,6 +528,7 @@ export default function DashboardPage() {
   const { t } = useLanguage();
   const { user, company, loading: authLoading, companyLoading } = useAuth();
   const operationalToday = useFarmDateKey(company?.timeZone, FARM_OPERATIONAL_DAY_ROLLOVER_HOUR);
+  const today = useFarmDateKey(company?.timeZone);
   const hasPermission = useFarmPermissions();
   const canManageEnterpriseBlocks = hasPermission('manageEnterpriseBlocks');
   const showEnterpriseDashboard = isEnterpriseOwner(company?.businessSize, user?.role)
@@ -651,8 +652,21 @@ export default function DashboardPage() {
     {
       label: copy('Daily Feed'),
       value: (() => {
-        const average = averageActivePondMetric((pond) => getMetrics(pond).dailyFeed);
-        return average === null ? '--' : `${average.toFixed(0)}kg`;
+        const average = averageActivePondMetric((pond) => {
+          const record = [...(pond.samplings || [])].reverse().find(sampling => (
+            sampling.date === today
+            && !isBaselineSampling(sampling)
+            && (
+              sampling.feedEntryStatus === 'fasted'
+              || Number(sampling.feed) > 0
+              || Number(sampling.feedData?.totalDailyFeed) > 0
+            )
+          ));
+          if (!record) return null;
+          if (record.feedEntryStatus === 'fasted') return 0;
+          return Number(record.feed) > 0 ? Number(record.feed) : Number(record.feedData?.totalDailyFeed);
+        });
+        return average === null ? 'N/A' : `${average.toFixed(0)}kg`;
       })(),
       icon: Utensils,
     },

@@ -38,7 +38,7 @@ function render(role, businessSize, canManage = false, farm = {}) {
     '@/lib/pondLifecycle': require('../../lib/pondLifecycle.ts'),
     './water/WaterQualityModel': {},
     '../../../../shared/webPondOverview': { calculateWebPondMetrics: () => { throw Error('Unused overview calculation executed'); } },
-    '../../../../shared/pondCalculations': { calculatePondMetricsWithHarvest: () => { throw Error('Unused overview calculation executed'); } },
+    '../../../../shared/pondCalculations': { isBaselineSampling: sampling => Boolean(sampling.isBaselineEstimate) || sampling.source === 'midcycle_onboarding', calculatePondMetricsWithHarvest: () => { throw Error('Unused overview calculation executed'); } },
     '@/hooks/useFarmDateKey': { useFarmDateKey: () => '2026-10-28' },
     '../../../../shared/farmDate': { FARM_OPERATIONAL_DAY_ROLLOVER_HOUR: 3 },
     '@/components/EnterpriseCycleDashboard': enterprise,
@@ -112,4 +112,26 @@ test('Home shows active ponds across cycles and keeps farm totals when a cycle i
   const filtered = renderPage();
   assert.deepEqual(cardIds(filtered), ['p2']);
   assert.deepEqual(totals(filtered), totals(view));
+});
+
+test('Daily Feed averages only today’s recorded amounts and counts fasting as zero', () => {
+  const pond = (id, samplings) => ({
+    id, samplings,
+    webOverview: {
+      metrics: { biomass: 10, population: 100, sr: 90, dailyFeed: 99 },
+      previous: { currentBiomass: 10, currentPopulation: 100, adjustedSR: 90 },
+    },
+  });
+  const value = ponds => {
+    const { view } = render('owner', 'small', false, { ponds });
+    const item = descendants(view).find(node => node.props.className === 'dashboard-health-item' && descendants(node).some(child => child.props.children === 'Daily Feed'));
+    return descendants(item).find(node => node.type === 'strong').props.children;
+  };
+  assert.equal(value([pond('old', [{ date: '2026-10-27', feed: 99 }])]), 'N/A');
+  assert.equal(value([
+    pond('recorded', [{ date: '2026-10-28', feedData: { totalDailyFeed: '20' } }]),
+    pond('fasted', [{ date: '2026-10-28', feedEntryStatus: 'fasted' }]),
+    pond('missing', []),
+    pond('baseline', [{ date: '2026-10-28', feed: 80, isBaselineEstimate: true }]),
+  ]), '10kg');
 });
