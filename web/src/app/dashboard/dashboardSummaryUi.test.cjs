@@ -33,13 +33,13 @@ test('mobile pond list constrains long pond names to their grid column', () => {
   assert.match(homeStyles, /\.listPondCell\s*{[\s\S]*width:\s*100%;[\s\S]*overflow:\s*hidden;/);
 });
 
-test('pond cards show daily logging status above growth metrics and retain the latest feed response', () => {
+test('pond cards show daily logging status below growth metrics and retain the latest feed response', () => {
   assert.match(source, /getLatestFeedResponseForDate/);
   assert.match(source, /waterLogged \? 'Water logged' : 'Water not logged'/);
   assert.match(source, /feedFasted \? 'Fasting logged' : todayFeedRecord \? 'Feed logged' : 'Feed not logged'/);
   assert.match(source, /todayFeedRecord && !feedFasted && todayFeedResponse/);
   assert.match(source, /responseLabels\[todayFeedResponse\]/);
-  assert.ok(source.indexOf('className={styles.pondLogs}') < source.indexOf('className={styles.pondMetrics}'));
+  assert.ok(source.indexOf('className={styles.pondMetrics}') < source.indexOf('className={styles.pondLogs}'));
 });
 
 test('pond cards show deterministic pond risk beside posted status', () => {
