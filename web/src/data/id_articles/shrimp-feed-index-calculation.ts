@@ -7,8 +7,8 @@ export const article: ResourceArticle = {
   label: "Manajemen Pakan",
   author: defaultResourceAuthorID,
   reviewer: defaultNutritionReviewerID,
-  title: "Indeks Pakan Udang: Cara Menghitung Pakan Harian Tanpa Tebak-tebakan",
-  description: "Pelajari cara metode indeks pakan udang mengestimasi pakan harian dari DOC, populasi, dan target ADG—serta cara menyesuaikannya dengan data riil kolam dan kontrol anco.",
+  title: "Rumus Indeks Pakan Udang dan Contoh Hitung",
+  description: "Hitung perkiraan pakan harian udang dari umur budidaya, populasi aktif, dan indeks pakan. Ikuti contoh hitung dan sesuaikan hasilnya dengan kondisi kolam.",
   readTime: "8 menit baca",
   tags: [
     "indeks pakan udang",
@@ -27,7 +27,7 @@ export const article: ResourceArticle = {
     width: 1672,
     height: 941,
   },
-  updatedAt: "2026-09-12",
+  updatedAt: "2026-11-10",
   relatedFeature: { label: "Software Manajemen Pakan", href: "/id/features/feed-inventory" },
   takeaways: [
     "Indeks pakan memberikan takaran ransum harian awal berdasarkan DOC, estimasi populasi, dan target pertambahan bobot harian (ADG).",
@@ -54,18 +54,11 @@ export const article: ResourceArticle = {
   ],
   sections: [
     {
-      heading: "Ringkasan cepat",
-      body: [
-        "Indeks pakan (feed index) adalah metode perencanaan untuk mengestimasi berapa kilogram pakan yang harus diberikan ke kolam udang setiap hari. Metode ini mengintegrasikan umur pemeliharaan (Day of Culture/DOC), estimasi populasi udang di kolam, serta angka indeks pilihan yang berkaitan erat dengan target pertambahan bobot harian (Average Daily Growth/ADG).",
-        "Angka yang dihasilkan rumus ini hanyalah takaran awal (starting baseline). Pengamatan nampan kontrol pakan (anco), sampling bobot udang, tingkat kelangsungan hidup (SR), catatan mortalitas, pengurangan populasi pasca panen parsial, serta parameter kualitas air harian tetap harus menjadi penentu utama dalam menetapkan pakan akhir.",
-      ],
-    },
-    {
       heading: "Rumus perhitungan indeks pakan udang",
       body: [
-        "Rumus praktis yang umum diaplikasikan di tambak komersial adalah: pakan harian (kg) = DOC × populasi udang × (indeks pakan ÷ 100) ÷ 1.000.",
-        "Sebagai contoh simulasi: sebuah kolam berada pada DOC 30 dengan populasi udang aktif sebanyak 100.000 ekor dan manajer memilih indeks pakan sebesar 0,40. Perhitungannya adalah: 30 × 100.000 × (0,40 ÷ 100) ÷ 1.000 = 12 kg/hari.",
-        "Dengan demikian, alokasi pakan acuan untuk hari tersebut adalah 12 kg per hari, yang selanjutnya dibagi merata ke dalam frekuensi jadwal pemberian pakan harian tambak (misalnya 4 atau 5 kali feeding per hari).",
+        "Pakan harian (kg) = umur budidaya dalam hari (DOC) × populasi udang aktif × (indeks pakan ÷ 100) ÷ 1.000.",
+        "Contoh pada hari ke-30 dengan 100.000 ekor udang aktif dan indeks pakan 0,40. Hasilnya 30 × 100.000 × (0,40 ÷ 100) ÷ 1.000 = 12 kg pakan per hari.",
+        "Indeks dipilih sesuai target pertambahan bobot harian (ADG). Gunakan hasil hitung sebagai takaran awal, lalu cek anco, hasil sampling bobot, catatan mortalitas, panen parsial, dan kualitas air sebelum menetapkan ransum.",
       ],
     },
     {

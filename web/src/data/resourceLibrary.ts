@@ -956,8 +956,8 @@ export const resourceArticles: ResourceArticle[] = [
     label: "Farm Management",
     author: defaultResourceAuthor,
     reviewer: defaultTechnicalReviewer,
-    title: "Vannamei Stocking Density per m²: Complete Guide & Calculator",
-    description: "Calculate Pacific white shrimp stocking density per m², post-larvae (PL) count, required aeration horsepower, and carrying capacity with our interactive calculator and farm guide.",
+    title: "Vannamei Shrimp Stocking Density Calculator",
+    description: "Plan how many shrimp to stock per square metre and how many post-larvae you need. Estimate harvest biomass and aeration for your pond.",
     readTime: "8 min read",
     tags: [
       "vannamei stocking density per m2",
@@ -978,7 +978,7 @@ export const resourceArticles: ResourceArticle[] = [
       width: 1376,
       height: 768,
     },
-    updatedAt: "2026-09-12",
+    updatedAt: "2026-11-10",
     relatedFeature: { label: "Growth & Sampling Software", href: "/shrimp-growth-sampling-software" },
     takeaways: [
       "Stocking density alone does not dictate farm safety—peak harvest biomass and aerator horsepower do.",
@@ -1022,10 +1022,10 @@ export const resourceArticles: ResourceArticle[] = [
     ],
     sections: [
       {
-        heading: "Quick answer: Target stocking densities by culture system",
+        heading: "How many shrimp should I stock per square metre?",
         body: [
-          "Pacific white shrimp (Litopenaeus vannamei) are renowned for their schooling behavior and tolerance of crowded environments compared to black tiger shrimp (Penaeus monodon). However, safe stocking density is strictly limited by pond infrastructure, water exchange capacity, and mechanical aeration.",
-          "Before ordering post-larvae (PL), align your target density with your culture tier:",
+          "Enter your pond area and target number of shrimp per square metre in the [stocking calculator](#calculator) to estimate the total number of post-larvae (PL) to stock. For example, 2,500 m² × 100 PL/m² gives 250,000 PL at stocking.",
+          "Use the table to compare culture systems. Check your expected peak biomass, aeration and waste removal capacity before choosing a density for your pond.",
         ],
         table: {
           columns: ["Culture System", "Stocking Density (PL/m²)", "Pond Infrastructure & Aeration", "Target Biomass (kg/m²)", "Typical Harvest Yield"],
@@ -1036,7 +1036,7 @@ export const resourceArticles: ResourceArticle[] = [
             ["Super-Intensive", "150 – 300+ PL/m²", "Circular concrete/HDPE tanks; pure O2 injection + micro-pore diffusers; central toilet flushed daily", "3.0 – 8.0+ kg/m²", "30.0 – 80.0+ MT / ha"],
           ],
         },
-        note: "Never choose a stocking density based solely on seed price or revenue hopes. If your pond lacks HDPE lining or continuous mechanical aeration, stocking above 50 PL/m² creates severe bottom black-sludge accumulation and inevitable dissolved oxygen crashes after Day of Culture (DOC) 60.",
+        note: "Treat the table as a planning reference. Pond design, water exchange, aeration and waste removal affect how much biomass each pond can support.",
       },
       {
         heading: "The critical link: Why density alone does not determine safe production",
@@ -1251,8 +1251,8 @@ export const resourceArticles: ResourceArticle[] = [
     label: "Growth and Sampling",
     author: defaultResourceAuthor,
     reviewer: defaultTechnicalReviewer,
-    title: "Vannamei Shrimp Growth Chart: Expected ABW, ADG and Weight by DOC",
-    description: "Track expected Pacific white shrimp (Litopenaeus vannamei) weight by day of culture (DOC). Benchmark your average body weight (ABW), daily growth rate (ADG), and shrimp count per kg.",
+    title: "Vannamei Shrimp Growth Chart: Weight by Day",
+    description: "Compare vannamei shrimp weight, daily weight gain and shrimp per kilogram by day of culture. Use the chart to check your pond sampling results.",
     readTime: "7 min read",
     tags: [
       "vannamei growth chart",
@@ -1275,7 +1275,7 @@ export const resourceArticles: ResourceArticle[] = [
       width: 1672,
       height: 941,
     },
-    updatedAt: "2026-09-12",
+    updatedAt: "2026-11-10",
     relatedFeature: { label: "Growth & Sampling Software", href: "/shrimp-growth-sampling-software" },
     takeaways: [
       "Vannamei shrimp typically reach 10–12 g by DOC 60 and 18–22 g by DOC 90 in commercial semi-intensive ponds.",
@@ -1317,19 +1317,13 @@ export const resourceArticles: ResourceArticle[] = [
         ],
       },
       {
-        heading: "Why tracking shrimp growth matters",
+        heading: "Vannamei shrimp weight by day of culture",
         body: [
-          "Feed represents 50% to 60% of total farm expenditure. If growth slows while feed amounts continue rising, uneaten feed accumulates on the pond bottom, deteriorating water quality and inflating your Feed Conversion Ratio (FCR).",
-          "Accurate weights also allow you to track real pond biomass so mechanical aeration capacity is never exceeded, while ensuring harvest windows align with buyer size premiums.",
-        ],
-      },
-      {
-        heading: "Vannamei growth chart by Day of Culture (DOC)",
-        body: [
-          "The table below shows target growth ranges for L. vannamei in standard commercial ponds (stocking density 60–120 PL/m², water temperature 28–32°C, salinity 15–25 ppt, 35–38% protein feed).",
+          "Find your pond's day of culture (DOC) and compare the chart with your latest average body weight (ABW) and average daily gain (ADG).",
+          "These reference ranges assume 60–120 post-larvae per square metre, water at 28–32°C, salinity of 15–25 ppt and feed with 35–38% protein.",
         ],
         table: {
-          columns: ["DOC (Days)", "Expected ABW (g)", "Typical ADG (g/day)", "Size (Count / kg)", "Production Context & Milestones"],
+          columns: ["Day of culture", "Average shrimp weight (g)", "Daily weight gain (g/day)", "Shrimp per kg", "Production Context & Milestones"],
           rows: [
             ["DOC 30", "3.2 – 4.5 g", "0.10 – 0.15 g/day", "220 – 310 pcs/kg", "Nursery to juvenile feed transition; first cast net sampling."],
             ["DOC 45", "6.5 – 8.2 g", "0.20 – 0.26 g/day", "120 – 155 pcs/kg", "Fast-growth stage begins; feed tray monitoring becomes critical."],
@@ -1341,6 +1335,13 @@ export const resourceArticles: ResourceArticle[] = [
           ],
         },
         note: "Growth rates vary with stocking density, temperature, and feeding regime. High-density ponds (>150 pcs/m²) typically experience slower individual growth rates (0.18–0.22 g/day).",
+      },
+      {
+        heading: "Why tracking shrimp growth matters",
+        body: [
+          "Feed represents 50% to 60% of total farm expenditure. If growth slows while feed amounts continue rising, uneaten feed accumulates on the pond bottom, deteriorating water quality and inflating your Feed Conversion Ratio (FCR).",
+          "Accurate weights also allow you to track real pond biomass so mechanical aeration capacity is never exceeded, while ensuring harvest windows align with buyer size premiums.",
+        ],
       },
       {
         heading: "How to calculate your Average Daily Gain (ADG)",
@@ -1705,8 +1706,8 @@ export const resourceArticles: ResourceArticle[] = [
     label: "Feed Management",
     author: defaultResourceAuthor,
     reviewer: defaultNutritionReviewer,
-    title: "Vannamei Feeding Rate Chart & Calculator: Daily Feed by Body Weight",
-    description: "Estimate a baseline daily ration for Pacific white shrimp from standing biomass and average body weight, then adjust it using feed trays, recent sampling, harvests, and water quality.",
+    title: "Vannamei Shrimp Feed Chart & Calculator",
+    description: "Find a starting feeding rate by shrimp weight. Use the vannamei feed chart and calculator to estimate daily feed and split it into meals.",
     readTime: "9 min read",
     tags: [
       "vannamei feeding rate",
@@ -1727,7 +1728,7 @@ export const resourceArticles: ResourceArticle[] = [
       width: 1672,
       height: 941,
     },
-    updatedAt: "2026-09-12",
+    updatedAt: "2026-11-10",
     relatedFeature: { label: "Feed Management Software", href: "/shrimp-feed-management-software" },
     takeaways: [
       "The calculator uses Shrimply's shared grow-out curve from 1.65 g ABW; it is a baseline, not a prescription.",
@@ -1775,15 +1776,16 @@ export const resourceArticles: ResourceArticle[] = [
         ],
       },
       {
-        heading: "Baseline feeding-rate curve",
+        heading: "Vannamei shrimp feed chart by body weight",
         body: [
-          "These are the reference points in Shrimply's shared grow-out curve. The calculator uses linear interpolation between points so the rate changes smoothly as ABW rises.",
+          "Find your average shrimp body weight in the chart, then multiply your current pond biomass by the listed percentage. For example, at 14 g average body weight, 1,000 kg of shrimp at 3.3% gives a starting ration of 33 kg per day.",
+          "If the average weight falls between two rows, use the [feed calculator](#calculator) for a rate between those points on Shrimply's grow-out curve.",
           "Published schedules differ because feed formulation, stocking density, natural productivity, water stability, and target FCR differ. Treat this curve as a consistent management baseline and compare it with the feed manufacturer's table and pond response.",
         ],
         table: {
           columns: [
-            "ABW reference point",
-            "Baseline rate (% biomass/day)",
+            "Average shrimp weight",
+            "Starting feed (% of biomass per day)",
           ],
           rows: [
             ["1.65–3.0 g", "6.5%"],

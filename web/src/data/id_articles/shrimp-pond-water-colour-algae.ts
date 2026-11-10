@@ -7,8 +7,8 @@ export const article: ResourceArticle = {
   label: "Kualitas Air",
   author: defaultResourceAuthorID,
   reviewer: defaultTechnicalReviewerID,
-  title: "Warna Air Tambak Udang: Jenis Alga, Risiko, dan Solusinya",
-  description: "Pelajari arti warna air tambak hijau, cokelat, hijau-biru, merah, bening, atau gelap, serta cara memantau dan mengelola kestabilan alga secara aman.",
+  title: "Warna Air Tambak Udang: Arti Warna dan Cara Cek",
+  description: "Apa arti air tambak hijau kecokelatan, hijau pekat, atau bening? Lihat tabel warna dan cek oksigen, pH, serta kecerahan sebelum mengambil tindakan.",
   readTime: "13 menit baca",
   tags: [
     "warna air tambak udang",
@@ -25,7 +25,7 @@ export const article: ResourceArticle = {
     width: 1672,
     height: 941,
   },
-  updatedAt: "2026-09-12",
+  updatedAt: "2026-11-10",
   relatedFeature: { label: "Software Pemantauan Kualitas Air", href: "/id/features/water-quality-monitoring" },
   takeaways: [
     "Warna air adalah petunjuk awal, bukan identifikasi pasti jenis alga atau diagnosis mutlak kondisi kolam.",
@@ -34,21 +34,15 @@ export const article: ResourceArticle = {
   ],
   sections: [
     {
-      heading: "Ringkasan cepat",
+      heading: "Apa arti air tambak hijau kecokelatan?",
       body: [
-        "Warna air tambak udang memberikan petunjuk awal mengenai kepadatan plankton dan perubahan dinamika kondisi kolam. Namun, warna air semata tidak dapat mengidentifikasi spesies alga secara pasti ataupun memastikan apakah suatu blooming berbahaya atau tidak.",
+        "Air hijau kecokelatan bisa berasal dari campuran fitoplankton atau partikel tanah yang melayang. Warna saja belum cukup untuk memastikan jenis alga atau menilai apakah air aman untuk udang.",
+        "Bandingkan oksigen terlarut (DO) menjelang fajar, pH pagi dan sore, serta kecerahan dengan cakram Secchi. Catat perubahannya dari hari ke hari sebelum memutuskan perlu tidaknya tindakan.",
         "Ketika warna air berubah cepat, langkah pertama adalah mengukur oksigen terlarut (DO), pH, kecerahan air (transparansi), amonia, dan nitrit. Jika udang terlihat berkerumun di dekat kincir aerasi, berenang menggantung di permukaan air, atau mengalami kematian, segera tangani situasi tersebut sebagai kondisi darurat.",
       ],
     },
     {
-      heading: "Mengapa warna air tambak sangat penting",
-      body: [
-        "Komunitas fitoplankton yang stabil membantu memproduksi oksigen terlarut melalui fotosintesis di siang hari, menyerap kelebihan nutrien, dan menyediakan pakan alami bagi udang muda. Blooming air cokelat yang kaya diatom sering kali menguntungkan tambak, namun keberadaannya tidak dapat dipastikan hanya dari pengamatan visual warna air.",
-        "Blooming alga yang terlalu pekat atau tidak stabil dapat memicu lonjakan pH tinggi di sore hari, menguras oksigen terlarut di malam hari karena respirasi, serta meningkatkan risiko penurunan oksigen drastis (oxygen crash) menjelang fajar. Saat alga mengalami kematian massal (crash), bakteri akan menguraikan sel-sel alga mati tersebut dan mengonsumsi lebih banyak oksigen. Air kolam bisa mendadak berubah menjadi bening atau keruh susu, bersamaan dengan melonjaknya konsentrasi amonia dan limbah organik.",
-      ],
-    },
-    {
-      heading: "Panduan cepat warna air tambak udang",
+      heading: "Tabel warna air tambak dan langkah pengecekan",
       body: [
         "Gunakan warna air sebagai pemicu untuk segera melakukan pengukuran parameter, bukan sebagai vonis diagnosis akhir. Sianobakteri, misalnya, tidak selalu berwarna hijau-biru tetapi juga dapat tampak cokelat, kuning, atau bahkan kemerahan.",
       ],
@@ -56,6 +50,7 @@ export const article: ResourceArticle = {
         columns: ["Warna air", "Kemungkinan indikasi", "Potensi manfaat atau risiko", "Langkah pengecekan selanjutnya"],
         rows: [
           ["Hijau", "Alga hijau (chlorophyta) atau komunitas fitoplankton campuran", "Blooming yang stabil bermanfaat bagi tambak; pertumbuhan yang terlalu pekat dapat menguras oksigen di malam hari", "DO menjelang fajar, pH sore hari, dan kecerahan Secchi disk"],
+          ["Hijau kecokelatan", "Fitoplankton campuran atau partikel tanah yang melayang", "Warna ini bisa muncul di kolam yang stabil. Periksa lebih lanjut jika warna berubah cepat atau air makin pekat.", "DO menjelang fajar, pH pagi dan sore, serta tren kecerahan"],
           ["Hijau kekuningan", "Campuran alga hijau, sianobakteri, atau partikel tersuspensi", "Bisa normal atau menandakan adanya transisi pergantian dominasi alga", "Bandingkan perubahan warna selama beberapa hari dan amati di bawah mikroskop"],
           ["Cokelat kekuningan", "Kemungkinan dominasi diatom atau partikel tanah/lumpur tersuspensi", "Diatom mendukung produktivitas tambak dan pakan alami, namun warna air saja bukan bukti pasti", "Kecerahan Secchi disk, pemeriksaan mikroskopis, dan kondisi air pasokan (intake)"],
           ["Cokelat", "Kemungkinan diatom, dinoflagellata, atau plankton campuran", "Bisa menguntungkan atau berbahaya tergantung pada jenis spesies dan kepadatannya", "Identifikasi mikroskopis, tren oksigen terlarut (DO), dan pH"],
@@ -66,6 +61,13 @@ export const article: ResourceArticle = {
           ["Keruh susu atau keputihan", "Kematian massal alga, ledakan bakteri, partikel lempung, atau bahan organik tersuspensi", "Indikasi proses pembusukan aktif yang menguras pasokan oksigen", "Oksigen terlarut, amonia, bau air, kondisi lumpur dasar, dan uji mikroskopis"],
         ],
       },
+    },
+    {
+      heading: "Mengapa warna air tambak sangat penting",
+      body: [
+        "Komunitas fitoplankton yang stabil membantu memproduksi oksigen terlarut melalui fotosintesis di siang hari, menyerap kelebihan nutrien, dan menyediakan pakan alami bagi udang muda. Blooming air cokelat yang kaya diatom sering kali menguntungkan tambak, namun keberadaannya tidak dapat dipastikan hanya dari pengamatan visual warna air.",
+        "Blooming alga yang terlalu pekat atau tidak stabil dapat memicu lonjakan pH tinggi di sore hari, menguras oksigen terlarut di malam hari karena respirasi, serta meningkatkan risiko penurunan oksigen drastis (oxygen crash) menjelang fajar. Saat alga mengalami kematian massal (crash), bakteri akan menguraikan sel-sel alga mati tersebut dan mengonsumsi lebih banyak oksigen. Air kolam bisa mendadak berubah menjadi bening atau keruh susu, bersamaan dengan melonjaknya konsentrasi amonia dan limbah organik.",
+      ],
     },
     {
       heading: "Apakah alga menguntungkan atau merugikan bagi tambak udang?",
@@ -295,6 +297,11 @@ export const article: ResourceArticle = {
     },
   ],
   sources: [
+    {
+      title: "Better Management Practices for Shrimp Farming",
+      publisher: "Marine Products Export Development Authority",
+      url: "https://mpeda.gov.in/?page_id=728",
+    },
     {
       title: "Australian Prawn Farming Manual",
       publisher: "Australian Centre for International Agricultural Research",

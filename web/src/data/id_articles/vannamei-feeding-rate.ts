@@ -7,9 +7,9 @@ export const article: ResourceArticle = {
   label: "Manajemen Pakan",
   author: defaultResourceAuthorID,
   reviewer: defaultNutritionReviewerID,
-  title: "Tabel Feeding Rate Udang Vannamei & Kalkulator Pakan: Dosis Harian Berdasarkan Bobot Tubuh (ABW/MBW)",
+  title: "Tabel Pakan Udang Vaname & Kalkulator Pakan Harian",
   description:
-    "Hitung estimasi ransum pakan harian dasar untuk udang vaname berdasarkan biomassa riil dan bobot rata-rata tubuh (ABW/MBW), lalu sesuaikan dengan kontrol anco, sampling mingguan, panen parsial, dan parameter kualitas air.",
+    "Lihat tabel persentase pakan berdasarkan bobot udang vaname. Gunakan kalkulator untuk menghitung takaran pakan harian dari biomassa kolam.",
   readTime: "9 menit baca",
   tags: [
     "feeding rate vannamei",
@@ -32,7 +32,7 @@ export const article: ResourceArticle = {
     width: 1672,
     height: 941,
   },
-  updatedAt: "2026-09-12",
+  updatedAt: "2026-11-10",
   relatedFeature: { label: "Software Manajemen Pakan & Inventaris", href: "/id/features/feed-inventory" },
   takeaways: [
     "Kalkulator pakan menggunakan kurva pembesaran terintegrasi Shrimply mulai dari ABW 1,65 g; angka ini adalah acuan dasar (baseline), bukan instruksi mutlak.",
@@ -87,15 +87,16 @@ export const article: ResourceArticle = {
       ],
     },
     {
-      heading: "Kurva baseline feeding rate vannamei",
+      heading: "Tabel pemberian pakan udang vaname berdasarkan bobot",
       body: [
-        "Tabel di bawah merangkum titik acuan dalam kurva pembesaran terstandar Shrimply. Kalkulator menggunakan interpolasi linier antartitik bobot sehingga persentase feeding rate berubah secara mulus seiring kenaikan bobot rata-rata tubuh (ABW/MBW).",
+        "Cari bobot rata-rata udang pada tabel, lalu kalikan persentase pakan dengan biomassa kolam. Contohnya, pada bobot rata-rata 14 g dan biomassa 1.000 kg, persentase 3,3% menghasilkan takaran awal 33 kg pakan per hari.",
+        "Jika bobot rata-rata berada di antara dua baris, gunakan [kalkulator pakan](#calculator) untuk mendapatkan persentase di antara kedua titik tersebut.",
         "Tabel panduan komersial yang dipublikasikan dapat bervariasi karena perbedaan formulasi pelet, padat tebar, produktivitas pakan alami, stabilitas air, dan target rasio konversi pakan (FCR). Perlakukan kurva ini sebagai acuan manajemen dasar yang konsisten, lalu bandingkan dengan rekomendasi pabrik pakan dan respons riil udang di kolam.",
       ],
       table: {
         columns: [
-          "Titik acuan bobot (ABW/MBW)",
-          "Feeding rate dasar (% biomassa/hari)",
+          "Bobot rata-rata udang",
+          "Pakan awal (% biomassa per hari)",
         ],
         rows: [
           ["1,65–3,0 g", "6,5%"],
