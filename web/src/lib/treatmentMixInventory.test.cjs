@@ -61,3 +61,54 @@ test('duplicate recipe ingredients reject before stock writes', async () => {
   const h = harness(); h.input.components.push({ ...h.input.components[0] });
   await assert.rejects(h.createTreatmentMix('company', h.input), /only be included once/); assert.equal(h.writes, 0);
 });
+
+test('ingredient edits preserve existing batches and stock, and the next batch uses the new recipe', async () => {
+  const h = harness();
+  const id = await h.createTreatmentMix('company', { ...h.input, notes: 'Original recipe notes' });
+  const mixPath = `companies/company/additives/${id}`;
+  const ingredientPath = 'companies/company/additives/ingredient';
+  const replacementPath = 'companies/company/additives/replacement';
+  const firstBatch = h.documents.get(mixPath);
+  const originalIngredient = h.documents.get(ingredientPath);
+  const replacement = {
+    additiveName: 'Replacement', unit: 'L', totalStock: 5, totalCost: 25,
+    stockInHistory: [{ id: 'purchase', quantity: 5, price: 5, date: '2026-09-01' }], usageHistory: [],
+  };
+  h.documents.set(replacementPath, replacement);
+  const components = [{ additiveId: 'replacement', additiveName: 'Replacement', quantity: 6, unit: 'L' }];
+  await h.updateTreatmentMixIngredients('company', id, firstBatch.treatmentMixRecipe, components);
+
+  const saved = h.documents.get(mixPath);
+  assert.equal(h.writes, 3);
+  assert.deepEqual(saved, {
+    ...firstBatch, lastUpdated: saved.lastUpdated,
+    treatmentMixRecipe: { ...firstBatch.treatmentMixRecipe, components },
+  });
+  assert.deepEqual(h.documents.get(ingredientPath), originalIngredient);
+  assert.deepEqual(h.documents.get(replacementPath), replacement);
+  await assert.rejects(h.makeTreatmentMixBatch('company', id, undefined, 'stale-batch', firstBatch.treatmentMixRecipe), /recipe changed/);
+  await assert.rejects(h.makeTreatmentMixBatch('company', id, undefined, 'new-batch', saved.treatmentMixRecipe), /Insufficient stock/);
+  assert.equal(h.writes, 3);
+
+  h.documents.set(replacementPath, { ...replacement, totalStock: 10, totalCost: 50, stockInHistory: [{ quantity: 10, price: 5 }] });
+  await h.makeTreatmentMixBatch('company', id, undefined, 'new-batch', saved.treatmentMixRecipe);
+  assert.deepEqual(h.documents.get(ingredientPath), originalIngredient);
+  assert.equal(h.documents.get(replacementPath).totalStock, 4);
+  const updatedMix = h.documents.get(mixPath);
+  assert.deepEqual(updatedMix.stockInHistory[0], firstBatch.stockInHistory[0]);
+  assert.deepEqual(updatedMix.stockInHistory[1].components, [{ ...components[0], unitPrice: 5, totalCost: 30 }]);
+});
+
+test('a stale edit or a changed ingredient unit cannot overwrite the recipe', async () => {
+  const h = harness();
+  const id = await h.createTreatmentMix('company', h.input);
+  const mixPath = `companies/company/additives/${id}`;
+  const before = h.documents.get(mixPath).treatmentMixRecipe;
+  const firstEdit = [{ ...h.input.components[0], quantity: 12 }];
+  await h.updateTreatmentMixIngredients('company', id, before, firstEdit);
+  await assert.rejects(h.updateTreatmentMixIngredients('company', id, before, h.input.components), /recipe changed/);
+  const after = h.documents.get(mixPath).treatmentMixRecipe;
+  await assert.rejects(h.updateTreatmentMixIngredients('company', id, after, [{ ...firstEdit[0], unit: 'L' }]), /unit changed/);
+  assert.deepEqual(h.documents.get(mixPath).treatmentMixRecipe.components, firstEdit);
+  assert.equal(h.writes, 3);
+});

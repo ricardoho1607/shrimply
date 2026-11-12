@@ -7,13 +7,14 @@ import { useSaveOperation } from '../../../../../../shared/useSaveOperation';
 
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, Check, Loader2, Plus, RefreshCw, Waves, X } from 'lucide-react';
+import { ArrowLeft, Check, Loader2, Pencil, Plus, RefreshCw, Waves, X } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useCurrency } from '@/contexts/CurrencyContext';
 import { useInventoryFeeds } from '@/hooks/useDashboardData';
 import {
   createTreatmentMix,
   makeTreatmentMixBatch,
+  updateTreatmentMixIngredients,
   useTreatmentMix as applyTreatmentMix,
   type TreatmentMixComponent,
   type TreatmentMixInventoryItem,
@@ -45,6 +46,10 @@ export default function TreatmentMixesPage() {
   const { formatCurrency } = useCurrency();
   const { additives: inventory, ponds, loading, companyId } = useInventoryFeeds<never, TreatmentMixInventoryItem, Pond>();
   const [showCreate, setShowCreate] = useState(false);
+  const [ingredientEdit, setIngredientEdit] = useState<{
+    mix: TreatmentMixInventoryItem;
+    additives: TreatmentMixInventoryItem[];
+  } | null>(null);
   const [useMix, setUseMix] = useState<TreatmentMixInventoryItem | null>(null);
   const [batchMix, setBatchMix] = useState<TreatmentMixInventoryItem | null>(null);
   const [name, setName] = useState('');
@@ -62,13 +67,19 @@ export default function TreatmentMixesPage() {
 
   const additives = useMemo(() => inventory.filter((item) => item.inventoryKind !== 'treatmentMix'), [inventory]);
   const mixes = useMemo(() => inventory.filter((item) => item.inventoryKind === 'treatmentMix'), [inventory]);
+  const editMix = ingredientEdit?.mix;
+  const ingredientInventory = ingredientEdit?.additives ?? additives;
   const selectedAdditives = useMemo(
     () => selectedIngredientIds.flatMap((id) => {
-      const additive = additives.find((item) => item.id === id);
+      const additive = ingredientInventory.find((item) => item.id === id);
       return additive ? [additive] : [];
     }),
-    [additives, selectedIngredientIds],
+    [ingredientInventory, selectedIngredientIds],
   );
+  const ingredientOptions = ingredientInventory.filter((item) => editMix || (item.totalStock || 0) > 0);
+  const missingIngredients = editMix?.treatmentMixRecipe?.components.filter((component) =>
+    selectedIngredientIds.includes(component.additiveId) && !selectedAdditives.some((item) => item.id === component.additiveId),
+  ) ?? [];
   const activePonds = useMemo(() => ponds.filter((pond) => pond.cycleStatus !== 'ended'), [ponds]);
   const selectedPond = activePonds.find((pond) => pond.id === pondId);
   const dose = useMemo(() => {
@@ -80,6 +91,7 @@ export default function TreatmentMixesPage() {
     if (save.busy) return;
     save.reset();
     setShowCreate(false);
+    setIngredientEdit(null);
     setUseMix(null);
     setBatchMix(null);
     setName('');
@@ -93,24 +105,44 @@ export default function TreatmentMixesPage() {
     setSaving(false);
   };
 
+  const openIngredientEditor = (mix: TreatmentMixInventoryItem) => {
+    const recipe = mix.treatmentMixRecipe;
+    if (!recipe || !save.reset()) return;
+    setSelectedIngredientIds(recipe.components.map((component) => component.additiveId));
+    setQuantities(Object.fromEntries(recipe.components.map((component) => {
+      const additive = additives.find((item) => item.id === component.additiveId);
+      return [component.additiveId, additive && (additive.unit || 'kg') === component.unit ? String(component.quantity) : ''];
+    })));
+    setIngredientEdit({ mix, additives });
+  };
+
   const saveMix = async () => {
-    if (!companyId) return;
+    if (!companyId || !canEdit) return;
     const finalYield = positiveNumber(yieldLiters);
     const components: TreatmentMixComponent[] = selectedAdditives.flatMap((item) => {
       const quantity = positiveNumber(quantities[item.id] || '');
       return quantity ? [{ additiveId: item.id, additiveName: item.itemName, quantity, unit: item.unit || 'kg' }] : [];
     });
-    if (!name.trim() || !finalYield || !components.length) return showAppAlert(copy('Enter a name, final volume, and at least one ingredient.'));
-    if (inventory.some((item) => item.id !== save.id(`mix:${companyId}`) && item.itemName.trim().toLowerCase() === name.trim().toLowerCase())) return showAppAlert(copy('That inventory name already exists.'));
+    if (editMix) {
+      if (missingIngredients.length) return showAppAlert(copy('Remove unavailable ingredients before saving.'));
+      if (!components.length || components.length !== selectedIngredientIds.length) return showAppAlert(copy('Select at least one ingredient and enter a positive quantity for each.'));
+    } else {
+      if (!name.trim() || !finalYield || !components.length) return showAppAlert(copy('Enter a name, final volume, and at least one ingredient.'));
+      if (inventory.some((item) => item.id !== save.id(`mix:${companyId}`) && item.itemName.trim().toLowerCase() === name.trim().toLowerCase())) return showAppAlert(copy('That inventory name already exists.'));
+    }
     if (!save.acquire()) return;
     setSaving(true);
     try {
-      await createTreatmentMix(companyId, { name, yieldLiters: finalYield, components, notes, timeZone: company?.timeZone, operationId: save.id(`mix:${companyId}`) });
+      if (editMix?.treatmentMixRecipe) {
+        await updateTreatmentMixIngredients(companyId, editMix.id, editMix.treatmentMixRecipe, components);
+      } else {
+        await createTreatmentMix(companyId, { name, yieldLiters: finalYield, components, notes, timeZone: company?.timeZone, operationId: save.id(`mix:${companyId}`) });
+      }
       save.complete();
       save.release();
       reset();
     } catch (error) {
-      showAppAlert(message(error));
+      showAppAlert(copy(message(error)));
       setSaving(false);
     }
     finally { save.release(); setSaving(false); }
@@ -133,12 +165,12 @@ export default function TreatmentMixesPage() {
     if (!save.acquire()) return;
     setSaving(true);
     try {
-      await makeTreatmentMixBatch(companyId, batchMix.id, company?.timeZone, save.id(`batch:${batchMix.id}`));
+      await makeTreatmentMixBatch(companyId, batchMix.id, company?.timeZone, save.id(`batch:${batchMix.id}`), batchMix.treatmentMixRecipe);
       save.complete();
       save.release();
       reset();
     } catch (error) {
-      showAppAlert(message(error));
+      showAppAlert(copy(message(error)));
       setSaving(false);
     }
     finally { save.release(); setSaving(false); }
@@ -194,7 +226,14 @@ export default function TreatmentMixesPage() {
               <strong>{formatCurrency(mix.totalCost || 0)}</strong>
             </div>
             <div style={{ marginTop: 16, padding: 14, borderRadius: 14, background: 'var(--bg-mid)' }}>
-              <strong>{copy('Recipe for')} {mix.treatmentMixRecipe?.yieldLiters || 0} L</strong>
+              <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                <strong>{copy('Recipe for')} {mix.treatmentMixRecipe?.yieldLiters || 0} L</strong>
+                {canEdit && mix.treatmentMixRecipe && (
+                  <button type="button" className="dashboard-action dashboard-action-secondary" disabled={saving} onClick={() => openIngredientEditor(mix)}>
+                    <Pencil size={15} /> {copy('Edit Ingredients')}
+                  </button>
+                )}
+              </div>
               {(mix.treatmentMixRecipe?.components || []).map((component) => <div key={component.additiveId} style={{ marginTop: 7, color: 'var(--text-muted)' }}>{component.quantity} {component.unit} · {component.additiveName}</div>)}
             </div>
             {canEdit && <div style={{ display: 'flex', gap: 10, marginTop: 16 }}>
@@ -206,7 +245,7 @@ export default function TreatmentMixesPage() {
       </div>
       {!mixes.length && <div className={styles.emptyState}><h2>{copy('No treatment mixes yet')}</h2><p>{copy('Create a reusable recipe from your additive inventory.')}</p></div>}
 
-      {(showCreate || useMix || batchMix) && (
+      {(showCreate || editMix || useMix || batchMix) && (
         <div
           className={`responsive-modal-overlay ${styles.modalOverlay}`}
           onMouseDown={(event) => {
@@ -217,17 +256,19 @@ export default function TreatmentMixesPage() {
           <div className={`glass-card responsive-modal ${styles.modal}`} role="dialog" aria-modal="true" aria-labelledby="treatment-mix-modal-title" style={{ width: 'min(620px, 100%)', maxHeight: 'calc(100dvh - 24px)', overflow: 'hidden', padding: 0, background: '#fff' }}>
             <fieldset disabled={saving} style={{ display: 'contents' }}>
             <div className={`responsive-modal-header ${styles.modalHeader}`} style={{ display: 'flex', justifyContent: 'space-between', gap: 16 }}>
-              <div><h2 id="treatment-mix-modal-title" style={{ margin: 0 }}>{showCreate ? copy('Create Treatment Mix') : useMix ? `${copy('Use')} ${useMix.itemName}` : `${copy('Make')} ${batchMix?.itemName}`}</h2><p style={{ color: 'var(--text-faint)' }}>{showCreate ? copy('Saving makes the first batch and deducts ingredients.') : useMix ? copy('Select the pond and PPM.') : copy('Confirm the recipe before deducting ingredients.')}</p></div>
+              <div><h2 id="treatment-mix-modal-title" style={{ margin: 0 }}>{editMix ? `${copy('Edit Ingredients')} · ${editMix.itemName}` : showCreate ? copy('Create Treatment Mix') : useMix ? `${copy('Use')} ${useMix.itemName}` : `${copy('Make')} ${batchMix?.itemName}`}</h2><p style={{ color: 'var(--text-faint)' }}>{editMix ? copy('Changes apply to future batches. Existing batches and stock stay as recorded.') : showCreate ? copy('Saving makes the first batch and deducts ingredients.') : useMix ? copy('Select the pond and PPM.') : copy('Confirm the recipe before deducting ingredients.')}</p></div>
               <button className="dashboard-action dashboard-action-secondary" onClick={reset} aria-label={copy('Close')}><X size={18} /></button>
             </div>
 
             <div className={`responsive-modal-body ${styles.modalBody}`}>
-            {showCreate ? <>
-              <label style={labelStyle}>{copy('Mix name')}<input style={inputStyle} value={name} onChange={(event) => setName(event.target.value)} placeholder={copy('e.g. Ionisation')} /></label>
-              <label style={labelStyle}>{copy('Final prepared volume (L)')}<input style={inputStyle} type="number" min="0" step="any" value={yieldLiters} onChange={(event) => setYieldLiters(event.target.value)} /></label>
+            {showCreate || editMix ? <>
+              {editMix ? <strong>{copy('Recipe for')} {editMix.treatmentMixRecipe?.yieldLiters} L</strong> : <>
+                <label style={labelStyle}>{copy('Mix name')}<input style={inputStyle} value={name} onChange={(event) => setName(event.target.value)} placeholder={copy('e.g. Ionisation')} /></label>
+                <label style={labelStyle}>{copy('Final prepared volume (L)')}<input style={inputStyle} type="number" min="0" step="any" value={yieldLiters} onChange={(event) => setYieldLiters(event.target.value)} /></label>
+              </>}
               <section className={styles.ingredientsSection}>
                 <div className={styles.ingredientsHeader}>
-                  <div><h3>{copy('Additive ingredients')}</h3><p>{copy('Select stocked additives, then enter the amount used for one batch.')}</p></div>
+                  <div><h3>{copy('Additive ingredients')}</h3><p>{copy(editMix ? 'Select additives and enter the amount for one batch.' : 'Select stocked additives, then enter the amount used for one batch.')}</p></div>
                   <span>{selectedIngredientIds.length} {copy('selected')}</span>
                 </div>
                 <div className={styles.ingredientPicker}>
@@ -241,9 +282,9 @@ export default function TreatmentMixesPage() {
                   ><Plus size={16} /> {copy('Select ingredients')}</button>
                   {isIngredientMenuOpen && (
                     <div className={styles.ingredientMenu} role="menu" aria-label={copy('Additive inventory')}>
-                      {additives.filter((item) => (item.totalStock || 0) > 0).length === 0 ? (
-                        <p>{copy('No stocked additives are available. Add additive stock from Feeds & Additives first.')}</p>
-                      ) : additives.filter((item) => (item.totalStock || 0) > 0).map((item) => {
+                      {ingredientOptions.length === 0 ? (
+                        <p>{copy(editMix ? 'No additives are available.' : 'No stocked additives are available. Add additive stock from Feeds & Additives first.')}</p>
+                      ) : ingredientOptions.map((item) => {
                         const isSelected = selectedIngredientIds.includes(item.id);
                         return (
                           <button
@@ -261,13 +302,18 @@ export default function TreatmentMixesPage() {
                     </div>
                   )}
                 </div>
-                {selectedAdditives.length === 0 ? (
+                {selectedIngredientIds.length === 0 ? (
                   <p className={styles.selectionHint}>{copy('No ingredients selected yet.')}</p>
                 ) : selectedAdditives.map((item) => <div key={item.id} className={styles.ingredientRow}>
                   <div><strong>{item.itemName}</strong><small>{item.totalStock || 0} {item.unit || 'kg'} {copy('available')}</small></div>
-                  <input aria-label={`${item.itemName} ${copy('quantity')}`} style={inputStyle} type="number" min="0" max={item.totalStock || undefined} step="any" value={quantities[item.id] || ''} onChange={(event) => setQuantities((current) => ({ ...current, [item.id]: event.target.value }))} placeholder="0" />
+                  <input aria-label={`${item.itemName} ${copy('quantity')}`} style={inputStyle} type="number" min="0" max={editMix ? undefined : item.totalStock || undefined} step="any" value={quantities[item.id] || ''} onChange={(event) => setQuantities((current) => ({ ...current, [item.id]: event.target.value }))} placeholder="0" />
                   <span>{item.unit || 'kg'}</span>
                   <button type="button" aria-label={`${copy('Remove')} ${item.itemName}`} onClick={() => toggleIngredient(item.id)}><X size={16} /></button>
+                </div>)}
+                {missingIngredients.map((component) => <div key={component.additiveId} className={styles.ingredientRow}>
+                  <div><strong>{component.additiveName}</strong><small>{copy('No longer in inventory')}</small></div>
+                  <span>{component.quantity}</span><span>{component.unit}</span>
+                  <button type="button" aria-label={`${copy('Remove')} ${component.additiveName}`} onClick={() => toggleIngredient(component.additiveId)}><X size={16} /></button>
                 </div>)}
               </section>
             </> : useMix ? <>
@@ -280,11 +326,11 @@ export default function TreatmentMixesPage() {
               {(batchMix?.treatmentMixRecipe?.components || []).map((component) => <div key={component.additiveId}><span>{component.additiveName}</span><strong>{component.quantity} {component.unit}</strong></div>)}
             </div>}
 
-            {!batchMix && <label style={labelStyle}>{copy('Notes (optional)')}<textarea style={{ ...inputStyle, minHeight: 80, resize: 'vertical' }} value={notes} onChange={(event) => setNotes(event.target.value)} /></label>}
+            {!batchMix && !editMix && <label style={labelStyle}>{copy('Notes (optional)')}<textarea style={{ ...inputStyle, minHeight: 80, resize: 'vertical' }} value={notes} onChange={(event) => setNotes(event.target.value)} /></label>}
             </div>
             <div className={`responsive-modal-footer ${styles.modalFooter}`}>
               <button className="dashboard-action dashboard-action-secondary" onClick={reset}>{copy('Cancel')}</button>
-              <button className="dashboard-action dashboard-action-primary" disabled={saving} onClick={showCreate ? saveMix : useMix ? recordUse : confirmBatch}>{saving ? <Loader2 className="animate-spin" size={18} /> : showCreate ? copy('Save & Make First Batch') : useMix ? copy('Record Treatment') : copy('Make Batch')}</button>
+              <button className="dashboard-action dashboard-action-primary" disabled={saving} onClick={showCreate || editMix ? saveMix : useMix ? recordUse : confirmBatch}>{saving ? <Loader2 className="animate-spin" size={18} /> : editMix ? copy('Save Ingredients') : showCreate ? copy('Save & Make First Batch') : useMix ? copy('Record Treatment') : copy('Make Batch')}</button>
             </div>
             </fieldset>
           </div>

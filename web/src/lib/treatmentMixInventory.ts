@@ -50,12 +50,63 @@ type ProduceInput = {
   treatmentMixId: string;
   treatmentMixName?: string;
   recipe?: TreatmentMixRecipe;
+  expectedRecipe?: TreatmentMixRecipe;
   createNew: boolean;
   operationId?: string;
   timeZone?: string;
 };
 
-const produceBatch = async ({ companyId, treatmentMixId, treatmentMixName, recipe: requestedRecipe, createNew, timeZone, operationId }: ProduceInput) => {
+const sameRecipe = (left: TreatmentMixRecipe, right: TreatmentMixRecipe) =>
+  left.yieldLiters === right.yieldLiters
+  && left.notes === right.notes
+  && left.components.length === right.components.length
+  && left.components.every((component, index) => {
+    const other = right.components[index];
+    return component.additiveId === other.additiveId
+      && component.quantity === other.quantity
+      && component.unit === other.unit;
+  });
+
+const recipeChangedMessage = 'The recipe changed. Close this dialog and reopen it to review the latest ingredients.';
+
+export const updateTreatmentMixIngredients = async (
+  companyId: string,
+  treatmentMixId: string,
+  expectedRecipe: TreatmentMixRecipe,
+  components: TreatmentMixComponent[],
+) => {
+  if (!components.length || components.some(component => !Number.isFinite(component.quantity) || component.quantity <= 0)) {
+    throw new Error('Select at least one ingredient and enter a positive quantity for each.');
+  }
+  if (new Set(components.map(component => component.additiveId)).size !== components.length) {
+    throw new Error('Each additive can only be included once');
+  }
+
+  const mixRef = doc(db, 'companies', companyId, 'additives', treatmentMixId);
+  await runTransaction(db, async (tx) => {
+    const snapshot = await tx.get(mixRef);
+    const mix = snapshot.data() as TreatmentMixInventoryItem | undefined;
+    if (mix?.inventoryKind !== 'treatmentMix' || !mix.treatmentMixRecipe) throw new Error('Treatment mix not found');
+    if (!sameRecipe(mix.treatmentMixRecipe, expectedRecipe)) throw new Error(recipeChangedMessage);
+
+    const ingredients = await Promise.all(components.map(async component => {
+      const additiveSnapshot = await tx.get(doc(db, 'companies', companyId, 'additives', component.additiveId));
+      const additive = additiveSnapshot.data() as TreatmentMixInventoryItem | undefined;
+      if (!additive) throw new Error(`${component.additiveName} no longer exists`);
+      if (additive.inventoryKind === 'treatmentMix') throw new Error('Treatment mixes cannot be recipe ingredients');
+      const unit = additive.unit || 'kg';
+      if (unit !== component.unit) throw new Error(`${component.additiveName} unit changed from ${component.unit} to ${unit}`);
+      return { ...component, additiveName: additive.additiveName || component.additiveName };
+    }));
+
+    tx.update(mixRef, {
+      treatmentMixRecipe: { ...mix.treatmentMixRecipe, components: ingredients },
+      lastUpdated: serverTimestamp(),
+    });
+  });
+};
+
+const produceBatch = async ({ companyId, treatmentMixId, treatmentMixName, recipe: requestedRecipe, expectedRecipe, createNew, timeZone, operationId }: ProduceInput) => {
   const mixRef = doc(db, 'companies', companyId, 'additives', treatmentMixId);
   const batchId = operationId || doc(collection(db, 'companies', companyId, 'treatmentMixBatches')).id;
 
@@ -71,6 +122,7 @@ const produceBatch = async ({ companyId, treatmentMixId, treatmentMixName, recip
     const recipe = requestedRecipe || existingMix?.treatmentMixRecipe;
     if (!name) throw new Error('Treatment mix name is required');
     if (!recipe || !Number.isFinite(recipe.yieldLiters) || recipe.yieldLiters <= 0) throw new Error('Final mix volume must be greater than zero');
+    if (expectedRecipe && !sameRecipe(recipe, expectedRecipe)) throw new Error(recipeChangedMessage);
     const components = recipe.components.filter((component) => Number.isFinite(component.quantity) && component.quantity > 0);
     if (components.length === 0) throw new Error('Select at least one additive');
     if (new Set(components.map(component => component.additiveId)).size !== components.length) throw new Error('Each additive can only be included once');
@@ -189,8 +241,9 @@ export const createTreatmentMix = async (
   return ref.id;
 };
 
-export const makeTreatmentMixBatch = (companyId: string, treatmentMixId: string, timeZone?: string, operationId?: string) =>
-  produceBatch({ companyId, treatmentMixId, createNew: false, timeZone, operationId });
+export const makeTreatmentMixBatch = (
+  companyId: string, treatmentMixId: string, timeZone?: string, operationId?: string, expectedRecipe?: TreatmentMixRecipe,
+) => produceBatch({ companyId, treatmentMixId, createNew: false, timeZone, operationId, expectedRecipe });
 
 export const useTreatmentMix = async (
   companyId: string,

@@ -18,7 +18,7 @@ test('treatment mix dialog uses the shared compact modal structure', () => {
 test('treatment mix actions use in-app confirmations and equal modal actions', () => {
   assert.match(source, /const \[batchMix, setBatchMix\]/);
   assert.doesNotMatch(source, /window\.confirm/);
-  assert.match(source, /\(showCreate \|\| useMix \|\| batchMix\)/);
+  assert.match(source, /\(showCreate \|\| editMix \|\| useMix \|\| batchMix\)/);
   assert.match(source, /role="dialog" aria-modal="true"/);
   assert.match(source, />\{copy\('Cancel'\)\}<\/button>/);
   assert.match(styles, /\.modalFooter\s*{[^}]*grid-template-columns:\s*repeat\(2, minmax\(0, 1fr\)\);/s);
