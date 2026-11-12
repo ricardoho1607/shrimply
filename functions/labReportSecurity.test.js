@@ -15,8 +15,10 @@ test("confirmed lab processing bounds client-controlled ponds before server writ
   assert.match(rules, /match \/labReports\/\{labReportId\}[\s\S]*?resource\.data\.status != 'confirmed'/);
 });
 
-test("plankton overwatch history is company-readable and client-write protected", () => {
-  assert.match(rules, /match \/planktonOverwatchHistory\/\{evaluationId\}[\s\S]*?allow read: if isFounderAdmin\(\) \|\| isCompanyMember\(companyId\);[\s\S]*?allow write: if isFounderAdmin\(\);/);
+test("plankton overwatch history requires a current session, farm access to read and founder access to write", () => {
+  const block = rules.match(/match \/planktonOverwatchHistory\/\{evaluationId\}\s*\{([^}]+)\}/)?.[1];
+  assert.match(block, /allow read: if currentSessionAllowed\(\) && \(isFounderAdmin\(\) \|\| hasCompanyPermission\(companyId, 'viewFarm'\)\);/);
+  assert.match(block, /allow write: if currentSessionAllowed\(\) && \(isFounderAdmin\(\)\);/);
 });
 
 test("confirmed lab AI has a company limit with deterministic fallback", () => {

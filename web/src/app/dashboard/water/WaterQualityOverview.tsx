@@ -36,11 +36,12 @@ type Props = Pick<WaterQualityViewModel,
   | 'setExpandedLabReportId'
   | 'canManageLabReports'
   | 'openLabReportReview'
+  | 'handleDeleteLabReport'
   | 'downloadingLabReportId'
   | 'handleDownloadLabReport'
   | 'formatLabValue'
   | 'filteredLabReports'>;
-export function WaterQualityOverview({ loading, activeView, enterpriseOwnerView, filteredPonds, copy, company, setSelectedPondForHistory, getLatestWQ, getSeverityStyle, savePending, t, canEditWater, openWaterRecord, groupedLabReports, toggleLabDateGroup, expandedLabDateKeys, expandedLabReportId, accessiblePonds, setExpandedLabReportId, canManageLabReports, openLabReportReview, downloadingLabReportId, handleDownloadLabReport, formatLabValue, filteredLabReports }: Props) {
+export function WaterQualityOverview({ loading, activeView, enterpriseOwnerView, filteredPonds, copy, company, setSelectedPondForHistory, getLatestWQ, getSeverityStyle, savePending, t, canEditWater, openWaterRecord, groupedLabReports, toggleLabDateGroup, expandedLabDateKeys, expandedLabReportId, accessiblePonds, setExpandedLabReportId, canManageLabReports, openLabReportReview, handleDeleteLabReport, downloadingLabReportId, handleDownloadLabReport, formatLabValue, filteredLabReports }: Props) {
   return (<>{loading ? (
     <div style={{ display: 'flex', justifyContent: 'center', padding: '100px' }}><Loader2 className="animate-spin" size={40} color="var(--primary)" /></div>
   ) : activeView === 'daily' ? (
@@ -309,6 +310,17 @@ export function WaterQualityOverview({ loading, activeView, enterpriseOwnerView,
                         <ExternalLink size={13} />
                         {copy('View PDF')}
                       </a>
+                    )}
+                    {canManageLabReports && report.status === 'confirmed' && (
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteLabReport(report)}
+                        className="btn-secondary"
+                        style={{ padding: '8px 12px', fontSize: '0.76rem', color: '#b91c1c' }}
+                        disabled={savePending}
+                      >
+                        {copy('Delete Report')}
+                      </button>
                     )}
                   </div>
                 </div>

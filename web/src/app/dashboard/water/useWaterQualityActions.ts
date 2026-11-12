@@ -1,7 +1,7 @@
 "use client";
 import { useRouter } from 'next/navigation';
 import { assertWaterTaskPond } from '../../../../../shared/sop/farmerWorkflow';
-import { showAppAlert } from '@/lib/appDialogs';
+import { confirmAppAction, showAppAlert } from '@/lib/appDialogs';
 import { getUserErrorMessage } from '@/lib/userError';
 
 import { ADAPTIVE_SOPS_ENABLED } from "@/lib/sopFeature";
@@ -403,6 +403,26 @@ export function useWaterQualityActions(context: Context) {
     setLabModalOpen(true);
   };
 
+  const handleDeleteLabReport = async (report: LabReport) => {
+    if (!companyId || !user || !canManageLabReports || save.busy) return;
+    const name = report.labName || copy('Lab Report');
+    const label = report.sampleDate ? `${name} (${report.sampleDate})` : name;
+    if (!(await confirmAppAction(copy('Delete {report}? This cannot be undone.', { report: label })))) return;
+    if (!save.acquire()) return;
+    try {
+      const deleteReport = httpsCallable<{ companyId: string; labReportId: string }, { pdfRemoved: boolean }>(
+        getFunctions(app), 'deleteConfirmedLabReport',
+      );
+      const { data } = await deleteReport({ companyId, labReportId: report.id });
+      if (!data.pdfRemoved) showAppAlert(copy('The report was deleted, but its uploaded PDF could not be removed.'));
+    } catch (error) {
+      console.error('Error deleting lab report:', error);
+      showAppAlert(copy(getUserErrorMessage(error, 'Failed to delete the lab report.')));
+    } finally {
+      save.release();
+    }
+  };
+
   const getFileHash = async (file: File) => {
     const buffer = await file.arrayBuffer();
     const digest = await crypto.subtle.digest('SHA-256', buffer);
@@ -653,6 +673,7 @@ export function useWaterQualityActions(context: Context) {
     openLabReportReview,
     handleUploadLabPdf,
     handleCreateManualLabReport,
+    handleDeleteLabReport,
     handleDownloadLabReport,
     filteredPonds,
     filteredLabReports,

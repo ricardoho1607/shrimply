@@ -10,6 +10,7 @@ const { guardOrsonNitrogenAnswer } = require('./shared/orsonNitrogenSafety');
 const { buildVerifiedInventoryAnswer } = require('./shared/orsonProductVerification');
 const { getOrsonRequestConstraints, isTreatmentQuestion, needsInventoryContext, INVENTORY_DOSING_RULES } = require('./shared/orsonInventoryPolicy');
 const { canonicalLabValue, labMeasurementWarnings, validateLabRow } = require('./shared/labMeasurementContract');
+const { isDocumentId, removeConfirmedLabReport } = require('./labReportDeletion');
 const { syncRiskAlerts } = require('./orsonAlertState');
 const { ORSON_EVIDENCE_PROMPT_RULES, ORSON_POND_DIAGNOSTIC_PROMPT_RULES, ORSON_SHORT_ANSWER_RULE } = require('./shared/orsonPromptPolicy');
 const { META_MODEL_API_MODEL, generateMetaModelResponse, getOrsonGenerationSettings } = require('./shared/metaModelApi');
@@ -2737,18 +2738,39 @@ exports.extractLabReportFromPdf = onCall({ timeoutSeconds: 120, memory: "1GiB", 
   }
 });
 
-const loadPondLabSummaries = async (pondRef) => {
-  const snapshot = await pondRef.collection("labSummaries")
-    .orderBy("sampleDate", "desc")
-    .limit(8)
-    .get()
+exports.deleteConfirmedLabReport = onCall({ timeoutSeconds: 60 }, async (request) => {
+  const { companyId, labReportId } = request.data || {};
+  const uid = request.auth?.uid;
+  if (!isDocumentId(companyId) || companyId !== companyId.trim() || !isDocumentId(labReportId)) {
+    throw new HttpsError('invalid-argument', 'A company and lab report are required.');
+  }
+  const db = admin.firestore();
+  const reportRef = db.collection('companies').doc(companyId).collection('labReports').doc(labReportId);
+  const { pdfUpload } = await removeConfirmedLabReport({
+    db, reportRef, companyId, fieldValue: admin.firestore.FieldValue,
+    authorize: transaction => assertCompanyMemberForCallable(db, uid, companyId, 'manageLabReports', { transaction }),
+  });
+  if (pdfUpload) {
+    try {
+      await admin.storage().bucket().file(`companies/${companyId}/labReports/${labReportId}/source.pdf`).delete({ ignoreNotFound: true });
+    } catch (error) {
+      console.error('Lab report PDF removal failed', { companyId, labReportId, code: error.code });
+      return { pdfRemoved: false };
+    }
+  }
+  return { pdfRemoved: true };
+});
+
+const loadPondLabSummaries = async (pondRef, transaction) => {
+  const query = pondRef.collection("labSummaries").orderBy("sampleDate", "desc").limit(8);
+  const snapshot = await (transaction ? transaction.get(query) : query.get()
     .catch((error) => {
       console.warn("Plankton Overwatch could not load lab history", {
         pondId: pondRef.id,
         message: error.message || String(error),
       });
       return { docs: [] };
-    });
+    }));
   return snapshot.docs.map((document) => ({ id: document.id, ...(document.data() || {}) }));
 };
 
@@ -2812,7 +2834,11 @@ exports.processConfirmedLabReport = onDocumentWritten({
     ));
   const validationErrors = candidatePondResults.flatMap(result => validateLabRow(result));
   if (!candidatePondResults.length || validationErrors.length) {
-    await afterSnap.ref.set({ processing: { status: 'failed', error: validationErrors.join(' ') || 'No measured results.' } }, { merge: true });
+    await db.runTransaction(async (transaction) => {
+      const current = (await transaction.get(afterSnap.ref)).data();
+      if (current?.status !== 'confirmed' || getLabReportSourceHash(current) !== sourceHash) return;
+      transaction.update(afterSnap.ref, { processing: { status: 'failed', error: validationErrors.join(' ') || 'No measured results.' } });
+    });
     return { success: false, validationErrors };
   }
   const pondIds = [...new Set(candidatePondResults.map((result) => result.pondId))];
@@ -2824,9 +2850,6 @@ exports.processConfirmedLabReport = onDocumentWritten({
   const pondResults = candidatePondResults.filter((result) => existingPondIds.has(result.pondId));
   const summaries = pondResults
     .map((result) => analyzeLabPondResult(result, report.sampleDate));
-  const labHistoryPromise = Promise.all([...pondSnapshotsById.values()].map(async (snapshot) => (
-    [snapshot.id, await loadPondLabSummaries(snapshot.ref)]
-  )));
   let allowPaidInsights = summaries.length > 0;
   if (allowPaidInsights) {
     try {
@@ -2854,37 +2877,8 @@ exports.processConfirmedLabReport = onDocumentWritten({
       });
     }
   }
-  const [insights, labHistoryEntries] = await Promise.all([
-    generateLabInsights(summaries, allowPaidInsights),
-    labHistoryPromise,
-  ]);
-  const labHistoryByPond = new Map(labHistoryEntries);
-  const overwatchByPond = new Map();
-  summaries.forEach((summary) => {
-    const pondSnapshot = pondSnapshotsById.get(summary.pondId);
-    if (!pondSnapshot) return;
-    const pond = pondSnapshot.data() || {};
-    const result = evaluatePondPlanktonOverwatch({
-      pond,
-      pondId: summary.pondId,
-      labSummaries: labHistoryByPond.get(summary.pondId) || [],
-      currentLabMetrics: {
-        ...summary.metrics,
-        sourceId: labReportId,
-      },
-    });
-    const snapshot = buildStoredOverwatch({
-      result,
-      pond,
-      pondId: summary.pondId,
-      sourceType: "lab_report",
-      sourceId: labReportId,
-      sourceDate: report.sampleDate || null,
-    });
-    if (snapshot) overwatchByPond.set(summary.pondId, snapshot);
-  });
+  const insights = await generateLabInsights(summaries, allowPaidInsights);
 
-  const batch = db.batch();
   const criticalCount = summaries.filter((summary) => summary.overallSeverity === "critical").length;
   const warningCount = summaries.filter((summary) => summary.overallSeverity === "warning").length;
   const overallStatus = summaries.reduce((highest, summary) => (
@@ -2892,13 +2886,9 @@ exports.processConfirmedLabReport = onDocumentWritten({
   ), "info");
   const reportType = report.reportType === "plankton" ? "plankton" : "water_quality";
 
-  summaries.forEach((summary) => {
-    const pondRef = db.collection("companies").doc(companyId).collection("ponds").doc(summary.pondId);
+  const writePondSummary = (transaction, summary, pondRef, pond, overwatch) => {
     const labSummaryRef = pondRef.collection("labSummaries").doc(labReportId);
     const displayStatus = summary.overallSeverity === "info" ? "good" : summary.overallSeverity;
-    const pondSnapshot = pondSnapshotsById.get(summary.pondId);
-    const pond = pondSnapshot?.data() || {};
-    const overwatch = overwatchByPond.get(summary.pondId) || null;
     const payload = {
       companyId,
       labReportId,
@@ -2931,7 +2921,7 @@ exports.processConfirmedLabReport = onDocumentWritten({
       updatedAt: admin.firestore.FieldValue.serverTimestamp(),
     };
 
-    batch.set(labSummaryRef, payload, { merge: true });
+    transaction.set(labSummaryRef, payload, { merge: true });
     const pondUpdate = {
       latestLabStatus: {
         labReportId,
@@ -2957,10 +2947,10 @@ exports.processConfirmedLabReport = onDocumentWritten({
         evaluatedAt: admin.firestore.FieldValue.serverTimestamp(),
       };
     }
-    batch.set(pondRef, pondUpdate, { merge: true });
-  });
+    transaction.set(pondRef, pondUpdate, { merge: true });
+  };
 
-  batch.set(afterSnap.ref, {
+  const reportUpdate = {
     processing: {
       status: "complete",
       sourceHash,
@@ -2983,9 +2973,36 @@ exports.processConfirmedLabReport = onDocumentWritten({
       error: insights.error || null,
     },
     updatedAt: admin.firestore.FieldValue.serverTimestamp(),
-  }, { merge: true });
+  };
 
-  await batch.commit();
+  // Deletion and processing share this document lock. An in-flight result must
+  // never recreate a deleted report or its pond summaries.
+  const overwatchByPond = await db.runTransaction(async (transaction) => {
+    const current = (await transaction.get(afterSnap.ref)).data();
+    if (current?.status !== 'confirmed' || getLabReportSourceHash(current) !== sourceHash
+      || (current.processing?.status === 'complete' && current.processing?.sourceHash === sourceHash)) return null;
+    const freshPonds = new Map(await Promise.all([...pondSnapshotsById.values()].map(async ({ ref }) => {
+      const pond = (await transaction.get(ref)).data();
+      return [ref.id, { ref, pond, history: pond ? await loadPondLabSummaries(ref, transaction) : [] }];
+    })));
+    const overwatchByPond = new Map();
+    for (const summary of summaries) {
+      const { ref, pond, history } = freshPonds.get(summary.pondId);
+      if (!pond) continue;
+      const result = evaluatePondPlanktonOverwatch({
+        pond, pondId: summary.pondId, labSummaries: history,
+        currentLabMetrics: { ...summary.metrics, sourceId: labReportId },
+      });
+      const overwatch = buildStoredOverwatch({
+        result, pond, pondId: summary.pondId, sourceType: "lab_report", sourceId: labReportId, sourceDate: report.sampleDate,
+      });
+      if (overwatch) overwatchByPond.set(summary.pondId, overwatch);
+      writePondSummary(transaction, summary, ref, pond, overwatch);
+    }
+    transaction.set(afterSnap.ref, reportUpdate, { merge: true });
+    return overwatchByPond;
+  });
+  if (!overwatchByPond) return { success: true, skipped: true };
 
   const overwatchHistoryEntries = [...overwatchByPond.values()].map((snapshot) => {
     const pondRef = db.collection("companies").doc(companyId).collection("ponds").doc(snapshot.pondId);
@@ -3252,37 +3269,30 @@ const getPlanktonOverwatchOperationalHash = (pond = {}) => hashString(stableStri
 const processOperationalPlanktonOverwatch = async ({ db, companyId, pondId, pond, sourceHash }) => {
   if (pond.cycleStatus === "ended") return null;
   const pondRef = db.collection("companies").doc(companyId).collection("ponds").doc(pondId);
-  const labSummaries = await loadPondLabSummaries(pondRef);
-  const result = evaluatePondPlanktonOverwatch({ pond, pondId, labSummaries });
-  if (!result) return null;
-
-  const sourceDate = (Array.isArray(pond.samplings) ? pond.samplings : [])
-    .map((record) => record.date)
-    .filter(Boolean)
-    .sort()
-    .pop() || null;
-  const snapshot = buildStoredOverwatch({
-    result,
-    pond,
-    pondId,
-    sourceType: "pond_record",
-    sourceId: sourceHash,
-    sourceDate,
-  });
-  if (!snapshot) return null;
-
-  const storedSnapshot = {
-    ...snapshot,
-    companyId,
-    evaluatedAt: admin.firestore.FieldValue.serverTimestamp(),
-  };
-  await Promise.all([
-    pondRef.set({
+  const snapshot = await db.runTransaction(async transaction => {
+    const current = (await transaction.get(pondRef)).data();
+    if (!current || current.cycleStatus === "ended" || getPlanktonOverwatchOperationalHash(current) !== sourceHash) return null;
+    const labSummaries = await loadPondLabSummaries(pondRef, transaction);
+    const result = evaluatePondPlanktonOverwatch({ pond: current, pondId, labSummaries });
+    if (!result) return null;
+    const sourceDate = (Array.isArray(current.samplings) ? current.samplings : [])
+      .map(record => record.date).filter(Boolean).sort().pop() || null;
+    const evaluated = buildStoredOverwatch({
+      result, pond: current, pondId, sourceType: "pond_record", sourceId: sourceHash, sourceDate,
+    });
+    const storedSnapshot = {
+      ...evaluated,
+      companyId,
+      evaluatedAt: admin.firestore.FieldValue.serverTimestamp(),
+    };
+    transaction.update(pondRef, {
       latestPlanktonOverwatch: storedSnapshot,
       updatedAt: admin.firestore.FieldValue.serverTimestamp(),
-    }, { merge: true }),
-    pondRef.collection("planktonOverwatchHistory").doc(`pond-${sourceHash}`).set(storedSnapshot, { merge: true }),
-  ]);
+    });
+    transaction.set(pondRef.collection("planktonOverwatchHistory").doc(`pond-${sourceHash}`), storedSnapshot, { merge: true });
+    return evaluated;
+  });
+  if (!snapshot) return null;
 
   if (shouldNotifyPlanktonOverwatch(pond.latestPlanktonOverwatch || null, snapshot)) {
     await createPlanktonOverwatchNotification(db, companyId, snapshot);
