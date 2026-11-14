@@ -184,10 +184,11 @@ export function InventoryOverview({ activeTab, dashboardMetrics, copy, metrics, 
       <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
 
         {/* Advanced Search and Filtering */}
-        <div className="glass-card dashboard-toolbar-card animate-fade-up" style={{ background: 'white' }}>
-          <div style={{ position: 'relative', flex: 1 }}>
+        <div className={`glass-card dashboard-toolbar-card animate-fade-up ${styles.searchToolbar}`} style={{ background: 'white' }}>
+          <div className={styles.searchField} style={{ position: 'relative', flex: 1 }}>
             <Search size={20} style={{ position: 'absolute', left: '18px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-faint)' }} />
             <input
+              aria-label={t.inventory.searchPlaceholder}
               placeholder={t.inventory.searchPlaceholder}
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
@@ -206,7 +207,7 @@ export function InventoryOverview({ activeTab, dashboardMetrics, copy, metrics, 
               }}
             />
           </div>
-          <div style={{ display: 'flex', gap: '6px', padding: '5px', background: 'var(--bg-mid)', borderRadius: '14px', border: '1px solid var(--border)', overflowX: 'auto' }}>
+          <div className={styles.searchCategories} style={{ display: 'flex', gap: '6px', padding: '5px', background: 'var(--bg-mid)', borderRadius: '14px', border: '1px solid var(--border)', overflowX: 'auto' }}>
             <button
               onClick={() => setCategoryFilter(null)}
               style={{

@@ -4,7 +4,8 @@ import "@/app/globals.css";
 import { ADAPTIVE_SOPS_ENABLED } from "@/lib/sopFeature";
 import React, { useState, useEffect, useRef } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
-import { auth } from '@/lib/firebase';
+import { app, auth } from '@/lib/firebase';
+import { getFunctions, httpsCallable } from 'firebase/functions';
 import { signOut } from 'firebase/auth';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
@@ -111,6 +112,12 @@ function DashboardLayoutShell({ children }: { children: React.ReactNode }) {
   const [isMobileNavigation, setMobileNavigation] = useState(false);
   const [todayLabel, setTodayLabel] = useState('');
   const [expandedGroups, setExpandedGroups] = useState<string[]>([]);
+  const [companyMenuOpen, setCompanyMenuOpen] = useState(false);
+  const [companyPlan, setCompanyPlan] = useState<{ companyId: string; name: string } | null>(null);
+  const requestedPlanCompanyRef = useRef<string | null>(null);
+  const companyMenuRef = useRef<HTMLDivElement>(null);
+  const companyMenuTriggerRef = useRef<HTMLButtonElement>(null);
+  const [navigationTooltip, setNavigationTooltip] = useState<{ label: string; top: number; left: number } | null>(null);
   const sidebarRef = useRef<HTMLElement>(null);
   const sidebarTriggerRef = useRef<HTMLButtonElement>(null);
   const isOverlayNavigation = isSidebarOpen && isMobileNavigation;
@@ -212,6 +219,35 @@ function DashboardLayoutShell({ children }: { children: React.ReactNode }) {
   const toggleSidebar = () => setSidebarOpen(open => !open);
 
   useEffect(() => {
+    if (!companyMenuOpen) return;
+    const closeOnOutsideClick = (event: PointerEvent) => {
+      if (!companyMenuRef.current?.contains(event.target as Node)) setCompanyMenuOpen(false);
+    };
+    document.addEventListener('pointerdown', closeOnOutsideClick);
+    return () => document.removeEventListener('pointerdown', closeOnOutsideClick);
+  }, [companyMenuOpen]);
+
+  useEffect(() => {
+    if (!company?.id) return;
+    const companyId = company.id;
+    if (!companyMenuOpen && requestedPlanCompanyRef.current === companyId) return;
+    let cancelled = false;
+    const getSummary = httpsCallable<{ companyId: string }, { entitlements: { planName: string } }>(getFunctions(app), 'getCompanyBillingSummary');
+    void getSummary({ companyId }).then((result) => {
+      if (!cancelled) {
+        requestedPlanCompanyRef.current = companyId;
+        setCompanyPlan({ companyId, name: result.data.entitlements.planName });
+      }
+    }).catch(() => {
+      if (!cancelled) {
+        requestedPlanCompanyRef.current = companyId;
+        setCompanyPlan((current) => current?.companyId === companyId ? current : { companyId, name: copy('Plan unavailable') });
+      }
+    });
+    return () => { cancelled = true; };
+  }, [companyMenuOpen, company?.id, copy]);
+
+  useEffect(() => {
     const frame = window.requestAnimationFrame(() => {
       setTodayLabel(formatDashboardDate(new Date()));
     });
@@ -246,7 +282,7 @@ function DashboardLayoutShell({ children }: { children: React.ReactNode }) {
   }, [hiddenWebPage, loading, isAuthenticated, emailVerified, needsRoleSelection, needsSetup, router]);
 
   useEffect(() => {
-    queueMicrotask(() => setSidebarOpen(false));
+    queueMicrotask(() => { setSidebarOpen(false); setCompanyMenuOpen(false); });
   }, [pathname]);
 
   useEffect(() => {
@@ -426,9 +462,50 @@ function DashboardLayoutShell({ children }: { children: React.ReactNode }) {
         }
         .dashboard-saas #dashboard-navigation .sidebar-toggle {
           color: #94a3b8 !important;
+          border-radius: 8px;
         }
         .dashboard-saas #dashboard-navigation .sidebar-toggle:hover {
           color: #64748b !important;
+        }
+        .company-menu {
+          position: absolute;
+          left: calc(100% + 8px);
+          bottom: 0;
+          width: 260px;
+          padding: 8px;
+          border: 1px solid var(--shell-border-strong);
+          border-radius: 16px;
+          background: #fff;
+          box-shadow: 0 16px 40px rgba(15, 23, 42, 0.16);
+          z-index: 120;
+        }
+        .company-menu a, .company-menu button {
+          display: flex;
+          align-items: center;
+          gap: 10px;
+          width: 100%;
+          min-height: 40px;
+          padding: 9px 10px;
+          border: 0;
+          border-radius: 9px;
+          background: transparent;
+          color: #334155;
+          font: inherit;
+          font-size: 0.8rem;
+          text-align: left;
+          text-decoration: none;
+          cursor: pointer;
+        }
+        .company-menu a:hover:not(:focus-visible), .company-menu button:hover:not(:focus-visible) {
+          background: #e9f1f7 !important;
+          outline: none !important;
+        }
+        @media (max-width: 767px) {
+          .company-menu {
+            left: 0;
+            bottom: calc(100% + 8px);
+            width: min(260px, calc(100vw - 32px));
+          }
         }
         @media (min-width: 1024px) {
           .sidebar {
@@ -470,6 +547,7 @@ function DashboardLayoutShell({ children }: { children: React.ReactNode }) {
           }
           #dashboard-navigation.sidebar:not(.mobile-open) .sidebar-company-copy,
           #dashboard-navigation.sidebar:not(.mobile-open) .sidebar-company-search,
+          #dashboard-navigation.sidebar:not(.mobile-open) .sidebar-group-toggle,
           #dashboard-navigation.sidebar:not(.mobile-open) .sidebar-section-label,
           #dashboard-navigation.sidebar:not(.mobile-open) .sidebar-item-label,
           #dashboard-navigation.sidebar:not(.mobile-open) .sidebar-group-chevron {
@@ -480,8 +558,19 @@ function DashboardLayoutShell({ children }: { children: React.ReactNode }) {
             padding-left: 8px !important;
             padding-right: 8px !important;
           }
+          #dashboard-navigation.sidebar:not(.mobile-open) .sidebar-link {
+            width: 40px !important;
+            height: 40px;
+            min-height: 40px !important;
+            margin-inline: auto;
+          }
+          #dashboard-navigation.sidebar:not(.mobile-open) .sidebar-company-trigger {
+            flex: 0 0 40px !important;
+          }
           #dashboard-navigation.sidebar:not(.mobile-open) .sidebar-children {
             padding-left: 0 !important;
+            gap: 0 !important;
+            margin-block: 0 !important;
           }
           #dashboard-navigation.sidebar:not(.mobile-open) .sidebar-toggle {
             display: none !important;
@@ -514,17 +603,21 @@ function DashboardLayoutShell({ children }: { children: React.ReactNode }) {
           }
         }
         .sidebar-link {
+          border-radius: 8px !important;
           transition: background-color 0.16s ease, color 0.16s ease !important;
         }
         .sidebar-link:hover {
-          background: transparent !important;
+          background: #e9f1f7 !important;
           color: var(--primary) !important;
           transform: none !important;
         }
-        .sidebar-link.active {
-          background: transparent !important;
-          color: var(--primary) !important;
-          box-shadow: inset 2px 0 0 var(--primary);
+        .dashboard-saas .sidebar-group-toggle:hover:not(:focus-visible),
+        .dashboard-saas .sidebar-company-trigger:hover:not(:focus-visible) {
+          outline: none !important;
+        }
+        .sidebar-link[aria-current="page"] {
+          background: #e9f1f7 !important;
+          color: #1e293b !important;
         }
         .dashboard-profile-button {
           transition: background-color 0.16s ease !important;
@@ -609,6 +702,19 @@ function DashboardLayoutShell({ children }: { children: React.ReactNode }) {
         aria-label={copy('Dashboard navigation')}
         aria-hidden={isMobileNavigation && !isSidebarOpen ? true : undefined}
         inert={isMobileNavigation && !isSidebarOpen ? true : undefined}
+        onMouseOver={(event) => {
+          if (isSidebarOpen || isMobileNavigation || companyMenuOpen) return;
+          const item = (event.target as HTMLElement).closest<HTMLElement>('.sidebar-link');
+          const label = item?.getAttribute('aria-label');
+          if (!item || !label) return;
+          const bounds = item.getBoundingClientRect();
+          setNavigationTooltip({ label, top: bounds.top + bounds.height / 2, left: bounds.right + 12 });
+        }}
+        onMouseOut={(event) => {
+          const next = event.relatedTarget as HTMLElement | null;
+          if (!next?.closest?.('.sidebar-link')) setNavigationTooltip(null);
+        }}
+        onScrollCapture={() => setNavigationTooltip(null)}
         className={`sidebar ${isSidebarOpen ? 'mobile-open' : ''}`}
         style={{
         width: '264px',
@@ -622,63 +728,33 @@ function DashboardLayoutShell({ children }: { children: React.ReactNode }) {
         bottom: 0,
         transform: isSidebarOpen ? 'translateX(0)' : 'translateX(-100%)',
         transition: 'transform 0.4s cubic-bezier(0.4, 0, 0.2, 1)',
+        overflow: 'visible',
         background: '#FFF',
         borderRight: '1px solid var(--shell-border-strong)',
         boxShadow: '20px 0 80px rgba(15, 76, 117, 0.04)'
       }}>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', flex: 1, overflowY: 'auto', padding: '10px 2px 0 0' }}>
-          <div className="sidebar-company-row" style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-            <Link
-              prefetch={false}
-              href="/dashboard/company"
-              className={`sidebar-link ${pathname === '/dashboard/company' ? 'active' : ''}`}
-              aria-current={pathname === '/dashboard/company' ? 'page' : undefined}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '10px',
-                flex: 1,
-                minWidth: 0,
-                minHeight: '36px',
-                padding: '6px 8px',
-                borderRadius: 0,
-                color: pathname === '/dashboard/company' ? '#1e293b' : '#64748b',
-                background: 'transparent',
-                boxShadow: pathname === '/dashboard/company' ? 'inset 2px 0 0 var(--primary)' : 'none',
-                textDecoration: 'none',
-              }}
-            >
-              <span style={{ color: pathname === '/dashboard/company' ? '#1e293b' : '#94a3b8', display: 'inline-flex' }}>
-                <DashboardIcon name="company-details" />
-              </span>
-              <div className="sidebar-company-copy" style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ overflow: 'hidden', color: 'inherit', fontSize: '0.8rem', fontWeight: pathname === '/dashboard/company' ? 600 : 500, lineHeight: 1.2, textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                  {company?.companyName || copy('Company Details')}
-                </div>
-                <div style={{ overflow: 'hidden', color: '#94a3b8', fontSize: '0.62rem', fontWeight: 500, lineHeight: 1.2, textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                  {company?.farmType || copy('Company Details')}
-                </div>
-              </div>
-            </Link>
-            <button
-              type="button"
-              data-sidebar-toggle
-              className="sidebar-toggle"
-              aria-label={copy(isSidebarOpen ? 'Close dashboard navigation' : 'Expand dashboard navigation')}
-              aria-controls="dashboard-navigation"
-              aria-expanded={isSidebarOpen}
-              onClick={toggleSidebar}
-              style={{ border: 'none', color: '#94a3b8', cursor: 'pointer' }}
-            >
-              <PanelLeft size={18} aria-hidden="true" />
-            </button>
-          </div>
-
-          {Object.entries(visibleNavigation).map(([groupKey, items]) => (
+          {Object.entries(visibleNavigation).filter(([groupKey]) => groupKey !== 'system').map(([groupKey, items], groupIndex) => (
             <div key={groupKey} style={{ display: 'flex', flexDirection: 'column', gap: 0 }}>
-              <div className="sidebar-section-label" style={{ fontSize: '0.62rem', fontWeight: 600, color: '#94a3b8', letterSpacing: '0.12em', textTransform: 'uppercase', padding: '2px 8px 4px', fontFamily: 'var(--jakarta)' }}>
-                {sectionLabels[groupKey] || groupKey.replace(/([A-Z])/g, ' $1').trim()}
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                <div className="sidebar-section-label" style={{ fontSize: '0.62rem', fontWeight: 600, color: '#94a3b8', letterSpacing: '0.12em', textTransform: 'uppercase', padding: '2px 8px 4px', fontFamily: 'var(--jakarta)' }}>
+                  {sectionLabels[groupKey] || groupKey.replace(/([A-Z])/g, ' $1').trim()}
+                </div>
+                {groupIndex === 0 && (
+                    <button
+                      type="button"
+                      data-sidebar-toggle
+                      className="sidebar-toggle"
+                      aria-label={copy(isSidebarOpen ? 'Close dashboard navigation' : 'Expand dashboard navigation')}
+                      aria-controls="dashboard-navigation"
+                      aria-expanded={isSidebarOpen}
+                      onClick={toggleSidebar}
+                      style={{ width: '36px', height: '36px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', border: 'none', color: '#94a3b8', cursor: 'pointer' }}
+                    >
+                      <PanelLeft size={18} aria-hidden="true" />
+                    </button>
+                )}
               </div>
               {items.map((item) => {
                 if (isNavGroup(item)) {
@@ -686,9 +762,8 @@ function DashboardLayoutShell({ children }: { children: React.ReactNode }) {
                   return (
                     <div key={item.label} style={{ display: 'flex', flexDirection: 'column' }}>
                       <button
-                        className="sidebar-link"
+                        className="sidebar-link sidebar-group-toggle"
                         aria-label={item.label}
-                        title={item.label}
                         onClick={() => toggleGroup(item.id)}
                         style={{
                           display: 'flex',
@@ -708,17 +783,17 @@ function DashboardLayoutShell({ children }: { children: React.ReactNode }) {
                           textAlign: 'left'
                         }}
                       >
-                        <div className="sidebar-group-content" style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                        <div className="sidebar-group-content" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                           <span style={{ color: '#94a3b8', display: 'inline-flex' }}>
-                            <DashboardIcon name={item.icon} />
+                            <DashboardIcon name={item.icon} size={20} />
                           </span>
                           <span className="sidebar-item-label">{item.label}</span>
                         </div>
                         <ChevronDown className="sidebar-group-chevron" size={14} style={{ transform: isExpanded ? 'rotate(180deg)' : 'none', transition: 'transform 0.3s' }} />
                       </button>
 
-                      {isExpanded && (
-                        <div className="sidebar-children" style={{ display: 'flex', flexDirection: 'column', paddingLeft: '28px', gap: 0 }}>
+                      {(isExpanded || !isSidebarOpen) && (
+                        <div className="sidebar-children" style={{ display: 'flex', flexDirection: 'column', paddingLeft: '28px', marginBlock: '4px', gap: '3px' }}>
                           {item.children.map((child) => {
                             const isChildActive = pathname === child.href;
                             return (
@@ -727,26 +802,25 @@ function DashboardLayoutShell({ children }: { children: React.ReactNode }) {
                                 key={child.href}
                                 href={child.href}
                                 className="sidebar-link"
+                                aria-current={isChildActive ? 'page' : undefined}
                                 aria-label={child.label}
-                                title={child.label}
                                 style={{
                                   display: 'flex',
                                   alignItems: 'center',
                                   gap: '8px',
-                                  minHeight: '30px',
-                                  padding: '5px 10px',
+                                  minHeight: '36px',
+                                  padding: '6px 10px',
                                   fontSize: '0.76rem',
                                   textDecoration: 'none',
                                   borderRadius: 0,
                                   fontWeight: isChildActive ? 600 : 500,
                                   color: isChildActive ? '#1e293b' : '#64748b',
                                   background: 'transparent',
-                                  boxShadow: isChildActive ? 'inset 2px 0 0 var(--primary)' : 'none',
                                   transition: 'all 0.2s'
                                 }}
                               >
                                 <span style={{ color: isChildActive ? '#1e293b' : '#94a3b8', display: 'inline-flex', flex: '0 0 auto' }}>
-                                  <DashboardIcon name={child.icon} />
+                                  <DashboardIcon name={child.icon} size={20} />
                                 </span>
                                 <span className="sidebar-item-label">{child.label}</span>
                               </Link>
@@ -765,12 +839,12 @@ function DashboardLayoutShell({ children }: { children: React.ReactNode }) {
                     key={item.href}
                     href={item.href}
                     className="sidebar-link"
+                    aria-current={isActive ? 'page' : undefined}
                     aria-label={item.label}
-                    title={item.label}
                     style={{
                       display: 'flex',
                       alignItems: 'center',
-                      gap: '10px',
+                      gap: '8px',
                       minHeight: '36px',
                       padding: '6px 10px',
                       textDecoration: 'none',
@@ -779,49 +853,84 @@ function DashboardLayoutShell({ children }: { children: React.ReactNode }) {
                       fontWeight: isActive ? 600 : 500,
                       color: isActive ? '#1e293b' : '#64748b',
                       background: 'transparent',
-                      boxShadow: isActive ? 'inset 2px 0 0 var(--primary)' : 'none',
                       transition: 'all 0.2s'
                     }}
                   >
                     <span style={{ color: isActive ? '#1e293b' : '#94a3b8', display: 'inline-flex' }}>
-                      <DashboardIcon name={item.icon} />
+                      <DashboardIcon name={item.icon} size={20} />
                     </span>
                     <span className="sidebar-item-label">{item.label}</span>
                   </Link>
                 );
               })}
-              {groupKey === 'system' && (
-                <button
-                  type="button"
-                  onClick={handleSignOut}
-                  className="sidebar-link"
-                  aria-label={getString(t.sidebar.signOut, getString(t.auth.signOut, 'Logout'))}
-                  title={getString(t.sidebar.signOut, getString(t.auth.signOut, 'Logout'))}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '10px',
-                    width: '100%',
-                    minHeight: '36px',
-                    padding: '6px 10px',
-                    border: 'none',
-                    borderRadius: 0,
-                    background: 'transparent',
-                    color: '#ef4444',
-                    cursor: 'pointer',
-                    fontSize: '0.8rem',
-                    fontWeight: 500,
-                    textAlign: 'left',
-                  }}
-                >
-                  <DashboardIcon name="logout" />
-                  <span className="sidebar-item-label">{getString(t.sidebar.signOut, getString(t.auth.signOut, 'Logout'))}</span>
-                </button>
-              )}
             </div>
           ))}
         </div>
+        <div ref={companyMenuRef} className="sidebar-company-row" style={{ position: 'relative', display: 'flex', alignItems: 'center', paddingTop: '10px' }} onKeyDown={(event) => {
+          if (event.key === 'Escape' && companyMenuOpen) {
+            event.stopPropagation();
+            setCompanyMenuOpen(false);
+            companyMenuTriggerRef.current?.focus();
+          }
+        }}>
+            <button
+              ref={companyMenuTriggerRef}
+              type="button"
+              className="sidebar-link sidebar-company-trigger"
+              aria-label={company?.companyName || copy('Company Details')}
+              aria-expanded={companyMenuOpen}
+              aria-controls="company-menu"
+              onClick={() => { setNavigationTooltip(null); setCompanyMenuOpen((open) => !open); }}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '10px',
+                flex: 1,
+                minWidth: 0,
+                minHeight: '36px',
+                padding: '6px 8px',
+                borderRadius: 0,
+                color: pathname === '/dashboard/company' ? '#1e293b' : '#64748b',
+                background: 'transparent',
+                border: 0,
+                cursor: 'pointer',
+                textAlign: 'left',
+              }}
+            >
+              <span aria-hidden="true" style={{ width: '24px', height: '24px', flex: '0 0 24px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', borderRadius: '50%', background: 'var(--primary-dim)', color: 'var(--primary)', fontSize: '0.65rem', fontWeight: 700 }}>
+                {(company?.companyName?.trim() || copy('Company Details')).split(/\s+/).slice(0, 2).map((word) => Array.from(word)[0]).join('').toLocaleUpperCase()}
+              </span>
+              <div className="sidebar-company-copy" style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ overflow: 'hidden', color: 'inherit', fontSize: '0.8rem', fontWeight: pathname === '/dashboard/company' ? 600 : 500, lineHeight: 1.2, textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                  {company?.companyName || copy('Company Details')}
+                </div>
+                <div style={{ overflow: 'hidden', color: '#94a3b8', fontSize: '0.62rem', fontWeight: 500, lineHeight: 1.2, textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                  {company?.farmType || copy('Company Details')}
+                </div>
+              </div>
+            </button>
+            {companyMenuOpen && (
+              <div id="company-menu" className="company-menu">
+                <Link href="/dashboard/company" onClick={() => setCompanyMenuOpen(false)} style={{ display: 'block', borderBottom: '1px solid var(--border)', marginBottom: '6px' }}>
+                  <strong style={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{company?.companyName || copy('Company Details')}</strong>
+                  <span style={{ display: 'block', color: 'var(--text-muted)', marginTop: '3px' }}>{(companyPlan && companyPlan.companyId === company?.id && companyPlan.name) || copy('Loading...')}</span>
+                </Link>
+                <Link href="/dashboard/settings" onClick={() => setCompanyMenuOpen(false)}>
+                  <DashboardIcon name="settings" size={20} /> {getString(t.nav.settings, 'Settings')}
+                </Link>
+                <button type="button" onClick={handleSignOut}>
+                  <DashboardIcon name="logout" size={20} /> {getString(t.sidebar.signOut, getString(t.auth.signOut, 'Logout'))}
+                </button>
+              </div>
+            )}
+        </div>
       </aside>
+
+      {!isSidebarOpen && !isMobileNavigation && navigationTooltip && (
+        <div aria-hidden="true" style={{ position: 'fixed', top: navigationTooltip.top, left: navigationTooltip.left, transform: 'translateY(-50%)', zIndex: 110, padding: '6px 10px', borderRadius: '6px', background: '#1e293b', color: '#fff', fontSize: '0.75rem', whiteSpace: 'nowrap', pointerEvents: 'none' }}>
+          {navigationTooltip.label}
+        </div>
+      )}
 
       <div
         className="dashboard-content-shell"

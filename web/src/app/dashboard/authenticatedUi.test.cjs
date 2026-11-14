@@ -55,11 +55,15 @@ test('dashboard shell follows authenticated spacing and content width', () => {
   assert.match(layout, /calc\(12px \+ var\(--safe-area-right\)\)/);
 });
 
-test('sidebar uses compact flat navigation without card-like active states', () => {
+test('sidebar uses compact navigation with a filled current-page highlight', () => {
   assert.match(layout, /const \[expandedGroups, setExpandedGroups\] = useState<string\[\]>\(\[\]\)/);
   assert.match(layout, /const routeExpandedGroup = pathname\.startsWith\('\/dashboard\/reports\/'\)[\s\S]*?\? 'reports'[\s\S]*?\? 'inventory'/);
   assert.match(layout, /expandedGroups\.includes\(item\.id\) \|\| routeExpandedGroup === item\.id/);
-  assert.match(layout, /\.sidebar-link\.active\s*{[\s\S]*?background:\s*transparent !important;[\s\S]*?box-shadow:\s*inset 2px 0 0 var\(--primary\);/);
+  const currentPageRule = layout.match(/\.sidebar-link\[aria-current="page"\]\s*\{([^}]+)\}/);
+  assert.ok(currentPageRule);
+  assert.match(currentPageRule[1], /background:\s*#e9f1f7 !important;/);
+  assert.doesNotMatch(currentPageRule[1], /box-shadow/);
+  assert.match(layout, /aria-current=\{isActive \? 'page' : undefined\}/);
   assert.match(layout, /width: '264px'/);
   assert.match(layout, /minHeight: '36px'/);
   assert.match(layout, /borderRadius: 0/);

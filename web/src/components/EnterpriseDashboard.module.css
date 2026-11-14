@@ -18,7 +18,7 @@
 .enterpriseSummaryStats .summaryRisk b { color: #b45309; }
 .cycleCard { border: 1px solid var(--border); border-radius: 20px; background: #fff; padding: 18px; box-shadow: 0 8px 24px rgba(15, 76, 117, .04); }
 .cycleCardCollapsed { border-radius: 14px; padding: 8px 12px; box-shadow: 0 4px 12px rgba(15, 76, 117, .03); }
-.cycleCardHeader { width: 100%; min-height: 32px; border: 0; background: transparent; color: inherit; padding: 0; display: flex; align-items: center; justify-content: space-between; gap: 20px; text-align: left; font: inherit; cursor: pointer; }
+.cycleCardHeader { width: 100%; min-height: 32px; border: 0; border-radius: 10px; background: transparent; color: inherit; padding: 0; display: flex; align-items: center; justify-content: space-between; gap: 20px; text-align: left; font: inherit; cursor: pointer; }
 .cycleHeaderLeft { min-width: 0; flex: 1; display: flex; flex-direction: column; align-items: flex-start; }
 .cycleTitle { margin-top: 4px; color: var(--text-primary); font-size: 1.2rem; font-weight: 600; }
 .cycleMeta { margin-top: 3px; color: #315f57; font-size: .78rem; font-weight: 600; }
@@ -92,7 +92,7 @@
 .emptyCycleButton { width: 100%; min-height: 76px; border: 1px dashed #9ec5dc; border-radius: 14px; background: #fff; color: var(--primary); display: flex; align-items: center; justify-content: center; gap: 8px; font-weight: 600; cursor: pointer; }
 .productionCycle { border: 1px solid var(--border); border-radius: 15px; background: #fff; overflow: hidden; }
 .productionCycleHeader { width: 100%; background: transparent; color: inherit; padding: 12px; display: flex; align-items: center; gap: 10px; }
-.productionCycleToggle { min-width: 0; flex: 1; border: 0; background: transparent; color: inherit; padding: 2px; display: flex; align-items: center; gap: 12px; text-align: left; font: inherit; cursor: pointer; }
+.productionCycleToggle { min-width: 0; flex: 1; border: 0; border-radius: 10px; background: transparent; color: inherit; padding: 2px; display: flex; align-items: center; gap: 12px; text-align: left; font: inherit; cursor: pointer; }
 .productionCycleIcon { width: 38px; height: 38px; flex: 0 0 38px; border-radius: 11px; background: var(--primary-dim); color: var(--primary); display: grid; place-items: center; }
 .productionCycleCopy { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 4px; }
 .productionCycleCopy > span { min-width: 0; display: flex; align-items: center; gap: 8px; }

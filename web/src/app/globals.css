@@ -411,7 +411,7 @@ nav.scrolled {
 
 /* Stats Band */
 .stats-band { display: grid; grid-template-columns: repeat(4, 1fr); background: var(--white); border-top: 1px solid var(--slate); border-bottom: 1px solid var(--slate); }
-.stat-box { padding: 60px 40px; border-right: 1px solid var(--slate); transition: background 0.4s; position: relative; overflow: hidden; }
+.stat-box { padding: 60px 40px; border-right: 1px solid var(--slate); border-radius: 12px; transition: background 0.4s; position: relative; overflow: hidden; }
 .stat-box:last-child { border-right: none; }
 .stat-box:hover { background: var(--ice); }
 .stat-box::before { content: ''; position: absolute; bottom: 0; left: 0; right: 0; height: 3px; background: linear-gradient(90deg, var(--sky), var(--blue)); transform: scaleX(0); transform-origin: left; transition: transform 0.5s cubic-bezier(0.25, 1, 0.5, 1); }
@@ -1331,6 +1331,19 @@ nav.scrolled {
     min-height: 44px;
   }
 
+  .dashboard-saas :is(.ponds-cycle-actions, .ponds-card-actions, .ponds-list-actions, .ponds-view-toggle) button {
+    width: 44px !important;
+    height: 44px !important;
+    min-width: 44px !important;
+    min-height: 44px !important;
+    padding: 0;
+  }
+
+  .ponds-cycle-name-field input {
+    height: 44px !important;
+    padding-right: 52px !important;
+  }
+
   .dashboard-saas :where(input, select, textarea),
   .auth-shell :where(input, select, textarea),
   .download-page :where(input, select, textarea) {
@@ -1483,6 +1496,7 @@ nav.scrolled {
 
   .dashboard-list-data {
     min-width: 0;
+    border-radius: 8px;
     padding: 10px 12px !important;
     grid-template-columns: minmax(44px, 0.8fr) minmax(28px, 0.45fr) minmax(48px, 0.65fr) minmax(68px, 1fr) minmax(48px, 0.75fr) 14px !important;
     gap: 6px;
@@ -5394,6 +5408,7 @@ nav.scrolled {
 
 .ponds-list-data {
   min-height: 50px;
+  border-radius: 8px;
   padding: 8px 14px;
   border-bottom: 1px solid var(--border);
   color: var(--text-primary);
@@ -5760,7 +5775,7 @@ nav.scrolled {
   min-height: 36px;
   padding: 0 4px;
   border: 0;
-  border-radius: 0;
+  border-radius: 8px;
   background: transparent;
   color: var(--text-muted);
   display: inline-flex;
@@ -5899,7 +5914,8 @@ nav.scrolled {
 
 .pond-detail-sampling-table {
   width: 100%;
-  border-collapse: collapse;
+  border-collapse: separate;
+  border-spacing: 0;
 }
 
 .pond-detail-sampling-table th {

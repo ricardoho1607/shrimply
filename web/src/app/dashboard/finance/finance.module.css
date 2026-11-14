@@ -310,9 +310,12 @@
   min-width: 960px;
 }
 
-.tableScroll tbody tr:hover {
+.tableScroll tbody tr:hover td {
   background: #f8fbfd;
 }
+
+.tableScroll tbody tr:hover td:first-child { border-radius: 8px 0 0 8px; }
+.tableScroll tbody tr:hover td:last-child { border-radius: 0 8px 8px 0; }
 
 .mobileLedgerList {
   display: none;

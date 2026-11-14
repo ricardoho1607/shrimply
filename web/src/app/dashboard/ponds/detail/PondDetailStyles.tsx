@@ -2,8 +2,14 @@
 
 export function PondDetailStyles() {
   return <style jsx global>{`
-        .pond-detail-page .hover-row:hover {
+        .pond-detail-page .hover-row:hover > td {
           background: var(--primary-dim) !important;
+        }
+        .pond-detail-page .hover-row:hover > td:first-child {
+          border-radius: 8px 0 0 8px;
+        }
+        .pond-detail-page .hover-row:hover > td:last-child {
+          border-radius: 0 8px 8px 0;
         }
         .pond-detail-page .action-button-modern {
           width: 100%;

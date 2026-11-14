@@ -128,9 +128,10 @@
 }
 
 .inventoryMetric {
-  display: flex;
+  display: grid;
   min-width: 0;
-  flex-direction: column;
+  grid-row: span 3;
+  grid-template-rows: subgrid;
   gap: 4px;
 }
 
@@ -341,4 +342,11 @@
 .removeUsageButton:disabled {
   cursor: not-allowed;
   opacity: 0.55;
+}
+.searchToolbar:has(.searchField input:focus) .searchCategories {
+  display: none !important;
+}
+
+.searchField {
+  min-width: 0;
 }

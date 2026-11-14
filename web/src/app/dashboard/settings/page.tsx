@@ -7,7 +7,7 @@ import { showAppAlert, confirmAppAction } from '@/lib/appDialogs';
 import { useSaveOperation } from '../../../../../shared/useSaveOperation';
 import { prepareSaveData as removeUndefinedFields } from '@/lib/saveData';
 import { updateRecordOnline, uploadSaveFile } from '@/lib/saveData';
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { Suspense, useState, useEffect, useMemo } from 'react';
 import {
   User, 
   Building2, 
@@ -32,6 +32,7 @@ import {
 import { doc, serverTimestamp, runTransaction } from 'firebase/firestore';
 import { getDownloadURL, ref as storageRef } from 'firebase/storage';
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import { db, storage } from '@/lib/firebase';
 import { syncPublicCompanyProfile } from '@/lib/publicCompanyProfile';
 import { useLanguage } from '@/contexts/LanguageContext';
@@ -97,6 +98,20 @@ const getLocationValue = (company: { primaryLocation?: { address?: string } | st
 };
 
 export default function SettingsPage() {
+  return (
+    <Suspense fallback={null}>
+      <SettingsContent />
+    </Suspense>
+  );
+}
+
+function SettingsContent() {
+  const requestedTab = useSearchParams().get('tab');
+  const initialTab = requestedTab === 'company' || requestedTab === 'organization' ? requestedTab : 'profile';
+  return <SettingsForm key={initialTab} initialTab={initialTab} />;
+}
+
+function SettingsForm({ initialTab }: { initialTab: string }) {
   const copy = useDashboardCopy();
   const { user, company, getJoinRequests, approveJoinRequest, rejectJoinRequest, removeMember, requestCompanyDeletion, approveCompanyDeletion, cancelCompanyDeletion } = useAuth();
   const { data: members } = useCompanyMembers<NonNullable<ReturnType<typeof useAuth>['user']>>();
@@ -106,7 +121,7 @@ export default function SettingsPage() {
   const [removingMemberId, setRemovingMemberId] = useState<string | null>(null);
   const [deletionLoading, setDeletionLoading] = useState(false);
   const [success, setSuccess] = useState(false);
-  const [activeTab, setActiveTab] = useState('profile');
+  const [activeTab, setActiveTab] = useState(initialTab);
   const [joinRequests, setJoinRequests] = useState<Array<{
     id: string;
     userName: string;
