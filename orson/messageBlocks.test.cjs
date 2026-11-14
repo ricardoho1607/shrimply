@@ -20,3 +20,12 @@ test('escaped pipes and HTML-looking cell values are text data',()=>{
 test('ordinary pipe text and fenced examples are not treated as tables',()=>{
   for(const text of ['A | B\nnot a separator\n1 | 2','```\n| A | B |\n| --- | --- |\n| 1 | 2 |\n```']) assert.deepEqual(parseOrsonMessageBlocks(text),[{type:'text',text}]);
 });
+
+test('headings, bullet points and notes render as separate blocks', () => {
+  const blocks = parseOrsonMessageBlocks('## Ringkasan\n\n* pH 7,8\n* DO belum tercatat\n\n> Data 12 November.');
+  assert.deepEqual(blocks, [
+    { type: 'heading', text: 'Ringkasan' },
+    { type: 'list', ordered: false, start: 1, items: ['pH 7,8', 'DO belum tercatat'] },
+    { type: 'quote', text: 'Data 12 November.' },
+  ]);
+});

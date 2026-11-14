@@ -6,6 +6,7 @@ const path = require('node:path');
 const { createRequire } = require('node:module');
 const ts = require('typescript');
 const { buildOrsonAnalysis } = require('./pipeline.ts');
+const { parseOrsonMessageBlocks } = require('./messageBlocks.ts');
 
 const deferred = () => { let resolve; const promise = new Promise(done => { resolve = done; }); return { promise, resolve }; };
 const tickUntil = async predicate => { for (let i = 0; i < 20 && !predicate(); i++) await new Promise(setImmediate); assert.ok(predicate(), 'expected request boundary was reached'); };
@@ -96,7 +97,12 @@ for (const kind of ['mobile', 'web']) {
   test(`${kind}: all-pond readings skip generation and include every pond`, async t => {
     const h = setup(kind, {multiLookup:true}); t.after(()=>h.cleanup());
     const result = await h.send();
-    assert.match(result,/A1 saved readings/);assert.match(result,/A2 saved readings/);
+    const [table] = parseOrsonMessageBlocks(result);
+    assert.equal(table.type, 'table');
+    assert.deepEqual(table.rows, [
+      ['A1', '2026-09-02', '7.85', '7.8'],
+      ['A2', '2026-09-02', '7.85', '7.8'],
+    ]);
     assert.equal(h.calls.length,0);
   });
   test(`${kind}: a context error gives a smaller request instead of technical details`, async t => {
@@ -115,7 +121,7 @@ for (const kind of ['mobile', 'web']) {
   test(`${kind}: switching a saved oxygen lookup to pH displays the same date without generation`, async t => {
     const h = setup(kind, { phFollowUp: true }); t.after(() => h.cleanup());
     const result = await h.send();
-    assert.match(result, /2026-09-02: Morning pH: 7\.85; Evening pH: 7\.8/);
+    assert.equal(result, 'A1 · 2026-09-02 · Morning pH: 7.85 · Evening pH: 7.8');
     assert.equal(h.calls.length, 0);
     assert.equal(h.events.includes('preview'), false);
   });

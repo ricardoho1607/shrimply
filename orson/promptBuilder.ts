@@ -155,6 +155,7 @@ const PURE_CONVERSATION_PATTERN = /^\s*(?:hi|hello|hey|thanks|thank you|good mor
 
 const FOLLOW_UP_PATTERNS = [
   /^\s*(what|how)\s+about\b/i,
+  /^\s*(?:kalau|kalo|bagaimana dengan|gimana dengan)\b/i,
   /^\s*(and|also|then)\b/i,
   /^\s*(?:what should i do(?: next)?|any recommendations|next steps)[?.!]*\s*$/i,
   /^\s*(why(\s+is\s+that)?|how\s+so|tell\s+me\s+more|explain\s+more)[?.!]*\s*$/i,
@@ -808,9 +809,10 @@ export const selectCompleteContextSections = (context: string, maxTokens: number
   return [...selected, CONTEXT_OMITTED_NOTE].join('\n\n');
 };
 
-export const buildOrsonRequestPrompt = (context: string, userMessage: string): string => {
+export const buildOrsonRequestPrompt = (context: string, userMessage: string, scopeInstruction?: string): string => {
   const boundedQuestion = trimPromptText(userMessage, ORSON_USER_MESSAGE_MAX_CHARS) || '';
-  const questionBlock = `Answer in the language of the current user question, regardless of previous replies. Honor an explicit language request.\n\nUSER QUESTION:\n${boundedQuestion}`;
+  const scope = scopeInstruction ? `${trimPromptText(scopeInstruction, ORSON_USER_MESSAGE_MAX_CHARS)}\n\n` : '';
+  const questionBlock = `${scope}Answer in the language of the current user question, regardless of previous replies. Honor an explicit language request.\n\nUSER QUESTION:\n${boundedQuestion}`;
   const contextBudget = Math.max(0, ORSON_PROMPT_TOKEN_BUDGET - estimateOrsonPromptTokens(questionBlock) - 2);
   const selectedContext = selectCompleteContextSections(context, contextBudget);
   return selectedContext ? `${selectedContext}\n\n${questionBlock}` : questionBlock;
@@ -955,16 +957,32 @@ const isCalendarDate = (value: string): boolean => /^\d{4}-\d{2}-\d{2}$/.test(va
   && Number.isFinite(Date.parse(`${value}T00:00:00Z`))
   && new Date(`${value}T00:00:00Z`).toISOString().slice(0, 10) === value;
 
+const MONTH_NUMBERS = Object.fromEntries([
+  'january januari', 'february februari', 'march maret', 'april', 'may mei', 'june juni',
+  'july juli', 'august agustus', 'september', 'october oktober', 'november', 'december desember',
+].flatMap((names, index) => names.split(' ').map(name => [name, String(index + 1).padStart(2, '0')])));
+const MONTH_NAMES = Object.keys(MONTH_NUMBERS).join('|');
+const MONTH_NAME_PATTERN = new RegExp(`\\b(?:${MONTH_NAMES})\\b`, 'i');
+const NAMED_DATE_PATTERN = new RegExp(`\\b(?:(\\d{1,2})\\s+(${MONTH_NAMES})|(${MONTH_NAMES})\\s+(\\d{1,2}))(?:,?\\s+(\\d{4}))?\\b`, 'gi');
+const SHARED_MONTH_RANGE_PATTERN = new RegExp(`\\b\\d{1,2}\\s*[-–—]\\s*\\d{1,2}\\s+(?:${MONTH_NAMES})\\b`, 'i');
+const SAME_RECORD_DATE = /\b(?:same (?:day|date)|hari yang sama|tanggal yang sama)\b/i;
+const DATED_RECORD_FOLLOW_UP = /^\s*(?:what about|how about|and|kalau|kalo|bagaimana dengan|gimana dengan)\b/i;
+
 const detectRequestedDates = (question: string, referenceDate?: string, history: OrsonConversationMessage[] = []): string[] => {
   const isoDates = Array.from(question.matchAll(/\b(\d{4}-\d{2}-\d{2})\b/g), match => match[1]);
   if (isoDates.length > 0) return isoDates.every(isCalendarDate) ? [...new Set(isoDates)] : [];
-  if (!referenceDate || !isCalendarDate(referenceDate)) return [];
-  const months = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
-  const named = Array.from(question.matchAll(/\b(january|february|march|april|may|june|july|august|september|october|november|december)\s+(\d{1,2})(?:,?\s+(\d{4}))?\b/gi), match => {
-    const month = String(months.indexOf(match[1].toLowerCase()) + 1).padStart(2, '0');
-    return `${match[3] || referenceDate.slice(0, 4)}-${month}-${match[2].padStart(2, '0')}`;
+  const year = referenceDate && isCalendarDate(referenceDate) ? referenceDate.slice(0, 4) : '';
+  const named = Array.from(question.matchAll(NAMED_DATE_PATTERN), ([, dayFirst, monthSecond, monthFirst, daySecond, explicitYear]) => {
+    const month = MONTH_NUMBERS[(monthSecond ?? monthFirst).toLowerCase()];
+    return `${explicitYear || year}-${month}-${(dayFirst ?? daySecond).padStart(2, '0')}`;
   });
-  if (named.length > 0) return [...new Set(named.filter(isCalendarDate))];
+  if (named.length > 0) return named.every(isCalendarDate) ? [...new Set(named)] : [];
+  if (!referenceDate || !isCalendarDate(referenceDate)) return [];
+  const dayOfMonth = question.match(/\btanggal\s+(\d{1,2})\b(?!\s*(?:[/.,–—-]|dan\b|atau\b)\s*\d)/i);
+  if (dayOfMonth) {
+    const date = `${referenceDate.slice(0, 7)}-${dayOfMonth[1].padStart(2, '0')}`;
+    return isCalendarDate(date) ? [date] : [];
+  }
   const shift = (date: string, days: number) => new Date(Date.parse(`${date}T00:00:00Z`) + days * 86400000).toISOString().slice(0, 10);
   if (/\b(?:day before yesterday|dua hari yang lalu)\b/i.test(question)) return [shift(referenceDate, -2)];
   if (/\b(?:day before|previous day|hari sebelumnya|sehari sebelumnya)\b/i.test(question)) {
@@ -984,9 +1002,19 @@ const detectRequestedDates = (question: string, referenceDate?: string, history:
 const isSimpleRecordLookup = (question: string): boolean => (
   (/\b(?:what (?:was|were|is|are)|show|list|give me|tell me|how much .*(?:recorded|logged)|berapa|tampilkan)\b/i.test(question)
     || /^\s*(?:what|how)\s+about\s+(?:the\s+)?(?:(?:morning|evening)\s+)?(?:ph|(?:dissolved\s+)?oxygen|salinity|temperature|temp|transparency|water\s+clarity|(?:average\s+)?shrimp\s+weight|mbw|abw|feed)(?:\s+readings?)?(?:\s+(?:on\s+\d{4}-\d{2}-\d{2}|today|yesterday))?[?.!\s]*$/i.test(question))
-  && !/\b(?:why|should|safe|recommend|cause|dose|increase|reduce|better|worse|trend|forecast|compare|calculate|explain|mengapa|kenapa|harus|aman|sarankan)\b/i.test(question)
-  && !/\b(?:target|planned|minimum|maximum|mean|median|lowest|highest|between|from|through|until)\b|\baverage\b(?!\s+(?:shrimp\s+)?weight\b)/i.test(question)
+  && !/\b(?:why|should|safe|recommend|cause|dose|increase|reduce|better|worse|trend|forecast|compare|calculate|explain|mengapa|kenapa|harus|sebaiknya|boleh|aman|sarankan)\b/i.test(question)
+  && !/\b(?:target|planned|minimum|maximum|mean|median|lowest|highest|between|from|through|until|hingga|sampai|rata-rata|besok|tomorrow)\b|\baverage\b(?!\s+(?:shrimp\s+)?weight\b)/i.test(question)
+  && !SHARED_MONTH_RANGE_PATTERN.test(question)
 );
+
+const isRecordLookupFollowUp = (question: string, pond: OrsonPromptPondPayload): boolean => {
+  const match = question.match(DATED_RECORD_FOLLOW_UP);
+  if (!match) return false;
+  const stripPondPrefix = (name: string) => normalizeSearchText(name).trim().replace(/^(?:pond|kolam|tambak)\s+/, '');
+  const reference = stripPondPrefix(question.slice(match[0].length)
+    .replace(/(?:\s+(?:di|pada|on|for))?\s+(?:the\s+)?(?:same (?:day|date)|hari yang sama|tanggal yang sama)[?.!\s]*$/i, ''));
+  return [pond.pondName, pond.pondId].some(name => name && reference === stripPondPrefix(name));
+};
 
 const detectRequestedRecordCount = (question: string): number | null => {
   if (!/\b(?:daily\s+)?feed\s+(?:totals?|records?|history)\b|\bdaily\s+totals?\b/i.test(question)) return null;
@@ -1008,7 +1036,7 @@ const detectRequestedRecordFields = (question: string): string[] => {
   if (/\bammonia\b|\bnh3\b|\bnh4\b|\btan\b/i.test(question)) add('ammonia_mg_l');
   if (/\bfeed(?:ing)?\s+response\b|\bappetite\b|\btray\b|\brespons pakan\b|\bnafsu makan\b|\banco\b|\bsisa pakan\b/i.test(question)) {
     add('feed_kg', 'feeding_response');
-  } else if (/\bfeed(?:ing)?\b|\bdaily\s+totals?\b|\bpakan\b|\bransum\b/i.test(question)) {
+  } else if (/\bfeed(?:ing)?\b|\bdaily\s+totals?\b|\bpakan\b|\bransum\b|\bhabis\s+berapa\s+(?:kilo(?:gram)?|kg)\b/i.test(question)) {
     add('feed_kg');
   }
   if (/\bph\b/i.test(question)) add('ph_morning', 'ph_evening');
@@ -1123,26 +1151,35 @@ export const buildOrsonQuestionFocus = (
   let requestedFields = detectRequestedRecordFields(question);
   const requestedRecordCount = detectRequestedRecordCount(question);
 
-  // A short metric switch such as "what about the pH" refers to the last
-  // dated lookup, including a chain that moved to "the day before". Only
-  // inherit user-requested dates for the same pond, never dates in AI prose.
-  if (usesConversationHistory && focusedPayload && requestedDates.length === 0
-    && requestedFields.length > 0 && isSimpleRecordLookup(question)
-    && !/\b(?:\d{4}-\d{2}-\d{2}|today|yesterday|tomorrow|before|previous|last|past|next|days?|weeks?|months?|hari|kemarin|besok|sebelumnya|january|february|march|april|may|june|july|august|september|october|november|december)\b/i.test(question)) {
+  // A short pond or metric switch can reuse the most recent dated request.
+  // Only inherit from user turns within the current chat scope.
+  const pondSwitch = mentionedPayloads.length === 1 && focusedPayload && isRecordLookupFollowUp(question, focusedPayload);
+  const metricSwitch = requestedFields.length > 0 && isSimpleRecordLookup(question);
+  const hasNewDate = !SAME_RECORD_DATE.test(question) && (
+    /\b(?:\d{4}-\d{2}-\d{2}|today|yesterday|tomorrow|before|previous|last|past|next|days?|weeks?|months?|hari|kemarin|besok|sebelumnya|tanggal)\b/i.test(question)
+    || MONTH_NAME_PATTERN.test(question)
+  );
+  if (usesConversationHistory && focusedPayload && (pondSwitch || metricSwitch) && !hasNewDate && requestedDates.length === 0) {
     for (let index = conversationHistory.length - 1; index >= 0; index--) {
       const previous = conversationHistory[index];
       if (previous.role !== 'user') continue;
-      if (isSimpleRecordLookup(previous.text)) {
-        const previousFocus = buildOrsonQuestionFocus(previous.text, payloads, conversationHistory.slice(0, index));
-        if (previousFocus.analysisMode === 'standard' && previousFocus.requestedDates.length === 1
-          && previousFocus.requestedFields.length > 0 && previousFocus.focusedPondId === focusedPayload.pondId
-          && previousFocus.focusedPondName === focusedPayload.pondName) requestedDates = [...previousFocus.requestedDates];
+      const previousFocus = buildOrsonQuestionFocus(previous.text, payloads, conversationHistory.slice(0, index));
+      const previousPond = payloads.find(payload => payload.pondId === previousFocus.focusedPondId && payload.pondName === previousFocus.focusedPondName);
+      if (previousPond && previousFocus.analysisMode === 'standard' && previousFocus.requestedDates.length === 1
+        && previousFocus.requestedFields.length > 0
+        && (isSimpleRecordLookup(previous.text) || isRecordLookupFollowUp(previous.text, previousPond))
+        && (pondSwitch || previousPond === focusedPayload)) {
+        requestedDates = previousFocus.requestedDates;
+        if (pondSwitch && !requestedFields.length) {
+          requestedFields = previousFocus.requestedFields;
+          requestedParameter = previousFocus.requestedParameter;
+        }
       }
       break;
     }
   }
 
-  if (!requestedParameter && usesConversationHistory) {
+  if (!requestedParameter && usesConversationHistory && !requestedFields.length) {
     // Prefer the user's topic to incidental metrics in a long model reply.
     const topicHistory = [...conversationHistory].reverse();
     for (const prevMessage of [...topicHistory.filter(message => message.role === 'user'), ...topicHistory.filter(message => message.role === 'model')]) {
@@ -1550,21 +1587,24 @@ const selectExactPromptRecords = (
 };
 
 const buildExactRecordAnswer = (
-  payload: OrsonPromptPondPayload | undefined,
+  ponds: OrsonPromptPondPayload[],
   questionFocus: OrsonQuestionFocus,
   question: string,
   lookupRecords?: (pondId: string | null, pondName: string) => OrsonPromptDailyRecord[],
 ): string | null => {
-  if (!payload || !questionFocus.isPondSpecific) return null;
-  if (questionFocus.analysisMode === 'standard' && questionFocus.requestedRecordCount && questionFocus.requestedFields.length === 1 && questionFocus.requestedFields[0] === 'feed_kg') {
+  const [payload] = ponds;
+  if (!payload || questionFocus.analysisMode !== 'standard' || questionFocus.route !== 'farm_analysis'
+    || questionFocus.suppressPondAnalysis || EXPLICIT_GENERAL.test(question)) return null;
+  if (ponds.length === 1 && questionFocus.requestedRecordCount && questionFocus.requestedFields.length === 1 && questionFocus.requestedFields[0] === 'feed_kg') {
     const records = selectExactPromptRecords(payload, questionFocus);
     if (records.length === 0) return `${payload.pondName} has no recorded daily feed totals for that request.`;
     return [`${payload.pondName} daily feed totals:`, ...records.map(record => `- ${record.date}: ${typeof record.feedKg === 'number' ? formatRecordedDecimal(record.feedKg) : 'N/A'} kg`)].join('\n');
   }
-  if (questionFocus.analysisMode !== 'standard' || !isSimpleRecordLookup(question) || questionFocus.requestedDates.length === 0) return null;
-  if (questionFocus.requestedDates.some(date => date > payload.diagnosticContext.asOfDate)) return null;
-  const coverage = payload.diagnosticContext.history.coverage;
-  if (questionFocus.requestedDates.some(date => date < coverage.windowStart || date > coverage.windowEnd)) return null;
+  if ((!isSimpleRecordLookup(question) && !isRecordLookupFollowUp(question, payload)) || questionFocus.requestedDates.length === 0) return null;
+  if (questionFocus.requestedDates.length > 1 && /\btotal\b/i.test(question)) return null;
+  if (ponds.some(({ diagnosticContext }) => questionFocus.requestedDates.some(date =>
+    date > diagnosticContext.asOfDate || date < diagnosticContext.history.coverage.windowStart
+      || date > diagnosticContext.history.coverage.windowEnd))) return null;
   const labels: Record<string, [string, string]> = {
     do_morning_mg_l: ['Morning oxygen', 'mg/L'], do_evening_mg_l: ['Evening oxygen', 'mg/L'],
     ph_morning: ['Morning pH', ''], ph_evening: ['Evening pH', ''], salinity_ppt: ['Salinity', 'ppt'],
@@ -1574,19 +1614,33 @@ const buildExactRecordAnswer = (
   if (/\b(?:morning|evening|pagi|sore)\b/i.test(question)
     && questionFocus.requestedFields.some(field => !/morning|evening/.test(field))) return null;
   if (!lookupRecords) return null;
-  const records = lookupRecords(payload.pondId, payload.pondName);
-  const indonesian = !/\b(?:what|show|list|tell me)\b/i.test(question) && /\b(?:berapa|tampilkan|kemarin|pagi|sore)\b/i.test(question);
+  const indonesian = !/\b(?:what|show|list|tell me|how)\b/i.test(question) && /\b(?:berapa|tampilkan|kemarin|pagi|sore|kalau|kalo|bagaimana|gimana|kolam|pakan)\b/i.test(question);
   const translated: Record<string, string> = { do_morning_mg_l: 'Oksigen pagi', do_evening_mg_l: 'Oksigen sore', ph_morning: 'pH pagi', ph_evening: 'pH sore', salinity_ppt: 'Salinitas', temperature_c: 'Suhu', transparency_cm: 'Kecerahan air', mbw_g: 'Berat rata-rata udang', feed_kg: 'Pakan tercatat' };
-  return [indonesian ? `Catatan tersimpan ${payload.pondName}:` : `${payload.pondName} saved readings:`, ...questionFocus.requestedDates.map(date => {
-    const record = records.find(item => item.date === date);
-    const values = record ? getRequestedRecordValues(record, questionFocus.requestedFields) : {};
-    return `- ${date}: ${questionFocus.requestedFields.map(field => {
-      const [englishLabel, unit] = labels[field];
-      const label = indonesian ? translated[field] : englishLabel;
-      const value = field === 'feed_kg' && record?.feedSource !== 'daily_feed' ? null : values[field];
-      return `${label}: ${typeof value === 'number' && Number.isFinite(value) ? `${value}${unit ? ` ${unit}` : ''}` : indonesian ? 'tidak tercatat dalam data yang dimuat' : 'not recorded in the loaded records'}`;
-    }).join('; ')}`;
-  })].join('\n');
+  const fields = questionFocus.requestedFields.map(field => ({ field, label: indonesian ? translated[field] : labels[field][0], unit: labels[field][1] }));
+  const sortedPonds = [...ponds].sort((a, b) => a.pondName.localeCompare(b.pondName, undefined, { numeric: true }));
+  const rows = sortedPonds.flatMap(pond => {
+    const records = lookupRecords(pond.pondId, pond.pondName);
+    return questionFocus.requestedDates.map(date => {
+      const record = records.find(item => item.date === date);
+      const values = record ? getRequestedRecordValues(record, questionFocus.requestedFields) : {};
+      return { pond: pond.pondName, date, values: fields.map(({ field }) => (
+        field === 'feed_kg' && record?.feedSource !== 'daily_feed' ? null : values[field]
+      )) };
+    });
+  });
+  const missing = indonesian ? 'Belum tercatat' : 'Not recorded';
+  const display = (value: unknown) => typeof value === 'number' && Number.isFinite(value) ? String(value) : missing;
+  if (rows.length === 1) {
+    const [{ pond, date, values }] = rows;
+    const readings = fields.map(({ label, unit }, index) => {
+      const value = display(values[index]);
+      return `${label}: ${value}${unit && value !== missing ? ` ${unit}` : ''}`;
+    });
+    return [pond, date, ...readings].join(' · ');
+  }
+  const headers = [...(indonesian ? ['Kolam', 'Tanggal'] : ['Pond', 'Date']), ...fields.map(({ label, unit }) => unit ? `${label} (${unit})` : label)];
+  const tableRow = (cells: string[]) => `| ${cells.map(cell => cell.replace(/[\r\n]+/g, ' ').replace(/\|/g, '\\|')).join(' | ')} |`;
+  return [tableRow(headers), tableRow(headers.map(() => '---')), ...rows.map(({ pond, date, values }) => tableRow([pond, date, ...values.map(display)]))].join('\n');
 };
 
 const compactComparison = (comparison: OrsonMetricComparison | null) => comparison ? ({
@@ -1785,7 +1839,8 @@ export const buildOrsonPromptContext = (
     && questionFocus.requestedFields.length === 1
     && questionFocus.requestedFields[0] === 'feed_kg';
   const isExactRecordLookup = questionFocus.analysisMode === 'standard' && questionFocus.isPondSpecific
-    && (isRelativeFeedLookup || isSimpleRecordLookup(userMessage) || questionFocus.suppressAdvice || questionFocus.isComparison)
+    && (isRelativeFeedLookup || isSimpleRecordLookup(userMessage) || questionFocus.suppressAdvice || questionFocus.isComparison
+      || (payloads[0] && isRecordLookupFollowUp(userMessage, payloads[0])))
     && (questionFocus.requestedDates.length > 0 || isRelativeFeedLookup)
     && questionFocus.requestedFields.length > 0;
 
@@ -2259,12 +2314,8 @@ export const buildOrsonPromptPackage = (params: {
     : payloads;
   const multiPondLookup = !questionFocus.isPondSpecific && questionFocus.route === 'farm_analysis'
     && (ALL_PONDS_REQUESTED.test(userMessage) || (questionFocus.comparedPondNames?.length ?? 0) > 1);
-  const multiAnswers = multiPondLookup ? scopedPayloads.map(payload => buildExactRecordAnswer(payload, {
-    ...questionFocus, isPondSpecific:true, focusedPondId:payload.pondId, focusedPondName:payload.pondName,
-  }, userMessage, params.lookupRecords)) : [];
-  const exactRecordAnswer = multiAnswers.length > 0 && multiAnswers.every(answer => answer !== null)
-    ? multiAnswers.join('\n\n')
-    : buildExactRecordAnswer(orderedPayloads[0], questionFocus, userMessage, params.lookupRecords);
+  const lookupPonds = multiPondLookup ? scopedPayloads : questionFocus.isPondSpecific ? orderedPayloads.slice(0, 1) : [];
+  const exactRecordAnswer = buildExactRecordAnswer(lookupPonds, questionFocus, userMessage, params.lookupRecords);
   const farmOverview = questionFocus.route === 'farm_analysis' && !questionFocus.isPondSpecific
     && !questionFocus.containsUserReportedMeasurements && scopedPayloads.length > 1;
   const orderedPondKeys = new Set(orderedPayloads.flatMap((payload) => [
@@ -2317,7 +2368,6 @@ export const buildOrsonPromptPackage = (params: {
 export const cleanOrsonResponse = (text: string): string => {
   return readableOrsonText(text)
     .replace(/\*\*/g, '')
-    .replace(/^#{1,6}\s+/gm, '')
     .replace(/^(?:Evidence|Bukti|Sumber):[^\n]*\b(?:dataset|pondCycleId|documentId|recordId|samplings id|read_app_records)\b[^\n]*(?:\n[ \t]*[-*][^\n]*)*/gmi, '')
     .replace(/\n[ \t]*\n(?:[ \t]*\n)+/g, '\n\n')
     .replace(/\bheavy_rain\b/gi, 'Heavy Rain')

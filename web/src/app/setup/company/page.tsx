@@ -264,20 +264,21 @@ export default function CompanySetupPage() {
                   style={{
                     position: 'absolute', left: 0, right: 0, top: 'calc(100% + 6px)', zIndex: 20,
                     background: '#FFFFFF', border: '1px solid var(--border)', borderRadius: '14px',
-                    overflow: 'hidden', boxShadow: '0 16px 36px rgba(15, 76, 117, 0.16)'
+                    padding: '5px', maxHeight: 'min(260px, 40dvh)', overflowY: 'auto',
+                    boxShadow: '0 12px 32px rgba(15, 76, 117, 0.14)'
                   }}
                 >
-                  {locationSuggestions.map((suggestion, index) => (
+                  {locationSuggestions.map((suggestion) => (
                     <button
                       key={suggestion.placeId}
                       type="button"
                       role="option"
+                      className="company-location-option"
                       aria-selected="false"
                       onClick={() => selectLocation(suggestion)}
                       style={{
                         width: '100%', display: 'flex', alignItems: 'center', gap: '10px', textAlign: 'left',
-                        padding: '12px 14px', background: '#FFFFFF', border: 'none', cursor: 'pointer',
-                        borderBottom: index < locationSuggestions.length - 1 ? '1px solid var(--border)' : 'none',
+                        padding: '10px', border: 'none', borderRadius: '9px', cursor: 'pointer',
                         color: 'var(--text-primary)', fontFamily: 'inherit'
                       }}
                     >
@@ -427,6 +428,10 @@ export default function CompanySetupPage() {
       </button>
 
       <style jsx>{`
+        .company-location-option:hover,
+        .company-location-option:focus-visible {
+          background: var(--primary-dim);
+        }
         .company-setup-shell {
           min-height: 100vh;
           background: var(--bg-dark);

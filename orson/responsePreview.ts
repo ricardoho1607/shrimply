@@ -1,6 +1,6 @@
 import type { OrsonNormalizedPond, OrsonNormalizedRecord, OrsonPromptPackage } from './types';
 
-export interface OrsonResponsePreview { title: string; text: string }
+export interface OrsonResponsePreview { title: string; text: string; recordsText?: string }
 export interface OrsonPreviewAnalysisInput {
   normalizedPonds: OrsonNormalizedPond[];
   promptPackage: Pick<OrsonPromptPackage, 'userMessage' | 'questionFocus' | 'exactRecordAnswer'>;
@@ -91,9 +91,11 @@ export function buildOrsonResponsePreview(analysis: OrsonPreviewAnalysisInput, e
   }
   if (!lines.length) return null;
   const name = pond.pondName.replace(/[\r\n]/g, ' ');
+  const recordsText = `${id ? 'Rekaman tersimpan untuk' : 'Saved records for'} ${name}:\n${lines.join('\n')}`;
   return {
     title: id ? 'Pratinjau data tersimpan' : 'Saved-record preview',
-    text: `${id ? 'Rekaman tersimpan untuk' : 'Saved records for'} ${name}:\n${lines.join('\n')}\n${id
+    recordsText,
+    text: `${recordsText}\n${id
       ? 'Orson masih memeriksa detail untuk jawaban lengkap.' : 'Orson is still checking details for your answer.'}`,
   };
 }

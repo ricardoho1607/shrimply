@@ -3,6 +3,7 @@ require('../scripts/register-typescript.cjs');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const {buildOrsonAnalysis} = require('./pipeline.ts');
+const {parseOrsonMessageBlocks} = require('./messageBlocks.ts');
 const {buildOrsonRequestPrompt, estimateOrsonPromptTokens, ORSON_PROMPT_TOKEN_BUDGET} = require('./promptBuilder.ts');
 const base = require('./fixtures/diagnosticEvaluation.cjs').find(item => item.id === '09');
 const farm = count => Array.from({length:count},(_,i) => {
@@ -22,10 +23,11 @@ for (const count of [10,100]) {
     assert.doesNotMatch(p.context,/"detailed_history_included":true/);
   });
   test(`${count}-pond dated pH lookup includes every requested pond with its own readings`, () => {
-    const p=analyze(farm(count),'Show pH for all ponds yesterday.');
+    const p=analyze(farm(count).reverse(),'Show pH for all ponds yesterday.');
     assert.ok(p.exactRecordAnswer,'uses saved values without a model');
-    for(let i=0;i<count;i++) assert.ok(p.exactRecordAnswer.includes(`Scale ${i+1} saved readings:\n- 2026-09-03: Morning pH: ${7+i/1000}; Evening pH: ${8+i/1000}`));
-    assert.equal((p.exactRecordAnswer.match(/saved readings:/g)||[]).length,count);
+    const [table] = parseOrsonMessageBlocks(p.exactRecordAnswer);
+    assert.deepEqual(table.headers, ['Pond', 'Date', 'Morning pH', 'Evening pH']);
+    assert.deepEqual(table.rows, Array.from({ length: count }, (_, i) => [`Scale ${i+1}`, '2026-09-03', String(7+i/1000), String(8+i/1000)]));
   });
 }
 
@@ -33,15 +35,16 @@ test('explicit multi-pond lookup overrides an older single-pond follow-up and in
   const p=analyze(farm(12),'Show morning pH for Scale 2 and Scale 12 yesterday.',[
     {role:'user',text:'What was oxygen in Scale 1 yesterday?'},{role:'model',text:'Recorded oxygen.'},
   ]);
-  assert.match(p.exactRecordAnswer,/Scale 2 saved readings/); assert.match(p.exactRecordAnswer,/Scale 12 saved readings/);
-  assert.doesNotMatch(p.exactRecordAnswer,/Scale 1 saved|Scale 3 saved|Evening pH/);
+  const [table] = parseOrsonMessageBlocks(p.exactRecordAnswer);
+  assert.deepEqual(table.rows.map(row => row[0]), ['Scale 2', 'Scale 12']);
+  assert.deepEqual(table.headers, ['Pond', 'Date', 'Morning pH']);
 });
 
 test('an all-pond lookup cannot silently reuse the previous pond', () => {
   const p=analyze(farm(12),'And show pH for all ponds yesterday.',[
     {role:'user',text:'What was oxygen in Scale 1 yesterday?'},{role:'model',text:'Recorded oxygen.'},
   ]);
-  assert.equal((p.exactRecordAnswer?.match(/saved readings:/g)||[]).length,12);
+  assert.equal(parseOrsonMessageBlocks(p.exactRecordAnswer)[0].rows.length, 12);
 });
 
 test('multi-pond estimates and absent feed are never relabelled as recorded daily feed', () => {
@@ -50,9 +53,9 @@ test('multi-pond estimates and absent feed are never relabelled as recorded dail
   ponds[0].samplings.push({id:'zero',date:'2026-09-03',feedData:{totalDailyFeed:0}});
   ponds[1].samplings.push({id:'estimate',date:'2026-09-03',feed:20,mbw:13});
   const p=analyze(ponds,'Show recorded feed for all ponds yesterday.');
-  assert.match(p.exactRecordAnswer,/Scale 1 saved readings:\n- 2026-09-03: Recorded feed: 0 kg/);
-  assert.equal((p.exactRecordAnswer.match(/not recorded in the loaded records/g)||[]).length,2);
-  assert.doesNotMatch(p.exactRecordAnswer,/20 kg/);
+  const [table] = parseOrsonMessageBlocks(p.exactRecordAnswer);
+  assert.equal(table.headers[2], 'Recorded feed (kg)');
+  assert.deepEqual(table.rows.map(row => row[2]), ['0', 'Not recorded', 'Not recorded']);
 });
 
 test('named multi-pond diagnostic fits as summaries with clear missing-history limits', () => {

@@ -45,12 +45,16 @@ const setup = (kind = 'web') => {
     : fs.readFileSync(filename, 'utf8');
   const compiled = ts.transpileModule(source, { compilerOptions: {
     module: ts.ModuleKind.CommonJS,
-    jsx: ts.JsxEmit.React,
+    jsx: ts.JsxEmit.ReactJSX,
     esModuleInterop: true,
     target: ts.ScriptTarget.ES2020,
   } }).outputText;
   const mockedRequire = name => {
     if (name === 'react') return react;
+    if (name === 'react/jsx-runtime') {
+      const jsx = (type, { children, ...props }, key) => react.createElement(type, { ...props, key }, ...[children].flat());
+      return { jsx, jsxs: jsx, Fragment: 'Fragment' };
+    }
     if (name.endsWith('/alerts/appAlert')) return { AppAlert: { alert: (_, __, actions) => actions?.find(action => action.text === 'Clear')?.onPress() } };
     if (name === 'react-native') return new Proxy({
       StyleSheet: { create: value => value }, Platform: { OS: 'ios' },
@@ -74,6 +78,8 @@ const setup = (kind = 'web') => {
     if (name === '@/contexts/AuthContext') return { useAuth: () => authState };
     if (name === '@/contexts/LanguageContext') return { useLanguage: () => ({ currentLanguage: 'en' }) };
     if (name === '@/hooks/useDashboardCopy') return { useDashboardCopy: () => value => value };
+    if (name === '@/hooks/useDashboardData') return { useCompanyCycles: () => ({ data: [], loading: false, error: null }) };
+    if (name === 'next/link') return { __esModule: true, default: 'a' };
     if (name === '@/lib/appDialogs') return { confirmAppAction: async () => true, showAppAlert() {} };
     if (name === '@/lib/firebase') return { auth, db: {} };
     if (name === 'firebase/auth') return { onAuthStateChanged: (_, callback) => { callback(auth.currentUser); return () => {}; } };
@@ -98,9 +104,10 @@ const setup = (kind = 'web') => {
   };
   const loaded = { exports: {} };
   const window = { setTimeout: callback => { timers.add(callback); return callback; }, clearTimeout: callback => timers.delete(callback), confirm: () => true };
+  const document = { addEventListener() {}, removeEventListener() {} };
   const sessionStorage = { getItem: key => storage.get(key) ?? null, setItem: (key, value) => storage.set(key, value), removeItem: key => storage.delete(key) };
-  new Function('require', 'module', 'exports', 'window', 'sessionStorage', 'setInterval', 'clearInterval', 'setTimeout', compiled)(
-    mockedRequire, loaded, loaded.exports, window, sessionStorage, () => 1, () => {}, window.setTimeout);
+  new Function('require', 'module', 'exports', 'window', 'document', 'sessionStorage', 'setInterval', 'clearInterval', 'setTimeout', compiled)(
+    mockedRequire, loaded, loaded.exports, window, document, sessionStorage, () => 1, () => {}, window.setTimeout);
   const makeInstance = () => ({ hooks: [], pending: [], cursor: 0 });
   const root = makeInstance();
   const cleanup = owner => owner?.hooks.forEach(hook => hook?.cleanup?.());

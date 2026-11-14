@@ -3,7 +3,7 @@ require('../scripts/register-typescript.cjs');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { buildOrsonAnalysis } = require('./pipeline.ts');
-const { cleanOrsonResponse } = require('./promptBuilder.ts');
+const { buildOrsonRequestPrompt, cleanOrsonResponse } = require('./promptBuilder.ts');
 const { generateGroundedOrsonResponse } = require('../functions/shared/orsonAnswerGrounding');
 const fixture = require('./fixtures/diagnosticEvaluation.cjs').find(c => c.id === '09');
 const now = new Date(fixture.asOf);
@@ -114,7 +114,7 @@ test('relative lookups use farm dates, preserve small and zero readings and hand
   const zero=buildOrsonAnalysis(ponds,'What was morning oxygen in Test Pond yesterday?',now,undefined,undefined,'Asia/Jakarta').promptPackage;
   assert.match(zero.exactRecordAnswer,/Morning oxygen: 0 mg\/L/);
   delete ponds[0].samplings.find(r=>r.date==='2026-09-03' && typeof r.doMorning==='number').doMorning;
-  assert.match(buildOrsonAnalysis(ponds,'What was morning oxygen in Test Pond yesterday?',now).promptPackage.exactRecordAnswer,/not recorded in the loaded records/);
+  assert.match(buildOrsonAnalysis(ponds,'What was morning oxygen in Test Pond yesterday?',now).promptPackage.exactRecordAnswer,/Not recorded/);
 });
 
 test('out-of-window, future and invalid dates do not trigger a direct answer', () => {
@@ -123,6 +123,47 @@ test('out-of-window, future and invalid dates do not trigger a direct answer', (
 
 test('Indonesian yesterday lookup returns readable Indonesian labels', () => {
   assert.match(pkg('Berapa oksigen pagi Test Pond kemarin?').exactRecordAnswer || '',/Oksigen pagi.*4\.22/);
+});
+
+test('Indonesian day-month-year feed lookup uses the selected pond’s daily record', () => {
+  const a1 = { id: 'a1', pondName: 'A1', samplings: [{ date: '2026-11-12', feedData: { totalDailyFeed: 9.5 } }] };
+  const a2 = { id: 'a2', pondName: 'A2', samplings: [{ date: '2026-11-12', feedData: { totalDailyFeed: 11 } }] };
+  const message = 'Sekarang di siklus yang baru dipilih, berapa pakan tercatat untuk kolam A1 pada 12 November 2026? Jawab singkat dengan nama kolam, tanggal, dan satuan. Jika belum tercatat, sebutkan itu.';
+  const analyze = (question = message, history = []) => buildOrsonAnalysis([a1, a2], question, new Date('2026-11-14T09:00:00Z'), undefined, undefined, 'Asia/Jakarta', history).promptPackage;
+  const result = analyze();
+  assert.deepEqual(result.questionFocus.requestedDates, ['2026-11-12']);
+  assert.equal(result.exactRecordAnswer, 'A1 · 2026-11-12 · Pakan tercatat: 9.5 kg');
+  const casualQuestion = 'A1 tanggal 12 habis berapa kilo?';
+  assert.equal(analyze(casualQuestion).exactRecordAnswer, result.exactRecordAnswer);
+  const history = [{ role: 'user', text: casualQuestion }, { role: 'model', text: result.exactRecordAnswer }];
+  for (const followUp of ['Kalau A2?', 'Kalo A2 di hari yang sama?']) {
+    assert.equal(analyze(followUp, history).exactRecordAnswer, 'A2 · 2026-11-12 · Pakan tercatat: 11 kg');
+  }
+  assert.equal(analyze('Kalau A2?').exactRecordAnswer, null);
+  assert.equal(analyze('Kalau A2, sebaiknya dikasih berapa kilo?', history).exactRecordAnswer, null);
+  const scope = 'Gunakan siklus Blok A yang dipilih. Kolam dalam siklus ini: A1, A2.';
+  const [context, userQuestion] = buildOrsonRequestPrompt(result.context, message, scope).split('\n\nUSER QUESTION:\n');
+  assert.ok(context.includes(scope));
+  assert.equal(userQuestion, message);
+
+  a1.samplings[0].feedData.totalDailyFeed = 0;
+  assert.match(analyze().exactRecordAnswer, /Pakan tercatat: 0 kg/);
+  a1.samplings[0].feedData = {};
+  assert.match(analyze().exactRecordAnswer, /Belum tercatat/);
+  for (const question of [
+    'Berapa pakan tercatat untuk kolam A1 pada 10–12 November 2026?',
+    'Berapa pakan tercatat untuk kolam A1 pada 31 November 2026?',
+    'Berapa pakan A1 tanggal 12 dan 13?',
+    'Berapa pakan yang harus diberikan ke kolam A1 pada 12 November 2026?',
+  ]) assert.equal(analyze(question).exactRecordAnswer, null, question);
+});
+
+test('the feed guard preserves Indonesian records and still withholds instructions in the same paragraph', () => {
+  const { guardFeedAdvice } = require('../functions/shared/orsonFeedAdvice');
+  const question = 'Berapa pakan tercatat untuk kolam A1 pada 12 November 2026?';
+  const text = 'A1 · 12 November 2026 · Pakan tercatat: 9 kg.';
+  assert.deepEqual(guardFeedAdvice(text, question), { text, blocked: false });
+  assert.equal(guardFeedAdvice(`${text} Berikan pakan 12 kg besok.`, question).blocked, true);
 });
 
 test('a broad daily advice question retains the complete pond evidence', () => {

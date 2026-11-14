@@ -13,6 +13,7 @@ import type { AgentController } from "../../../../orson/useAgentOperations";
 import type { OrsonOperation } from "../../../../shared/orsonAgentContract";
 import { agentActivityLabel } from "../../../../shared/orsonAgentPresentation";
 import { Plus } from "lucide-react";
+import { useDashboardCopy } from "@/hooks/useDashboardCopy";
 type Recognition = {
   lang: string;
   interimResults: boolean;
@@ -41,6 +42,8 @@ export default function AgentInputTools({
   disabled: boolean;
   onTranscript: (text: string) => void;
 }) {
+  const copy = useDashboardCopy();
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [uploading, setUploading] = useState(false),
     [listening, setListening] = useState(false),
     [error, setError] = useState("");
@@ -54,13 +57,8 @@ export default function AgentInputTools({
     },
     [],
   );
-  const upload = async (file: File) => {
-    if (disabled || uploading) return;
-    if (!navigator.onLine || auth.currentUser?.uid !== uid) {
-      setError("Reconnect to upload a document.");
-      return;
-    }
-    const mime = file.type || (/\.csv$/i.test(file.name) ? "text/csv" : "");
+  const chooseFile = (file: File) => {
+    const mime = /\.csv$/i.test(file.name) ? "text/csv" : file.type;
     if (
       ![
         "image/jpeg",
@@ -71,9 +69,19 @@ export default function AgentInputTools({
       ].includes(mime) ||
       file.size > 10 * 1024 * 1024
     ) {
-      setError("Use a JPEG, PNG, WebP, PDF or CSV up to 10 MB.");
+      setError(copy("Use a JPEG, PNG, WebP, PDF or CSV up to 10 MB."));
       return;
     }
+    setError("");
+    setSelectedFile(file);
+  };
+  const upload = async (file: File) => {
+    if (disabled || uploading) return;
+    if (!navigator.onLine || auth.currentUser?.uid !== uid) {
+      setError(copy("Reconnect to upload a document."));
+      return;
+    }
+    const mime = /\.csv$/i.test(file.name) ? "text/csv" : file.type;
     setUploading(true);
     agent.setInputBusy(true);
     setError("");
@@ -100,8 +108,10 @@ export default function AgentInputTools({
               onActivity: agent.onActivity,
             })
           : (await callable({ companyId, uploadId })).data;
-      if (auth.currentUser?.uid === uid && !abort.current.signal.aborted)
+      if (auth.currentUser?.uid === uid && !abort.current.signal.aborted) {
         agent.receive(result.operation);
+        setSelectedFile(null);
+      }
     } catch (e) {
       if (!abort.current.signal.aborted)
         setError(getUserErrorMessage(e, "Document upload failed."));
@@ -170,7 +180,8 @@ export default function AgentInputTools({
         type="file"
         accept="image/jpeg,image/png,image/webp,application/pdf,text/csv,.csv"
         onChange={(e) => {
-          if (e.target.files?.[0]) void upload(e.target.files[0]);
+          if (e.target.files?.[0]) chooseFile(e.target.files[0]);
+          e.target.value = "";
         }}
       />
       <button
@@ -178,16 +189,27 @@ export default function AgentInputTools({
         disabled={disabled || uploading || listening}
         onClick={() => input.current?.click()}
         className="orson-add-files"
-        aria-label="Add files"
-        title="Add files"
+        aria-label={copy("Add files")}
+        title={copy("Add files")}
       >
         <Plus size={19} strokeWidth={2.25} aria-hidden="true" />
       </button>
+      {selectedFile && (
+        <div className="orson-file-review">
+          <strong>{selectedFile.name}</strong>
+          <button type="button" disabled={disabled || uploading} onClick={() => void upload(selectedFile)}>
+            {copy("Extract entries")}
+          </button>
+          <button type="button" disabled={uploading} onClick={() => { setSelectedFile(null); setError(""); }}>
+            {copy("Remove file")}
+          </button>
+        </div>
+      )}
       {uploading && !agent.activityFinished && (
         <span className="orson-input-status" role="status">
           {agent.activity
             ? agentActivityLabel(agent.activity.step, language)
-            : "Uploading your document"}
+            : copy("Uploading your document")}
           …{agent.elapsed >= 10 ? ` (${agent.elapsed}s)` : ""}
         </span>
       )}

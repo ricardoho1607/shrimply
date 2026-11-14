@@ -2,9 +2,17 @@
 import { confirmAppAction } from '@/lib/appDialogs';
 
 
-import React, { useState, useRef, useEffect, useCallback } from 'react';
+import { useState, useRef, useEffect, useCallback } from 'react';
+import Link from 'next/link';
 import {
+  Activity,
+  ArrowUpRight,
   ArrowUp,
+  Check,
+  ChevronDown,
+  Droplets,
+  Ellipsis,
+  Package,
   Trash2,
   AlertCircle
 } from 'lucide-react';
@@ -26,6 +34,8 @@ import { useLanguage } from '@/contexts/LanguageContext';
 import { useDashboardCopy } from '@/hooks/useDashboardCopy';
 import { useAuth } from '@/contexts/AuthContext';
 import { useFarmPermissions } from '@/hooks/useFarmPermissions';
+import { useCompanyCycles } from '@/hooks/useDashboardData';
+import { isEnterpriseCycleOpen, type EnterpriseCycleRecord } from '../../../../../shared/enterpriseCycles';
 
 interface ChatMessage {
   id: string;
@@ -34,6 +44,11 @@ interface ChatMessage {
   timestamp: Date;
   retryPrompt?: string;
   operationIds?: string[];
+  pondId?: string;
+  pondName?: string;
+  cycleId?: string;
+  cycleName?: string;
+  savedRecords?: string;
 }
 
 type PondContext = {
@@ -42,15 +57,15 @@ type PondContext = {
   supplier?: string;
   plSupplier?: string;
   cycleStatus?: 'active' | 'ended';
+  cycleId?: string | null;
   [key: string]: unknown;
 };
 
-const createWelcomeMessage = (copy: (text: string) => string): ChatMessage => ({
-  id: 'welcome',
-  type: 'ai',
-  message: copy("Hello! I'm Orson, your AI aquaculture advisor. I've analyzed your farm data and I'm ready to help you optimize growth and prevent issues. What's on your mind today?"),
-  timestamp: new Date()
-});
+const starterQuestions = [
+  { icon: Activity, label: 'Farm check', question: 'What should I check on the farm today based on the latest saved pond records?' },
+  { icon: Package, label: 'Feed trends', question: 'Compare recorded feed totals over the last 7 days and flag any gaps.' },
+  { icon: Droplets, label: 'Water readings', question: 'Show the latest saved water readings with their dates.' },
+] as const;
 
 const parseStoredMessages = (value: string | null): ChatMessage[] | null => {
   if (!value) return null;
@@ -59,13 +74,18 @@ const parseStoredMessages = (value: string | null): ChatMessage[] | null => {
     if (!Array.isArray(parsed)) return null;
     return parsed
       .filter((message): message is ChatMessage & { timestamp: string } => {
-        return message &&
+        return message && message.id !== 'welcome' &&
           (message.type === 'user' || message.type === 'ai') &&
           typeof message.message === 'string' &&
           typeof message.id === 'string';
       })
       .map((message) => ({
         ...message,
+        pondId: typeof message.pondId === 'string' ? message.pondId : undefined,
+        pondName: typeof message.pondName === 'string' ? message.pondName : undefined,
+        cycleId: typeof message.cycleId === 'string' ? message.cycleId : undefined,
+        cycleName: typeof message.cycleName === 'string' ? message.cycleName : undefined,
+        savedRecords: typeof message.savedRecords === 'string' ? message.savedRecords : undefined,
         operationIds: Array.isArray(message.operationIds)
           ? message.operationIds.filter((id): id is string => typeof id === 'string').slice(-10)
           : undefined,
@@ -92,16 +112,23 @@ function OrsonChat({ identity, companyId, uid }: { identity: string; companyId: 
   const canUseOrson = hasPermission('useOrson');
   const [ponds, setPonds] = useState<PondContext[]>([]);
   const [pondsReady, setPondsReady] = useState(false);
+  const [pondLoadError, setPondLoadError] = useState(false);
+  const [selectedCycleId, setSelectedCycleId] = useState('');
+  const { data: cycles, loading: cyclesLoading, error: cyclesError } = useCompanyCycles<EnterpriseCycleRecord>('asc', canUseOrson);
+  const availableCycles = cycles.filter(isEnterpriseCycleOpen);
+  const openCycles = availableCycles.map(cycle => ({
+    ...cycle,
+    ponds: ponds.filter(pond => pond.cycleId === cycle.id || (!pond.cycleId && availableCycles.length === 1)),
+  }));
   const storageKey = `orson_messages_v3:${identity}:`;
   const generation = useRef(0);
   const [messages, setMessages] = useState<ChatMessage[]>(() => {
-    if (typeof window === 'undefined') return [createWelcomeMessage(copy)];
-    return parseStoredMessages(sessionStorage.getItem(storageKey)) ?? [createWelcomeMessage(copy)];
+    if (typeof window === 'undefined') return [];
+    return parseStoredMessages(sessionStorage.getItem(storageKey)) ?? [];
   });
   const [inputText, setInputText] = useState('');
   const [streamingReplyId, setStreamingReplyId] = useState<string | null>(null);
   const [preview, setPreview] = useState<OrsonResponsePreview | null>(null);
-  const [analyzingDots, setAnalyzingDots] = useState('.');
 
   const { sendMessage, loading, clearChat, error } = useGemini();
   const agentTransport = useCallback(async (name: string, data: Record<string, unknown>) => {
@@ -110,26 +137,40 @@ function OrsonChat({ identity, companyId, uid }: { identity: string; companyId: 
   }, [uid]);
   const agent = useAgentOperations(companyId, uid, agentTransport, typeof window === 'undefined' ? undefined : window.localStorage, loading);
 
-  const messagesEndRef = useRef<HTMLDivElement>(null);
+  const transcriptRef = useRef<HTMLDivElement>(null);
+  const followTranscript = useRef(true);
+  const transcriptTarget = useRef(0);
+  const composerRef = useRef<HTMLTextAreaElement>(null);
+  const menuRef = useRef<HTMLDetailsElement>(null);
+  const contextMenuRef = useRef<HTMLDetailsElement>(null);
+  const contextDisabled = loading || agent.busy || !pondsReady;
+  const isCycleAvailable = (id: string) => openCycles.some(cycle => cycle.id === id && cycle.ponds.length > 0);
 
   useEffect(() => {
-    if (!loading) {
-      return;
-    }
-    const interval = setInterval(() => {
-      setAnalyzingDots((prev) => (prev.length >= 3 ? '.' : prev + '.'));
-    }, 450);
-    return () => clearInterval(interval);
-  }, [loading, streamingReplyId]);
+    const dismiss = (event: PointerEvent) => {
+      const menu = contextMenuRef.current;
+      if (menu?.open && event.target instanceof Node && !menu.contains(event.target)) menu.open = false;
+    };
+    document.addEventListener('pointerdown', dismiss);
+    return () => document.removeEventListener('pointerdown', dismiss);
+  }, []);
+
+  useEffect(() => {
+    if (contextDisabled && contextMenuRef.current) contextMenuRef.current.open = false;
+  }, [contextDisabled]);
 
   useEffect(() => {
     sessionStorage.removeItem('orson_messages');
     let active = true;
     const unsubscribe = onSnapshot(collection(db, 'companies', companyId, 'ponds'), (snapshot) => {
       if (!active || auth.currentUser?.uid !== uid) return;
-      setPonds(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as PondContext))
+      setPonds(snapshot.docs.map(doc => ({ ...doc.data(), id: doc.id } as PondContext))
         .filter(pond => pond.cycleStatus !== 'ended'));
       setPondsReady(true);
+    }, () => {
+      if (!active || auth.currentUser?.uid !== uid) return;
+      setPondsReady(false);
+      setPondLoadError(true);
     });
     return () => { active = false; generation.current += 1; unsubscribe(); };
   }, [companyId, uid]);
@@ -142,12 +183,38 @@ function OrsonChat({ identity, companyId, uid }: { identity: string; companyId: 
   }, [messages, storageKey, uid]);
 
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    const transcript = transcriptRef.current;
+    if (!transcript || !followTranscript.current) return;
+    const lastMessage = transcript.querySelectorAll('[data-orson-message]');
+    const latest = lastMessage[lastMessage.length - 1];
+    const bottom = transcript.scrollHeight - transcript.clientHeight;
+    const replyStart = latest?.classList.contains('is-ai')
+      ? latest.getBoundingClientRect().top - transcript.getBoundingClientRect().top + transcript.scrollTop - 12
+      : bottom;
+    transcriptTarget.current = Math.max(0, Math.min(bottom, replyStart));
+    transcript.scrollTop = transcriptTarget.current;
   }, [messages, loading, preview]);
 
   const handleSend = async (textToSubmit?: string, retryId?: string) => {
     const text = textToSubmit || inputText;
     if (!text.trim() || loading || agent.busy || !pondsReady || auth.currentUser?.uid !== uid) return;
+    const retryMessage = retryId ? messages.find(message => message.id === retryId) : undefined;
+    const cycleId = retryMessage ? retryMessage.cycleId : selectedCycleId || undefined;
+    const pondId = retryMessage?.pondId;
+    const cycle = cycleId ? openCycles.find(item => item.id === cycleId) : undefined;
+    if (cycleId && !cycle?.ponds.length) return;
+    const scopedPond = pondId ? ponds.find(pond => pond.id === pondId) : undefined;
+    if (pondId && !scopedPond) return;
+    const scopedPonds = cycle?.ponds ?? (scopedPond ? [scopedPond] : ponds);
+    const cycleName = cycle ? cycle.cycleName || copy('Cycle') : undefined;
+    const scope = { cycleId, cycleName, pondId, pondName: scopedPond?.pondName };
+    const scopeInstruction = cycleName
+      ? copy('Use the selected cycle {cycle} for this question. Its ponds are: {ponds}.', {
+        cycle: cycleName,
+        ponds: scopedPonds.map(pond => pond.pondName || copy('Unnamed pond')).join(', '),
+      })
+      : scopedPond?.pondName ? copy('Use the selected pond for this question: {pond}.', { pond: scopedPond.pondName }) : '';
+    const question = text.trim();
     const currentGeneration = ++generation.current;
     const isCurrent = () => generation.current === currentGeneration && auth.currentUser?.uid === uid;
 
@@ -157,37 +224,48 @@ function OrsonChat({ identity, companyId, uid }: { identity: string; companyId: 
       type: 'user',
       message: text.trim(),
       timestamp: new Date(),
+      ...scope,
     };
 
-    if (!retryId) setMessages(prev => [...prev, userMessage]);
-    setInputText('');
-    setAnalyzingDots('.');
+    followTranscript.current = true;
+    if (!retryId) {
+      setMessages(prev => [...prev, userMessage]);
+      setInputText('');
+    }
     setPreview(null);
     let previewOpen = true;
+    let savedRecords: string | undefined;
     const replyId = retryId || `orson-${replyTimestamp.getTime()}-${currentGeneration}`;
     const upsertReply = (message: string, retryPrompt?: string) => {
       if (!isCurrent()) return;
       setMessages((previous) => upsertReplyWithOperations(previous, {
-        id: replyId, type: 'ai', message, timestamp: replyTimestamp, ...(retryPrompt ? { retryPrompt } : {}),
+        id: replyId, type: 'ai', message, timestamp: replyTimestamp, ...scope, savedRecords,
+        ...(retryPrompt ? { retryPrompt } : {}),
       }));
     };
 
     try {
-      const aiResponse = await sendMessage(text.trim(), ponds, {
+      const aiResponse = await sendMessage(question, scopedPonds, {
         companyId,
-        onPreview: value => { if (isCurrent() && previewOpen) setPreview(value); },
+        scopeInstruction,
+        onPreview: value => {
+          if (isCurrent() && previewOpen) {
+            savedRecords = value.recordsText;
+            setPreview(value);
+          }
+        },
         onActivity: event => { if (isCurrent()) agent.onActivity(event); },
         onOperation: operation => {
           if (!isCurrent()) return;
           agent.receive(operation);
           setMessages(previous => linkOperationToReply(previous, {
-            id: replyId, type: 'ai', message: '', timestamp: replyTimestamp,
+            id: replyId, type: 'ai', message: '', timestamp: replyTimestamp, ...scope,
           }, operation.id));
         },
         agentOperationIds: agent.operations.map(op => op.id),
         timeZone: company?.timeZone,
         conversationHistory: messages
-          .filter((message) => message.id !== 'welcome' && !message.retryPrompt && message.id !== retryId)
+          .filter((message) => message.cycleId === cycleId && message.pondId === pondId && !message.retryPrompt && message.id !== retryId)
           .slice(-20)
           .map((message) => ({ role: message.type === 'ai' ? 'model' : 'user', text: message.message })),
         onPartialResponse: (partialResponse) => {
@@ -210,76 +288,122 @@ function OrsonChat({ identity, companyId, uid }: { identity: string; companyId: 
   };
 
   const handleClearChat = async () => {
+    if (menuRef.current) menuRef.current.open = false;
     if ((await confirmAppAction(copy('Clear conversation history?')))) {
       generation.current += 1;
       setPreview(null);
       setStreamingReplyId(null);
       clearChat();
       sessionStorage.removeItem(storageKey);
-      setMessages([createWelcomeMessage(copy)]);
+      setMessages([]);
     }
   };
 
-  const aiMessageCount = messages.filter(message => message.type === 'ai').length;
+  const draftIds = unlinkedDraftOperationIds(messages, agent.operations);
+  const scopeUnavailable = Boolean(selectedCycleId && !isCycleAvailable(selectedCycleId));
+  const contextOptions = [
+    { id: '', label: copy('All'), disabled: false },
+    ...openCycles.map(cycle => ({
+      id: cycle.id,
+      label: cycle.cycleName || copy('Cycle'),
+      disabled: !cycle.ponds.length,
+    })),
+  ];
+  const contextLabel = contextOptions.find(option => option.id === selectedCycleId)?.label
+    ?? copy('Selected cycle unavailable');
 
   if (!canUseOrson) return <div style={{ textAlign: 'center', padding: '100px' }}>{copy('You do not have permission to use Orson AI.')}</div>;
 
   return (
     <div className="dashboard-page authenticated-compact-page orson-page">
       <div className="orson-shell">
-        <div className="orson-hero">
-          <div className="orson-hero-main">
-            <div>
-              <div className="section-eyebrow">Orson AI</div>
-              <h2 className="orson-title">{copy('Aquaculture assistant')}</h2>
+        <header className="orson-toolbar">
+          <span>{copy('Aquaculture assistant')}</span>
+          <details ref={menuRef} className="orson-menu" onKeyDown={(event) => {
+            if (event.key === 'Escape' && menuRef.current?.open) {
+              event.stopPropagation();
+              menuRef.current.open = false;
+              menuRef.current.querySelector('summary')?.focus();
+            }
+          }} onBlur={(event) => {
+            if (!event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false;
+          }}>
+            <summary aria-label={copy('Chat options')} title={copy('Chat options')}>
+              <Ellipsis size={20} aria-hidden="true" />
+            </summary>
+            <div className="orson-menu-panel">
+              <button type="button" onClick={handleClearChat} disabled={!messages.length && !loading}>
+                <Trash2 size={16} aria-hidden="true" /> {copy('Reset chat')}
+              </button>
             </div>
-          </div>
-          <div className="orson-stats">
-            <div className="orson-stat">
-              <span>{copy('Synced ponds')}</span>
-              <strong>{ponds.length}</strong>
-            </div>
-            <div className="orson-stat">
-              <span>{copy('AI replies')}</span>
-              <strong>{aiMessageCount}</strong>
-            </div>
-            <button
-              onClick={handleClearChat}
-              className="orson-reset"
-            >
-              <Trash2 size={15} /> {copy('Reset')}
-            </button>
-          </div>
-        </div>
+          </details>
+        </header>
 
-        <div className="orson-content">
-          <section className="orson-chat-card">
-            <div className="orson-messages">
-              {messages.map((storedMessage) => {
-                const msg = storedMessage.id === 'welcome' ? createWelcomeMessage(copy) : storedMessage;
-                return (
-                <div key={msg.id} className={`orson-message-row ${msg.type === 'user' ? 'is-user' : 'is-ai'} ${msg.operationIds?.length ? 'has-operation' : ''}`}>
+        <section className="orson-chat-card" aria-label={copy('Aquaculture assistant')}>
+          <div className="orson-messages" ref={transcriptRef} onScroll={(event) => {
+            const { scrollTop, scrollHeight, clientHeight } = event.currentTarget;
+            followTranscript.current = Math.abs(scrollTop - transcriptTarget.current) < 2 || scrollHeight - scrollTop - clientHeight < 64;
+          }}>
+            {!messages.length && !draftIds.length && !loading && (
+              <div className="orson-empty">
+                <h2>{copy('What would you like to check?')}</h2>
+                <p>{copy('Ask about your pond records, or add a file to review it with Orson.')}</p>
+                <div className="orson-starters" aria-label={copy('Suggested queries')}>
+                  {starterQuestions.map(({ icon: Icon, label, question }) => (
+                    <button type="button" key={label} onClick={() => {
+                      setInputText(copy(question));
+                      composerRef.current?.focus();
+                    }}>
+                      <Icon size={17} aria-hidden="true" />
+                      {copy(label)}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+              {messages.map((msg) => (
+                <div key={msg.id} data-orson-message className={`orson-message-row ${msg.type === 'user' ? 'is-user' : 'is-ai'} ${msg.operationIds?.length ? 'has-operation' : ''}`}>
                   <div className="orson-message-stack">
+                    {msg.type === 'ai' && <strong className="orson-author">Orson</strong>}
                     {(msg.message || msg.retryPrompt) && <div className="orson-bubble">
-                      {msg.type === 'ai' ? parseOrsonMessageBlocks(cleanOrsonResponse(msg.message)).map((block,index) => block.type === 'text'
-                        ? <span key={index}>{block.text}</span>
-                        : <div key={index} role="region" aria-label="Pond readings table" tabIndex={0} style={{maxWidth:'100%',overflowX:'auto',margin:'12px 0',whiteSpace:'normal'}}>
-                          <p style={{fontSize:12,color:'#60758a',marginBottom:8}}>Scroll sideways to see all columns.</p>
-                          <table style={{borderCollapse:'collapse',fontSize:13,width:'100%'}}>
-                            <thead><tr>{block.headers.map((cell,column)=><th scope="col" key={column} style={{textAlign:'left',padding:'10px 12px',background:'#edf4f8',borderBottom:'2px solid #c8d8e4',whiteSpace:'nowrap'}}>{cell}</th>)}</tr></thead>
-                            <tbody>{block.rows.map((row,line)=><tr key={line}>{row.map((cell,column)=><td key={column} style={{padding:'10px 12px',borderBottom:'1px solid #d9e4ec',verticalAlign:'top',minWidth:110}}>{cell}</td>)}</tr>)}</tbody>
+                      {msg.type === 'ai' ? <div className="orson-answer">{parseOrsonMessageBlocks(cleanOrsonResponse(msg.message)).map((block, index) => {
+                        if (block.type === 'list') {
+                          const List = block.ordered ? 'ol' : 'ul';
+                          return <List key={index} start={block.ordered ? block.start : undefined}>{block.items.map((item, line) => <li key={line}>{item}</li>)}</List>;
+                        }
+                        if (block.type === 'heading') return <h3 key={index}>{block.text}</h3>;
+                        if (block.type === 'quote') return <blockquote key={index}>{block.text}</blockquote>;
+                        if (block.type !== 'table') return <p key={index}>{block.text.trim()}</p>;
+                        return <div key={index} role="region" aria-label={copy('Pond readings table')} tabIndex={0} className="orson-table-region">
+                          <table>
+                            <thead><tr>{block.headers.map((cell,column)=><th scope="col" key={column}>{cell}</th>)}</tr></thead>
+                            <tbody>{block.rows.map((row,line)=><tr key={line}>{row.map((cell,column)=><td key={column}>{cell}</td>)}</tr>)}</tbody>
                           </table>
-                        </div>) : msg.message}
-                      {msg.retryPrompt && <div role="status">{copy('Response interrupted.')} <button type="button" disabled={loading || !pondsReady} onClick={() => handleSend(msg.retryPrompt, msg.id)}>{copy('Retry')}</button></div>}
+                        </div>;
+                      })}</div> : msg.message}
+                      {msg.retryPrompt && <div role="status">{copy('Response interrupted.')} <button type="button" disabled={loading || agent.busy || !pondsReady || Boolean(msg.cycleId && !isCycleAvailable(msg.cycleId)) || Boolean(msg.pondId && !ponds.some(pond => pond.id === msg.pondId))} onClick={() => handleSend(msg.retryPrompt, msg.id)}>{copy('Retry')}</button></div>}
                     </div>}
                     {msg.type === 'ai' && !!msg.operationIds?.length && <AgentCards agent={agent} operationIds={msg.operationIds} showStatus={false} />}
+                    {msg.savedRecords && streamingReplyId !== msg.id && (
+                      <details className="orson-record-preview">
+                        <summary>{copy('Saved readings')}</summary>
+                        <p>{msg.savedRecords}</p>
+                      </details>
+                    )}
+                    {msg.type === 'ai' && msg.cycleId && (
+                      <span className="orson-context-link">{msg.cycleName || copy('Cycle')}</span>
+                    )}
+                    {msg.type === 'ai' && msg.pondId && (
+                      <Link className="orson-context-link" href={`/dashboard/ponds/detail?id=${encodeURIComponent(msg.pondId)}`}>
+                        {copy('Pond context')} · {msg.pondName || copy('Unnamed pond')} <ArrowUpRight size={13} aria-hidden="true" />
+                      </Link>
+                    )}
                     <span className="orson-time">
                       {msg.timestamp.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                     </span>
                   </div>
                 </div>
-                );
-              })}
+              ))}
 
               {loading && !streamingReplyId && preview && (
                 <div className="orson-message-row is-ai" role="status" aria-live="polite">
@@ -291,43 +415,93 @@ function OrsonChat({ identity, companyId, uid }: { identity: string; companyId: 
               {loading && !agent.activityFinished && (!streamingReplyId || (agent.activity && agent.activity.step !== 'answer')) && (
                 <div className="orson-message-row is-ai">
                   <div className="orson-message-stack">
-                    <div className="orson-bubble is-thinking">
+                    <div className="orson-bubble is-thinking" role="status">
                       {agentActivityLabel(agent.activity?.step || 'working', currentLanguage)}{agent.elapsed >= 10 ? ` (${agent.elapsed}s)` : ''}
-                      <span className="orson-loading-dots">{analyzingDots}</span>
+                      <span className="orson-loading-dots" aria-hidden="true">…</span>
                     </div>
                   </div>
                 </div>
               )}
 
-              <AgentCards agent={agent} operationIds={unlinkedDraftOperationIds(messages, agent.operations)} />
+              <AgentCards agent={agent} operationIds={draftIds} />
 
               {error && (
                 <div className="orson-error">
                   <AlertCircle size={17} /> {error}
                 </div>
               )}
-
-              <div ref={messagesEndRef} />
             </div>
 
             <div className="orson-composer">
               <form onSubmit={(e) => { e.preventDefault(); handleSend(); }} className="orson-form">
-                <AgentInputTools language={currentLanguage} companyId={companyId} uid={uid} agent={agent} disabled={loading || agent.busy} onTranscript={text => setInputText(previous => `${previous}${previous ? " " : ""}${text}`)} />
                 <textarea
+                  ref={composerRef}
+                  aria-label={copy('Type a question for Orson...')}
                   placeholder={copy('Type a question for Orson...')}
                   value={inputText}
                   onChange={(e) => setInputText(e.target.value)}
                   onKeyDown={(e) => {
-                    if (e.key === 'Enter' && !e.shiftKey) {
+                    if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
                       e.preventDefault();
                       handleSend();
                     }
                   }}
                   className="orson-input"
                 />
+                <AgentInputTools language={currentLanguage} companyId={companyId} uid={uid} agent={agent} disabled={loading || agent.busy} onTranscript={text => setInputText(previous => `${previous}${previous ? " " : ""}${text}`)} />
+                <div className="orson-scope">
+                  <span className="orson-scope-label" aria-hidden="true">{copy('Context')}</span>
+                  <details ref={contextMenuRef} className="orson-context-picker" onBlur={event => {
+                    if (!event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false;
+                  }} onKeyDown={event => {
+                    if (event.key !== 'Escape' || !event.currentTarget.open) return;
+                    event.stopPropagation();
+                    event.currentTarget.open = false;
+                    event.currentTarget.querySelector('summary')?.focus();
+                  }}>
+                    <summary
+                      aria-label={`${copy('Context')} · ${contextLabel}`}
+                      aria-disabled={contextDisabled}
+                      onClick={event => { if (contextDisabled) event.preventDefault(); }}
+                    >
+                      <span>{contextLabel}</span>
+                      <ChevronDown size={14} aria-hidden="true" />
+                    </summary>
+                    <div className="orson-context-options" role="group" aria-label={copy('Context')}>
+                      {contextOptions.map(option => (
+                        <button
+                          type="button"
+                          key={option.id}
+                          aria-label={option.label}
+                          aria-pressed={option.id === selectedCycleId}
+                          disabled={option.disabled || contextDisabled}
+                          onClick={() => {
+                            setSelectedCycleId(option.id);
+                            const menu = contextMenuRef.current;
+                            if (menu) {
+                              menu.open = false;
+                              menu.querySelector('summary')?.focus();
+                            }
+                          }}
+                        >
+                          <span>{option.label}</span>
+                          {option.id === selectedCycleId && <Check size={15} aria-hidden="true" />}
+                        </button>
+                      ))}
+                    </div>
+                  </details>
+                </div>
+                <span className="orson-input-status" role="status">
+                    {pondLoadError && !pondsReady ? copy('Pond records could not be loaded.')
+                      : !pondsReady ? copy('Loading pond records…')
+                      : cyclesLoading ? copy('Loading cycles…')
+                      : cyclesError ? copy('Cycles could not be loaded.')
+                      : scopeUnavailable ? copy('Choose another cycle or all ponds.')
+                      : !ponds.length ? copy('No active pond records connected.') : ''}
+                </span>
                 <button
                   type="submit"
-                  disabled={!inputText.trim() || loading || agent.busy || !pondsReady}
+                  disabled={!inputText.trim() || loading || agent.busy || !pondsReady || scopeUnavailable}
                   className="orson-send"
                   aria-label={copy('Send message')}
                 >
@@ -335,9 +509,7 @@ function OrsonChat({ identity, companyId, uid }: { identity: string; companyId: 
                 </button>
               </form>
             </div>
-          </section>
-
-        </div>
+        </section>
       </div>
     </div>
   );

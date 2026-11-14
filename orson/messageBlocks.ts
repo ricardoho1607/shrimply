@@ -1,5 +1,8 @@
-export type OrsonMessageBlock = { type: 'text'; text: string }
+export type OrsonMessageBlock = { type: 'text' | 'heading' | 'quote'; text: string }
+  | { type: 'list'; ordered: boolean; start: number; items: string[] }
   | { type: 'table'; headers: string[]; rows: string[][] };
+
+const LIST_ITEM = /^\s*(?:([-*+])|(\d{1,6})[.)])\s+(\S.*)$/;
 
 const cells = (line: string): string[] => {
   const source = line.trim().replace(/^\|/, '').replace(/\|$/, '');
@@ -35,8 +38,31 @@ export const parseOrsonMessageBlocks = (text: string): OrsonMessageBlock[] => {
         flush(); blocks.push({type:'table',headers,rows}); index=cursor-1; continue;
       }
     }
+    if (!inCode) {
+      const heading = lines[index].match(/^\s*#{1,6}\s+(\S.*)$/);
+      const quote = lines[index].match(/^\s*>\s+(\S.*)$/);
+      if (heading || quote) {
+        flush();
+        blocks.push({ type: heading ? 'heading' : 'quote', text: (heading ?? quote)![1] });
+        continue;
+      }
+      const firstItem = lines[index].match(LIST_ITEM);
+      if (firstItem) {
+        flush();
+        const ordered = Boolean(firstItem[2]);
+        const items = [firstItem[3]];
+        for (let cursor = index + 1; cursor < lines.length; cursor++) {
+          const item = lines[cursor].match(LIST_ITEM);
+          if (!item || Boolean(item[2]) !== ordered) break;
+          items.push(item[3]);
+          index = cursor;
+        }
+        blocks.push({ type: 'list', ordered, start: Number(firstItem[2] ?? 1), items });
+        continue;
+      }
+    }
     pending.push(lines[index]);
   }
   flush();
-  return blocks;
+  return blocks.filter(block => block.type !== 'text' || block.text.trim());
 };

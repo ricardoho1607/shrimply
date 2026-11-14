@@ -278,14 +278,20 @@ function AIChatSession() {
               <View key={message.id} style={[styles.messageContainer, message.type === 'user' ? styles.userMessage : styles.aiMessage, !!message.operationIds?.length && styles.entryMessage]}>
                 <View style={[styles.messageStack, message.type === 'user' && styles.userMessageStack, !!message.operationIds?.length && styles.entryStack]}>
                   {(message.message || message.retryPrompt) && <View style={[styles.messageBubble, message.type === 'user' && styles.userBubble]}>
-                    {message.type === 'ai' ? parseOrsonMessageBlocks(cleanOrsonResponse(message.message)).map((block,index) => block.type === 'text'
-                      ? <Text key={index} style={[styles.messageText,styles.aiText]}>{block.text}</Text>
-                      : <ScrollView key={index} horizontal nestedScrollEnabled accessibilityLabel="Pond readings table. Swipe sideways for more columns." style={{maxWidth:'100%',marginVertical:12}}>
+                    {message.type === 'ai' ? parseOrsonMessageBlocks(cleanOrsonResponse(message.message)).map((block, index) => {
+                      if (block.type === 'list') return <View key={index} style={{ marginVertical: 4 }}>{block.items.map((item, line) => (
+                        <Text key={line} style={[styles.messageText, styles.aiText]}>{block.ordered ? `${block.start + line}. ` : '• '}{item}</Text>
+                      ))}</View>;
+                      if (block.type !== 'table') return <Text key={index} accessibilityRole={block.type === 'heading' ? 'header' : undefined}
+                        style={[styles.messageText, styles.aiText, block.type === 'heading' && { fontWeight: '700', marginTop: 8 }, block.type === 'quote' && { marginLeft: 10 }]}
+                      >{block.text.trim()}</Text>;
+                      return <ScrollView key={index} horizontal nestedScrollEnabled accessibilityLabel="Pond readings table. Swipe sideways for more columns." style={{maxWidth:'100%',marginVertical:12}}>
                         <View>
                           <View style={{flexDirection:'row',backgroundColor:'#edf4f8'}}>{block.headers.map((cell,column)=><Text key={column} accessibilityRole="header" style={{width:140,padding:10,fontWeight:'700',color:'#17324D'}}>{cell}</Text>)}</View>
                           {block.rows.map((row,line)=><View key={line} style={{flexDirection:'row',borderBottomWidth:1,borderBottomColor:'#d9e4ec'}}>{row.map((cell,column)=><Text key={column} style={{width:140,padding:10,fontSize:13,lineHeight:20,color:'#17324D'}}>{cell}</Text>)}</View>)}
                         </View>
-                      </ScrollView>) : <Text style={[styles.messageText,styles.userText]}>{message.message}</Text>}
+                      </ScrollView>;
+                    }) : <Text style={[styles.messageText,styles.userText]}>{message.message}</Text>}
                     {message.retryPrompt && (
                       <TouchableOpacity disabled={loading} onPress={() => handleSend(message.retryPrompt, message.id)}>
                         <Text style={styles.retryText}>Response interrupted. Retry</Text>

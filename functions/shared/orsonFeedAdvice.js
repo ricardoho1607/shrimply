@@ -6,7 +6,7 @@ const patterns = [
   new RegExp(`\\b(?:give|offer|allocate|dispense|provide|use|recommend|berikan|beri|sarankan)\\b[^.!?]{0,90}?${AMOUNT}`, 'i'),
   new RegExp(`\\b(?:hold|keep|maintain|limit|cap|target|pertahankan|batasi)\\b[^.!?]{0,70}?${AMOUNT}`, 'i'),
   new RegExp(`\\b(?:increase|reduce|cut|lower|raise|adjust|kurangi|naikkan)\\b[^.!?]{0,30}\\b(?:feed|feeding|ration|pakan)\\b[^.!?]{0,55}?${AMOUNT}`, 'i'),
-  new RegExp(`\\b(?:feed|pakan)\\s+(?!was\\b|is\\b|recorded\\b|given\\b|allocated\\b|allocation\\b|pressure\\b)(?:[^.!?]{0,35}?)${AMOUNT}`, 'gi'),
+  new RegExp(`\\b(?:feed|pakan)\\s+(?!(?:was|is|recorded|given|allocated|allocation|pressure|tercatat|dicatat)\\b)(?:[^.!?]{0,35}?)${AMOUNT}`, 'gi'),
   new RegExp(`(?:tomorrow|next (?:meal|feeding)|besok)\\s*[:=]\\s*${AMOUNT}`, 'i'),
   new RegExp(`${AMOUNT}[^.!?]{0,35}\\b(?:is|would be|seems)\\s+(?:safe|fine|good|appropriate|recommended)\\b`, 'i'),
 ];

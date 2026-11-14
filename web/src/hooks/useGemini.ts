@@ -42,6 +42,7 @@ interface Message {
 
 type SendMessageOptions = {
   companyId?: string;
+  scopeInstruction?: string;
   timeZone?: string;
   aiFunction?: OrsonAiFunction;
   calibration?: OrsonCalibrationProfile | null;
@@ -201,10 +202,11 @@ export const useGemini = () => {
       }
 
       let previewCache: { key: string | null; text: string | null } | undefined;
+      const getCacheKey = () => options.scopeInstruction ? null : analysis.promptPackage.cacheKey;
       if (options.onPreview && !farmAction) {
         const preview = buildOrsonResponsePreview(analysis);
         if (preview) {
-          const key = analysis.promptPackage.cacheKey;
+          const key = getCacheKey();
           const text = getCachedResponse(key ? session.storageKey('cache', key) : null);
           previewCache = { key, text };
           assertCurrent();
@@ -272,7 +274,7 @@ export const useGemini = () => {
         return exactText;
       }
 
-      const cacheKey = analysis.promptPackage.cacheKey;
+      const cacheKey = getCacheKey();
       const cachedText = previewCache && previewCache.key === cacheKey ? previewCache.text
         : getCachedResponse(cacheKey ? session.storageKey('cache', cacheKey) : null);
       assertCurrent();
@@ -318,8 +320,10 @@ export const useGemini = () => {
           // Retained until older deployed Functions no longer require this field.
           // The hardened Function ignores it and builds its own server instruction.
           systemInstruction: analysis.promptPackage.systemInstruction,
-          prompt: buildOrsonRequestPrompt(analysis.promptPackage.context, analysis.promptPackage.userMessage),
-          userMessage: analysis.promptPackage.userMessage,
+          prompt: buildOrsonRequestPrompt(analysis.promptPackage.context, analysis.promptPackage.userMessage, options.scopeInstruction),
+          userMessage: explicitAction && options.scopeInstruction
+            ? `${analysis.promptPackage.userMessage}\n\n${options.scopeInstruction}`
+            : analysis.promptPackage.userMessage,
           questionRoute: analysis.promptPackage.questionFocus.route,
           mode: analysis.promptPackage.questionFocus.analysisMode,
           aiFunction: options.aiFunction ?? 'chat',
@@ -352,7 +356,7 @@ export const useGemini = () => {
         totalMs: Date.now() - requestStartedAt,
       });
 
-      if (resultData.safeToCache === true) saveToCache(analysis.promptPackage.cacheKey ? session.storageKey('cache', analysis.promptPackage.cacheKey) : null, text);
+      if (resultData.safeToCache === true && cacheKey) saveToCache(session.storageKey('cache', cacheKey), text);
 
       setChatHistory(prev => {
         if (latestRequestId.current !== requestId) return prev;

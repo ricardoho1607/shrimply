@@ -12,6 +12,72 @@ select:not([multiple]):not([size]):not([data-custom-arrow]):dir(rtl) {
   background-position: left 10px center !important;
 }
 
+/* Keep native selection and form behavior while theming the popup where supported. */
+@supports (appearance: base-select) and selector(select::picker(select)) {
+  @media (forced-colors: none) {
+    select:not([multiple]):not([size]):not([data-custom-arrow]),
+    select:not([multiple]):not([size])[data-custom-arrow],
+    select:not([multiple]):not([size])::picker(select) {
+      appearance: base-select !important;
+    }
+
+    select:not([multiple]):not([size]):not([data-custom-arrow]) {
+      padding-inline-end: 10px !important;
+      background-image: none !important;
+    }
+
+    select:not([multiple]):not([size]) {
+      align-items: center;
+    }
+
+    select[data-custom-arrow]::picker-icon {
+      display: none;
+    }
+
+    select:not([multiple]):not([size])::picker-icon {
+      color: var(--text-muted, #64748b);
+    }
+
+    select:not([multiple]):not([size]):open::picker-icon {
+      transform: rotate(180deg);
+    }
+
+    select:not([multiple]):not([size])::picker(select) {
+      max-width: calc(100vw - 24px);
+      max-height: min(320px, 55dvh);
+      margin-block: 6px;
+      padding: 5px;
+      overflow: auto;
+      border: 1px solid var(--border, #dce5ed);
+      border-radius: 14px;
+      background: #fff;
+      color: var(--text-primary, #1b262c);
+      box-shadow: 0 12px 32px rgba(15, 76, 117, .14);
+    }
+
+    select:not([multiple]):not([size]) option {
+      min-height: 38px;
+      padding: 8px 10px;
+      gap: 8px;
+      border-radius: 9px;
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+
+    select:not([multiple]):not([size]) option:checked,
+    select:not([multiple]):not([size]) option:is(:hover, :focus-visible):not(:disabled) {
+      background: var(--primary-dim, #eef5f9);
+      color: var(--primary, #0f4c75);
+    }
+
+    select:not([multiple]):not([size]) option::checkmark {
+      order: 1;
+      margin-inline-start: auto;
+      color: var(--primary, #0f4c75);
+    }
+  }
+}
+
 @media (forced-colors: active) {
   select:not([multiple]):not([size]):not([data-custom-arrow]) {
     appearance: auto !important;

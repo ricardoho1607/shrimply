@@ -8,8 +8,9 @@ const cssPath = path.join(__dirname, '../../globals.css');
 const page = fs.readFileSync(pagePath, 'utf8');
 const css = fs.readFileSync(cssPath, 'utf8');
 
-test('Orson removes extra iconography and the analyzed ponds panel', () => {
-  assert.doesNotMatch(page, /DashboardIcon|orson-logo|orson-side|Analyzed ponds|suggestedPrompts|Suggested queries|<Shrimp\b|MessageSquare|TrendingUp/);
+test('Orson starts with editable questions and keeps the old counters out of chat', () => {
+  assert.match(page, /setInputText\(copy\(question\)\);\s*composerRef\.current\?\.focus\(\)/);
+  assert.doesNotMatch(page, /orson-stats|createWelcomeMessage/);
 });
 
 test('assistant messages are background-first while user messages retain the bubble treatment', () => {

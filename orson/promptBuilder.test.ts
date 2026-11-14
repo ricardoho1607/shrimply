@@ -222,7 +222,7 @@ export const runPromptBuilderSelfTest = () => {
   assert(farmRiskPayload[0].daily_records_14d[0].ph_morning === undefined, 'missing analyte in daily record stays unknown');
   const farmRequestPrompt = buildOrsonRequestPrompt(farmPackage.context, farmPackage.userMessage);
   assert(estimateOrsonPromptTokens(farmRequestPrompt) <= ORSON_PROMPT_TOKEN_BUDGET, 'keeps the final farm request within its token budget');
-  assert(cleanOrsonResponse('## **Risk**  \nUse aeration.') === 'Risk\nUse aeration.', 'cleans markdown-heavy responses');
+  assert(cleanOrsonResponse('## **Risk**  \nUse aeration.') === '## Risk\nUse aeration.', 'preserves headings for the response renderer');
   assert(cleanOrsonResponse('Weather: heavy_rain') === 'Weather: Heavy Rain', 'formats raw enum values for display');
 
   const pond2 = normalizePondData(
