@@ -298,10 +298,10 @@ export default async function ResourceArticlePageID({ params }: ResourcePageProp
   } : article.slug === "vannamei-feeding-rate" ? {
     "@context": "https://schema.org",
     "@type": "WebApplication",
-    name: "Kalkulator Pakan Udang Vannamei & Tabel Feeding Rate",
+    name: article.title,
     applicationCategory: "BusinessApplication",
     operatingSystem: "All",
-    browserRequirements: "Requires JavaScript",
+    browserRequirements: "Memerlukan JavaScript",
     url: canonicalUrl(`/id/resources/${article.slug}#calculator`),
     description: "Kalkulator akuakultur interaktif gratis untuk memperkirakan ransum pakan harian udang vaname, pembagian porsi pakan, dan alokasi anco dari biomassa dan bobot udang.",
     offers: {
