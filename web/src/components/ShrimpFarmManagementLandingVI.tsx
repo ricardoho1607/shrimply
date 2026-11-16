@@ -75,7 +75,7 @@ export default function ShrimpFarmManagementLandingVI() {
             cảnh báo dịch bệnh và báo cáo vào một hệ điều hành nuôi trồng thủy sản toàn diện.
           </p>
           <div className="animate-hero mobile-cta-row seo-hero-actions" style={{ animationDelay: "0.98s" }}>
-            <Link href="/auth/join" prefetch={false} className="btn-primary">Dùng thử miễn phí</Link>
+            <Link href="/auth/join?lang=vi" prefetch={false} className="btn-primary">Dùng thử miễn phí</Link>
             <Link href="/vi/how-it-works" className="btn-outline">Xem cách hoạt động</Link>
           </div>
         </div>
@@ -306,7 +306,7 @@ export default function ShrimpFarmManagementLandingVI() {
             sản xuất, kho hàng, tài chính, báo cáo và kiểm soát rủi ro sinh học.
           </p>
           <div className="mobile-cta-row">
-            <Link href="/auth/join" prefetch={false} className="btn-primary">Dùng thử miễn phí</Link>
+            <Link href="/auth/join?lang=vi" prefetch={false} className="btn-primary">Dùng thử miễn phí</Link>
             <Link href="/vi/vannamei-shrimp-farming-app" className="btn-outline">Ứng dụng Vannamei</Link>
           </div>
         </div>

@@ -162,7 +162,7 @@ Calculated via Shrimply (shrimplytech.com/resources/vannamei-feeding-rate)`;
         background: "var(--white)",
         border: "1px solid var(--slate)",
         borderRadius: "20px",
-        padding: "32px",
+        padding: "clamp(16px, 6vw, 32px)",
         boxShadow: "0 16px 40px rgba(13, 33, 55, 0.06)",
         fontFamily: "var(--sans)",
       }}
@@ -186,7 +186,7 @@ Calculated via Shrimply (shrimplytech.com/resources/vannamei-feeding-rate)`;
               : "Calculate baseline feeding rate (% biomass), meal-by-meal splits, and starting tray rations based on current ABW and standing biomass."}
           </p>
         </div>
-        <div style={{ display: "flex", gap: "10px", alignItems: "center" }}>
+        <div style={{ display: "flex", gap: "10px", alignItems: "center", flexWrap: "wrap" }}>
           <button
             type="button"
             onClick={handleReset}
@@ -239,7 +239,7 @@ Calculated via Shrimply (shrimplytech.com/resources/vannamei-feeding-rate)`;
         <div style={{ fontSize: "0.82rem", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.05em", color: "var(--muted)", marginBottom: "8px" }}>
           {isId ? "1. Pilih Dasar Perhitungan" : isTh ? "1. เลือกวิธีคำนวณ" : isVi ? "1. Chọn phương pháp tính" : "1. Select Calculation Basis"}
         </div>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: "12px" }}>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 240px), 1fr))", gap: "12px" }}>
           <button
             type="button"
             onClick={() => setCalcMode("biomass")}
@@ -279,7 +279,7 @@ Calculated via Shrimply (shrimplytech.com/resources/vannamei-feeding-rate)`;
         <div style={{ fontSize: "0.82rem", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.05em", color: "var(--muted)", marginBottom: "8px" }}>
           {isId ? "2. Pilih Bobot Sesuai Tahap Pembesaran" : "2. Quick Growth Stage Presets (ABW)"}
         </div>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: "10px" }}>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 150px), 1fr))", gap: "10px" }}>
           {ABW_PRESETS.map((preset) => {
             const isSelected = Math.abs(abw - preset.abw) < 0.2;
             return (
@@ -318,7 +318,7 @@ Calculated via Shrimply (shrimplytech.com/resources/vannamei-feeding-rate)`;
       <div
         style={{
           display: "grid",
-          gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))",
+          gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 260px), 1fr))",
           gap: "20px",
           background: "var(--off-white)",
           padding: "24px",
@@ -546,7 +546,7 @@ Calculated via Shrimply (shrimplytech.com/resources/vannamei-feeding-rate)`;
               step={0.1}
               value={trayPercentage}
               onChange={(e) => setTrayPercentage(Number(e.target.value))}
-              style={{ flex: 1, accentColor: "var(--blue)", cursor: "pointer" }}
+              style={{ flex: 1, minWidth: 0, accentColor: "var(--blue)", cursor: "pointer" }}
             />
             <select
               value={trayCount}
@@ -578,7 +578,7 @@ Calculated via Shrimply (shrimplytech.com/resources/vannamei-feeding-rate)`;
           {isId ? "Hasil Perhitungan Ransum Harian" : "Calculated Daily Ration & Meal Breakdown"}
         </div>
 
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))", gap: "14px" }}>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 210px), 1fr))", gap: "14px" }}>
           {/* Card 1: Feeding Rate */}
           <div
             style={{

@@ -49,6 +49,7 @@ import { filterEnterpriseRecordsForUser } from '../../../../../shared/enterprise
 import {
   calculatePondMetricsWithHarvest,
   getLatestGrowthSampling,
+  toFiniteNumber,
   type SharedMortalityRecord,
 } from '../../../../../shared/pondCalculations';
 import { useFarmPermissions } from '@/hooks/useFarmPermissions';
@@ -64,7 +65,7 @@ interface Sampling {
 
 interface Pond {
   physicalPondId?: string;
-  id: string; pondName: string; pondArea: number; density: number; initialPopulation: number;
+  id: string; pondName: string; pondArea?: number; area?: number; density?: number; initialPopulation: number;
   blockId?: string;
   blockName?: string;
   docStart: string; supplier: string; plSupplier?: string; initialWeight: number; samplings: Sampling[];
@@ -115,7 +116,8 @@ interface HarvestRecord {
 interface PhysicalPond {
   id: string;
   pondName: string;
-  pondArea: number;
+  pondArea?: number;
+  area?: number;
   blockId?: string;
   blockName?: string;
   status?: 'idle' | 'active';
@@ -145,6 +147,10 @@ const isPhysicalPondActive = (pond: PhysicalPond) => pond.status === 'active' ||
 const getPlSupplier = (pond: Pond) => pond.plSupplier || pond.supplier || 'N/A';
 const isOpenFarmCycle = (cycle: FarmCycle) => ['planning', 'stocking', 'active'].includes(cycle.status);
 const getPhysicalPondKey = (pondName: string) => pondName.trim().toLowerCase();
+const formatPondMeasurement = (value: number | undefined, suffix = '') => {
+  const measurement = toFiniteNumber(value);
+  return measurement > 0 ? `${measurement.toLocaleString()}${suffix}` : '—';
+};
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 const getDateOnlyUtcTime = (dateString: string): number => {
@@ -1081,8 +1087,8 @@ export default function PondsPage() {
                 </div>
 
                 <div className="ponds-card-metrics">
-                  <div><span>{t.ponds.area || 'Area'}</span><strong>{pond.pondArea.toLocaleString()} m²</strong></div>
-                  <div><span>{t.ponds.density || 'Density'}</span><strong>{cyclePond ? `${cyclePond.density.toLocaleString()} PL/m²` : '—'}</strong></div>
+                  <div><span>{t.ponds.area || 'Area'}</span><strong>{formatPondMeasurement(pond.pondArea ?? pond.area, ' m²')}</strong></div>
+                  <div><span>{t.ponds.density || 'Density'}</span><strong>{formatPondMeasurement(cyclePond?.density, ' PL/m²')}</strong></div>
                   <div><span>{t.ponds.population || 'Population'}</span><strong>{cyclePond ? metricsByPondId.get(cyclePond.id)?.currentPopulation.toLocaleString() : '—'}</strong></div>
                   <div><span>{t.ponds.started || 'Started'}</span><strong>{cyclePond ? new Date(cyclePond.docStart).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: '2-digit' }) : copy('Not started')}</strong></div>
                 </div>
@@ -1116,8 +1122,8 @@ export default function PondsPage() {
                   <small>{statusLabel}</small>
                 </div>
                 <span className={`ponds-list-status is-${statusKey}`}>{statusLabel}</span>
-                <span>{pond.pondArea.toLocaleString()} m²</span>
-                <span>{cyclePond ? cyclePond.density.toLocaleString() : '—'}</span>
+                <span>{formatPondMeasurement(pond.pondArea ?? pond.area, ' m²')}</span>
+                <span>{formatPondMeasurement(cyclePond?.density)}</span>
                 <span>{cyclePond ? metricsByPondId.get(cyclePond.id)?.currentPopulation.toLocaleString() : '—'}</span>
                 <div className="ponds-list-actions">
                   {cyclePond && <Link href={`/dashboard/ponds/detail?id=${cyclePond.id}`} aria-label={`${copy('View')} ${pond.pondName} ${copy('details')}`}><ChevronRight size={16} /></Link>}

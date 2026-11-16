@@ -20,6 +20,7 @@ function component(name, mocks = {}) {
     if (specifier === '@/lib/userError') return require('../lib/userError.ts');
     if (Object.hasOwn(mocks, specifier)) return mocks[specifier];
     if (specifier.endsWith('.css')) return new Proxy({}, { get: (_, key) => String(key) });
+    if (specifier === './landing/publicRoutes') return require('./landing/publicRoutes.ts');
     if (specifier === '@/config/site') return { GOOGLE_PLAY_URL: 'https://play.google.com/store/apps/details?id=com.shrimply.tech.investashrimp' };
     if (specifier === 'next/link') return ({ prefetch, children, ...props }) => React.createElement('a', props, children);
     return requireOriginal(specifier);
@@ -45,7 +46,10 @@ test('lifetime companies see unlimited usage and no purchase, renewal or downgra
 });
 
 test('public prices render the backend catalogue in both languages without company data', () => {
-  const Pricing = component('PricingPage.tsx');
+  const Pricing = component('PricingPage.tsx', {
+    './Navbar': () => React.createElement('nav', { lang: 'en' }),
+    './NavbarID': () => React.createElement('nav', { lang: 'id' }),
+  });
   for (const locale of ['en', 'id']) {
     const html = renderToStaticMarkup(React.createElement(Pricing, { locale }));
     for (const plan of publicPlanCatalog()) {
@@ -55,7 +59,12 @@ test('public prices render the backend catalogue in both languages without compa
     }
     assert.match(html, locale === 'en' ? /Up to 10 physical ponds/ : /Hingga 10 kolam fisik/);
     assert.match(html, locale === 'en' ? /Built to grow with your farm/ : /Dibuat untuk tumbuh bersama tambak Anda/);
-    assert.equal((html.match(new RegExp(locale === 'en' ? 'Try Shrimply' : 'Coba Shrimply', 'g')) || []).length, 3);
+    assert.match(html, new RegExp(`<nav lang="${locale}"`));
+    assert.match(html, locale === 'en' ? /New companies start on Free/ : /Perusahaan baru mulai dengan paket Free/);
+    assert.equal((html.match(new RegExp(`href="/auth/join\\?lang=${locale}"`, 'g')) || []).length, 1);
+    for (const plan of ['Plus', 'Pro']) {
+      assert.match(html, new RegExp(`href="#payment">${locale === 'en' ? 'How to upgrade to' : 'Cara beralih ke'} ${plan}</a>`));
+    }
     assert.match(html, /shrimply\.tech@gmail\.com/);
     assert.match(html, /subscription-terms/);
     assert.match(html, /href="\/privacy"/);

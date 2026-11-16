@@ -382,10 +382,11 @@ export default function NotificationsPage() {
                 gap: '20px',
                 alignItems: 'flex-start',
                 transition: 'all 0.2s cubic-bezier(0.4, 0, 0.2, 1)',
-                cursor: 'pointer',
+                cursor: notification.read ? undefined : 'pointer',
                 position: 'relative'
               }}
-              onClick={() => !notification.read && markAsRead(notification.id)}
+              data-unread={!notification.read || undefined}
+              onClick={notification.read ? undefined : () => markAsRead(notification.id)}
             >
               <div className={styles.notificationContent} style={{ flex: 1 }}>
                 <div className={styles.notificationHeading} style={{ display: 'flex', alignItems: 'baseline', marginBottom: '4px' }}>
@@ -408,25 +409,6 @@ export default function NotificationsPage() {
                 }}>
                   {notification.message}
                 </p>
-                
-                {!!notification.data?.reportId && (
-                  <button 
-                    className="btn-secondary" 
-                    style={{ 
-                      padding: '8px 16px', 
-                      fontSize: '12px', 
-                      borderRadius: '8px',
-                      background: 'var(--bg-mid)',
-                      border: 'none'
-                    }}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      // Navigation would go here
-                    }}
-                  >
-                    {copy('View Details')}
-                  </button>
-                )}
               </div>
 
               <div className={`notification-actions ${styles.notificationActions}`} style={{ display: 'flex', gap: '8px', alignSelf: 'center' }}>
@@ -434,6 +416,7 @@ export default function NotificationsPage() {
                   <button 
                     onClick={(e) => { e.stopPropagation(); markAsRead(notification.id); }}
                     title={copy('Mark as read')}
+                    aria-label={copy('Mark as read')}
                     style={{ 
                       background: 'none', 
                       border: 'none', 
@@ -454,6 +437,7 @@ export default function NotificationsPage() {
                 <button 
                   onClick={(e) => { e.stopPropagation(); deleteNotification(notification.id); }}
                   title={copy('Delete')}
+                  aria-label={copy('Delete')}
                   style={{ 
                     background: 'none', 
                     border: 'none', 
@@ -489,7 +473,7 @@ export default function NotificationsPage() {
       </div>
 
       <style jsx>{`
-        .notification-item:hover {
+        .notification-item[data-unread]:hover {
           transform: translateY(-1px);
           box-shadow: 0 4px 12px rgba(15, 76, 117, 0.05);
           background: #FFF !important;

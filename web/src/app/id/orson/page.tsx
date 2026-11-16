@@ -212,7 +212,7 @@ export default function OrsonPageID() {
             Rasakan kecanggihan kecerdasan biologis hari ini. Mulai kolam pertama Anda bersama Orson.
           </p>
           <div className="r d4 mobile-cta-row" style={{ display: 'flex', gap: '16px', justifyContent: 'center' }}>
-            <Link href="/auth/join" prefetch={false} className="btn-primary">Coba Shrimply Gratis</Link>
+            <Link href="/auth/join?lang=id" prefetch={false} className="btn-primary">Coba Shrimply Gratis</Link>
             <Link href="/id" className="btn-outline">Kembali ke Beranda</Link>
           </div>
         </div>

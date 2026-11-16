@@ -5,11 +5,12 @@ import { getUserErrorMessage } from '@/lib/userError';
 import React, { useEffect, useState } from 'react';
 import { ArrowLeft, ArrowRight, Lock, Mail, ShieldCheck, User } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
-import { useLanguage } from '@/contexts/LanguageContext';
+import { useAuthLanguage } from '@/contexts/LanguageContext';
 import Link from 'next/link';
 import Image from 'next/image';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { getRequiredSetupRoute, ROUTES } from '@/config/routes';
+import { authEntryPath } from '@/components/landing/publicRoutes';
 
 export default function JoinPage() {
   const [name, setName] = useState('');
@@ -19,10 +20,11 @@ export default function JoinPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const { signUp, isAuthenticated, emailVerified, needsRoleSelection, needsSetup, user } = useAuth();
-  const { t } = useLanguage();
   const router = useRouter();
   const searchParams = useSearchParams();
   const inviteToken = searchParams.get('token') || undefined;
+  const { t, language, pending } = useAuthLanguage(searchParams.get('lang'));
+  const loginHref = authEntryPath(ROUTES.auth, language, inviteToken);
 
   useEffect(() => {
     if (!isAuthenticated) return;
@@ -51,7 +53,7 @@ export default function JoinPage() {
     setError('');
 
     if (password !== confirmPassword) {
-      setError("Passwords do not match");
+      setError(t.auth.passwordMismatch);
       setLoading(false);
       return;
     }
@@ -60,17 +62,23 @@ export default function JoinPage() {
       await signUp(email, password, name, inviteToken);
       router.push('/auth/verify');
     } catch (err: unknown) {
-      setError(getUserErrorMessage(err, 'Failed to create account'));
+      const code = typeof err === 'object' && err !== null && 'code' in err ? err.code : undefined;
+      if (code === 'auth/email-already-in-use') setError(t.auth.emailInUse);
+      else if (code === 'auth/weak-password') setError(t.auth.weakPassword);
+      else if (code === 'auth/network-request-failed') setError(t.auth.networkError);
+      else setError(language === 'en' ? getUserErrorMessage(err, t.auth.signupFailed) : t.auth.signupFailed);
     } finally {
       setLoading(false);
     }
   };
 
+  if (pending) return <main lang={language} aria-busy="true" />;
+
   return (
-    <main className="auth-shell">
+    <main className="auth-shell" lang={language}>
       <div className="auth-frame">
-        <section className="auth-brand-panel" aria-label="Shrimply signup">
-          <Link href={ROUTES.auth} className="auth-back">
+        <section className="auth-brand-panel" aria-label={t.auth.signupWorkspace}>
+          <Link href={loginHref} className="auth-back">
             <ArrowLeft size={16} />
             {t.auth.backToLogin || 'Back to Login'}
           </Link>
@@ -84,30 +92,30 @@ export default function JoinPage() {
               className="auth-logo"
             />
             <div>
-              <p className="auth-kicker">Shrimply account setup</p>
-              <h1 className="auth-title">Create your Shrimply workspace.</h1>
+              <p className="auth-kicker">{t.auth.createAccount}</p>
+              <h1 className="auth-title">{t.auth.signupWorkspace}</h1>
             </div>
           </div>
 
           <div className="auth-proof-row">
             <div>
-              <span>Setup</span>
-              <strong>Choose your role</strong>
+              <span>{t.auth.setup}</span>
+              <strong>{t.auth.chooseRole}</strong>
             </div>
             <div>
-              <span>Connect</span>
-              <strong>Create or join</strong>
+              <span>{t.auth.connect}</span>
+              <strong>{t.auth.createOrJoin}</strong>
             </div>
             <div>
-              <span>Secure</span>
-              <strong>Firebase auth</strong>
+              <span>{t.auth.secure}</span>
+              <strong>{t.auth.firebaseAuth}</strong>
             </div>
           </div>
         </section>
 
-        <section className="auth-form-panel" aria-label="Create account form">
+        <section className="auth-form-panel" aria-labelledby="signup-heading">
           <div className="mobile-auth-header">
-            <Link href={ROUTES.auth} className="mobile-auth-back">
+            <Link href={loginHref} className="mobile-auth-back">
               <ArrowLeft size={17} />
               {t.auth.backToLogin || 'Back to Login'}
             </Link>
@@ -123,22 +131,21 @@ export default function JoinPage() {
           <div className="form-heading">
             <div className="secure-badge">
               <ShieldCheck size={16} />
-              Account setup
+              {t.auth.createAccount}
             </div>
-            <h2>Create account</h2>
-            <p>Start with your user profile, then choose how you operate in Shrimply.</p>
+            <h2 id="signup-heading">{t.auth.joinShrimply}</h2>
+            <p>{t.auth.signupIntro}</p>
           </div>
 
           <form onSubmit={handleJoin} className="auth-form">
             <div className="field-group">
-              <label htmlFor="join-name">Full Name</label>
+              <label htmlFor="join-name">{t.auth.fullName}</label>
               <div className="input-wrap">
                 <User size={18} />
                 <input
                   id="join-name"
                   type="text"
                   autoComplete="name"
-                  placeholder="John Doe"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   required
@@ -147,14 +154,14 @@ export default function JoinPage() {
             </div>
 
             <div className="field-group">
-              <label htmlFor="join-email">Email Address</label>
+              <label htmlFor="join-email">{t.auth.email}</label>
               <div className="input-wrap">
                 <Mail size={18} />
                 <input
                   id="join-email"
                   type="email"
                   autoComplete="email"
-                  placeholder="john@example.com"
+                  placeholder={t.auth.emailPlaceholder}
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   required
@@ -163,14 +170,14 @@ export default function JoinPage() {
             </div>
 
             <div className="field-group">
-              <label htmlFor="join-password">Password</label>
+              <label htmlFor="join-password">{t.auth.password}</label>
               <div className="input-wrap">
                 <Lock size={18} />
                 <input
                   id="join-password"
                   type="password"
                   autoComplete="new-password"
-                  placeholder="Create a password"
+                  placeholder={t.auth.createPassword}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   required
@@ -179,14 +186,14 @@ export default function JoinPage() {
             </div>
 
             <div className="field-group">
-              <label htmlFor="join-confirm-password">Confirm Password</label>
+              <label htmlFor="join-confirm-password">{t.auth.confirmPassword}</label>
               <div className="input-wrap">
                 <Lock size={18} />
                 <input
                   id="join-confirm-password"
                   type="password"
                   autoComplete="new-password"
-                  placeholder="Confirm your password"
+                  placeholder={t.auth.confirmPassword}
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
                   required
@@ -197,25 +204,21 @@ export default function JoinPage() {
             {error && <div className="auth-alert error" role="alert">{error}</div>}
 
             <button type="submit" disabled={loading} className="auth-submit">
-              {loading ? 'Creating Account...' : (
-                <>
-                  Join Shrimply
-                  <ArrowRight size={18} />
-                </>
-              )}
+              <span>{loading ? t.auth.creatingAccount : t.auth.joinShrimply}</span>
+              {!loading && <ArrowRight size={18} />}
             </button>
           </form>
 
           <div className="auth-divider" />
 
           <div className="auth-join">
-            Already have an account?{' '}
-            <Link href={inviteToken ? `${ROUTES.auth}?token=${encodeURIComponent(inviteToken)}` : ROUTES.auth}>
-              Log in
+            {t.auth.alreadyHaveAccount}{' '}
+            <Link href={loginHref}>
+              {t.auth.signIn}
             </Link>
           </div>
 
-          <p className="auth-footnote">Securely powered by Firebase Enterprise.</p>
+          <p className="auth-footnote">{t.auth.secureNote}</p>
         </section>
       </div>
 

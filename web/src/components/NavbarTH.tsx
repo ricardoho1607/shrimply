@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { GOOGLE_PLAY_URL } from '@/config/site';
 import LanguageToggle from '@/components/LanguageToggle';
+import type { PublicLanguagePaths } from './landing/publicRoutes';
 
 const navItems = [
   { href: '/th', label: 'หน้าหลัก' },
@@ -15,7 +16,7 @@ const navItems = [
   { href: GOOGLE_PLAY_URL, label: 'ดาวน์โหลดแอป', external: true },
 ];
 
-export default function NavbarTH() {
+export default function NavbarTH({ articlePaths }: { articlePaths?: PublicLanguagePaths }) {
   const [scrolled, setScrolled] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const pathname = usePathname();
@@ -149,11 +150,11 @@ export default function NavbarTH() {
       </div>
 
       <div className="desktop-actions">
-        <LanguageToggle />
-        <Link href="/auth" prefetch={false} className="signin-link">
+        <LanguageToggle articlePaths={articlePaths} />
+        <Link href="/auth?lang=th" prefetch={false} className="signin-link">
           เข้าสู่ระบบ
         </Link>
-        <Link href="/auth/join" prefetch={false} className="btn-primary get-started-link">
+        <Link href="/auth/join?lang=th" prefetch={false} className="btn-primary get-started-link">
           เริ่มต้นใช้งานฟรี
         </Link>
       </div>
@@ -228,7 +229,7 @@ export default function NavbarTH() {
             </Link>
           ))}
           <Link
-            href="/auth"
+            href="/auth?lang=th"
             prefetch={false}
             className="drawer-link drawer-signin"
             onClick={closeMenu}
@@ -238,7 +239,7 @@ export default function NavbarTH() {
         </div>
 
         <div className="drawer-actions">
-          <LanguageToggle isMobile />
+          <LanguageToggle isMobile articlePaths={articlePaths} />
         </div>
       </aside>
 

@@ -1,12 +1,22 @@
 export const LANDING_LOCALES = ['en', 'id', 'th', 'vi'] as const;
 export type LandingLocale = typeof LANDING_LOCALES[number];
 
+export function authEntryPath(path: '/auth' | '/auth/join', language?: string | null, token?: string) {
+  const params = new URLSearchParams();
+  if (language) params.set('lang', language);
+  if (token) params.set('token', token);
+  return params.size ? `${path}?${params}` : path;
+}
+
 const PUBLIC_PAGES = new Set([
   '/', '/about', '/how-it-works', '/orson', '/download', '/tools',
   '/shrimp-farm-management-software', '/vannamei-shrimp-farming-app',
-  '/shrimp-feed-management-software',
-  '/shrimp-water-quality-monitoring-software',
-  '/shrimp-growth-sampling-software',
+  '/pricing',
+]);
+const ENGLISH_ONLY_FEATURES = new Map([
+  ['/shrimp-feed-management-software', '/features/feed-inventory'],
+  ['/shrimp-water-quality-monitoring-software', '/features/water-quality-monitoring'],
+  ['/shrimp-growth-sampling-software', '/features/growth-sampling'],
 ]);
 const FEATURES = new Set([
   'shrimp-harvest-tracking', 'disease-alerts', 'feed-inventory',
@@ -20,7 +30,10 @@ export function publicThemeRoute(pathname: string | null) {
   const locale: LandingLocale = ['id', 'th', 'vi'].includes(segments[0])
     ? segments.shift() as LandingLocale : 'en';
   const path = `/${segments.join('/')}`;
-  const isPublic = PUBLIC_PAGES.has(path)
+  const isPublic = (PUBLIC_PAGES.has(path) && (
+    (path !== '/tools' && path !== '/pricing') || locale === 'en' || locale === 'id'
+  ))
+    || (locale === 'en' && ENGLISH_ONLY_FEATURES.has(path))
     || (segments.length === 2 && segments[0] === 'features' && FEATURES.has(segments[1]))
     || (path === '/resources' || (segments.length === 2 && segments[0] === 'resources'))
     || (locale === 'en' && (path === '/auth' || path === '/auth/join'));
@@ -30,4 +43,27 @@ export function publicThemeRoute(pathname: string | null) {
 export function landingPath(locale: LandingLocale, path: string) {
   if (path === '/resources' || path.startsWith('/auth')) return path;
   return locale === 'en' ? path : `/${locale}${path === '/' ? '' : path}`;
+}
+
+export type PublicLanguagePaths = Partial<Record<LandingLocale, string>>;
+
+export function publicLanguageOptions(
+  pathname: string | null,
+  articlePaths?: PublicLanguagePaths,
+): { locale: LandingLocale; paths: PublicLanguagePaths } {
+  const route = publicThemeRoute(pathname);
+  if (!route) return { locale: 'en', paths: {} };
+
+  const { locale, path } = route;
+  if (path.startsWith('/resources/')) {
+    return { locale, paths: articlePaths ?? {} };
+  }
+
+  const paths: PublicLanguagePaths = {};
+  for (const target of LANDING_LOCALES) {
+    const equivalent = target !== 'en' ? ENGLISH_ONLY_FEATURES.get(path) ?? path : path;
+    const href = equivalent === '/resources' && target !== 'en' ? `/${target}/resources` : landingPath(target, equivalent);
+    if (publicThemeRoute(href)?.locale === target) paths[target] = href;
+  }
+  return { locale, paths };
 }

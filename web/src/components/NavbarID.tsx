@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { GOOGLE_PLAY_URL } from '@/config/site';
 import LanguageToggle from '@/components/LanguageToggle';
+import type { PublicLanguagePaths } from './landing/publicRoutes';
 
 const navItems = [
   { href: '/id', label: 'Beranda' },
@@ -15,7 +16,7 @@ const navItems = [
   { href: GOOGLE_PLAY_URL, label: 'Unduh Aplikasi', external: true },
 ];
 
-export default function NavbarID() {
+export default function NavbarID({ articlePaths }: { articlePaths?: PublicLanguagePaths }) {
   const [scrolled, setScrolled] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const pathname = usePathname();
@@ -149,11 +150,11 @@ export default function NavbarID() {
       </div>
 
       <div className="desktop-actions">
-        <LanguageToggle />
-        <Link href="/auth" prefetch={false} className="signin-link">
+        <LanguageToggle articlePaths={articlePaths} />
+        <Link href="/auth?lang=id" prefetch={false} className="signin-link">
           Masuk
         </Link>
-        <Link href="/auth/join" prefetch={false} className="btn-primary get-started-link">
+        <Link href="/auth/join?lang=id" prefetch={false} className="btn-primary get-started-link">
           Mulai Gratis
         </Link>
       </div>
@@ -229,7 +230,7 @@ export default function NavbarID() {
             </Link>
           ))}
           <Link
-            href="/auth"
+            href="/auth?lang=id"
             prefetch={false}
             className="drawer-link drawer-signin"
             onClick={closeMenu}
@@ -239,7 +240,7 @@ export default function NavbarID() {
         </div>
 
         <div className="drawer-actions">
-          <LanguageToggle isMobile />
+          <LanguageToggle isMobile articlePaths={articlePaths} />
         </div>
       </aside>
 

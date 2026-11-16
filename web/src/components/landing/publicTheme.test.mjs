@@ -12,7 +12,7 @@ const compiled = ts.transpileModule(fs.readFileSync(path.join(__dirname, 'public
 }).outputText;
 const exportsObject = {};
 new Function('exports', compiled)(exportsObject);
-const { publicThemeRoute, landingPath } = exportsObject;
+const { publicThemeRoute, landingPath, publicLanguageOptions, authEntryPath } = exportsObject;
 const app = path.resolve(__dirname, '../../app');
 
 function pages(directory) {
@@ -22,17 +22,56 @@ function pages(directory) {
   });
 }
 
+const pageRoutes = new Set(pages(app).map(file =>
+  '/' + path.relative(app, path.dirname(file)).split(path.sep)
+    .filter(segment => segment && !segment.startsWith('(')).join('/'),
+));
+
 test('every existing public page opts in, while every application page stays outside the theme', () => {
-  for (const file of pages(app)) {
-    const route = '/' + path.relative(app, path.dirname(file)).split(path.sep)
-      .filter(segment => segment && !segment.startsWith('(')).join('/');
+  for (const route of pageRoutes) {
     const protectedPage = /^\/(dashboard|setup|admin|roleselection)(\/|$)/.test(route);
-    const independentlyStyled = ['/pricing', '/id/pricing', '/privacy'].includes(route);
+    const independentlyStyled = route === '/privacy' || route === '/auth/verify';
     assert.equal(Boolean(publicThemeRoute(route)), !protectedPage && !independentlyStyled, route);
   }
   for (const route of [null, '/dashboard-copy', '/auth/settings', '/id/auth', '/unknown', '/features/unknown']) {
     assert.equal(publicThemeRoute(route), null, String(route));
   }
+});
+
+test('static language options only point to an existing page in the requested language', () => {
+  for (const route of pageRoutes) {
+    if (!publicThemeRoute(route) || route.includes('[') || route.startsWith('/auth')) continue;
+    const { locale, paths } = publicLanguageOptions(route);
+    assert.equal(paths[locale], route);
+    for (const [language, target] of Object.entries(paths)) {
+      assert.ok(pageRoutes.has(target), `${route} → ${target}`);
+      assert.equal(publicThemeRoute(target)?.locale, language);
+    }
+  }
+  for (const [software, feature] of [
+    ['shrimp-feed-management-software', 'feed-inventory'],
+    ['shrimp-water-quality-monitoring-software', 'water-quality-monitoring'],
+    ['shrimp-growth-sampling-software', 'growth-sampling'],
+  ]) {
+    const { paths } = publicLanguageOptions(`/${software}`);
+    for (const language of ['id', 'th', 'vi']) {
+      assert.equal(paths[language], `/${language}/features/${feature}`);
+    }
+  }
+});
+
+test('an article only offers the translations present in its catalogue', () => {
+  const paths = { en: '/resources/example', id: '/id/resources/example' };
+  assert.deepEqual(publicLanguageOptions('/id/resources/example', paths), { locale: 'id', paths });
+  assert.deepEqual(publicLanguageOptions('/resources/example').paths, {});
+});
+
+test('auth links preserve the chosen language and encode the invite token', () => {
+  const url = new URL(authEntryPath('/auth/join', 'th', 'token with + and &'), 'https://example.test');
+  assert.equal(url.pathname, '/auth/join');
+  assert.equal(url.searchParams.get('lang'), 'th');
+  assert.equal(url.searchParams.get('token'), 'token with + and &');
+  assert.equal(authEntryPath('/auth'), '/auth');
 });
 
 test('localized calls to action retain real marketing and shared authentication routes', () => {

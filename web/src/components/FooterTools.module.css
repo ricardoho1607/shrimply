@@ -3,6 +3,9 @@
   grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1.3fr) minmax(0, .8fr);
   gap: 40px;
 }
+.footer .compactGrid {
+  grid-template-columns: minmax(0, 2fr) repeat(2, minmax(0, 1fr));
+}
 .grid > div { min-width: 0; }
 .grid > div:first-child > div:last-child { flex-wrap: wrap; }
 .heading { font-family: var(--sans); font-size: .68rem; text-transform: uppercase; letter-spacing: .16em; color: var(--white); margin-bottom: 24px; }
@@ -24,6 +27,9 @@
   .grid > div:nth-child(2) { grid-area: product; }
   .grid > div:nth-child(3) { grid-area: tools; }
   .grid > div:nth-child(4) { grid-area: company; }
+  .footer .compactGrid { grid-template-areas: 'brand brand' 'product company'; }
+  .compactGrid > div:nth-child(3) { grid-area: company; }
+  .compactGrid a { overflow-wrap: anywhere; }
   .toolLinks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 24px; }
   .toolLinks a { font-size: .84rem; }
 }

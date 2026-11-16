@@ -8,7 +8,7 @@ import FooterVI from "@/components/FooterVI";
 import NavbarVI from "@/components/NavbarVI";
 import StockingDensityCalculator from "@/components/StockingDensityCalculator";
 import ShrimpFeedCalculator from "@/components/ShrimpFeedCalculator";
-import { canonicalUrl, seoMetadataVI } from "@/config/seo";
+import { resourceLanguagePaths, canonicalUrl, seoMetadataVI } from "@/config/seo";
 import { SITE_CONFIG } from "@/config/site";
 import { getResourceArticleVI, resourceArticlesVI } from "@/data/resourceLibraryVI";
 
@@ -272,7 +272,7 @@ export default async function ResourceArticlePageVI({ params }: ResourcePageProp
   return (
     <main>
       <Cursor />
-      <NavbarVI />
+      <NavbarVI articlePaths={resourceLanguagePaths(article.slug)} />
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}

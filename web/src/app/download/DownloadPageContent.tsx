@@ -48,7 +48,7 @@ export default function DownloadPageContent() {
               <p className="download-ios-steps">
                 {copy.stepSafariTitle} <span>→</span> {copy.stepShareTitle} <span>→</span> {copy.stepHomeTitle}
               </p>
-              <Link href="/auth" prefetch={false} className="btn-outline download-action">
+              <Link href="/auth?lang=en" prefetch={false} className="btn-outline download-action">
                 {copy.openWebApp}
               </Link>
             </article>

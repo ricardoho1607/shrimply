@@ -16,6 +16,7 @@ const setup = (kind = 'web') => {
   const snapshots = [];
   const timers = new Set();
   const storage = new Map();
+  const memoizedComponents = new Set();
   const auth = { currentUser: null };
   class OrsonSessionChangedError extends Error {}
   class OrsonIncompleteResponseError extends Error {
@@ -23,6 +24,10 @@ const setup = (kind = 'web') => {
   }
   const react = {
     createElement: (type, props, ...children) => ({ type, props: { ...props, children } }),
+    memo: component => {
+      memoizedComponents.add(component);
+      return component;
+    },
     useState: initial => {
       const owner = current, index = owner.cursor++;
       if (!(index in owner.hooks)) owner.hooks[index] = typeof initial === 'function' ? initial() : initial;
@@ -125,8 +130,12 @@ const setup = (kind = 'web') => {
     } else { cleanup(instance); instance = null; view = child; }
     return view;
   };
-  const elements = (node = view) => !node || typeof node !== 'object' ? [] : [node, ...(node.props?.children || []).flat(Infinity).filter(child => child !== undefined).flatMap(elements)];
-  const text = (node = view) => typeof node === 'string' ? node : !node || typeof node !== 'object' ? '' : (node.props?.children || []).flat(Infinity).filter(child => child !== undefined).map(text).join(' ');
+  const children = node => {
+    const result = memoizedComponents.has(node.type) ? node.type(node.props) : node.props?.children;
+    return [result].flat(Infinity).filter(child => child !== undefined);
+  };
+  const elements = (node = view) => !node || typeof node !== 'object' ? [] : [node, ...children(node).flatMap(elements)];
+  const text = (node = view) => typeof node === 'string' ? node : !node || typeof node !== 'object' ? '' : children(node).map(text).join(' ');
   const signIn = (uid, companyId) => {
     hookLoading = false;
     auth.currentUser = uid ? { uid } : null;

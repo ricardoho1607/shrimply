@@ -212,7 +212,7 @@ export default function OrsonPageTH() {
             สัมผัสพลังแห่งความฉลาดทางชีววิทยาได้แล้ววันนี้ เริ่มต้นจัดการบ่อแรกของคุณไปพร้อมกับ Orson
           </p>
           <div className="r d4 mobile-cta-row" style={{ display: 'flex', gap: '16px', justifyContent: 'center' }}>
-            <Link href="/auth/join" prefetch={false} className="btn-primary">ทดลองใช้ Shrimply ฟรี</Link>
+            <Link href="/auth/join?lang=th" prefetch={false} className="btn-primary">ทดลองใช้ Shrimply ฟรี</Link>
             <Link href="/th" className="btn-outline">กลับสู่หน้าหลัก</Link>
           </div>
         </div>

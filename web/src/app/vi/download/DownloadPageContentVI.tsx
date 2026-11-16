@@ -50,7 +50,7 @@ export default function DownloadPageContentVI() {
               <p className="download-ios-steps">
                 Safari <span>→</span> Chia sẻ <span>→</span> Thêm vào MH chính
               </p>
-              <Link href="/auth" prefetch={false} className="btn-outline download-action">
+              <Link href="/auth?lang=vi" prefetch={false} className="btn-outline download-action">
                 Mở ứng dụng web Shrimply
               </Link>
             </article>

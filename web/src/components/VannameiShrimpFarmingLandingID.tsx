@@ -73,7 +73,7 @@ export default function VannameiShrimpFarmingLandingID() {
             air, mengevaluasi kinerja kolam, serta menyusun laporan dari satu platform mobile dan web.
           </p>
           <div className="animate-hero mobile-cta-row van-hero-actions" style={{ animationDelay: "0.98s" }}>
-            <Link href="/auth/join" prefetch={false} className="btn-primary">Mulai Gratis</Link>
+            <Link href="/auth/join?lang=id" prefetch={false} className="btn-primary">Mulai Gratis</Link>
             <Link href="/id/shrimp-farm-management-software" className="btn-outline">Software Tambak</Link>
           </div>
         </div>
@@ -290,7 +290,7 @@ export default function VannameiShrimpFarmingLandingID() {
             pelaporan, dan visibilitas siklus yang lebih baik.
           </p>
           <div className="mobile-cta-row">
-            <Link href="/auth/join" prefetch={false} className="btn-primary">Mulai Gratis</Link>
+            <Link href="/auth/join?lang=id" prefetch={false} className="btn-primary">Mulai Gratis</Link>
             <Link href="/id/resources" className="btn-outline">Pusat Edukasi</Link>
           </div>
         </div>

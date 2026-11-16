@@ -5,60 +5,41 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Check, ChevronDown, Globe } from "lucide-react";
 
-export default function LanguageToggle({ isMobile = false }: { isMobile?: boolean }) {
+import { publicLanguageOptions, type PublicLanguagePaths } from './landing/publicRoutes';
+
+const locales = [
+  { code: 'en', name: 'English', mobileName: 'English', label: 'Switch to English' },
+  { code: 'id', name: 'Bahasa Indonesia', mobileName: 'Indonesia', label: 'Ganti ke Bahasa Indonesia' },
+  { code: 'th', name: 'ภาษาไทย', mobileName: 'ภาษาไทย', label: 'เปลี่ยนเป็นภาษาไทย' },
+  { code: 'vi', name: 'Tiếng Việt', mobileName: 'Tiếng Việt', label: 'Chuyển sang Tiếng Việt' },
+] as const;
+
+export default function LanguageToggle({ isMobile = false, articlePaths }: { isMobile?: boolean; articlePaths?: PublicLanguagePaths }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
-  const pathname = usePathname() || "/";
-  const isVietnamese = pathname === "/vi" || pathname.startsWith("/vi/");
-  const isThai = !isVietnamese && (pathname === "/th" || pathname.startsWith("/th/"));
-  const isIndonesian = !isVietnamese && !isThai && (pathname === "/id" || pathname.startsWith("/id/"));
-  const isEnglish = !isVietnamese && !isThai && !isIndonesian;
-
-  // Extract clean base path without locale prefix
-  const basePath = isVietnamese
-    ? pathname === "/vi"
-      ? "/"
-      : pathname.replace(/^\/vi/, "")
-    : isThai
-    ? pathname === "/th"
-      ? "/"
-      : pathname.replace(/^\/th/, "")
-    : isIndonesian
-    ? pathname === "/id"
-      ? "/"
-      : pathname.replace(/^\/id/, "")
-    : pathname;
-
-  const enHref = basePath === "/" ? "/" : basePath;
-  const idHref = basePath === "/" ? "/id" : `/id${basePath}`;
-  const thHref = basePath === "/" ? "/th" : `/th${basePath}`;
-  const viHref = basePath === "/" ? "/vi" : `/vi${basePath}`;
-  const toolsPage = basePath === "/tools";
-  const languages = [
-    { code: "EN", name: "English", href: enHref, active: isEnglish, ariaLabel: "Switch to English" },
-    { code: "ID", name: "Bahasa Indonesia", href: idHref, active: isIndonesian, ariaLabel: "Ganti ke Bahasa Indonesia" },
-    { code: "TH", name: "ภาษาไทย", href: thHref, active: isThai, ariaLabel: "เปลี่ยนเป็นภาษาไทย" },
-    { code: "VI", name: "Tiếng Việt", href: viHref, active: isVietnamese, ariaLabel: "Chuyển sang Tiếng Việt" },
-  ].filter(language => !toolsPage || language.code === "EN" || language.code === "ID");
-  const currentLanguage = languages.find((language) => language.active) || languages[0];
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const initialFocus = useRef<'first' | 'last'>('first');
+  const { locale, paths } = publicLanguageOptions(usePathname(), articlePaths);
+  const languages = locales.flatMap(language => {
+    const href = paths[language.code];
+    return href ? [{...language, href, active: language.code === locale}] : [];
+  });
+  const currentLanguage = locales.find(language => language.code === locale) ?? locales[0];
 
   useEffect(() => {
     if (!menuOpen) return;
 
+    const options = [...(menuRef.current?.querySelectorAll<HTMLAnchorElement>('[role="menuitem"]') ?? [])];
+    (initialFocus.current === 'last' ? options.at(-1) : options[0])?.focus();
+
     const handlePointerDown = (event: PointerEvent) => {
       if (!menuRef.current?.contains(event.target as Node)) setMenuOpen(false);
     };
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setMenuOpen(false);
-    };
-
-    document.addEventListener("pointerdown", handlePointerDown);
-    document.addEventListener("keydown", handleKeyDown);
-    return () => {
-      document.removeEventListener("pointerdown", handlePointerDown);
-      document.removeEventListener("keydown", handleKeyDown);
-    };
+    document.addEventListener('pointerdown', handlePointerDown);
+    return () => document.removeEventListener('pointerdown', handlePointerDown);
   }, [menuOpen]);
+
+  if (languages.length < 2) return null;
 
   if (isMobile) {
     return (
@@ -68,34 +49,14 @@ export default function LanguageToggle({ isMobile = false }: { isMobile?: boolea
           <span>Ngôn ngữ / ภาษา / Bahasa / Language</span>
         </div>
         <div className="mobile-lang-options">
-          <Link
-            href={enHref}
-            className={`mobile-lang-btn ${isEnglish ? "active" : ""}`}
-            aria-label="Switch to English"
-          >
-            English
-          </Link>
-          <Link
-            href={idHref}
-            className={`mobile-lang-btn ${isIndonesian ? "active" : ""}`}
-            aria-label="Ganti ke Bahasa Indonesia"
-          >
-            Indonesia
-          </Link>
-          {!toolsPage && <Link
-            href={thHref}
-            className={`mobile-lang-btn ${isThai ? "active" : ""}`}
-            aria-label="เปลี่ยนเป็นภาษาไทย"
-          >
-            ภาษาไทย
-          </Link>}
-          {!toolsPage && <Link
-            href={viHref}
-            className={`mobile-lang-btn ${isVietnamese ? "active" : ""}`}
-            aria-label="Chuyển sang Tiếng Việt"
-          >
-            Tiếng Việt
-          </Link>}
+          {languages.map(language => (
+            <Link key={language.code} href={language.href}
+              className={`mobile-lang-btn ${language.active ? 'active' : ''}`}
+              aria-label={language.label} aria-current={language.active ? 'page' : undefined}
+              lang={language.code}>
+              {language.mobileName}
+            </Link>
+          ))}
         </div>
         <style jsx>{`
           .mobile-lang-toggle {
@@ -147,33 +108,69 @@ export default function LanguageToggle({ isMobile = false }: { isMobile?: boolea
   }
 
   return (
-    <div className="lang-toggle-wrap" ref={menuRef}>
+    <div className="lang-toggle-wrap" ref={menuRef}
+      onBlur={event => {
+        if (!event.currentTarget.contains(event.relatedTarget)) setMenuOpen(false);
+      }}>
       <button
         type="button"
+        ref={triggerRef}
         className="lang-toggle-button"
         aria-label={`Choose language. Current language: ${currentLanguage.name}`}
         aria-haspopup="menu"
         aria-expanded={menuOpen}
-        onClick={() => setMenuOpen((current) => !current)}
+        onClick={() => {
+          initialFocus.current = 'first';
+          setMenuOpen(!menuOpen);
+        }}
+        onKeyDown={event => {
+          if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+          event.preventDefault();
+          initialFocus.current = event.key === 'ArrowUp' ? 'last' : 'first';
+          setMenuOpen(true);
+        }}
       >
         <Globe size={13} strokeWidth={1.8} className="globe-icon" />
-        <span>{currentLanguage.code}</span>
+        <span>{currentLanguage.code.toUpperCase()}</span>
         <ChevronDown size={13} strokeWidth={2} className={`chevron-icon ${menuOpen ? "open" : ""}`} />
       </button>
 
       {menuOpen && (
-        <div className="language-menu" role="menu" aria-label="Choose language">
+        <div className="language-menu" role="menu" aria-label="Choose language"
+          onKeyDown={event => {
+            if (event.key === 'Escape' || event.key === 'Tab') {
+              if (event.key === 'Escape') event.preventDefault();
+              // Tab can continue from the trigger in either direction.
+              triggerRef.current?.focus();
+              setMenuOpen(false);
+              return;
+            }
+
+            const options = [...event.currentTarget.querySelectorAll<HTMLAnchorElement>('[role="menuitem"]')];
+            const index = options.indexOf(document.activeElement as HTMLAnchorElement);
+            const targets: Record<string, number> = {
+              ArrowDown: (index + 1) % options.length,
+              ArrowUp: (index - 1 + options.length) % options.length,
+              Home: 0,
+              End: options.length - 1,
+            };
+            if (!Object.hasOwn(targets, event.key)) return;
+            event.preventDefault();
+            options[targets[event.key]]?.focus();
+          }}>
           {languages.map((language) => (
             <Link
               key={language.code}
               href={language.href}
               className={`language-option ${language.active ? "active" : ""}`}
               role="menuitem"
-              aria-label={language.ariaLabel}
+              aria-label={language.label}
+              tabIndex={-1}
+              lang={language.code}
               aria-current={language.active ? "page" : undefined}
               onClick={() => setMenuOpen(false)}
             >
-              <span className="language-code">{language.code}</span>
+              <span className="language-code">{language.code.toUpperCase()}</span>
               <span className="language-name">{language.name}</span>
               {language.active && <Check size={14} strokeWidth={2.2} />}
             </Link>
@@ -181,109 +178,6 @@ export default function LanguageToggle({ isMobile = false }: { isMobile?: boolea
         </div>
       )}
 
-      <style jsx>{`
-        .lang-toggle-wrap {
-          position: relative;
-          display: inline-flex;
-          align-items: center;
-        }
-
-        .lang-toggle-button {
-          display: inline-flex;
-          align-items: center;
-          justify-content: center;
-          gap: 5px;
-          min-width: 62px;
-          min-height: 36px;
-          padding: 6px 10px;
-          border-radius: 999px;
-          border: 1px solid rgba(15, 76, 117, 0.18);
-          background: rgba(255, 255, 255, 0.85);
-          color: var(--ink);
-          font-family: inherit;
-          font-size: 0.7rem;
-          font-weight: 700;
-          letter-spacing: 0.04em;
-          cursor: pointer;
-          transition: all 0.25s ease;
-          backdrop-filter: blur(8px);
-          user-select: none;
-        }
-
-        .lang-toggle-button:hover,
-        .lang-toggle-button:focus-visible {
-          border-color: var(--sky);
-          background: rgba(255, 255, 255, 0.98);
-          box-shadow: 0 4px 14px rgba(26, 184, 232, 0.15);
-          outline: none;
-        }
-
-        .lang-toggle-button :global(.globe-icon) {
-          color: var(--sky);
-          flex-shrink: 0;
-        }
-
-        .lang-toggle-button :global(.chevron-icon) {
-          color: var(--muted);
-          transition: transform 0.2s ease;
-        }
-
-        .lang-toggle-button :global(.chevron-icon.open) {
-          transform: rotate(180deg);
-        }
-
-        .language-menu {
-          position: absolute;
-          top: calc(100% + 8px);
-          right: 0;
-          z-index: 20;
-          width: 196px;
-          padding: 6px;
-          border: 1px solid rgba(15, 76, 117, 0.14);
-          border-radius: 14px;
-          background: rgba(255, 255, 255, 0.98);
-          box-shadow: 0 18px 42px rgba(13, 33, 55, 0.16);
-          backdrop-filter: blur(16px);
-        }
-
-        :global(.language-option) {
-          display: grid;
-          grid-template-columns: 28px 1fr 16px;
-          align-items: center;
-          gap: 8px;
-          min-height: 40px;
-          padding: 7px 9px;
-          border-radius: 9px;
-          color: var(--ink) !important;
-          text-decoration: none !important;
-          transition: background 0.18s ease, color 0.18s ease;
-        }
-
-        :global(.language-option:hover),
-        :global(.language-option:focus-visible) {
-          background: rgba(26, 184, 232, 0.09);
-          color: var(--blue) !important;
-          outline: none;
-        }
-
-        :global(.language-option.active) {
-          background: rgba(15, 76, 117, 0.08);
-          color: var(--navy) !important;
-        }
-
-        .language-code {
-          color: var(--sky);
-          font-size: 0.68rem;
-          font-weight: 800;
-          letter-spacing: 0.06em;
-        }
-
-        .language-name {
-          font-size: 0.76rem;
-          font-weight: 600;
-          white-space: nowrap;
-        }
-      `}</style>
     </div>
   );
 }

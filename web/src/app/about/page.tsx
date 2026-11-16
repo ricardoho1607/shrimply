@@ -153,7 +153,7 @@ export default function AboutPage() {
             Eliminate the noise. Prevent losses. Achieve your goals with the clarity and efficiency your farm deserves.
           </p>
           <div className="r d4 mobile-cta-row" style={{ display: 'flex', gap: '16px', justifyContent: 'center' }}>
-            <a href="/auth/join" className="btn-primary">Start for Free</a>
+            <a href="/auth/join?lang=en" className="btn-primary">Start for Free</a>
             <a href="/how-it-works" className="btn-outline" style={{ borderColor: 'rgba(255,255,255,0.25)', color: 'rgba(255,255,255,0.8)' }}>See How It Works</a>
           </div>
         </div>

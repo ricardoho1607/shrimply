@@ -212,7 +212,7 @@ export default function OrsonPageVI() {
             Trải nghiệm sức mạnh của trí tuệ sinh học ngay hôm nay. Bắt đầu quản lý ao nuôi đầu tiên của bạn cùng Orson.
           </p>
           <div className="r d4 mobile-cta-row" style={{ display: 'flex', gap: '16px', justifyContent: 'center' }}>
-            <Link href="/auth/join" prefetch={false} className="btn-primary">Dùng thử Shrimply miễn phí</Link>
+            <Link href="/auth/join?lang=vi" prefetch={false} className="btn-primary">Dùng thử Shrimply miễn phí</Link>
             <Link href="/vi" className="btn-outline">Trở về Trang chủ</Link>
           </div>
         </div>

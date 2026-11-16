@@ -2,7 +2,7 @@
 import { confirmAppAction } from '@/lib/appDialogs';
 
 
-import { useState, useRef, useEffect, useCallback } from 'react';
+import { memo, useState, useRef, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import {
   Activity,
@@ -50,6 +50,24 @@ interface ChatMessage {
   cycleName?: string;
   savedRecords?: string;
 }
+
+const OrsonAnswerContent = memo(function OrsonAnswerContent({ message, tableLabel }: { message: string; tableLabel: string }) {
+  return <div className="orson-answer">{parseOrsonMessageBlocks(cleanOrsonResponse(message)).map((block, index) => {
+    if (block.type === 'list') {
+      const List = block.ordered ? 'ol' : 'ul';
+      return <List key={index} start={block.ordered ? block.start : undefined}>{block.items.map((item, line) => <li key={line}>{item}</li>)}</List>;
+    }
+    if (block.type === 'heading') return <h3 key={index}>{block.text}</h3>;
+    if (block.type === 'quote') return <blockquote key={index}>{block.text}</blockquote>;
+    if (block.type !== 'table') return <p key={index}>{block.text.trim()}</p>;
+    return <div key={index} role="region" aria-label={tableLabel} tabIndex={0} className="orson-table-region">
+      <table>
+        <thead><tr>{block.headers.map((cell,column)=><th scope="col" key={column}>{cell}</th>)}</tr></thead>
+        <tbody>{block.rows.map((row,line)=><tr key={line}>{row.map((cell,column)=><td key={column}>{cell}</td>)}</tr>)}</tbody>
+      </table>
+    </div>;
+  })}</div>;
+});
 
 type PondContext = {
   id: string;
@@ -192,7 +210,9 @@ function OrsonChat({ identity, companyId, uid }: { identity: string; companyId: 
       ? latest.getBoundingClientRect().top - transcript.getBoundingClientRect().top + transcript.scrollTop - 12
       : bottom;
     transcriptTarget.current = Math.max(0, Math.min(bottom, replyStart));
-    transcript.scrollTop = transcriptTarget.current;
+    if (Math.abs(transcript.scrollTop - transcriptTarget.current) >= 1) {
+      transcript.scrollTop = transcriptTarget.current;
+    }
   }, [messages, loading, preview]);
 
   const handleSend = async (textToSubmit?: string, retryId?: string) => {
@@ -366,21 +386,7 @@ function OrsonChat({ identity, companyId, uid }: { identity: string; companyId: 
                   <div className="orson-message-stack">
                     {msg.type === 'ai' && <strong className="orson-author">Orson</strong>}
                     {(msg.message || msg.retryPrompt) && <div className="orson-bubble">
-                      {msg.type === 'ai' ? <div className="orson-answer">{parseOrsonMessageBlocks(cleanOrsonResponse(msg.message)).map((block, index) => {
-                        if (block.type === 'list') {
-                          const List = block.ordered ? 'ol' : 'ul';
-                          return <List key={index} start={block.ordered ? block.start : undefined}>{block.items.map((item, line) => <li key={line}>{item}</li>)}</List>;
-                        }
-                        if (block.type === 'heading') return <h3 key={index}>{block.text}</h3>;
-                        if (block.type === 'quote') return <blockquote key={index}>{block.text}</blockquote>;
-                        if (block.type !== 'table') return <p key={index}>{block.text.trim()}</p>;
-                        return <div key={index} role="region" aria-label={copy('Pond readings table')} tabIndex={0} className="orson-table-region">
-                          <table>
-                            <thead><tr>{block.headers.map((cell,column)=><th scope="col" key={column}>{cell}</th>)}</tr></thead>
-                            <tbody>{block.rows.map((row,line)=><tr key={line}>{row.map((cell,column)=><td key={column}>{cell}</td>)}</tr>)}</tbody>
-                          </table>
-                        </div>;
-                      })}</div> : msg.message}
+                      {msg.type === 'ai' ? <OrsonAnswerContent message={msg.message} tableLabel={copy('Pond readings table')} /> : msg.message}
                       {msg.retryPrompt && <div role="status">{copy('Response interrupted.')} <button type="button" disabled={loading || agent.busy || !pondsReady || Boolean(msg.cycleId && !isCycleAvailable(msg.cycleId)) || Boolean(msg.pondId && !ponds.some(pond => pond.id === msg.pondId))} onClick={() => handleSend(msg.retryPrompt, msg.id)}>{copy('Retry')}</button></div>}
                     </div>}
                     {msg.type === 'ai' && !!msg.operationIds?.length && <AgentCards agent={agent} operationIds={msg.operationIds} showStatus={false} />}

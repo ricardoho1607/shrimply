@@ -155,7 +155,7 @@ export default function SeoLandingPageTH({
             {intro}
           </p>
           <div className="mobile-cta-row" style={{ display: "flex", gap: "16px", marginTop: "40px" }}>
-            <Link href="/auth/join" prefetch={false} className="btn-primary">เริ่มต้นใช้งานฟรี</Link>
+            <Link href="/auth/join?lang=th" prefetch={false} className="btn-primary">เริ่มต้นใช้งานฟรี</Link>
             <Link href="/th" className="btn-outline">กลับสู่หน้าหลัก</Link>
           </div>
         </div>

@@ -2,7 +2,7 @@ const { isExplicitFarmAction, isExplicitFarmCorrection } = require('./shared/ors
 const { randomUUID: orsonRequestId } = require('node:crypto');
 const { createAgentTools, farmActionToolReply, AGENT_INSTRUCTION, DELETE_AGENT_INSTRUCTION, EDIT_AGENT_INSTRUCTION, INVENTORY_CATEGORY_INSTRUCTION } = require('./orsonAgentTools');
 const { authorizeAgent } = require('./shared/orsonActionAuth');
-const { createOrsonAppDataReader } = require('./shared/orsonAppData');
+const { createOrsonAppDataReader, loadFocusedOrsonTimeline } = require('./shared/orsonAppData');
 const { fetchLabelPage } = require('./shared/orsonLabelEvidence');
 const { loadDosingContext } = require('./shared/orsonDosingContext');
 const { classifyDosingRequest, guardModelDosingAnswer } = require('./shared/orsonDosingSafety');
@@ -412,6 +412,11 @@ const buildServerOrsonSystemInstruction = (mode = "standard", aiFunction = "chat
   "- If no feed usage cost records exist, say cost was not recorded rather than reporting zero. If usage rows are unpriced, show only a partial recorded-cost subtotal and the unpriced count. If no operating-expense entries were recorded, say: 'No operating-expense entries were recorded for this period. The recorded-entry subtotal is 0; actual spend is unknown.' Omit the daily expense average when there are no entries.",
   "- A farm total may be shown only when the tool marks it available and every included row, source, scope, and currency supports that total. Label partial or unavailable evidence, withhold unallocated shared/company-wide expenses, and do not describe an assigned-pond subtotal as company-wide. When finance fields are omitted, do not infer or mention financial values.",
   "- Do not look up records for greetings or when supplied evidence already answers the question. Resolve follow-ups from the conversation; ask only if an ambiguity materially changes the answer.",
+  "- For a focused question about one pond and date range, use one read_pond_timeline call with fields for all requested metrics. Use the authorized pond ID already supplied. Omit fields for broader investigations or when chart series are needed. Use feedBasis to distinguish recorded daily feed from a sampling estimate.",
+  "- ORSON PRELOADED POND TIMELINE is the result of an authorized fresh read. Use it if its pond, date window and fields match the latest question. Fetch more only if it does not cover the request.",
+  ...(questionRoute === "farm_analysis" ? [
+    "- For a historical feed comparison, state the recorded trend in the opening. Put dated numeric feed amounts and any requested numerical change in a table, with units in the headers and a change row if needed.",
+  ] : []),
   "- Interpret casual wording, abbreviations and minor typos from context. For a pond-only follow-up, carry over the last explicitly requested metric and date when unambiguous. Respect the selected cycle and ask a short clarifying question if the intended pond, cycle or date cannot be resolved. Never copy a prior answer's value to another pond or date.",
   "- Decision tools disclose resultStatus, observation coverage, source consistency and warnings. Never turn partial or insufficient_data into a definitive total or recommendation. If sources_changed_during_read is returned, request one fresh evaluation within the existing tool limit; if still unavailable, explain the limitation.",
   "- For calendar or DOC-range comparisons, pass startDate/endDate or startDoc/endDoc respectively. Costs and period feed refer to that range; cumulative biology includes earlier harvests and mortality. Describe unaligned or incomparable deltas without ranking performance. State MBW measurement dates and distinguish estimated population/biomass from measured weight.",
@@ -474,6 +479,7 @@ const buildServerOrsonSystemInstruction = (mode = "standard", aiFunction = "chat
   "- Keep scientific names, pond names, units, and exact field values unchanged.",
   "- If the question has no detectable language, reply in English.",
   "- For a single saved reading, give one line with the pond, farm date, value and unit, or say it was not recorded. Keep historical feed lookups separate from advice about what to feed next. For comparable readings across ponds, use a Markdown table with ponds in natural name order and units in the headers. Distinguish a recorded zero from a missing value. Lead longer replies with the main finding, use short headings or bullets, and state shared caveats once.",
+  "- When supporting detail follows, open with one short plain-text paragraph that answers the question, then a blank line before the evidence or next steps. Include any qualification needed to make the opening accurate on its own.",
   questionRoute === "out_of_scope"
     ? "- Produce a direct, friendly 1-sentence answer."
     : questionRoute === "aquaculture_knowledge"
@@ -867,6 +873,13 @@ exports.generateOrsonResponse = onCall({ timeoutSeconds: 150, secrets: [metaMode
         await sendActivity([...activeLookups.values()].at(-1) || 'answer');
       }
     };
+    const timelineStartedAt = Date.now();
+    const preloadedTimeline = mode === 'standard' && questionRoute === 'farm_analysis' && aiFunction === 'chat' &&
+      !farmEntryRequest && !treatmentRequest && !useWebLookup
+      ? await loadFocusedOrsonTimeline(request.data?.timelineHint, executeOrsonTool)
+      : null;
+    if (preloadedTimeline) groundedPrompt = `${preloadedTimeline}\n\n${groundedPrompt}`;
+    const timelinePrefetchMs = Date.now() - timelineStartedAt;
     let firstChunkMs = null;
     let emittedText = false;
     const sendStreamChunk = request.acceptsStreaming ? async (delta) => {
@@ -999,6 +1012,8 @@ exports.generateOrsonResponse = onCall({ timeoutSeconds: 150, secrets: [metaMode
       reviewFinishReason: generated.reviewFinishReason,
       setupMs,
       catalogMs,
+      timelinePrefetchMs,
+      timelinePrefetched: preloadedTimeline !== null,
       authorizationMs,
       quotaMs,
       productContextMs,

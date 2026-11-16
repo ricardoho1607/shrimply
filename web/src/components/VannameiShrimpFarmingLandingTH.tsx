@@ -73,7 +73,7 @@ export default function VannameiShrimpFarmingLandingTH() {
             ประเมินประสิทธิภาพของบ่อ และสร้างรายงานผ่านแพลตฟอร์มมือถือและเว็บ
           </p>
           <div className="animate-hero mobile-cta-row van-hero-actions" style={{ animationDelay: "0.98s" }}>
-            <Link href="/auth/join" prefetch={false} className="btn-primary">เริ่มต้นใช้งานฟรี</Link>
+            <Link href="/auth/join?lang=th" prefetch={false} className="btn-primary">เริ่มต้นใช้งานฟรี</Link>
             <Link href="/th/shrimp-farm-management-software" className="btn-outline">ซอฟต์แวร์ฟาร์มกุ้ง</Link>
           </div>
         </div>
@@ -290,7 +290,7 @@ export default function VannameiShrimpFarmingLandingTH() {
             ออกรายงาน และสร้างความโปร่งใสในทุกรอบการเลี้ยง
           </p>
           <div className="mobile-cta-row">
-            <Link href="/auth/join" prefetch={false} className="btn-primary">เริ่มต้นใช้งานฟรี</Link>
+            <Link href="/auth/join?lang=th" prefetch={false} className="btn-primary">เริ่มต้นใช้งานฟรี</Link>
             <Link href="/resources" className="btn-outline">ศูนย์การเรียนรู้</Link>
           </div>
         </div>

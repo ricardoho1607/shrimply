@@ -161,7 +161,7 @@ export default function AboutPageTH() {
             ขจัดความวุ่นวาย ป้องกันการสูญเสีย บรรลุเป้าหมายของคุณด้วยความชัดเจนและประสิทธิภาพที่ฟาร์มของคุณสมควรได้รับ
           </p>
           <div className="r d4 mobile-cta-row" style={{ display: 'flex', gap: '16px', justifyContent: 'center' }}>
-            <Link href="/auth/join" prefetch={false} className="btn-primary">เริ่มต้นใช้งานฟรี</Link>
+            <Link href="/auth/join?lang=th" prefetch={false} className="btn-primary">เริ่มต้นใช้งานฟรี</Link>
             <Link href="/th/how-it-works" className="btn-outline" style={{ borderColor: 'rgba(255,255,255,0.25)', color: 'rgba(255,255,255,0.8)' }}>ดูวิธีใช้งาน</Link>
           </div>
         </div>

@@ -75,7 +75,7 @@ export default function ShrimpFarmManagementLandingTH() {
             การแจ้งเตือนโรค และรายงานเข้าสู่ระบบปฏิบัติการเพาะเลี้ยงสัตว์น้ำระบบเดียว
           </p>
           <div className="animate-hero mobile-cta-row seo-hero-actions" style={{ animationDelay: "0.98s" }}>
-            <Link href="/auth/join" prefetch={false} className="btn-primary">เริ่มต้นใช้งานฟรี</Link>
+            <Link href="/auth/join?lang=th" prefetch={false} className="btn-primary">เริ่มต้นใช้งานฟรี</Link>
             <Link href="/th/how-it-works" className="btn-outline">ดูวิธีใช้งาน</Link>
           </div>
         </div>
@@ -305,7 +305,7 @@ export default function ShrimpFarmManagementLandingTH() {
             เริ่มต้นจากบันทึกประจำวันของฟาร์มคุณ แล้วสร้างความโปร่งใสในทุกมิติ ทั้งการผลิต สินค้าคงคลัง การเงิน รายงาน และการควบคุมความเสี่ยงทางชีวภาพ
           </p>
           <div className="mobile-cta-row">
-            <Link href="/auth/join" prefetch={false} className="btn-primary">เริ่มต้นใช้งานฟรี</Link>
+            <Link href="/auth/join?lang=th" prefetch={false} className="btn-primary">เริ่มต้นใช้งานฟรี</Link>
             <Link href="/th/vannamei-shrimp-farming-app" className="btn-outline">แอปเลี้ยงกุ้งแวนนาไม</Link>
           </div>
         </div>

@@ -8,7 +8,7 @@ import FooterID from "@/components/FooterID";
 import NavbarID from "@/components/NavbarID";
 import StockingDensityCalculator from "@/components/StockingDensityCalculator";
 import ShrimpFeedCalculator from "@/components/ShrimpFeedCalculator";
-import { canonicalUrl, seoMetadataID } from "@/config/seo";
+import { resourceLanguagePaths, canonicalUrl, seoMetadataID } from "@/config/seo";
 import { SITE_CONFIG } from "@/config/site";
 import { getResourceArticleID, resourceArticlesID } from "@/data/resourceLibraryID";
 
@@ -314,7 +314,7 @@ export default async function ResourceArticlePageID({ params }: ResourcePageProp
   return (
     <main>
       <Cursor />
-      <NavbarID />
+      <NavbarID articlePaths={resourceLanguagePaths(article.slug)} />
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}

@@ -152,7 +152,7 @@ export default function AboutPage() {
             Hilangkan kekacauan. Cegah kerugian. Capai target Anda dengan kejelasan dan efisiensi yang layak didapatkan tambak Anda.
           </p>
           <div className="r d4 mobile-cta-row" style={{ display: 'flex', gap: '16px', justifyContent: 'center' }}>
-            <a href="/auth/join" className="btn-primary">Mulai Gratis</a>
+            <a href="/auth/join?lang=id" className="btn-primary">Mulai Gratis</a>
             <a href="/id/how-it-works" className="btn-outline" style={{ borderColor: 'rgba(255,255,255,0.25)', color: 'rgba(255,255,255,0.8)' }}>Lihat Cara Kerja</a>
           </div>
         </div>

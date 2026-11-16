@@ -155,7 +155,7 @@ export default function SeoLandingPageVI({
             {intro}
           </p>
           <div className="mobile-cta-row" style={{ display: "flex", gap: "16px", marginTop: "40px" }}>
-            <Link href="/auth/join" prefetch={false} className="btn-primary">Dùng thử miễn phí</Link>
+            <Link href="/auth/join?lang=vi" prefetch={false} className="btn-primary">Dùng thử miễn phí</Link>
             <Link href="/vi" className="btn-outline">Quay lại Trang chủ</Link>
           </div>
         </div>

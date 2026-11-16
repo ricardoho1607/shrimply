@@ -7,7 +7,6 @@ const test = require('node:test');
 const articlePageID = fs.readFileSync(path.join(__dirname, '[slug]/page.tsx'), 'utf8');
 const navbarID = fs.readFileSync(path.join(__dirname, '../../../components/NavbarID.tsx'), 'utf8');
 const footerID = fs.readFileSync(path.join(__dirname, '../../../components/FooterID.tsx'), 'utf8');
-const languageToggle = fs.readFileSync(path.join(__dirname, '../../../components/LanguageToggle.tsx'), 'utf8');
 const resourceLibraryEN = fs.readFileSync(path.join(__dirname, '../../../data/resourceLibrary.ts'), 'utf8');
 const resourceLibraryID = fs.readFileSync(path.join(__dirname, '../../../data/resourceLibraryID.ts'), 'utf8');
 
@@ -70,7 +69,6 @@ test('Indonesian navbar and footer include Panduan resources links', () => {
   assert.match(footerID, /href:\s*["']\/id\/resources["']/);
 });
 
-test('Language toggle supports 1:1 switching for /resources and /id/resources', () => {
-  assert.match(languageToggle, /const enHref = basePath === "\/" \? "\/" : basePath/);
-  assert.match(languageToggle, /\/id\$\{basePath\}/);
+test('localized articles pass the actual translation paths to the navbar', () => {
+  assert.match(articlePageID, /<NavbarID articlePaths=\{resourceLanguagePaths\(article.slug\)\}/);
 });

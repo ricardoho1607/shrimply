@@ -161,7 +161,7 @@ export default function AboutPageVI() {
             Loại bỏ sự hỗn loạn. Ngăn ngừa thất thoát. Đạt được mục tiêu với sự rõ ràng và hiệu quả mà trang trại của bạn xứng đáng có được.
           </p>
           <div className="r d4 mobile-cta-row" style={{ display: 'flex', gap: '16px', justifyContent: 'center' }}>
-            <Link href="/auth/join" prefetch={false} className="btn-primary">Bắt đầu miễn phí</Link>
+            <Link href="/auth/join?lang=vi" prefetch={false} className="btn-primary">Bắt đầu miễn phí</Link>
             <Link href="/vi/how-it-works" className="btn-outline" style={{ borderColor: 'rgba(255,255,255,0.25)', color: 'rgba(255,255,255,0.8)' }}>Xem cách hoạt động</Link>
           </div>
         </div>

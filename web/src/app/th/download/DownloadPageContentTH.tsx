@@ -50,7 +50,7 @@ export default function DownloadPageContentTH() {
               <p className="download-ios-steps">
                 Safari <span>→</span> แชร์ <span>→</span> เพิ่มไปยังหน้าจอหลัก
               </p>
-              <Link href="/auth" prefetch={false} className="btn-outline download-action">
+              <Link href="/auth?lang=th" prefetch={false} className="btn-outline download-action">
                 เปิดเว็บแอป Shrimply
               </Link>
             </article>

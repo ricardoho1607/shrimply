@@ -8,7 +8,7 @@ import FooterTH from "@/components/FooterTH";
 import NavbarTH from "@/components/NavbarTH";
 import StockingDensityCalculator from "@/components/StockingDensityCalculator";
 import ShrimpFeedCalculator from "@/components/ShrimpFeedCalculator";
-import { canonicalUrl, seoMetadataTH } from "@/config/seo";
+import { resourceLanguagePaths, canonicalUrl, seoMetadataTH } from "@/config/seo";
 import { SITE_CONFIG } from "@/config/site";
 import { getResourceArticleTH, resourceArticlesTH } from "@/data/resourceLibraryTH";
 
@@ -272,7 +272,7 @@ export default async function ResourceArticlePageTH({ params }: ResourcePageProp
   return (
     <main>
       <Cursor />
-      <NavbarTH />
+      <NavbarTH articlePaths={resourceLanguagePaths(article.slug)} />
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}

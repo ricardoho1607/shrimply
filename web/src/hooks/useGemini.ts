@@ -31,6 +31,7 @@ import type {
 } from '../../../orson/types';
 import { inferOrsonConversationRoute } from '../../../orson/promptBuilder';
 import { consumeOrsonCallableStream, type OrsonTextStreamChunk } from '../../../orson/callableStream';
+import { buildOrsonTimelineHint } from '../../../orson/timelineHint';
 import { loadCachedOrsonCalibration } from '../../../orson/calibrationCache';
 import { buildOrsonResponsePreview, type OrsonResponsePreview } from '../../../orson/responsePreview';
 
@@ -308,12 +309,16 @@ export const useGemini = () => {
       }
       assertCurrent();
       const generateOrsonResponse = httpsCallable<
-        { agentOperationIds?: string[]; agentVersion?: number; companyId?: string; systemInstruction: string; prompt: string; userMessage: string; questionRoute: string; mode: 'standard' | 'pond_diagnostic' | 'mortality_diagnostic'; aiFunction: OrsonAiFunction },
+        { agentOperationIds?: string[]; agentVersion?: number; companyId?: string; systemInstruction: string; prompt: string; userMessage: string; questionRoute: string; mode: 'standard' | 'pond_diagnostic' | 'mortality_diagnostic'; aiFunction: OrsonAiFunction; timelineHint?: ReturnType<typeof buildOrsonTimelineHint> },
         OrsonResponse,
         OrsonTextStreamChunk
       >(functions, 'generateOrsonResponse', { timeout: ORSON_MODEL_TIMEOUT_MS });
 
+      const timelineHint = (options.aiFunction ?? 'chat') === 'chat' && !farmAction
+        ? buildOrsonTimelineHint(userMessage, analysis.promptPackage.questionFocus)
+        : undefined;
       const requestPayload = {
+        ...(timelineHint ? { timelineHint } : {}),
           companyId: options.companyId,
           agentVersion: options.onOperation ? 1 : undefined,
           agentOperationIds: options.onOperation ? options.agentOperationIds?.slice(-10) : undefined,

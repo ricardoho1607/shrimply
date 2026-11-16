@@ -131,7 +131,7 @@ Calculated via Shrimply (shrimplytech.com/resources/vannamei-stocking-density)`;
         background: "var(--white)",
         border: "1px solid var(--slate)",
         borderRadius: "20px",
-        padding: "32px",
+        padding: "clamp(16px, 6vw, 32px)",
         boxShadow: "0 16px 40px rgba(13, 33, 55, 0.06)",
         fontFamily: "var(--sans)",
       }}
@@ -155,7 +155,7 @@ Calculated via Shrimply (shrimplytech.com/resources/vannamei-stocking-density)`;
               : "Test your pond area, target density, survival rate, and harvest size to see exact seed requirements, peak aeration demand, and carrying capacity safety."}
           </p>
         </div>
-        <div style={{ display: "flex", gap: "10px", alignItems: "center" }}>
+        <div style={{ display: "flex", gap: "10px", alignItems: "center", flexWrap: "wrap" }}>
           <button
             type="button"
             onClick={handleReset}
@@ -208,7 +208,7 @@ Calculated via Shrimply (shrimplytech.com/resources/vannamei-stocking-density)`;
         <div style={{ fontSize: "0.82rem", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.05em", color: "var(--muted)", marginBottom: "8px" }}>
           {isId ? "Preset Cepat Sistem Budidaya" : isTh ? "ระบบการเลี้ยงกุ้งสำเร็จรูป" : isVi ? "Cấu hình nhanh hệ thống nuôi" : "Quick Culture System Presets"}
         </div>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", gap: "10px" }}>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 170px), 1fr))", gap: "10px" }}>
           {PRESETS.map((preset) => {
             const isSelected = density === preset.density;
             return (
@@ -247,7 +247,7 @@ Calculated via Shrimply (shrimplytech.com/resources/vannamei-stocking-density)`;
       <div
         style={{
           display: "grid",
-          gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))",
+          gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 260px), 1fr))",
           gap: "20px",
           background: "var(--off-white)",
           padding: "24px",
@@ -415,7 +415,7 @@ Calculated via Shrimply (shrimplytech.com/resources/vannamei-stocking-density)`;
               step={0.05}
               value={fcr}
               onChange={(e) => setFcr(Number(e.target.value))}
-              style={{ flex: 1, accentColor: "var(--blue)", cursor: "pointer" }}
+              style={{ flex: 1, minWidth: 0, accentColor: "var(--blue)", cursor: "pointer" }}
             />
             <span style={{ fontSize: "0.82rem", color: "var(--ocean)", fontWeight: 500, minWidth: "120px" }}>
               Standard: 1.25 – 1.40
@@ -430,7 +430,7 @@ Calculated via Shrimply (shrimplytech.com/resources/vannamei-stocking-density)`;
           Pond Production Projections
         </div>
 
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))", gap: "14px" }}>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 210px), 1fr))", gap: "14px" }}>
           {/* Card 1: Seed Requirement */}
           <div
             style={{

@@ -50,7 +50,7 @@ export default function DownloadPageContentID() {
               <p className="download-ios-steps">
                 Safari <span>→</span> Share <span>→</span> Add to Home Screen
               </p>
-              <Link href="/auth" prefetch={false} className="btn-outline download-action">
+              <Link href="/auth?lang=id" prefetch={false} className="btn-outline download-action">
                 Buka Aplikasi Web Shrimply
               </Link>
             </article>

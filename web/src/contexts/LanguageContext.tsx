@@ -60,4 +60,32 @@ export const LanguageProvider = ({ children }: { children: ReactNode }) => {
 };
 
 export const useLanguage = (): LanguageContextType => useContext(LanguageContext);
+
+export function useAuthLanguage(requested: string | null) {
+  const preference = useLanguage();
+  const locale = isLanguage(requested) ? requested : null;
+  const [resolved, setResolved] = useState<{ locale: Language; t: Translations } | null>(null);
+
+  useEffect(() => {
+    if (!locale || locale === 'en' || locale === preference.currentLanguage) return;
+    let active = true;
+    loadTranslations(locale).then(t => {
+      if (active) setResolved({ locale, t });
+    }).catch(() => {
+      if (active) setResolved({ locale, t: englishTranslations });
+    });
+    return () => { active = false; };
+  }, [locale, preference.currentLanguage]);
+
+  if (!locale || locale === preference.currentLanguage) {
+    return { t: preference.t, language: preference.currentLanguage, pending: !locale && !preference.isLanguageLoaded };
+  }
+  if (locale === 'en') return { t: englishTranslations, language: 'en' as const, pending: false };
+  const match = resolved?.locale === locale ? resolved : null;
+  return {
+    t: match?.t ?? englishTranslations,
+    language: match?.t === englishTranslations ? 'en' as const : locale,
+    pending: match === null,
+  };
+}
 export type { Language };

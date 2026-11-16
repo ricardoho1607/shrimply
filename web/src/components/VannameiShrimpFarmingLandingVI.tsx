@@ -73,7 +73,7 @@ export default function VannameiShrimpFarmingLandingVI() {
             và chất lượng nước, đánh giá hiệu suất ao nuôi và lập báo cáo trên một nền tảng di động và web thống nhất.
           </p>
           <div className="animate-hero mobile-cta-row van-hero-actions" style={{ animationDelay: "0.98s" }}>
-            <Link href="/auth/join" prefetch={false} className="btn-primary">Dùng thử miễn phí</Link>
+            <Link href="/auth/join?lang=vi" prefetch={false} className="btn-primary">Dùng thử miễn phí</Link>
             <Link href="/vi/shrimp-farm-management-software" className="btn-outline">Phần mềm trang trại</Link>
           </div>
         </div>
@@ -290,7 +290,7 @@ export default function VannameiShrimpFarmingLandingVI() {
             lập báo cáo và minh bạch hóa toàn bộ vụ nuôi.
           </p>
           <div className="mobile-cta-row">
-            <Link href="/auth/join" prefetch={false} className="btn-primary">Dùng thử miễn phí</Link>
+            <Link href="/auth/join?lang=vi" prefetch={false} className="btn-primary">Dùng thử miễn phí</Link>
             <Link href="/resources" className="btn-outline">Trung tâm tài liệu</Link>
           </div>
         </div>

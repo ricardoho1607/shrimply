@@ -155,7 +155,7 @@ export default function SeoLandingPageID({
             {intro}
           </p>
           <div className="mobile-cta-row" style={{ display: "flex", gap: "16px", marginTop: "40px" }}>
-            <Link href="/auth/join" prefetch={false} className="btn-primary">Mulai Gratis</Link>
+            <Link href="/auth/join?lang=id" prefetch={false} className="btn-primary">Mulai Gratis</Link>
             <Link href="/id" className="btn-outline">Kembali ke Beranda</Link>
           </div>
         </div>

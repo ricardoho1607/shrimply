@@ -4,6 +4,17 @@ import { resourceArticles } from "@/data/resourceLibrary";
 import { resourceArticlesID } from "@/data/resourceLibraryID";
 import { resourceArticlesTH } from "@/data/resourceLibraryTH";
 import { resourceArticlesVI } from "@/data/resourceLibraryVI";
+import type { PublicLanguagePaths } from "@/components/landing/publicRoutes";
+
+export function resourceLanguagePaths(slug: string): PublicLanguagePaths {
+  const path = `/resources/${slug}`;
+  return {
+    en: resourceArticles.some(article => article.slug === slug) ? path : undefined,
+    id: resourceArticlesID.some(article => article.slug === slug) ? `/id${path}` : undefined,
+    th: resourceArticlesTH.some(article => article.slug === slug) ? `/th${path}` : undefined,
+    vi: resourceArticlesVI.some(article => article.slug === slug) ? `/vi${path}` : undefined,
+  };
+}
 
 export type SeoPage = {
   path: string;

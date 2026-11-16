@@ -55,6 +55,34 @@ const recordTool = {
     }, required: ['dataset'], additionalProperties: false,
   },
 };
+const timelineFields = [
+  'feedKg', 'feedingResponse', 'doMorningMgL', 'doEveningMgL', 'doMinimumMgL',
+  'phMorning', 'phEvening', 'phSwing', 'salinityPpt', 'temperatureC',
+  'temperatureMorningC', 'temperatureEveningC', 'transparencyCm',
+  'waterDepthCm', 'waterDepthCmMorning', 'waterDepthCmEvening',
+  'alkalinityMgL', 'ammoniaMgL', 'nitriteMgL', 'mbwG', 'mortalityCount',
+  'waterExchangePercent', 'events',
+];
+const timelineFieldSet = new Set(timelineFields);
+const isFocusedTimelineRequest = hint =>
+  hint && typeof hint === 'object' && validId(hint.pondId) && Number.isInteger(hint.days) &&
+  hint.days >= 7 && hint.days <= 30 && (hint.endDate === undefined || validDateKey(hint.endDate)) &&
+  Array.isArray(hint.fields) && hint.fields.length > 0 && hint.fields.length <= timelineFields.length &&
+  hint.fields.every(field => timelineFieldSet.has(field));
+
+const loadFocusedOrsonTimeline = async (hint, execute) => {
+  if (!isFocusedTimelineRequest(hint)) return null;
+  try {
+    const { pondId, days, endDate, fields } = hint;
+    const result = await execute('read_pond_timeline', { pondId, days, endDate, fields });
+    return result.status === 'ok' && result.coverage.recordedDays > 0
+      ? `ORSON PRELOADED POND TIMELINE:\n${JSON.stringify(result)}`
+      : null;
+  } catch {
+    // The model can still use its normal tools if this optional lookup fails.
+    return null;
+  }
+};
 const timelineTool = {
   type: 'function', name: 'read_pond_timeline',
   description: 'Read a canonical, date-aligned timeline for one authorized pond. Returns recorded mortality, feed, MBW, oxygen, pH, salinity, temperature and operational events plus chart-ready line series. Missing dates remain missing, never zero. Use for sudden changes and historical pond investigations.',
@@ -63,6 +91,10 @@ const timelineTool = {
       pondId: { type: 'string', description: 'Exact pond ID from ORSON context or a ponds list lookup.' },
       days: { type: 'integer', minimum: 7, maximum: 90, description: 'Calendar lookback. Defaults to 30 days.' },
       endDate: { type: 'string', description: 'Optional inclusive farm date in YYYY-MM-DD format.' },
+      fields: {
+        type: 'array', items: { type: 'string', enum: timelineFields },
+        description: 'For narrow questions, select only the requested fields in one call. Omit for a broad diagnostic or when chart series are needed. Selected results include dated rows, units in field names, and source details without duplicate chart series.',
+      },
       refresh: { type: 'boolean', description: 'Force a fresh read from Firestore, bypassing the request cache.' },
     }, required: ['pondId'], additionalProperties: false,
   },
@@ -342,20 +374,44 @@ const buildPondTimeline = (pondId, pond, args, timeZone) => {
         ? round(samplingFeedEstimateKg, 2)
         : null;
 
-    return {
+    const row = {
       ...publicDay,
       feedKg: resolvedFeedKg,
       mortalityCount: dedicatedMortalityCount ?? legacyMortalityCount,
       events: [...new Set(day.events)],
+    };
+    if (!args.fields) return row;
+
+    const selected = Object.fromEntries(args.fields.map(field => [field, row[field]]));
+    const hasWaterReading = args.fields.some(field =>
+      !['feedKg', 'feedingResponse', 'mbwG', 'mortalityCount', 'events'].includes(field) && selected[field] !== null);
+    return {
+      date: day.date,
+      ...selected,
+      ...(args.fields.includes('feedKg') && resolvedFeedKg !== null ? {
+        feedBasis: hasAuth ? 'recorded_daily_feed' : 'sampling_estimate',
+        feedSourceId: day.feedSourceId,
+        feedMeasuredAt: day.feedMeasuredAt,
+      } : {}),
+      ...(hasWaterReading ? {
+        waterQualitySourceId: day.waterQualitySourceId,
+        waterQualityMeasuredAt: day.waterQualityMeasuredAt,
+      } : {}),
+      ...(args.fields.includes('nitriteMgL') && day.nitriteMgL !== null ? { nitriteBasis: day.nitriteBasis } : {}),
     };
   });
   const series = key => rows.filter(day => day[key] !== null).map(day => ({ date: day.date, value: day[key] }));
   return {
     status: 'ok',
     pond: { id: pondId, name: String(pond.pondName || pond.name || pondId).slice(0, 160), pondCycleId: pond.pondCycleId || null, cycleId: pond.cycleId || null },
-    coverage: { startDate, endDate, requestedDays: days, recordedDays: rows.length, missingDatesAreUnknown: true },
+    coverage: {
+      startDate, endDate, requestedDays: days,
+      recordedDays: args.fields ? rows.filter(row => args.fields.some(field =>
+        field === 'events' ? row.events.length > 0 : row[field] !== null)).length : rows.length,
+      missingDatesAreUnknown: true,
+    },
     timeline: rows,
-    lineSeries: {
+    ...(args.fields ? { fields: args.fields } : { lineSeries: {
       mortalityCount: series('mortalityCount'),
       doMinimumMgL: series('doMinimumMgL'),
       phSwing: series('phSwing'),
@@ -365,7 +421,7 @@ const buildPondTimeline = (pondId, pond, args, timeZone) => {
       waterDepthCmMorning: series('waterDepthCmMorning'),
       waterDepthCmEvening: series('waterDepthCmEvening'),
       waterExchangePercent: series('waterExchangePercent'),
-    },
+    } }),
   };
 };
 const createOrsonAppDataReader = ({ db, company, user, uid, companyId }) => {
@@ -435,11 +491,17 @@ const createOrsonAppDataReader = ({ db, company, user, uid, companyId }) => {
       if (args.days !== undefined && (!Number.isInteger(args.days) || args.days < 7 || args.days > 90)) throw new Error('Invalid days');
       if (args.endDate !== undefined && !validDateKey(args.endDate)) throw new Error('Invalid date');
       if (args.refresh !== undefined && typeof args.refresh !== 'boolean') throw new Error('Invalid refresh');
+      if (args.fields !== undefined && (!Array.isArray(args.fields) || !args.fields.length ||
+        args.fields.length > timelineFields.length || args.fields.some(field => !timelineFieldSet.has(field)))) {
+        throw new Error('Invalid timeline fields');
+      }
+      const fields = args.fields && [...new Set(args.fields)].sort();
       const cacheKey = JSON.stringify([
         timelineTool.name,
         args.pondId,
         args.days || 30,
         args.endDate || null,
+        fields || null,
       ]);
       if (args.refresh !== true && readerCache.has(cacheKey)) return readerCache.get(cacheKey);
       let promise;
@@ -448,7 +510,7 @@ const createOrsonAppDataReader = ({ db, company, user, uid, companyId }) => {
         if (!snap.exists) return { status: 'not_found' };
         const scoped = await scopedData('ponds', snap.data());
         if (!scoped) throw new Error('Not permitted');
-        return buildPondTimeline(snap.id || args.pondId, cleanRecord(scoped, canViewFinance), args, company.timeZone);
+        return buildPondTimeline(snap.id || args.pondId, cleanRecord(scoped, canViewFinance), { ...args, fields }, company.timeZone);
       })().catch((err) => {
         if (readerCache.get(cacheKey) === promise) {
           readerCache.delete(cacheKey);
@@ -557,6 +619,7 @@ const createOrsonAppDataReader = ({ db, company, user, uid, companyId }) => {
 };
 module.exports = {
   createOrsonAppDataReader,
+  loadFocusedOrsonTimeline,
   cleanRecord,
   buildPondTimeline,
   belongsToCurrentCycle,

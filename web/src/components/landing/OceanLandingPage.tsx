@@ -12,7 +12,7 @@ import UnderwaterHero from './UnderwaterHero';
 import FeatureShowcase from './FeatureShowcase';
 import ScrollConversation from './ScrollConversation';
 import { landingCopy } from './copy';
-import { landingPath, type LandingLocale } from './publicRoutes';
+import { authEntryPath, landingPath, type LandingLocale } from './publicRoutes';
 
 const navigation = { en: Navbar, id: NavbarID, th: NavbarTH, vi: NavbarVI };
 const footers = { en: Footer, id: FooterID, th: FooterTH, vi: FooterVI };
@@ -21,10 +21,11 @@ export default function OceanLandingPage({ locale = 'en' }: { locale?: LandingLo
   const c = landingCopy[locale];
   const Navigation = navigation[locale];
   const SiteFooter = footers[locale];
+  const startHref = authEntryPath('/auth/join', locale);
   return <main className="ocean-home">
     <Navigation />
     <a className="skip-link" href="#platform">{c.explore}</a>
-    <UnderwaterHero copy={c} />
+    <UnderwaterHero copy={c} startHref={startHref} />
     <div className="foundation wrap"><span>{c.foundationLabel}</span>{c.foundation.map(item => <div key={item}>{item}</div>)}</div>
     <section id="platform" className="section wrap">
       <div className="section-heading"><div><div className="eyebrow">{c.platformEyebrow}</div><h2>{c.platformTitle}<br /><span>{c.platformAccent}</span></h2></div><p className="section-intro">{c.platformIntro}</p></div>
@@ -44,7 +45,7 @@ export default function OceanLandingPage({ locale = 'en' }: { locale?: LandingLo
       <div className="steps">{c.steps.map((step, index) => <article key={step.title}><div className="step-top"><span>0{index + 1}</span></div><h3>{step.title}</h3><p>{step.body}</p><span className="step-tag">{step.tag}</span></article>)}</div>
       <div className="download-line"><span>{c.downloadIntro}</span><a className="text-link" href={GOOGLE_PLAY_URL}>{c.download}</a></div>
     </section>
-    <section className="final-cta wrap"><div><div className="eyebrow">{c.finalEyebrow}</div><h2>{c.finalTitle}<br /><span>{c.finalAccent}</span></h2><p>{c.finalIntro}</p></div><div className="final-actions"><Link className="button" href="/auth/join" prefetch={false}>{c.start}</Link><span>{c.finalNote}</span></div></section>
+    <section className="final-cta wrap"><div><div className="eyebrow">{c.finalEyebrow}</div><h2>{c.finalTitle}<br /><span>{c.finalAccent}</span></h2><p>{c.finalIntro}</p></div><div className="final-actions"><Link className="button" href={startHref} prefetch={false}>{c.start}</Link><span>{c.finalNote}</span></div></section>
     <SiteFooter />
   </main>;
 }

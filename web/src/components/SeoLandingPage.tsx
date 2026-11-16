@@ -284,7 +284,7 @@ export default function SeoLandingPage({
           <h1>{renderHeroTitle(title)}</h1>
           <p>{intro}</p>
           <div className="hero-actions">
-            <Link className="button" href="/auth/join" prefetch={false}>
+            <Link className="button" href="/auth/join?lang=en" prefetch={false}>
               Start for free
             </Link>
             <a className="text-link" href="#workflow">
@@ -624,7 +624,7 @@ export default function SeoLandingPage({
           <p>Run your pond cycles with cleaner data, better feed conversion, and tighter operating control.</p>
         </div>
         <div className="final-actions">
-          <Link className="button" href="/auth/join" prefetch={false}>
+          <Link className="button" href="/auth/join?lang=en" prefetch={false}>
             Start for free
           </Link>
           <span>Mobile in the field. Web in the office.</span>

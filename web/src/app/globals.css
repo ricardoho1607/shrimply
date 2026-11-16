@@ -270,11 +270,6 @@ button { font-family: var(--sans); border: none; background: transparent; outlin
   outline-offset: 2px;
 }
 
-button:disabled,
-[aria-disabled="true"] {
-  cursor: not-allowed;
-}
-
 /* --- Custom Cursor ---------------------------------------- */
 #cursor {
   position: fixed; width: 9px; height: 9px;
@@ -1054,6 +1049,12 @@ nav.scrolled {
 /* --- Responsive ------------------------------------------ */
 .resource-article-content {
   min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.resource-article-content > div,
+.resource-article-content > div > section > div {
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .resource-table-scroll-hint {
@@ -1119,7 +1120,7 @@ nav.scrolled {
     width: 100%;
   }
   .resource-article-layout {
-    grid-template-columns: 1fr !important;
+    grid-template-columns: minmax(0, 1fr) !important;
     gap: 40px !important;
   }
   .resource-article-layout .resource-article-takeaways {
@@ -1214,7 +1215,6 @@ nav.scrolled {
   }
   #cursor, #cursor-ring { display: none; }
   body { cursor: auto; }
-  a, button { cursor: pointer; }
 }
 
 @media (max-width: 480px) {

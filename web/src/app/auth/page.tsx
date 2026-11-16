@@ -5,27 +5,17 @@ import { getUserErrorMessage } from '@/lib/userError';
 import React, { useEffect, useState } from 'react';
 import { LogIn, ArrowLeft, Lock, Mail, ShieldCheck } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
-import { useLanguage } from '@/contexts/LanguageContext';
+import { useAuthLanguage } from '@/contexts/LanguageContext';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import Image from 'next/image';
 import { getRequiredSetupRoute, ROUTES } from '@/config/routes';
+import { authEntryPath, landingPath, LANDING_LOCALES, type LandingLocale } from '@/components/landing/publicRoutes';
 
-const getLoginErrorMessage = (error: unknown, fallback: string) => {
-  const errorCode =
-    typeof error === 'object' && error !== null && 'code' in error
-      ? (error as { code?: unknown }).code
-      : undefined;
-
-  if (errorCode === 'auth/network-request-failed') {
-    return 'Unable to reach the secure sign-in service. Check your connection and try again.';
-  }
-
-  return getUserErrorMessage(error, fallback);
-};
+const getErrorCode = (error: unknown) =>
+  typeof error === 'object' && error !== null && 'code' in error ? error.code : undefined;
 
 export default function AuthPage() {
-  const { t } = useLanguage();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
@@ -37,6 +27,9 @@ export default function AuthPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const inviteToken = searchParams.get('token') || undefined;
+  const { t, language, pending } = useAuthLanguage(searchParams.get('lang'));
+  const home = LANDING_LOCALES.includes(language as LandingLocale) ? landingPath(language as LandingLocale, '/') : '/';
+  const joinHref = authEntryPath(ROUTES.join, language, inviteToken);
 
   const {
     signIn,
@@ -94,7 +87,11 @@ export default function AuthPage() {
       await signIn(email, password, inviteToken);
       setLoginRequested(true);
     } catch (err: unknown) {
-      setError(getLoginErrorMessage(err, t.messages.error || 'Failed to login'));
+      const code = getErrorCode(err);
+      const invalidCredentials = code === 'auth/invalid-credential' || code === 'auth/wrong-password' || code === 'auth/user-not-found';
+      if (code === 'auth/network-request-failed') setError(t.auth.networkError);
+      else if (invalidCredentials) setError(t.auth.invalidLogin);
+      else setError(language === 'en' ? getUserErrorMessage(err, t.auth.loginError) : t.auth.loginError);
     } finally {
       setLoading(false);
     }
@@ -105,16 +102,16 @@ export default function AuthPage() {
     setSuccess('');
 
     if (!email.trim()) {
-      setError('Enter your email address first, then request a password reset.');
+      setError(t.auth.resetNeedsEmail);
       return;
     }
 
     setResetLoading(true);
     try {
       await resetPassword(email.trim());
-      setSuccess('Password reset email sent. Check your inbox to continue.');
+      setSuccess(t.auth.resetSent);
     } catch (err: unknown) {
-      setError(getUserErrorMessage(err, 'Could not send password reset email.'));
+      setError(language === 'en' ? getUserErrorMessage(err, t.auth.resetFailed) : t.auth.resetFailed);
     } finally {
       setResetLoading(false);
     }
@@ -127,17 +124,19 @@ export default function AuthPage() {
       await signInWithGoogle(inviteToken);
       setLoginRequested(true);
     } catch (err: unknown) {
-      setError(getUserErrorMessage(err, 'Google sign-in failed.'));
+      setError(language === 'en' ? getUserErrorMessage(err, t.auth.googleFailed) : t.auth.googleFailed);
     } finally {
       setGoogleLoading(false);
     }
   };
 
+  if (pending) return <main lang={language} aria-busy="true" />;
+
   return (
-    <main className="auth-shell">
+    <main className="auth-shell" lang={language}>
       <div className="auth-frame">
-        <section className="auth-brand-panel" aria-label="Shrimply portal">
-          <Link href="/" className="auth-back">
+        <section className="auth-brand-panel" aria-label={t.auth.portalNote}>
+          <Link href={home} className="auth-back">
             <ArrowLeft size={16} />
             {t.auth.backToHome || 'Back to Home'}
           </Link>
@@ -152,29 +151,29 @@ export default function AuthPage() {
             />
             <div>
               <p className="auth-kicker">{t.auth.portalNote || 'Official Shrimply Portal'}</p>
-              <h1 className="auth-title">Access your Shrimply workspace.</h1>
+              <h1 className="auth-title">{t.auth.workspace}</h1>
             </div>
           </div>
 
           <div className="auth-proof-row">
             <div>
-              <span>Realtime</span>
-              <strong>Farm data</strong>
+              <span>{t.auth.realtime}</span>
+              <strong>{t.auth.farmData}</strong>
             </div>
             <div>
-              <span>Protected</span>
-              <strong>Team access</strong>
+              <span>{t.auth.protected}</span>
+              <strong>{t.auth.teamAccess}</strong>
             </div>
             <div>
               <span>Orson</span>
-              <strong>AI insights</strong>
+              <strong>{t.auth.aiInsights}</strong>
             </div>
           </div>
         </section>
 
-        <section className="auth-form-panel" aria-label="Login form">
+        <section className="auth-form-panel" aria-labelledby="login-heading">
           <div className="mobile-auth-header">
-            <Link href="/" className="mobile-auth-back">
+            <Link href={home} className="mobile-auth-back">
               <ArrowLeft size={17} />
               {t.auth.backToHome || 'Back to Home'}
             </Link>
@@ -190,9 +189,9 @@ export default function AuthPage() {
           <div className="form-heading">
             <div className="secure-badge">
               <ShieldCheck size={16} />
-              Secure login
+              {t.auth.secureLogin}
             </div>
-            <h2>{t.auth.loginTitle || 'Welcome back'}</h2>
+            <h2 id="login-heading">{t.auth.loginTitle || 'Welcome back'}</h2>
             <p>{t.auth.loginSubtitle || "Access your farm's intelligent command center"}</p>
           </div>
 
@@ -205,7 +204,7 @@ export default function AuthPage() {
                   id="login-email"
                   type="email"
                   autoComplete="email"
-                  placeholder="name@example.com"
+                  placeholder={t.auth.emailPlaceholder}
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   required
@@ -217,7 +216,7 @@ export default function AuthPage() {
               <div className="field-label-row">
                 <label htmlFor="login-password">{t.auth.password || 'Password'}</label>
                 <button type="button" onClick={handlePasswordReset} disabled={resetLoading} className="reset-link">
-                  {resetLoading ? 'Sending...' : t.auth.forgotPassword || 'Forgot password?'}
+                  {resetLoading ? t.auth.sending : t.auth.forgotPassword || 'Forgot password?'}
                 </button>
               </div>
               <div className="input-wrap">
@@ -226,7 +225,7 @@ export default function AuthPage() {
                   id="login-password"
                   type="password"
                   autoComplete="current-password"
-                  placeholder="Enter your password"
+                  placeholder={t.auth.passwordPlaceholder}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   required
@@ -249,12 +248,12 @@ export default function AuthPage() {
           <div className="auth-divider" />
 
           <button type="button" onClick={handleGoogleSignIn} disabled={googleLoading || loading} className="auth-submit" style={{ background: '#FFFFFF', color: '#0F4C75', border: '1px solid #BBE1FA', marginBottom: '18px' }}>
-            {googleLoading ? 'Connecting to Google...' : 'Continue with Google'}
+            <span>{googleLoading ? t.auth.googleConnecting : t.auth.googleContinue}</span>
           </button>
 
           <div className="auth-join">
             {t.auth.noAccount || "Don't have an account?"}{' '}
-            <Link href={inviteToken ? `${ROUTES.join}?token=${encodeURIComponent(inviteToken)}` : ROUTES.join}>
+            <Link href={joinHref}>
               {t.auth.joinUs || 'Join Us'}
             </Link>
           </div>

@@ -800,20 +800,22 @@ function SettingsForm({ initialTab }: { initialTab: string }) {
                     <CreditCard size={20} />
                     <span style={{ fontWeight: 600, fontSize: '14px' }}>{t.settings.displayCurrency || 'Display Currency'}</span>
                   </div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer' }} onClick={() => setAutoSyncEnabled(!autoSyncEnabled)}>
-                    <div style={{ 
-                      width: '40px', height: '20px', borderRadius: '20px', 
+                  <button type="button" role="switch" aria-checked={autoSyncEnabled} disabled={savePending}
+                    style={{ display: 'flex', alignItems: 'center', gap: '8px', minHeight: '36px', textAlign: 'left' }}
+                    onClick={() => setAutoSyncEnabled(!autoSyncEnabled)}>
+                    <span aria-hidden="true" style={{
+                      flex: '0 0 40px', height: '20px', borderRadius: '20px',
                       background: autoSyncEnabled ? 'var(--primary)' : 'var(--border)',
                       position: 'relative', transition: 'background 0.3s'
                     }}>
-                      <div style={{ 
+                      <span style={{
                         width: '16px', height: '16px', borderRadius: '50%', background: '#FFF',
                         position: 'absolute', top: '2px', left: autoSyncEnabled ? '22px' : '2px',
                         transition: 'left 0.3s'
                       }} />
-                    </div>
+                    </span>
                     <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-muted)' }}>{t.settings.autoSync || 'Auto-sync with Language'}</span>
-                  </div>
+                  </button>
                 </div>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: '12px' }}>
                   {Object.values(CURRENCIES).map((curr) => (

@@ -75,7 +75,7 @@ export default function ShrimpFarmManagementLandingID() {
             peringatan penyakit, dan pelaporan ke dalam satu sistem operasi akuakultur.
           </p>
           <div className="animate-hero mobile-cta-row seo-hero-actions" style={{ animationDelay: "0.98s" }}>
-            <Link href="/auth/join" prefetch={false} className="btn-primary">Mulai Gratis</Link>
+            <Link href="/auth/join?lang=id" prefetch={false} className="btn-primary">Mulai Gratis</Link>
             <Link href="/id/how-it-works" className="btn-outline">Lihat Cara Kerja</Link>
           </div>
         </div>
@@ -306,7 +306,7 @@ export default function ShrimpFarmManagementLandingID() {
             produksi, inventaris, keuangan, pelaporan, dan risiko biologis.
           </p>
           <div className="mobile-cta-row">
-            <Link href="/auth/join" prefetch={false} className="btn-primary">Mulai Gratis</Link>
+            <Link href="/auth/join?lang=id" prefetch={false} className="btn-primary">Mulai Gratis</Link>
             <Link href="/id/vannamei-shrimp-farming-app" className="btn-outline">Aplikasi Vannamei</Link>
           </div>
         </div>

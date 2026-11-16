@@ -3,7 +3,9 @@
 import "@/app/globals.css";
 import { useState } from 'react';
 import Link from 'next/link';
-import Image from 'next/image';
+import Navbar from './Navbar';
+import NavbarID from './NavbarID';
+import { authEntryPath } from './landing/publicRoutes';
 import { publicPlanCatalog } from '../../../functions/shared/companyPlans';
 import { GOOGLE_PLAY_URL } from '@/config/site';
 import styles from './PricingPage.module.css';
@@ -32,13 +34,9 @@ export default function PricingPage({ locale = 'en' }: { locale?: 'en' | 'id' })
     ['Orson AI', 'Orson connects growth, feeding, water quality and pond history to help you spot patterns and potential risks earlier.'],
     ['Team workspace', 'Web and Android access, with owner, manager and technician roles controlled by company permissions.'],
   ];
-  return <main className={styles.page} lang={locale}>
-    <nav className={styles.nav} aria-label={id ? 'Navigasi utama' : 'Main navigation'}>
-      <Link className={styles.brand} href={id ? '/id' : '/'} aria-label="Shrimply home">
-        <Image src="/shrimplylogo_v2.webp" width={500} height={160} alt="Shrimply" priority />
-      </Link>
-      <div><Link href={id ? '/pricing' : '/id/pricing'}>{id ? 'English' : 'Bahasa Indonesia'}</Link><Link href="/auth">{id ? 'Masuk' : 'Sign in'}</Link></div>
-    </nav>
+  return <>
+    {id ? <NavbarID /> : <Navbar />}
+    <main className={styles.page} lang={locale}>
     <header className={styles.hero}>
       <p className={styles.eyebrow}>{id ? 'LANGGANAN SOFTWARE MANAJEMEN TAMBAK' : 'SHRIMP FARM MANAGEMENT SUBSCRIPTIONS'}</p>
       <h1>{id ? 'Satu perusahaan. Satu paket.' : 'One company. One plan.'}</h1>
@@ -47,7 +45,7 @@ export default function PricingPage({ locale = 'en' }: { locale?: 'en' | 'id' })
     </header>
     <section className={styles.section} aria-label={id ? 'Harga paket' : 'Plan prices'}>
       <div className={styles.periods}>{periods.map(option => <button key={option.value} type="button" aria-pressed={period === option.value} onClick={() => setPeriod(option.value)}>{option.label}</button>)}</div>
-      <p className={styles.center}>{id ? 'Paket berbayar dibayar penuh di awal untuk durasi terpilih. Tidak ada debit otomatis.' : 'Paid plans are prepaid in full for the selected period. No automatic debit.'}</p>
+      <p className={styles.center}>{id ? 'Perusahaan baru mulai dengan paket Free. Pemilik dapat meningkatkan paket di Penagihan & Paket. Paket berbayar dibayar di muka tanpa debit otomatis.' : 'New companies start on Free. Owners can upgrade in Billing & Plans. Paid plans are prepaid with no automatic debit.'}</p>
       <div className={styles.cards}>{plans.map(plan => <article key={plan.id} className={`${styles.card} ${plan.id === 'plus' ? styles.featured : ''}`}>
         <h2>{plan.name}</h2>
         <p className={styles.price}>{money(plan.prices[period])}</p>
@@ -61,7 +59,9 @@ export default function PricingPage({ locale = 'en' }: { locale?: 'en' | 'id' })
           <li>{plan.orson.monthlyTotal} {id ? 'total permintaan Orson per bulan' : 'total Orson requests per month'}</li>
           {plan.id === 'pro' && <li>{id ? 'Dukungan prioritas' : 'Priority support'}</li>}
         </ul>
-        <Link className={styles.button} href="/auth/join" prefetch={false}>{id ? 'Coba Shrimply' : 'Try Shrimply'}</Link>
+        {plan.id === 'free'
+          ? <Link className={styles.button} href={authEntryPath('/auth/join', locale)} prefetch={false}>{id ? 'Mulai gratis' : 'Start on Free'}</Link>
+          : <a className={`${styles.button} ${styles.upgradeLink}`} href="#payment">{id ? `Cara beralih ke ${plan.name}` : `How to upgrade to ${plan.name}`}</a>}
       </article>)}</div>
       <p className={styles.note}>{id ? 'Batas kolam dan Orson dipakai bersama oleh seluruh perusahaan. Siklus baru pada kolam fisik yang sama tidak menambah hitungan kolam. Chat dan proyeksi berbagi batas bulanan; batas harian/mingguan juga berlaku. Kuota tidak diakumulasi ke periode berikutnya.' : 'Pond and Orson allowances are shared company-wide. A new cycle in an existing physical pond does not count as another pond. Chats and projections share the monthly allowance; daily/weekly limits also apply. Unused quota does not roll over.'}</p>
       <aside className={styles.enterprise}><strong>Enterprise</strong><p>{id ? 'Lebih dari 100 kolam? Hubungi kami untuk kapasitas, dukungan, dan penawaran khusus. Tidak ada harga Enterprise otomatis.' : 'More than 100 ponds? Contact us for custom capacity, support and a quote. Enterprise is not an automatic online purchase.'}</p><a href="mailto:shrimply.tech@gmail.com">shrimply.tech@gmail.com</a></aside>
@@ -88,5 +88,6 @@ export default function PricingPage({ locale = 'en' }: { locale?: 'en' | 'id' })
       <div id="support"><h3>{id ? 'Pembayaran bermasalah / permintaan refund' : 'Payment issues / refund requests'}</h3><p>{id ? 'Hubungi Shrimply melalui email di bawah dengan ID pesanan, nama perusahaan, tanggal pembayaran, dan penjelasan masalah. Kami akan memeriksa transaksi dan menindaklanjuti permintaan. Jangan kirim kata sandi, OTP, atau detail kartu. Perubahan paket tidak otomatis membuat refund.' : 'Email Shrimply below with the order ID, company name, payment date and issue. We will review the transaction and follow up on your request. Do not send passwords, OTPs or card details. Changing plans does not automatically issue a refund.'}</p><a href="mailto:shrimply.tech@gmail.com">shrimply.tech@gmail.com</a></div>
     </div></section>
     <footer className={styles.footer}><Link href={id ? '/id' : '/'}>Shrimply</Link><span>© 2026 Shrimply · {id ? 'Langganan software manajemen tambak' : 'Farm-management software subscriptions'}</span><div className={styles.footerLinks}><a href="#support">{id ? 'Bantuan pembayaran' : 'Payment support'}</a><Link href="/privacy">{id ? 'Kebijakan Privasi' : 'Privacy Policy'}</Link></div></footer>
-  </main>;
+    </main>
+  </>;
 }

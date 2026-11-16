@@ -31,6 +31,7 @@ const wait = async (predicate) => {
     });
     const page = await browser.newPage({
       viewport: { width: 1360, height: 1000 },
+      locale: "en-US",
     });
     const errors = [];
     page.on("pageerror", (e) => errors.push(e.message));
@@ -41,6 +42,14 @@ const wait = async (predicate) => {
       .getByRole("button", { name: "Enter Dashboard", exact: true })
       .click();
     await page.waitForURL("**/dashboard", { timeout: 30000 });
+    await page.goto("http://localhost:3017/dashboard/ponds");
+    const pondCard = page.locator(".ponds-overview-card").filter({ hasText: "Acceptance pond" });
+    await pondCard.getByText("1,000 m²", { exact: true }).waitFor();
+    await pondCard.getByText("—", { exact: true }).waitFor();
+    await page.getByRole("button", { name: "List view" }).click();
+    const pondRow = page.locator(".ponds-list-data").filter({ hasText: "Acceptance pond" });
+    await pondRow.getByText("1,000 m²", { exact: true }).waitFor();
+    await pondRow.getByText("—", { exact: true }).waitFor();
     await page.goto("http://localhost:3017/dashboard/sops");
     await page
       .getByRole("button", { name: "Create SOP", exact: true })

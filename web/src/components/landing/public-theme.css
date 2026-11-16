@@ -19,6 +19,7 @@ body:has(.ocean-theme)::before { display: none; }
 .ocean-theme:not([data-public-page="auth"]) .lucide { display: none; }
 .ocean-theme .scroll-invitation .lucide { display: block; }
 .ocean-theme #navbar { background: rgba(248, 250, 251, .97) !important; border-bottom: 1px solid #dce5ea; box-shadow: none !important; backdrop-filter: none !important; }
+.ocean-theme[data-public-page="pricing"] #navbar { position: sticky !important; top: 0; }
 .ocean-theme:is([data-public-page="home"], [data-public-page$="-software"], [data-public-page^="shrimp-"], [data-public-page="features"]) #navbar { position: relative !important; min-height: 96px; padding-block: 22px !important; }
 .ocean-theme #navbar .brand-word { display: none; }
 .ocean-theme #navbar .brand-logo { display: block; width: 145px; }
@@ -132,6 +133,14 @@ body:has(.ocean-theme)::before { display: none; }
     color: #0f4c75;
     background: transparent;
   }
+}
+.ocean-theme .animate-hero {
+  opacity: 1;
+  animation: public-hero-enter 450ms ease-out both;
+}
+@keyframes public-hero-enter {
+  from { transform: translateY(8px); }
+  to { transform: translateY(0); }
 }
 @media (prefers-reduced-motion: reduce) {
   .ocean-theme :is(.r, .animate-hero) { opacity: 1; transform: none; animation: none; transition: none; }

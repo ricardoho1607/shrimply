@@ -1,7 +1,7 @@
 const test = require('node:test');
 const { Buffer } = require('node:buffer');
 const assert = require('node:assert/strict');
-const { createOrsonAppDataReader } = require('./orsonAppData');
+const { createOrsonAppDataReader, loadFocusedOrsonTimeline } = require('./orsonAppData');
 const {
   toWaterQualityRecordDto,
   toPondSummaryDto,
@@ -78,6 +78,32 @@ test('owners can read finance but private credentials and contact fields stay ex
   const reader = fixture('owner', { amount: 123, date: '2026-09-09', token: 'private', email: 'private' });
   const result = await reader.execute('read_app_records', { dataset: 'expenses', documentId: 'expense' });
   assert.deepEqual(result.data, { amount: 123, date: '2026-09-09' });
+});
+test('a focused timeline keeps requested readings and provenance in one pond read', async () => {
+  const reader = fixture('owner', { pondName: 'A1', samplings: [
+    { id: 'recorded', date: '2026-11-10', doMorning: 5, doEvening: 6, feedData: { totalDailyFeed: 0 } },
+    { id: 'estimate', date: '2026-11-12', feed: 27 },
+  ] });
+  const range = { pondId: 'a1', days: 7, endDate: '2026-11-16' };
+  const result = await reader.execute('read_pond_timeline', { ...range, fields: ['feedKg', 'doMorningMgL'] });
+  assert.equal(result.lineSeries, undefined);
+  assert.equal(result.coverage.recordedDays, 2);
+  assert.deepEqual(result.timeline[0], {
+    date: '2026-11-10', feedKg: 0, doMorningMgL: 5,
+    feedBasis: 'recorded_daily_feed', feedSourceId: 'recorded', feedMeasuredAt: '2026-11-10',
+    waterQualitySourceId: null, waterQualityMeasuredAt: null,
+  });
+  assert.deepEqual(result.timeline[1], { date: '2026-11-11', feedKg: null, doMorningMgL: null });
+  assert.equal(result.timeline[2].feedBasis, 'sampling_estimate');
+  assert.equal(result.timeline[2].doEveningMgL, undefined);
+  const prefetched = await loadFocusedOrsonTimeline({ ...range, fields: ['feedKg', 'doMorningMgL'] }, reader.execute);
+  assert.match(prefetched, /^ORSON PRELOADED POND TIMELINE:\n/);
+  await reader.execute('read_pond_timeline', { ...range, fields: ['doMorningMgL', 'feedKg'] });
+  assert.equal(reader.paths.length, 1);
+  const full = await reader.execute('read_pond_timeline', range);
+  assert.ok(full.lineSeries);
+  assert.ok(JSON.stringify(result).length < JSON.stringify(full).length / 2);
+  await assert.rejects(reader.execute('read_pond_timeline', { ...range, fields: ['private'] }), /Invalid timeline fields/);
 });
 test('top-level assets require company ownership even for an exact ID', async () => {
   const reader = fixture('owner', { companyId: 'other' });

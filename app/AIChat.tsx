@@ -10,6 +10,7 @@ import OrsonAgentCards from './components/OrsonAgentCards';
 import OrsonAgentInput from './components/OrsonAgentInput';
 import React, { useCallback, useState, useRef, useEffect, useMemo } from 'react';
 import { View, Text, TextInput, TouchableOpacity, StyleSheet, KeyboardAvoidingView, Platform, StatusBar, ScrollView } from 'react-native';
+import type { NativeScrollEvent, NativeSyntheticEvent } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useRouter } from 'expo-router';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -32,6 +33,23 @@ interface ChatMessage {
   retryPrompt?: string;
   operationIds?: string[];
 }
+
+const OrsonAnswerContent = React.memo(function OrsonAnswerContent({ message }: { message: string }) {
+  return parseOrsonMessageBlocks(cleanOrsonResponse(message)).map((block, index) => {
+    if (block.type === 'list') return <View key={index} style={{ marginVertical: 4 }}>{block.items.map((item, line) => (
+      <Text key={line} style={[styles.messageText, styles.aiText]}>{block.ordered ? `${block.start + line}. ` : '• '}{item}</Text>
+    ))}</View>;
+    if (block.type !== 'table') return <Text key={index} accessibilityRole={block.type === 'heading' ? 'header' : undefined}
+      style={[styles.messageText, styles.aiText, block.type === 'heading' && { fontWeight: '700', marginTop: 8 }, block.type === 'quote' && { marginLeft: 10 }]}
+    >{block.text.trim()}</Text>;
+    return <ScrollView key={index} horizontal nestedScrollEnabled accessibilityLabel="Pond readings table. Swipe sideways for more columns." style={{maxWidth:'100%',marginVertical:12}}>
+      <View>
+        <View style={{flexDirection:'row',backgroundColor:'#edf4f8'}}>{block.headers.map((cell,column)=><Text key={column} accessibilityRole="header" style={{width:140,padding:10,fontWeight:'700',color:'#17324D'}}>{cell}</Text>)}</View>
+        {block.rows.map((row,line)=><View key={line} style={{flexDirection:'row',borderBottomWidth:1,borderBottomColor:'#d9e4ec'}}>{row.map((cell,column)=><Text key={column} style={{width:140,padding:10,fontSize:13,lineHeight:20,color:'#17324D'}}>{cell}</Text>)}</View>)}
+      </View>
+    </ScrollView>;
+  });
+});
 
 // --- HELPERS ---
 const detectLanguage = (text: string): string => {
@@ -109,15 +127,29 @@ function AIChatSession() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const scrollViewRef = useRef<ScrollView>(null);
+  const followReply = useRef(true);
+  const userScrolling = useRef(false);
+  const scrollFrame = useRef<number | null>(null);
+  const scrollToLatest = useCallback(() => {
+    if (!followReply.current || scrollFrame.current !== null) return;
+    scrollFrame.current = requestAnimationFrame(() => {
+      scrollFrame.current = null;
+      if (followReply.current) scrollViewRef.current?.scrollToEnd({ animated: false });
+    });
+  }, []);
+  const updateFollowReply = ({ nativeEvent: { contentOffset, contentSize, layoutMeasurement } }: NativeSyntheticEvent<NativeScrollEvent>) => {
+    followReply.current = contentSize.height - contentOffset.y - layoutMeasurement.height < 64;
+  };
   const generation = useRef(0);
   const aiMessageCount = useMemo(() => messages.filter((message) => message.type === 'ai').length, [messages]);
   useEffect(() => () => { generation.current += 1; }, []);
 
 
 
-  useEffect(() => {
-    setTimeout(() => scrollViewRef.current?.scrollToEnd({ animated: true }), 100);
-  }, [messages, loading, preview]);
+  useEffect(() => () => {
+    if (scrollFrame.current !== null) cancelAnimationFrame(scrollFrame.current);
+    scrollFrame.current = null;
+  }, []);
 
   const confirmClearChat = () => {
     Alert.alert(
@@ -149,6 +181,8 @@ function AIChatSession() {
   const handleSend = useCallback(async (retryPrompt?: string, retryId?: string) => {
     const userText = (retryPrompt || inputText).trim();
     if (!userText || loading || agent.busy) return;
+    followReply.current = true;
+    userScrolling.current = false;
     const currentGeneration = ++generation.current;
     const isCurrent = () => generation.current === currentGeneration;
     const detectedLang = detectLanguage(userText);
@@ -273,25 +307,28 @@ function AIChatSession() {
             contentContainerStyle={styles.messagesContent}
             showsVerticalScrollIndicator={false}
             keyboardShouldPersistTaps="handled"
+            onContentSizeChange={scrollToLatest}
+            onLayout={scrollToLatest}
+            scrollEventThrottle={16}
+            onScrollBeginDrag={() => { userScrolling.current = true; followReply.current = false; }}
+            onMomentumScrollBegin={() => { userScrolling.current = true; }}
+            onScroll={event => {
+              if (userScrolling.current) updateFollowReply(event);
+            }}
+            onScrollEndDrag={event => {
+              updateFollowReply(event);
+              userScrolling.current = false;
+            }}
+            onMomentumScrollEnd={event => {
+              updateFollowReply(event);
+              userScrolling.current = false;
+            }}
           >
             {messages.map((message) => (
               <View key={message.id} style={[styles.messageContainer, message.type === 'user' ? styles.userMessage : styles.aiMessage, !!message.operationIds?.length && styles.entryMessage]}>
                 <View style={[styles.messageStack, message.type === 'user' && styles.userMessageStack, !!message.operationIds?.length && styles.entryStack]}>
                   {(message.message || message.retryPrompt) && <View style={[styles.messageBubble, message.type === 'user' && styles.userBubble]}>
-                    {message.type === 'ai' ? parseOrsonMessageBlocks(cleanOrsonResponse(message.message)).map((block, index) => {
-                      if (block.type === 'list') return <View key={index} style={{ marginVertical: 4 }}>{block.items.map((item, line) => (
-                        <Text key={line} style={[styles.messageText, styles.aiText]}>{block.ordered ? `${block.start + line}. ` : '• '}{item}</Text>
-                      ))}</View>;
-                      if (block.type !== 'table') return <Text key={index} accessibilityRole={block.type === 'heading' ? 'header' : undefined}
-                        style={[styles.messageText, styles.aiText, block.type === 'heading' && { fontWeight: '700', marginTop: 8 }, block.type === 'quote' && { marginLeft: 10 }]}
-                      >{block.text.trim()}</Text>;
-                      return <ScrollView key={index} horizontal nestedScrollEnabled accessibilityLabel="Pond readings table. Swipe sideways for more columns." style={{maxWidth:'100%',marginVertical:12}}>
-                        <View>
-                          <View style={{flexDirection:'row',backgroundColor:'#edf4f8'}}>{block.headers.map((cell,column)=><Text key={column} accessibilityRole="header" style={{width:140,padding:10,fontWeight:'700',color:'#17324D'}}>{cell}</Text>)}</View>
-                          {block.rows.map((row,line)=><View key={line} style={{flexDirection:'row',borderBottomWidth:1,borderBottomColor:'#d9e4ec'}}>{row.map((cell,column)=><Text key={column} style={{width:140,padding:10,fontSize:13,lineHeight:20,color:'#17324D'}}>{cell}</Text>)}</View>)}
-                        </View>
-                      </ScrollView>;
-                    }) : <Text style={[styles.messageText,styles.userText]}>{message.message}</Text>}
+                    {message.type === 'ai' ? <OrsonAnswerContent message={message.message} /> : <Text style={[styles.messageText,styles.userText]}>{message.message}</Text>}
                     {message.retryPrompt && (
                       <TouchableOpacity disabled={loading} onPress={() => handleSend(message.retryPrompt, message.id)}>
                         <Text style={styles.retryText}>Response interrupted. Retry</Text>

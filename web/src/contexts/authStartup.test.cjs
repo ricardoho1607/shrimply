@@ -105,8 +105,13 @@ test('production Firebase Auth always uses the same-origin network path', () => 
 });
 
 test('auth page explains an installed-app network failure without blaming credentials', () => {
-  assert.match(authPage, /auth\/network-request-failed/);
-  assert.match(authPage, /Unable to reach the secure sign-in service/);
+  assert.match(authPage, /auth\/network-request-failed'\) setError\(t\.auth\.networkError\)/);
+  for (const locale of ['en', 'id', 'th', 'vi', 'zh']) {
+    const { auth } = require(`../translations/${locale}.ts`)[locale];
+    assert.ok(auth.networkError);
+    assert.notEqual(auth.networkError, auth.invalidLogin);
+    if (locale === 'en') assert.match(auth.networkError, /Unable to reach the secure sign-in service/);
+  }
   assert.doesNotMatch(authPage, /fully close and reopen/);
 });
 
@@ -712,7 +717,8 @@ async function runAuthPageTest(authContextState, nextAuthContextState = null) {
         useAuth: () => currentAuthState,
       };
     }
-    if (id === '@/contexts/LanguageContext') return { useLanguage: () => ({ t: { messages: {}, auth: {} } }) };
+    if (id === '@/contexts/LanguageContext') return { useAuthLanguage: () => ({ t: { messages: {}, auth: {} }, language: 'en' }) };
+    if (id === '@/components/landing/publicRoutes') return require('../components/landing/publicRoutes.ts');
     if (id === 'next/navigation') {
       return {
         useRouter: () => mockRouter,
@@ -723,7 +729,7 @@ async function runAuthPageTest(authContextState, nextAuthContextState = null) {
     if (id === 'next/image') return () => null;
     if (id === '@/config/routes') {
       return {
-        ROUTES: { dashboard: '/dashboard', roleSelection: '/roleselection', setup: '/setup' },
+        ROUTES: { join: '/auth/join', dashboard: '/dashboard', roleSelection: '/roleselection', setup: '/setup' },
         getRequiredSetupRoute: () => '/setup',
       };
     }
