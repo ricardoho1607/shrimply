@@ -1,8 +1,4 @@
 "use client";
-import {
-  Droplets,
-  Leaf
-} from 'lucide-react';
 import { useMemo } from 'react';
 import {
   calculatePondMetricsWithHarvest,
@@ -85,8 +81,8 @@ export function usePondDetailMetrics(context: Context) {
     ?? (latestLabStatus?.reportType === 'plankton' ? latestLabStatus : undefined);
 
   const labStatusCards = [
-    { key: 'water_quality', title: copy.mineralQuality, Icon: Droplets, status: waterQualityLabStatus },
-    { key: 'plankton', title: copy.planktonQuality, Icon: Leaf, status: planktonLabStatus },
+    { key: 'water_quality', title: copy.mineralQuality, status: waterQualityLabStatus },
+    { key: 'plankton', title: copy.planktonQuality, status: planktonLabStatus },
   ].filter((item) => item.status);
   return { metrics, currentCycleMortalityRecords, getSamplingMbwAtDate, latestLabStatus, labStatusCards };
 }

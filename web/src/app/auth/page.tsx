@@ -3,7 +3,7 @@ import { getUserErrorMessage } from '@/lib/userError';
 
 
 import React, { useEffect, useState } from 'react';
-import { LogIn, ArrowLeft, Lock, Mail, ShieldCheck } from 'lucide-react';
+import { LogIn, ArrowLeft, Eye, EyeOff, Lock, Mail, ShieldCheck } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useAuthLanguage } from '@/contexts/LanguageContext';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -18,6 +18,7 @@ const getErrorCode = (error: unknown) =>
 export default function AuthPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [passwordVisible, setPasswordVisible] = useState(false);
   const [loading, setLoading] = useState(false);
   const [loginRequested, setLoginRequested] = useState(false);
   const [resetLoading, setResetLoading] = useState(false);
@@ -187,8 +188,8 @@ export default function AuthPage() {
           </div>
 
           <div className="form-heading">
-            <div className="secure-badge">
-              <ShieldCheck size={16} />
+            <div className="secure-label">
+              <ShieldCheck size={16} aria-hidden="true" />
               {t.auth.secureLogin}
             </div>
             <h2 id="login-heading">{t.auth.loginTitle || 'Welcome back'}</h2>
@@ -223,13 +224,22 @@ export default function AuthPage() {
                 <Lock size={18} />
                 <input
                   id="login-password"
-                  type="password"
+                  type={passwordVisible ? 'text' : 'password'}
                   autoComplete="current-password"
                   placeholder={t.auth.passwordPlaceholder}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   required
                 />
+                <button
+                  type="button"
+                  className="password-toggle"
+                  aria-controls="login-password"
+                  aria-label={passwordVisible ? t.auth.hidePassword : t.auth.showPassword}
+                  onClick={() => setPasswordVisible((visible) => !visible)}
+                >
+                  {passwordVisible ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}
+                </button>
               </div>
             </div>
 
@@ -413,18 +423,14 @@ export default function AuthPage() {
           margin-bottom: 34px;
         }
 
-        .secure-badge {
-          width: fit-content;
+        .secure-label {
           display: inline-flex;
           align-items: center;
-          gap: 8px;
-          padding: 8px 12px;
-          border-radius: 999px;
-          background: var(--primary-dim);
-          color: var(--primary);
+          gap: 6px;
+          color: var(--text-muted);
           font-size: 12px;
           font-weight: var(--weight-medium);
-          margin-bottom: 22px;
+          margin-bottom: 16px;
         }
 
         .form-heading h2 {
@@ -491,8 +497,8 @@ export default function AuthPage() {
 
         .input-wrap:focus-within {
           background: #ffffff;
-          border-color: rgba(50, 130, 184, 0.72);
-          box-shadow: 0 0 0 4px rgba(50, 130, 184, 0.1);
+          border-color: #3282b8;
+          box-shadow: 0 0 0 2px rgba(50, 130, 184, 0.12);
         }
 
         .input-wrap input {
@@ -507,8 +513,38 @@ export default function AuthPage() {
           min-width: 0;
         }
 
+        .input-wrap input:focus-visible {
+          box-shadow: none;
+        }
+
         .input-wrap input::placeholder {
           color: rgba(100, 116, 139, 0.62);
+        }
+
+        #login-password::-ms-reveal {
+          display: none;
+        }
+
+        .password-toggle {
+          display: grid;
+          place-items: center;
+          flex: 0 0 44px;
+          height: 44px;
+          margin-right: -12px;
+          padding: 0;
+          border-radius: var(--radius-control);
+          color: var(--text-muted);
+          cursor: pointer;
+        }
+
+        .password-toggle:hover {
+          color: var(--accent);
+        }
+
+        .password-toggle:focus-visible {
+          outline: 2px solid #3282b8;
+          outline-offset: -4px;
+          box-shadow: none;
         }
 
         .auth-alert {

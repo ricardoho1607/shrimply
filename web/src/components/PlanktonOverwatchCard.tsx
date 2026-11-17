@@ -1,6 +1,5 @@
 "use client";
 
-import { AlertCircle, CheckCircle2, CircleHelp, Eye, TriangleAlert } from 'lucide-react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import type { PlanktonOverwatchSnapshot, PlanktonOverwatchState } from '../../../shared/planktonOverwatch';
 import { localizePlanktonOverwatchSnapshot } from '../../../shared/planktonOverwatchI18n';
@@ -18,14 +17,6 @@ const STATE_CLASS: Record<PlanktonOverwatchState, string> = {
   critical: 'is-critical',
 };
 
-const STATE_ICON = {
-  insufficient: CircleHelp,
-  stable: CheckCircle2,
-  watch: Eye,
-  high: TriangleAlert,
-  critical: AlertCircle,
-};
-
 export default function PlanktonOverwatchCard({ snapshot, compact = false }: Props) {
   const { t } = useLanguage();
   if (!snapshot) return null;
@@ -37,7 +28,6 @@ export default function PlanktonOverwatchCard({ snapshot, compact = false }: Pro
     high: t.waterQuality.overwatchHigh,
     critical: t.waterQuality.overwatchCritical,
   };
-  const Icon = STATE_ICON[snapshot.state] || CircleHelp;
   const localized = localizePlanktonOverwatchSnapshot(snapshot, t.waterQuality);
   const evidence = localized.evidence.slice(0, compact ? 1 : 2);
   const missing = localized.missing.slice(0, 3);
@@ -45,11 +35,8 @@ export default function PlanktonOverwatchCard({ snapshot, compact = false }: Pro
   return (
     <section className={`plankton-overwatch-card ${STATE_CLASS[snapshot.state] || STATE_CLASS.insufficient}${compact ? ' is-compact' : ''}`}>
       <div className="plankton-overwatch-header">
-        <div className="plankton-overwatch-title">
-          <Icon size={18} />
-          <strong>{t.waterQuality.overwatchTitle}</strong>
-        </div>
-        <span className="plankton-overwatch-badge">{labels[snapshot.state]}</span>
+        <strong>{t.waterQuality.overwatchTitle}</strong>
+        <span className="plankton-overwatch-status">{labels[snapshot.state]}</span>
       </div>
 
       <p className="plankton-overwatch-message">{localized.message}</p>

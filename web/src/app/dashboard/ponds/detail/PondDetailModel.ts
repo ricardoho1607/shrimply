@@ -121,10 +121,10 @@ export const isOpenFarmCycle = (cycle: FarmCycle) => ['planning', 'stocking', 'a
 export const getPhysicalPondKey = (pondName: string) => pondName.trim().toLowerCase();
 
 export const getLabStatusStyle = (status: LabReportStatus['status'] | undefined, copy: PondDetailCopy) => {
-  if (status === 'critical') return { label: copy.critical, color: '#991b1b', bg: '#fee2e2' };
-  if (status === 'warning') return { label: copy.warning, color: '#92400e', bg: '#fef3c7' };
-  if (status === 'watch') return { label: copy.watch, color: '#0F4C75', bg: '#E0F2FE' };
-  return { label: copy.good, color: '#166534', bg: '#DCFCE7' };
+  if (status === 'critical') return { label: copy.critical, color: '#991b1b' };
+  if (status === 'warning') return { label: copy.warning, color: 'var(--warning-text)' };
+  if (status === 'watch') return { label: copy.watch, color: 'var(--warning-text)' };
+  return { label: copy.good, color: '#166534' };
 };
 
 export const DAY_MS = 24 * 60 * 60 * 1000;

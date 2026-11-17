@@ -568,7 +568,7 @@ Respond in ${currentLanguage === 'id' ? 'Indonesian' : currentLanguage === 'th' 
           .table td { border-bottom: 1px solid #E2E8F0; padding: 8px 4px; }
           .table td:last-child { text-align: right; font-weight: 600; }
           .note { font-size: 12px; color: #64748B; margin-top: 10px; }
-          .warning { background: #FFFBEB; border: 1px solid #FDE68A; color: #92400E; padding: 12px; border-radius: 8px; margin-top: 10px; }
+          .warning { background: #fff9f4; border: 1px solid #f3d6bc; color: #934219; padding: 12px; border-radius: 8px; margin-top: 10px; }
           .orson-box { background: #FFFBEA; border: 1px solid #FDE68A; padding: 20px; border-radius: 12px; margin-top: 30px; }
           .footer { margin-top: 40px; text-align: center; font-size: 12px; color: #64748B; }
           @page { size: A4; margin: 0; }

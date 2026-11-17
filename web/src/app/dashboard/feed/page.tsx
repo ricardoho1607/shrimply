@@ -16,7 +16,6 @@ import {
   X,
   Loader2,
   ChevronRight,
-  TriangleAlert,
   Trash2
 } from 'lucide-react';
 import {
@@ -1034,12 +1033,9 @@ function FeedRecordsContent() {
                   <label style={{ fontSize: '13px', fontWeight: 500, color: 'var(--text-primary)' }}>{t.feed.feedMix}</label>
                   <p style={{ margin: 0, color: 'var(--text-muted)', fontSize: '13px', fontWeight: 600 }}>{t.feed.feedMixHint}</p>
                   {formData.feedAllocations.length === 0 && (
-                    <div role="alert" style={{ display: 'flex', alignItems: 'flex-start', gap: '10px', padding: '12px 14px', borderRadius: '12px', border: '1px solid #f6c453', background: '#fff8e6', color: '#92400e' }}>
-                      <TriangleAlert size={20} style={{ flexShrink: 0 }} />
-                      <div>
-                        <strong style={{ display: 'block', fontSize: '13px', marginBottom: '2px' }}>{t.feed.inventoryRequired}</strong>
-                        <span style={{ fontSize: '13px', fontWeight: 600 }}>{availableStockedFeeds.length === 0 ? t.feed.noFeedsAvailable : t.feed.selectFeedFirst}</span>
-                      </div>
+                    <div role="alert" style={{ padding: '12px 14px', border: '1px solid var(--warning-border)', borderRadius: '12px', background: 'var(--warning-background)', color: 'var(--warning-text)', fontSize: '13px' }}>
+                      <strong style={{ display: 'block', marginBottom: '2px' }}>{t.feed.inventoryRequired}</strong>
+                      <span>{availableStockedFeeds.length === 0 ? t.feed.noFeedsAvailable : t.feed.selectFeedFirst}</span>
                     </div>
                   )}
                   {formData.feedAllocations.map((allocation, index) => (

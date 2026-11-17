@@ -309,12 +309,9 @@ function OperationCard({
                 }}>
                   <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: "8px", marginBottom: "4px" }}>
                     <span style={{
-                      backgroundColor: "#ef4444",
-                      color: "#fff",
+                      color: "#991b1b",
                       fontSize: "11px",
                       fontWeight: 700,
-                      padding: "2px 6px",
-                      borderRadius: "4px",
                       letterSpacing: "0.05em",
                     }}>
                       TO BE REMOVED

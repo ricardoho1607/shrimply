@@ -1574,6 +1574,8 @@ companySetup: {
     aiInsights: "Phân tích bằng AI",
     secureLogin: "Đăng nhập an toàn",
     passwordPlaceholder: "Nhập mật khẩu của bạn",
+    showPassword: 'Hiện mật khẩu',
+    hidePassword: 'Ẩn mật khẩu',
     sending: "Đang gửi…",
     googleConnecting: "Đang kết nối với Google…",
     googleContinue: "Tiếp tục với Google",

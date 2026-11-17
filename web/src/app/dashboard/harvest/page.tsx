@@ -953,8 +953,8 @@ export default function HarvestPage() {
                 </div>
 
                 {missingSamplingPonds.length > 0 && (
-                  <div style={{ gridColumn: 'span 2', display: 'flex', flexDirection: 'column', gap: '8px', padding: '10px', borderRadius: '10px', border: '1px solid #F1C27D', background: '#FFF8EA' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', gap: '10px', color: '#8A5700', fontSize: '12px', fontWeight: 700 }}>
+                  <div style={{ gridColumn: 'span 2', display: 'flex', flexDirection: 'column', gap: '8px', padding: '10px', border: '1px solid var(--warning-border)', borderRadius: '10px', background: 'var(--warning-background)' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', gap: '10px', color: 'var(--warning-text)', fontSize: '12px', fontWeight: 700 }}>
                       <span>{t.harvest.samplingRequired}</span>
                       <span>{formData.date}</span>
                     </div>

@@ -81,6 +81,9 @@
   --text-primary: #1b262c;
   --text-muted: #64748b;
   --text-faint: #1b262c4d;
+  --warning-text: #934219;
+  --warning-background: #fff9f4;
+  --warning-border: #f3d6bc;
   --shell-border: #d5e2ec;
   --shell-border-strong: #cbdbe7;
   --border: #0f4c751a;
@@ -3700,6 +3703,30 @@ nav.scrolled {
   color: #FFFFFF;
 }
 
+.pond-feed-insight {
+  padding: 14px 16px;
+  border: 1px solid var(--warning-border);
+  border-radius: 12px;
+  background: var(--warning-background);
+  color: var(--warning-text);
+  font-size: 0.88rem;
+}
+
+.pond-feed-insight p {
+  margin: 4px 0 0;
+  font-size: 0.78rem;
+  line-height: 1.45;
+}
+
+.pond-feed-insight-values {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin-top: 8px;
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+
 .plankton-overwatch-card {
   --overwatch-color: #526D82;
   --overwatch-border: #DCE8F2;
@@ -3711,21 +3738,21 @@ nav.scrolled {
 }
 
 .plankton-overwatch-card.is-stable { --overwatch-color: #276749; --overwatch-border: #B7E4C7; background: #F0FFF4; }
-.plankton-overwatch-card.is-watch { --overwatch-color: #9C6500; --overwatch-border: #F6D675; background: #FFFAEB; }
-.plankton-overwatch-card.is-high { --overwatch-color: #B45309; --overwatch-border: #FDBA74; background: #FFF7ED; }
-.plankton-overwatch-card.is-critical { --overwatch-color: #C53030; --overwatch-border: #FEB2B2; background: #FFF5F5; }
+.plankton-overwatch-card.is-watch { --overwatch-color: var(--warning-text); --overwatch-border: var(--warning-border); background: var(--warning-background); }
+.plankton-overwatch-card.is-high { --overwatch-color: #9A4318; --overwatch-border: #EFC7A4; background: #FFF5EC; }
+.plankton-overwatch-card.is-critical { --overwatch-color: #A32727; --overwatch-border: #FEB2B2; background: #FFF5F5; }
 .plankton-overwatch-card.is-compact { margin-top: 10px; padding: 13px; }
 
-.plankton-overwatch-header,
-.plankton-overwatch-title {
+.plankton-overwatch-header {
   display: flex;
-  align-items: center;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
 }
 
-.plankton-overwatch-header { justify-content: space-between; gap: 12px; }
-.plankton-overwatch-title { min-width: 0; gap: 8px; color: var(--overwatch-color); }
-.plankton-overwatch-title strong { overflow: hidden; color: var(--text-primary); font-size: 14px; text-overflow: ellipsis; white-space: nowrap; }
-.plankton-overwatch-badge { flex: 0 0 auto; padding: 4px 8px; border: 1px solid var(--overwatch-border); border-radius: 999px; background: #FFFFFF; color: var(--overwatch-color); font-size: 10px; font-weight: 700; text-transform: uppercase; }
+.plankton-overwatch-header strong { color: var(--text-primary); font-size: 14px; }
+.plankton-overwatch-status { color: var(--overwatch-color); font-size: 11px; font-weight: 700; text-transform: uppercase; }
 .plankton-overwatch-message { margin: 9px 0 0; color: #334E68; font-size: 13px; font-weight: 600; line-height: 1.5; }
 .plankton-overwatch-section { margin-top: 12px; }
 .plankton-overwatch-section > span,
@@ -3734,7 +3761,7 @@ nav.scrolled {
 .plankton-overwatch-action p { margin: 5px 0 0; color: #334E68; font-size: 12px; font-weight: 600; line-height: 1.5; }
 .plankton-overwatch-section p { padding-left: 12px; position: relative; }
 .plankton-overwatch-section p::before { position: absolute; top: .55em; left: 0; width: 5px; height: 5px; border-radius: 50%; background: var(--overwatch-color); content: ''; }
-.plankton-overwatch-action { margin-top: 12px; padding: 11px 12px; border-radius: 11px; background: rgba(255,255,255,.76); }
+.plankton-overwatch-action { margin-top: 12px; }
 
 .feed-pond-actions {
   min-height: 38px;

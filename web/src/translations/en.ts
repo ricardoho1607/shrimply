@@ -1515,6 +1515,8 @@ common: {
     aiInsights: "AI insights",
     secureLogin: "Secure login",
     passwordPlaceholder: "Enter your password",
+    showPassword: 'Show password',
+    hidePassword: 'Hide password',
     sending: "Sending…",
     googleConnecting: "Connecting to Google…",
     googleContinue: "Continue with Google",

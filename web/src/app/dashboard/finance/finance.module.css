@@ -85,10 +85,10 @@
 }
 
 .dataWarning {
-  border-left: 3px solid #e74c3c;
+  border: 1px solid var(--warning-border);
   padding: 8px 12px;
-  background: #fff7f7;
-  color: #9f1239;
+  background: var(--warning-background);
+  color: var(--warning-text);
 }
 
 .summaryGrid {

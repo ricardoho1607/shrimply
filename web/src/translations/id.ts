@@ -1504,6 +1504,8 @@ companySetup: {
     aiInsights: "Wawasan AI",
     secureLogin: "Masuk dengan aman",
     passwordPlaceholder: "Masukkan kata sandi Anda",
+    showPassword: 'Tampilkan kata sandi',
+    hidePassword: 'Sembunyikan kata sandi',
     sending: "Mengirim…",
     googleConnecting: "Menghubungkan ke Google…",
     googleContinue: "Lanjutkan dengan Google",

@@ -19,7 +19,6 @@ import {
   ArrowRightLeft, 
   History, 
   QrCode, 
-  AlertCircle, 
   CheckCircle2, 
   User, 
   Home, 
@@ -489,25 +488,23 @@ function AssetInventoryContent() {
             {/* Needs Attention Section */}
             {assets.filter(a => a.condition === 'Needs Repair').length > 0 && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-                <h2 style={{ fontSize: '18px', fontWeight: 600, color: '#e74c3c', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <AlertCircle size={20} />
+                <h2 style={{ fontSize: '18px', fontWeight: 600, color: 'var(--warning-text)' }}>
                   {t.asset.needsAttention}
                 </h2>
                 <div className="responsive-card-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(350px, 1fr))', gap: '16px' }}>
                   {assets.filter(a => a.condition === 'Needs Repair').map(asset => (
                     <div key={asset.id} className="glass-card" style={{ 
                       padding: '16px', 
-                      background: 'linear-gradient(135deg, #FEF2F2 0%, #FEE2E2 100%)', 
-                      border: '1px solid #FECACA',
-                      borderLeft: '6px solid #e74c3c', 
+                      background: 'var(--warning-background)',
+                      border: '1px solid var(--warning-border)',
                       display: 'flex', 
                       justifyContent: 'space-between', 
                       alignItems: 'center',
-                      color: '#991B1B'
+                      color: 'var(--warning-text)'
                     }}>
                       <div>
                         <div style={{ fontWeight: 600 }}>{asset.name}</div>
-                        <div style={{ fontSize: '12px', color: 'rgba(153, 27, 27, 0.8)' }}>{asset.category} • {asset.serialNumber || 'No SN'}</div>
+                        <div style={{ fontSize: '12px' }}>{asset.category} • {asset.serialNumber || 'No SN'}</div>
                       </div>
                       {canLogMaintenance && (
                         <button className="btn-primary" style={{ padding: '8px 16px', fontSize: '12px', background: '#991B1B', border: 'none' }} onClick={() => handleOpenModal('maintenance', asset)} disabled={savePending}>{t.asset.log}</button>
@@ -571,14 +568,13 @@ function AssetInventoryContent() {
             <div className="responsive-card-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: '18px' }}>
               {filteredAssets.map(asset => (
                 <div key={asset.id} className="glass-card" style={{ 
-                  background: asset.condition === 'Needs Repair' ? 'linear-gradient(135deg, #FEF2F2 0%, #FEE2E2 100%)' : 'var(--bg-card)', 
+                  background: asset.condition === 'Needs Repair' ? 'var(--warning-background)' : 'var(--bg-card)',
                   padding: '0', 
                   overflow: 'hidden', 
                   display: 'flex', 
                   flexDirection: 'column',
-                  color: asset.condition === 'Needs Repair' ? '#991B1B' : 'inherit',
-                  border: asset.condition === 'Needs Repair' ? '1px solid #FECACA' : '1px solid var(--border)',
-                  borderLeft: asset.condition === 'Needs Repair' ? '6px solid #e74c3c' : '1px solid var(--border)'
+                  color: asset.condition === 'Needs Repair' ? 'var(--warning-text)' : 'inherit',
+                  border: asset.condition === 'Needs Repair' ? '1px solid var(--warning-border)' : '1px solid var(--border)'
                 }}>
                   <div style={{ padding: '20px', borderBottom: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
                     <div style={{ display: 'flex', gap: '14px', flex: 1, minWidth: 0 }}>

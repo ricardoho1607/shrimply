@@ -1737,6 +1737,8 @@ companySetup: {
     aiInsights: "AI 分析",
     secureLogin: "安全登录",
     passwordPlaceholder: "输入您的密码",
+    showPassword: '显示密码',
+    hidePassword: '隐藏密码',
     sending: "正在发送…",
     googleConnecting: "正在连接 Google…",
     googleContinue: "使用 Google 继续",

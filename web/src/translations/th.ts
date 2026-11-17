@@ -1581,6 +1581,8 @@ companySetup: {
     aiInsights: "ข้อมูลเชิงลึกจาก AI",
     secureLogin: "เข้าสู่ระบบอย่างปลอดภัย",
     passwordPlaceholder: "กรอกรหัสผ่านของคุณ",
+    showPassword: 'แสดงรหัสผ่าน',
+    hidePassword: 'ซ่อนรหัสผ่าน',
     sending: "กำลังส่ง…",
     googleConnecting: "กำลังเชื่อมต่อกับ Google…",
     googleContinue: "ดำเนินการต่อด้วย Google",

@@ -41,18 +41,14 @@ export function PondDetailsSidebar({ pond, copy, labStatusCards, metrics, handle
           {copy.noLabWarning}
         </p>
       ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
           {labStatusCards.map((item) => {
             const statusStyle = getLabStatusStyle(item.status?.status, copy);
-            const Icon = item.Icon;
             return (
-              <div key={item.key} style={{ padding: '14px', borderRadius: '14px', background: 'var(--bg-mid)', border: '1px solid var(--border)' }}>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px', marginBottom: '10px' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
-                    <Icon size={16} color="var(--primary)" />
-                    <span style={{ color: 'var(--text-primary)', fontSize: '0.82rem', fontWeight: 600 }}>{item.title}</span>
-                  </div>
-                  <span style={{ borderRadius: 999, padding: '5px 9px', background: statusStyle.bg, color: statusStyle.color, fontSize: '0.66rem', fontWeight: 600, flexShrink: 0 }}>
+              <div key={item.key} style={{ padding: '12px', borderRadius: '12px', border: '1px solid var(--border)' }}>
+                <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between', gap: '4px 10px', marginBottom: '6px' }}>
+                  <strong style={{ color: 'var(--text-primary)', fontSize: '0.82rem' }}>{item.title}</strong>
+                  <span style={{ color: statusStyle.color, fontSize: '0.7rem', fontWeight: 600 }}>
                     {statusStyle.label}
                   </span>
                 </div>
@@ -72,8 +68,8 @@ export function PondDetailsSidebar({ pond, copy, labStatusCards, metrics, handle
                   </div>
                 )}
                 {item.status?.recommendations?.[0] && (
-                  <div style={{ marginTop: '12px', padding: '10px', borderRadius: '10px', background: '#ffffff', border: '1px solid var(--border)' }}>
-                    <div style={{ color: 'var(--text-faint)', fontSize: '0.62rem', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: '5px' }}>{copy.recommendedAction}</div>
+                  <div style={{ marginTop: '10px' }}>
+                    <div style={{ color: 'var(--text-muted)', fontSize: '0.66rem', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: '4px' }}>{copy.recommendedAction}</div>
                     <div style={{ color: 'var(--text-primary)', fontSize: '0.78rem', fontWeight: 600, lineHeight: 1.45 }}>{item.status.recommendations[0]}</div>
                   </div>
                 )}
