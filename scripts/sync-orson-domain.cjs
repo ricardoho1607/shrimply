@@ -48,6 +48,7 @@ function compile(name) {
   "sop/timing",
   "dailyFeedTransaction",
   "financeIntegrity",
+  "inventoryHistoryEdit",
   "harvestProfitability",
   "feedInventoryUsage",
   "financeSync",

@@ -21,6 +21,8 @@ import { isPondCycleActive, usePondStore } from './../store/pondStore';
 import TreatmentMixesScreen from './treatmentMixes';
 import { getFarmDateKey } from '../../shared/farmDate';
 import { inventoryUsageDateFromPicker } from '../../shared/inventoryUsageDate';
+import { canEditInventoryHistory, startInventoryHistoryEdit } from '../../shared/inventoryHistoryEdit';
+import { useInventoryHistoryEdit } from '../../shared/useInventoryHistoryEdit';
 import { buildInventoryProductLabel } from '../../shared/productLabel';
 import { useAgentOperations } from '../../orson/useAgentOperations';
 import OrsonAgentCards from '../components/OrsonAgentCards';
@@ -51,6 +53,7 @@ type ItemType = 'feed' | 'additive';
 const UNITS = ['kg', 'L', 'pack', 'sack'];
 const FEED_CATEGORIES = ['Starter', 'Grower', 'Finisher', 'Other'];
 const ADDITIVE_CATEGORIES = ['Water Conditioner', 'Probiotic', 'Mineral', 'Vitamin', 'Other'];
+const historyQuantityFormat = new Intl.NumberFormat(undefined, { maximumFractionDigits: 6 });
 
 const getEmptyFormData = (type: ItemType, stockDate: string): FormData => ({
   itemName: '', brand: '', category: type === 'feed' ? 'Grower' : 'Water Conditioner', quantity: '', unitPrice: '', pondId: '', notes: '', unit: 'kg', stockDate, usageDate: stockDate, expiry: '', reorderLevel: '', manufacturer: '', ingredients: '', labelSourceUrl: '',
@@ -107,6 +110,8 @@ function FeedAdditivesScreenContent() {
 
   const [activeTab, setActiveTab] = useState<'dashboard' | ItemType | 'mix'>('dashboard');
   const { save, busy: savePending } = useSaveOperation();
+  const historyEdit = useInventoryHistoryEdit(app, save);
+  const { draft: editDraft, open: openHistoryEdit } = historyEdit;
   const [modalVisible, setModalVisible] = useState(false);
   const [menuModalVisible, setMenuModalVisible] = useState(false);
   const [lowStockExpanded, setLowStockExpanded] = useState(false);
@@ -267,12 +272,13 @@ function FeedAdditivesScreenContent() {
   const closeModal = useCallback(() => {
     if (save.busy) return;
     resetForm();
+    openHistoryEdit(null);
     setModalVisible(false);
     setSelectedItem(null);
     setModalType('add');
     setVoidError('');
     setActiveVoidOpId(null);
-  }, [resetForm, save]);
+  }, [openHistoryEdit, resetForm, save]);
 
   const handleAction = useCallback(async (action: () => Promise<void>, successMsg: string) => {
     if (!save.acquire()) return;
@@ -562,13 +568,25 @@ function FeedAdditivesScreenContent() {
             </View>
             <View style={styles.historyContent}>
               <Text style={styles.historyQty}>
-                {type === 'stock' ? '+' : '-'}{(h.quantity || 0).toFixed(1)} {getUnitLabel(h.unit || currentItem.unit || 'kg')}
+                {type === 'stock' ? '+' : '-'}{historyQuantityFormat.format(Math.abs(Number(h.quantity) || 0))} {getUnitLabel(h.unit || currentItem.unit || 'kg')}
                 {type === 'stock' ? ` @ Rp${(h.price || 0).toFixed(2)}${t.inventory.unitAbbrev}` : ''}
               </Text>
               <Text style={styles.historyDate}>{formatDate(h.date)}{type === 'stock' ? ` • ${t.inventory.total}: Rp${((h.quantity || 0) * (h.price || 0)).toFixed(2)}` : h.pondId ? ` • ${h.pondId}` : ''}</Text>
               {h.expiry && <Text style={styles.historyNotes}>{t.inventory.expiry}: {h.expiry}</Text>}
               {h.notes && <Text style={styles.historyNotes}>{h.notes}</Text>}
             </View>
+            {canEditInventory && company?.id && canEditInventoryHistory(type === 'stock' ? 'purchase' : 'usage', h) && (
+              <TouchableOpacity
+                style={[styles.voidRecordBtn, styles.editRecordBtn]}
+                disabled={savePending || agent.busy || preparingRecordId !== null}
+                onPress={() => openHistoryEdit(startInventoryHistoryEdit(type === 'stock' ? 'purchase' : 'usage', h, company.timeZone))}
+                accessibilityRole="button"
+                accessibilityLabel={`${t.actions.edit} ${formatDate(h.date)}`}
+                hitSlop={8}
+              >
+                <Ionicons name="pencil-outline" size={18} color="#315f57" />
+              </TouchableOpacity>
+            )}
             {type === 'stock' && canEditInventory && canUseOrson && h.id && h.date && (
               <TouchableOpacity
                 style={styles.voidRecordBtn}
@@ -1041,12 +1059,13 @@ function FeedAdditivesScreenContent() {
         </TouchableOpacity>
       </Modal>
 
-      <Modal visible={modalVisible} animationType="slide" transparent>
+      <Modal visible={modalVisible} animationType="slide" transparent onRequestClose={closeModal}>
         <SafeAreaView style={styles.modalContainer}>
           <View style={styles.modalContent} pointerEvents={savePending ? 'none' : 'auto'}>
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>
-                {modalType === 'add' ? `${itemType === 'feed' ? t.inventory.addFeed : t.inventory.addAdditive}` :
+                {editDraft ? `${t.actions.edit} · ${editDraft.kind === 'purchase' ? t.inventory.stockIn : t.inventory.recordUsage}` :
+                  modalType === 'add' ? `${itemType === 'feed' ? t.inventory.addFeed : t.inventory.addAdditive}` :
                   modalType === 'stockIn' ? t.inventory.stockIn :
                     modalType === 'usage' ? t.inventory.recordUsage :
                       modalType === 'history' ? t.inventory.transactionHistory : itemType === 'additive' ? 'Product label and reorder level' : t.inventory.editReorderLevel}
@@ -1056,7 +1075,41 @@ function FeedAdditivesScreenContent() {
               </TouchableOpacity>
             </View>
 
-            {modalType === 'history' ? (
+            {editDraft && selectedItem ? (
+              <ScrollView style={styles.form} keyboardShouldPersistTaps="handled">
+                {renderFormInput(`${t.inventory.quantity} (${getUnitLabel(selectedItem.unit || 'kg')})`, t.inventory.quantityPlaceholder,
+                  editDraft.fields.quantity, value => historyEdit.change('quantity', value), { keyboardType: 'decimal-pad', required: true })}
+                <View style={styles.input}>
+                  <AppDatePicker
+                    label={editDraft.kind === 'purchase' ? t.inventory.stockDate : 'Usage date'}
+                    value={editDraft.fields.date}
+                    maximumDate={new Date(`${getFarmDateKey(new Date(), company?.timeZone)}T23:59:59`)}
+                    onChange={date => historyEdit.change('date', inventoryUsageDateFromPicker(date))}
+                    cancelLabel={t.actions.cancel}
+                    confirmLabel={t.actions.confirm}
+                  />
+                </View>
+                {editDraft.kind === 'purchase' && <>
+                  {renderFormInput(t.inventory.unitPrice, t.inventory.unitPricePlaceholder, editDraft.fields.price,
+                    value => historyEdit.change('price', value), { keyboardType: 'decimal-pad', required: true })}
+                  {renderFormInput(t.inventory.expiryOptional, t.inventory.expiryPlaceholder, editDraft.fields.expiry,
+                    value => historyEdit.change('expiry', value))}
+                </>}
+                {renderFormInput(t.inventory.notesOptional, t.inventory.notesPlaceholder, editDraft.fields.notes,
+                  value => historyEdit.change('notes', value), { multiline: true })}
+                {historyEdit.error ? <Text accessibilityRole="alert" style={{ color: '#b42318' }}>{historyEdit.error}</Text> : null}
+                <View style={styles.buttons}>
+                  <TouchableOpacity style={styles.btnCancel} disabled={savePending} onPress={() => openHistoryEdit(null)}>
+                    <Text style={styles.btnCancelText}>{t.actions.cancel}</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity style={styles.btnSubmit} disabled={savePending} onPress={() => {
+                    if (canEditInventory && company?.id) void historyEdit.submit(company.id, selectedItem.id, itemType);
+                  }}>
+                    <Text style={styles.btnSubmitText}>{t.actions.save}</Text>
+                  </TouchableOpacity>
+                </View>
+              </ScrollView>
+            ) : modalType === 'history' ? (
               renderHistoryModal()
             ) : (
               <ScrollView style={styles.form} keyboardShouldPersistTaps="handled">
@@ -1587,6 +1640,9 @@ const styles = StyleSheet.create({
     color: '#b42318',
     fontSize: 12,
     fontWeight: '600',
+  },
+  editRecordBtn: {
+    borderColor: '#dce8f2',
   },
   voidErrorBox: {
     flexDirection: 'row',

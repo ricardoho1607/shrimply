@@ -27,3 +27,4 @@ exports.reconcileFounderAccess = require('./founderDashboard').reconcileFounderA
 
 Object.assign(exports, require("./sop"));
 Object.assign(exports, require('./webEfficiency'));
+exports.updateInventoryHistory = require('./inventoryHistory').updateInventoryHistory;

@@ -1,11 +1,15 @@
 "use client";
 import { getUserErrorMessage } from '@/lib/userError';
+import { app } from '@/lib/firebase';
 import {
   Loader2,
+  Pencil,
   Trash2,
   X
 } from 'lucide-react';
 import { getFarmDateKey } from "../../../../../../shared/farmDate";
+import { canEditInventoryHistory, startInventoryHistoryEdit } from "../../../../../../shared/inventoryHistoryEdit";
+import { useInventoryHistoryEdit } from "../../../../../../shared/useInventoryHistoryEdit";
 import styles from "./InventoryFeeds.module.css";
 import { ADDITIVE_CATEGORIES, FEED_CATEGORIES, formatQuantity, formatUsageDisplay, isVoidSaved, UNITS } from './InventoryFeedsModel';
 
@@ -18,6 +22,7 @@ type Props = Pick<InventoryFeedsViewModel,
   | 'itemType'
   | 't'
   | 'selectedItem'
+  | 'save'
   | 'savePending'
   | 'agent'
   | 'voidActionBusy'
@@ -52,8 +57,19 @@ type Props = Pick<InventoryFeedsViewModel,
   | 'activePonds'
   | 'currencyConfig'
   | 'company'>;
-export function InventoryEntryDialog({ isModalOpen, closeInventoryModal, modalType, copy, itemType, t, selectedItem, savePending, agent, voidActionBusy, historyItem, voidPreparationError, acceptedInScope, voidStatusPanelRef, checkingVoidStatus, acceptedVoid, preparingVoidRecordId, pendingVoidOperation, acceptedVoidItemName, formatDate, voidStatusUncertain, canRetryVoid, retryVoidStockIn, recoverVoidStockIn, canEditInventory, canUseOrson, formatCurrency, prepareVoidStockIn, hasOpenVoidOperation, usageRemovalError, ponds, handleRemoveUsage, removingUsageId, handleAction, formData, setFormData, itemSuggestions, handleOpenModal, activePonds, currencyConfig, company }: Props) {
-  return (<>{isModalOpen && (
+export function InventoryEntryDialog(props: Props) {
+  if (!props.isModalOpen) return null;
+  return <OpenInventoryEntryDialog key={JSON.stringify([props.company?.id, props.itemType, props.selectedItem?.id, props.modalType])} {...props} />;
+}
+
+function OpenInventoryEntryDialog({ closeInventoryModal, modalType, copy, itemType, t, selectedItem, save, savePending, agent, voidActionBusy, historyItem, voidPreparationError, acceptedInScope, voidStatusPanelRef, checkingVoidStatus, acceptedVoid, preparingVoidRecordId, pendingVoidOperation, acceptedVoidItemName, formatDate, voidStatusUncertain, canRetryVoid, retryVoidStockIn, recoverVoidStockIn, canEditInventory, canUseOrson, formatCurrency, prepareVoidStockIn, hasOpenVoidOperation, usageRemovalError, ponds, handleRemoveUsage, removingUsageId, handleAction, formData, setFormData, itemSuggestions, handleOpenModal, activePonds, currencyConfig, company }: Props) {
+  const historyEdit = useInventoryHistoryEdit(app, save);
+  const editDraft = historyEdit.draft;
+  const canStartHistoryEdit = canEditInventory && Boolean(company?.id);
+  const historyBusy = savePending || agent.busy || voidActionBusy || hasOpenVoidOperation;
+  const purchaseEdit = editDraft?.kind === 'purchase';
+  const editTitle = copy(purchaseEdit ? 'Edit purchase' : 'Edit usage');
+  return (
     <div
       className="responsive-modal-overlay inventory-modal-overlay"
       onMouseDown={(event) => {
@@ -78,7 +94,7 @@ export function InventoryEntryDialog({ isModalOpen, closeInventoryModal, modalTy
           <div>
             <div>
               <h2 id="inventory-modal-title" style={{ fontSize: '17px', fontWeight: 600, color: 'var(--text-primary)', margin: 0 }}>
-                {modalType === 'add' ? `${copy('Add New')} ${copy(itemType === 'feed' ? 'Feed' : 'Additive')}` :
+                {editDraft ? editTitle : modalType === 'add' ? `${copy('Add New')} ${copy(itemType === 'feed' ? 'Feed' : 'Additive')}` :
                   modalType === 'stockIn' ? t.inventory.stockIn :
                     modalType === 'usage' ? t.inventory.recordUsage :
                       modalType === 'history' ? t.inventory.transactionHistory : copy(itemType === 'additive' ? 'Product Label & Threshold' : 'Threshold Settings')}
@@ -104,7 +120,42 @@ export function InventoryEntryDialog({ isModalOpen, closeInventoryModal, modalTy
         </div>
 
         <div className="responsive-modal-body inventory-modal-body" style={{ flex: 1, overflowY: 'auto', padding: '16px' }}>
-          {modalType === 'history' && historyItem ? (
+          {editDraft && historyItem ? (
+            <form className="inventory-form" onSubmit={event => {
+              event.preventDefault();
+              if (canEditInventory && company?.id) void historyEdit.submit(company.id, historyItem.id, itemType);
+            }}>
+              <fieldset className={styles.historyEditFields} disabled={savePending}>
+                <label>{t.inventory.quantity} ({historyItem.unit || 'kg'})
+                  <input required type="number" step="any" value={editDraft.fields.quantity}
+                    onChange={event => historyEdit.change('quantity', event.target.value)} />
+                </label>
+                <label>{purchaseEdit ? t.inventory.stockDate : copy('Usage date')}
+                  <input required type="date" max={getFarmDateKey(new Date(), company?.timeZone)} value={editDraft.fields.date}
+                    onChange={event => historyEdit.change('date', event.target.value)} />
+                </label>
+                {purchaseEdit && <>
+                  <label>{t.inventory.unitPrice} ({currencyConfig.symbol})
+                    <input required type="number" step="any" value={editDraft.fields.price}
+                      onChange={event => historyEdit.change('price', event.target.value)} />
+                  </label>
+                  <label>{t.inventory.expiry}
+                    <input type="date" value={editDraft.fields.expiry}
+                      onChange={event => historyEdit.change('expiry', event.target.value)} />
+                  </label>
+                </>}
+                <label>{t.inventory.notesOptional}
+                  <textarea rows={3} maxLength={2000} value={editDraft.fields.notes}
+                    onChange={event => historyEdit.change('notes', event.target.value)} />
+                </label>
+                {historyEdit.error && <p role="alert" className={styles.historyEditError}>{historyEdit.error}</p>}
+                <div className="responsive-modal-footer inventory-modal-footer">
+                  <button type="button" className="btn-secondary" onClick={() => historyEdit.open(null)}>{t.actions.cancel}</button>
+                  <button type="submit" className="btn-primary">{t.actions.save}</button>
+                </div>
+              </fieldset>
+            </form>
+          ) : modalType === 'history' && historyItem ? (
             <div className={styles.historySections}>
               {(voidActionBusy || voidPreparationError || agent.error || acceptedInScope) && (
                 <section ref={voidStatusPanelRef} className={styles.historySection} aria-live="polite" aria-busy={voidActionBusy}>
@@ -154,11 +205,19 @@ export function InventoryEntryDialog({ isModalOpen, closeInventoryModal, modalTy
                             <div className={styles.overviewIdentity}>
                               <strong>{formatDate(h.date)}</strong>
                               <small>{copy('Unit Price')}: {Number.isFinite(h.price) && h.price > 0 ? formatCurrency(h.price) : '—'}</small>
+                              {h.expiry && <small>{t.inventory.expiry}: {formatDate(h.expiry)}</small>}
                             </div>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                            <div className={styles.usageActions}>
                               <strong className={styles.historyQuantity}>
                                 +{formatQuantity(h.quantity)} {historyItem.unit}
                               </strong>
+                              {canStartHistoryEdit && canEditInventoryHistory('purchase', h) && (
+                                <button type="button" className={styles.editHistoryButton} disabled={historyBusy}
+                                  aria-label={`${copy('Edit purchase')} ${formatDate(h.date)}`}
+                                  onClick={() => historyEdit.open(startInventoryHistoryEdit('purchase', h, company?.timeZone))}>
+                                  <Pencil size={14} aria-hidden="true" />{t.actions.edit}
+                                </button>
+                              )}
                               {(itemType === 'feed' || itemType === 'additive') && canEditInventory && canUseOrson && h.id && h.date && (
                                 <button
                                   type="button"
@@ -243,6 +302,13 @@ export function InventoryEntryDialog({ isModalOpen, closeInventoryModal, modalTy
                       </div>
                       <div className={styles.usageActions}>
                         <strong className={styles.historyQuantity}>{formatUsageDisplay(h.quantity)} {historyItem.unit}</strong>
+                        {canStartHistoryEdit && canEditInventoryHistory('usage', h) && (
+                          <button type="button" className={styles.editHistoryButton} disabled={historyBusy}
+                            aria-label={`${copy('Edit usage')} ${formatDate(h.date)}`}
+                            onClick={() => historyEdit.open(startInventoryHistoryEdit('usage', h, company?.timeZone))}>
+                            <Pencil size={14} aria-hidden="true" />{t.actions.edit}
+                          </button>
+                        )}
                         {itemType === 'additive' && canEditInventory && h.id && h.quantity > 0 && h.source !== 'treatmentMixProduction' && (
                           <button
                             type="button"
@@ -437,5 +503,5 @@ export function InventoryEntryDialog({ isModalOpen, closeInventoryModal, modalTy
         )}
       </div>
     </div>
-  )}</>);
+  );
 }

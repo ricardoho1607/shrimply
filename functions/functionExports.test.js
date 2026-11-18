@@ -15,6 +15,7 @@ const EXPECTED_FUNCTION_EXPORTS = [
   "createCompanyPhysicalPond",
   "createMidtransPlanPayment",
   "deleteAdminUser",
+  "deleteConfirmedLabReport",
   "deleteSop",
   "deliverCriticalSopPush",
   "deliverSopNotifications",
@@ -84,7 +85,8 @@ const EXPECTED_FUNCTION_EXPORTS = [
   "searchAdminAccounts",
   "sendVerificationEmail",
   "sopCommand",
-  "trackPhysicalPondDeletion"
+  "trackPhysicalPondDeletion",
+  "updateInventoryHistory"
 ];
 
 test("Functions entrypoint preserves all deployed export names", () => {

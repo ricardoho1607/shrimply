@@ -3,6 +3,54 @@
   gap: 16px;
 }
 
+.historyEditFields {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+}
+
+.historyEditFields label {
+  display: grid;
+  gap: 5px;
+  font-weight: 600;
+}
+
+.historyEditFields :is(input, textarea) {
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-mid);
+  color: var(--text-primary);
+  font: inherit;
+}
+
+.historyEditError {
+  margin: 0;
+  color: #b42318;
+}
+
+.editHistoryButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 7px 9px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: white;
+  color: var(--text-primary);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.editHistoryButton:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
 .historySection {
   min-width: 0;
   border: 1px solid var(--border);
