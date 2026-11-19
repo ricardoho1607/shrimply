@@ -42,7 +42,7 @@ const renderInlineLinks = (text: string): React.ReactNode => {
     if (isExternal) {
       parts.push(
         <a
-          key={`${href}-${matchIndex}`}
+          key={matchIndex}
           href={href}
           target="_blank"
           rel="noopener noreferrer"
@@ -54,7 +54,7 @@ const renderInlineLinks = (text: string): React.ReactNode => {
     } else {
       parts.push(
         <Link
-          key={`${href}-${matchIndex}`}
+          key={matchIndex}
           href={href}
           style={{ color: "var(--navy)", fontWeight: 600, textDecoration: "underline" }}
         >
