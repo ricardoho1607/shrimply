@@ -85,6 +85,12 @@ const relatedFeatureLabelsID: Record<string, string> = {
   "/id/resources": "Pusat panduan budidaya udang",
 };
 
+const calculatorLinks: Partial<Record<string, { href: string; label: string }>> = {
+  "vannamei-stocking-density": { href: "#calculator", label: "Buka Kalkulator Padat Tebar" },
+  "vannamei-feeding-rate": { href: "#calculator", label: "Buka Kalkulator Pakan Udang" },
+  "fcr-shrimp-farming": { href: "/id/tools#fcr", label: "Buka Kalkulator FCR Udang" },
+};
+
 const buildArticleFaqs = (article: NonNullable<ReturnType<typeof getResourceArticleID>>) => {
   if (article.faqs?.length) {
     return article.faqs;
@@ -170,6 +176,7 @@ export default async function ResourceArticlePageID({ params }: ResourcePageProp
     notFound();
   }
 
+  const calculatorLink = calculatorLinks[article.slug];
   const relatedArticles = resourceArticlesID
     .filter(item => item.section === article.section && item.slug !== article.slug)
     .slice(0, 2);
@@ -370,10 +377,10 @@ export default async function ResourceArticlePageID({ params }: ResourcePageProp
                 </>
               ) : null}
             </div>
-            {article.slug === "vannamei-stocking-density" ? (
+            {calculatorLink ? (
               <div style={{ marginTop: "28px" }}>
                 <a
-                  href="#calculator"
+                  href={calculatorLink.href}
                   style={{
                     display: "inline-flex",
                     alignItems: "center",
@@ -387,27 +394,7 @@ export default async function ResourceArticlePageID({ params }: ResourcePageProp
                     textDecoration: "none",
                   }}
                 >
-                  Buka Kalkulator Padat Tebar
-                </a>
-              </div>
-            ) : article.slug === "vannamei-feeding-rate" ? (
-              <div style={{ marginTop: "28px" }}>
-                <a
-                  href="#calculator"
-                  style={{
-                    display: "inline-flex",
-                    alignItems: "center",
-                    background: "rgba(187, 225, 250, 0.28)",
-                    color: "var(--navy)",
-                    padding: "12px 22px",
-                    border: "1px solid rgba(50, 130, 184, 0.35)",
-                    borderRadius: "999px",
-                    fontWeight: 700,
-                    fontSize: "0.92rem",
-                    textDecoration: "none",
-                  }}
-                >
-                  Buka Kalkulator Pakan Udang
+                  {calculatorLink.label}
                 </a>
               </div>
             ) : null}
@@ -518,8 +505,8 @@ export default async function ResourceArticlePageID({ params }: ResourcePageProp
                           </div>
                         ) : null}
                         {section.note ? (
-                          <aside style={{ borderLeft: "4px solid var(--sky)", background: "var(--off-white)", borderRadius: "0 12px 12px 0", padding: "18px 20px", color: "var(--ocean)", fontWeight: 600 }}>
-                            <strong style={{ color: "var(--ink)" }}>Hindari: </strong>{renderInlineLinks(section.note)}
+                          <aside className="resource-article-note">
+                            <strong>Hindari: </strong>{renderInlineLinks(section.note)}
                           </aside>
                         ) : null}
                         {section.heading.toLowerCase().includes("kalkulator") || section.heading.toLowerCase().includes("calculator") ? (

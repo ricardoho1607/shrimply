@@ -3,20 +3,20 @@
 import { useState, useMemo } from "react";
 import { Check, Copy, RotateCcw, Info, Sparkles } from "lucide-react";
 import { getFeedRateFromMbw } from "../../../shared/pondCalculations";
+import styles from "./ShrimpFeedCalculator.module.css";
 
 type AbwPreset = {
   label: string;
   abw: number;
   stage: string;
-  id: { label: string; stage: string };
 };
 
 const ABW_PRESETS: AbwPreset[] = [
-  { label: "Early juvenile", abw: 2.0, stage: "Grow-out starts at 1.65 g", id: { label: "Juvenil awal", stage: "Pembesaran mulai dari 1,65 g" } },
-  { label: "Juvenile", abw: 6.0, stage: "Early grow-out", id: { label: "Juvenil", stage: "Awal pembesaran" } },
-  { label: "Sub-adult", abw: 12.0, stage: "Mid grow-out", id: { label: "Udang muda", stage: "Pertengahan pembesaran" } },
-  { label: "Market", abw: 18.0, stage: "Commercial harvest size", id: { label: "Ukuran jual", stage: "Ukuran panen komersial" } },
-  { label: "Jumbo", abw: 25.0, stage: "Large premium grade", id: { label: "Ukuran besar", stage: "Kelas premium" } },
+  { label: "Early juvenile", abw: 2.0, stage: "Grow-out starts at 1.65 g" },
+  { label: "Juvenile", abw: 6.0, stage: "Early grow-out" },
+  { label: "Sub-adult", abw: 12.0, stage: "Mid grow-out" },
+  { label: "Market", abw: 18.0, stage: "Commercial harvest size" },
+  { label: "Jumbo", abw: 25.0, stage: "Large premium grade" },
 ];
 
 /**
@@ -65,15 +65,21 @@ export default function ShrimpFeedCalculator({ locale = "en" }: { locale?: "en" 
   const isTh = locale === "th";
   const isVi = locale === "vi";
   const [calcMode, setCalcMode] = useState<"biomass" | "population">("biomass");
-  const [biomassKg, setBiomassKg] = useState<number>(2000);
-  const [population, setPopulation] = useState<number>(150000);
-  const [survivalRate, setSurvivalRate] = useState<number>(75);
-  const [harvestedShrimp, setHarvestedShrimp] = useState<number>(0);
-  const [abw, setAbw] = useState<number>(14);
+  const [biomassInput, setBiomassKg] = useState<number | string>(2000);
+  const [populationInput, setPopulation] = useState<number | string>(150000);
+  const [survivalInput, setSurvivalRate] = useState<number | string>(75);
+  const [harvestInput, setHarvestedShrimp] = useState<number | string>(0);
+  const [weightInput, setAbw] = useState<number | string>(14);
   const [feedingsPerDay, setFeedingsPerDay] = useState<number>(4);
   const [trayPercentage, setTrayPercentage] = useState<number>(1.2);
   const [trayCount, setTrayCount] = useState<number>(4);
   const [copied, setCopied] = useState<boolean>(false);
+  const biomassKg = Number(biomassInput);
+  const population = Number(populationInput);
+  const survivalRate = Number(survivalInput);
+  const harvestedShrimp = Number(harvestInput);
+  const weightText = String(weightInput).trim();
+  const abw = Number(weightText.replace(",", "."));
 
   const currentPopulation = useMemo(() => (
     calculateCurrentPopulation(population, survivalRate, harvestedShrimp)
@@ -156,6 +162,100 @@ Calculated via Shrimply (shrimplytech.com/resources/vannamei-feeding-rate)`;
     }
   };
 
+  if (isId) {
+    const weightValid = /^\d+(?:[.,]\d*)?$/.test(weightText) && abw >= MIN_CALCULATOR_ABW && abw <= 35;
+    const biomassValid = Number.isFinite(biomassKg) && biomassKg > 0;
+    const populationValid = Number.isSafeInteger(population) && population > 0
+      && survivalInput !== "" && survivalRate >= 0 && survivalRate <= 100
+      && Number.isSafeInteger(harvestedShrimp) && harvestedShrimp >= 0;
+    const hasResult = weightValid && (calcMode === "biomass" ? biomassValid : populationValid) && Number.isFinite(dailyFeedKg);
+
+    return (
+      <div className={styles.calculator}>
+        <h2>Kalkulator Pakan Udang Vaname</h2>
+        <div className={styles.fields}>
+          <label>
+            Bobot rata-rata udang (g)
+            <input type="text" inputMode="decimal" value={weightInput} onChange={(event) => setAbw(event.target.value)} aria-describedby="feed-weight-range" aria-invalid={!weightValid} />
+            <small id="feed-weight-range">1,65–35 g per ekor</small>
+          </label>
+          {calcMode === "biomass" && (
+            <label>
+              Biomassa kolam (kg)
+              <input type="number" inputMode="decimal" min="0" step="any" value={biomassInput} onChange={(event) => setBiomassKg(event.target.value)} aria-invalid={!biomassValid} />
+            </label>
+          )}
+          <label>
+            Pemberian pakan per hari
+            <select value={feedingsPerDay} onChange={(event) => setFeedingsPerDay(Number(event.target.value))}>
+              {[2, 3, 4, 5, 6].map((count) => <option key={count} value={count}>{count} kali</option>)}
+            </select>
+          </label>
+        </div>
+        <button
+          className={styles.textButton}
+          type="button"
+          aria-expanded={calcMode === "population"}
+          aria-controls="feed-biomass-estimate"
+          onClick={() => setCalcMode(calcMode === "biomass" ? "population" : "biomass")}
+        >
+          {calcMode === "biomass" ? "Belum tahu biomassa? Hitung dari jumlah tebar" : "Masukkan biomassa langsung"}
+        </button>
+        <div id="feed-biomass-estimate" hidden={calcMode !== "population"}>
+          <div className={styles.fields}>
+            <label>
+              Jumlah tebar awal (ekor)
+              <input type="number" inputMode="numeric" min="1" step="1" value={populationInput} onChange={(event) => setPopulation(event.target.value)} />
+            </label>
+            <label>
+              Perkiraan kelangsungan hidup (%)
+              <input type="number" inputMode="decimal" min="0" max="100" step="any" value={survivalInput} onChange={(event) => setSurvivalRate(event.target.value)} />
+            </label>
+            <label>
+              Total panen parsial (ekor)
+              <input type="number" inputMode="numeric" min="0" step="1" value={harvestInput} onChange={(event) => setHarvestedShrimp(event.target.value)} />
+              <small>Isi 0 jika belum panen.</small>
+            </label>
+          </div>
+          {hasResult && <p className={styles.note}>Perkiraan biomassa <strong>{effectiveBiomassKg.toLocaleString(numberLocale, { maximumFractionDigits: 1 })} kg</strong></p>}
+        </div>
+        <div className={styles.result} aria-live="polite" aria-atomic="true">
+          <p>Takaran awal per hari</p>
+          {hasResult ? (
+            <>
+              <strong className={styles.dailyTotal}>{dailyFeedKg.toLocaleString(numberLocale)} <span>kg/hari</span></strong>
+              <dl>
+                <div><dt>Persentase pakan</dt><dd>{formatDecimal(feedingRatePercent, 2)}%</dd></div>
+                <div><dt>Per pemberian</dt><dd>{feedPerMealKg.toLocaleString(numberLocale)} kg</dd></div>
+              </dl>
+            </>
+          ) : <p className={styles.note}>Periksa bobot {calcMode === "biomass" ? "dan biomassa kolam" : "dan angka untuk menghitung biomassa"}.</p>}
+        </div>
+        <p className={styles.note}>Periksa takaran awal dengan anco, hasil penimbangan, catatan panen, kualitas air, dan petunjuk pakan.</p>
+        <details className={styles.trayDetails}>
+          <summary>Takaran dan waktu cek anco</summary>
+          <div className={styles.fields}>
+            <label>
+              Porsi pakan untuk anco ({formatDecimal(trayPercentage, 1)}%)
+              <input type="range" min="0.5" max="2.5" step="0.1" value={trayPercentage} onChange={(event) => setTrayPercentage(Number(event.target.value))} />
+            </label>
+            <label>
+              Jumlah anco
+              <select value={trayCount} onChange={(event) => setTrayCount(Number(event.target.value))}>
+                {[2, 3, 4, 6, 8].map((count) => <option key={count} value={count}>{count} anco</option>)}
+              </select>
+            </label>
+          </div>
+          {hasResult && <p className={styles.note}><strong>{gramsPerTray} g per anco</strong> setiap pemberian. Cek setelah {trayCheckWindow}.</p>}
+        </details>
+        <div className={styles.actions}>
+          <button type="button" onClick={handleCopySummary} disabled={!hasResult}>{copied ? "Ransum disalin" : "Salin ransum"}</button>
+          <button type="button" onClick={handleReset}>Atur ulang</button>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div
       style={{
@@ -171,15 +271,13 @@ Calculated via Shrimply (shrimplytech.com/resources/vannamei-feeding-rate)`;
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: "16px", marginBottom: "24px" }}>
         <div>
           <span className="eyebrow" style={{ color: "var(--blue)", marginBottom: "8px", display: "inline-block" }}>
-            {isId ? "Alat Bantu Tambak Interaktif" : isTh ? "เครื่องมือจำลองการเลี้ยงกุ้ง" : isVi ? "Công cụ trang trại tương tác" : "Interactive Farm Tool"}
+            {isTh ? "เครื่องมือจำลองการเลี้ยงกุ้ง" : isVi ? "Công cụ trang trại tương tác" : "Interactive Farm Tool"}
           </span>
           <h2 style={{ fontSize: "1.75rem", fontWeight: 700, color: "var(--navy)", margin: 0, lineHeight: 1.2 }}>
-            {isId ? "Kalkulator Pakan Udang Vaname" : isTh ? "เครื่องคำนวณอาหารกุ้งขาวแวนนาไม" : isVi ? "Công cụ tính lượng thức ăn tôm thẻ chân trắng" : "Vannamei Shrimp Feed Calculator"}
+            {isTh ? "เครื่องคำนวณอาหารกุ้งขาวแวนนาไม" : isVi ? "Công cụ tính lượng thức ăn tôm thẻ chân trắng" : "Vannamei Shrimp Feed Calculator"}
           </h2>
           <p style={{ margin: "6px 0 0 0", color: "var(--ocean)", fontSize: "0.95rem", fontWeight: 500, maxWidth: "680px" }}>
-            {isId
-              ? "Hitung persentase pakan harian, porsi setiap pemberian, dan takaran per anco berdasarkan bobot rata-rata udang dan biomassa kolam."
-              : isTh
+            {isTh
               ? "คำนวณอัตราการให้อาหารประจำวัน (% ของชีวมวล), การแบ่งมื้ออาหารต่อวัน และปริมาณอาหารลงยอตามขนาดน้ำหนักกุ้ง (ABW) และชีวมวลในบ่อ"
               : isVi
               ? "Tính toán tỷ lệ cho ăn hàng ngày (% sinh khối), phân bổ khẩu phần theo cữ ăn và lượng thức ăn trên nhá dựa trên trọng lượng tôm (ABW/MBW) và sinh khối hiện tại."
@@ -206,7 +304,7 @@ Calculated via Shrimply (shrimplytech.com/resources/vannamei-feeding-rate)`;
             }}
           >
             <RotateCcw size={14} />
-            {isId ? "Atur Ulang" : isTh ? "รีเซ็ต" : isVi ? "Đặt lại" : "Reset"}
+            {isTh ? "รีเซ็ต" : isVi ? "Đặt lại" : "Reset"}
           </button>
           <button
             type="button"
@@ -228,8 +326,8 @@ Calculated via Shrimply (shrimplytech.com/resources/vannamei-feeding-rate)`;
           >
             {copied ? <Check size={14} /> : <Copy size={14} />}
             {copied
-              ? (isId ? "Ransum berhasil disalin!" : isTh ? "คัดลอกลงคลิปบอร์ดแล้ว!" : isVi ? "Đã sao chép vào bộ nhớ tạm!" : "Copied to Clipboard!")
-              : (isId ? "Salin Ransum Pakan" : isTh ? "คัดลอกแผนการให้อาหาร" : isVi ? "Sao chép khẩu phần ăn" : "Copy Feed Ration")}
+              ? (isTh ? "คัดลอกลงคลิปบอร์ดแล้ว!" : isVi ? "Đã sao chép vào bộ nhớ tạm!" : "Copied to Clipboard!")
+              : (isTh ? "คัดลอกแผนการให้อาหาร" : isVi ? "Sao chép khẩu phần ăn" : "Copy Feed Ration")}
           </button>
         </div>
       </div>
@@ -237,7 +335,7 @@ Calculated via Shrimply (shrimplytech.com/resources/vannamei-feeding-rate)`;
       {/* Mode Selection */}
       <div style={{ marginBottom: "28px" }}>
         <div style={{ fontSize: "0.82rem", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.05em", color: "var(--muted)", marginBottom: "8px" }}>
-          {isId ? "1. Pilih Dasar Perhitungan" : isTh ? "1. เลือกวิธีคำนวณ" : isVi ? "1. Chọn phương pháp tính" : "1. Select Calculation Basis"}
+          {isTh ? "1. เลือกวิธีคำนวณ" : isVi ? "1. Chọn phương pháp tính" : "1. Select Calculation Basis"}
         </div>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 240px), 1fr))", gap: "12px" }}>
           <button
@@ -253,7 +351,7 @@ Calculated via Shrimply (shrimplytech.com/resources/vannamei-feeding-rate)`;
               cursor: "pointer",
             }}
           >
-            {isId ? "A. Biomassa Kolam Diketahui (kg)" : "A. Known Standing Biomass (kg)"}
+            {"A. Known Standing Biomass (kg)"}
           </button>
           <button
             type="button"
@@ -269,7 +367,7 @@ Calculated via Shrimply (shrimplytech.com/resources/vannamei-feeding-rate)`;
               cursor: "pointer",
             }}
           >
-            {isId ? "B. Populasi & Kelangsungan Hidup (%)" : "B. Population & Survival Rate (%)"}
+            {"B. Population & Survival Rate (%)"}
           </button>
         </div>
       </div>
@@ -277,7 +375,7 @@ Calculated via Shrimply (shrimplytech.com/resources/vannamei-feeding-rate)`;
       {/* Growth Stage Presets */}
       <div style={{ marginBottom: "28px" }}>
         <div style={{ fontSize: "0.82rem", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.05em", color: "var(--muted)", marginBottom: "8px" }}>
-          {isId ? "2. Pilih Bobot Sesuai Tahap Pembesaran" : "2. Quick Growth Stage Presets (ABW)"}
+          {"2. Quick Growth Stage Presets (ABW)"}
         </div>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 150px), 1fr))", gap: "10px" }}>
           {ABW_PRESETS.map((preset) => {
@@ -299,14 +397,14 @@ Calculated via Shrimply (shrimplytech.com/resources/vannamei-feeding-rate)`;
               >
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "4px" }}>
                   <span style={{ fontWeight: 700, fontSize: "0.88rem", color: isSelected ? "var(--navy)" : "var(--ocean)" }}>
-                    {isId ? preset.id.label : preset.label}
+                    {preset.label}
                   </span>
                   <span style={{ fontSize: "0.78rem", fontWeight: 700, color: "var(--blue)" }}>
-                    {preset.abw}{isId ? " " : ""}g
+                    {preset.abw}g
                   </span>
                 </div>
                 <div style={{ fontSize: "0.74rem", color: "var(--muted)", lineHeight: 1.3 }}>
-                  {isId ? preset.id.stage : preset.stage}
+                  {preset.stage}
                 </div>
               </button>
             );
@@ -331,10 +429,10 @@ Calculated via Shrimply (shrimplytech.com/resources/vannamei-feeding-rate)`;
           <div>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "6px" }}>
               <label htmlFor="calc-biomass" style={{ fontWeight: 700, fontSize: "0.88rem", color: "var(--navy)" }}>
-                {isId ? "Biomassa Udang di Kolam (kg)" : "Standing Biomass (kg)"}
+                {"Standing Biomass (kg)"}
               </label>
               <span style={{ fontSize: "0.9rem", fontWeight: 700, color: "var(--blue)" }}>
-                {biomassKg.toLocaleString(numberLocale)} kg ({formatDecimal(biomassKg / 1000, 2)} {isId ? "ton" : "MT"})
+                {biomassKg.toLocaleString(numberLocale)} kg ({formatDecimal(biomassKg / 1000, 2)} {"MT"})
               </span>
             </div>
             <input
@@ -385,10 +483,10 @@ Calculated via Shrimply (shrimplytech.com/resources/vannamei-feeding-rate)`;
             <div>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "6px" }}>
                 <label htmlFor="calc-population" style={{ fontWeight: 700, fontSize: "0.88rem", color: "var(--navy)" }}>
-                  {isId ? "Jumlah Tebar Awal (Benur)" : "Initial Stocked Population (PL)"}
+                  {"Initial Stocked Population (PL)"}
                 </label>
                 <span style={{ fontSize: "0.9rem", fontWeight: 700, color: "var(--blue)" }}>
-                  {population.toLocaleString(numberLocale)} {isId ? "ekor" : "shrimp"}
+                  {population.toLocaleString(numberLocale)} {"shrimp"}
                 </span>
               </div>
               <input
@@ -417,10 +515,10 @@ Calculated via Shrimply (shrimplytech.com/resources/vannamei-feeding-rate)`;
             <div>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "6px" }}>
                 <label htmlFor="calc-survival" style={{ fontWeight: 700, fontSize: "0.88rem", color: "var(--navy)" }}>
-                  {isId ? "Perkiraan Tingkat Kelangsungan Hidup" : "Estimated Survival Rate"}
+                  {"Estimated Survival Rate"}
                 </label>
                 <span style={{ fontSize: "0.9rem", fontWeight: 700, color: "var(--blue)" }}>
-                  {survivalRate}% ({Math.round(population * (survivalRate / 100)).toLocaleString(numberLocale)} {isId ? "ekor sebelum panen" : "before harvest"})
+                  {survivalRate}% ({Math.round(population * (survivalRate / 100)).toLocaleString(numberLocale)} {"before harvest"})
                 </span>
               </div>
               <input
@@ -438,10 +536,10 @@ Calculated via Shrimply (shrimplytech.com/resources/vannamei-feeding-rate)`;
             <div>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "6px" }}>
                 <label htmlFor="calc-harvested" style={{ fontWeight: 700, fontSize: "0.88rem", color: "var(--navy)" }}>
-                  {isId ? "Jumlah Udang dari Semua Panen Parsial" : "Cumulative Partial Harvest (count)"}
+                  {"Cumulative Partial Harvest (count)"}
                 </label>
                 <span style={{ fontSize: "0.9rem", fontWeight: 700, color: "var(--blue)" }}>
-                  {Math.round(currentPopulation).toLocaleString(numberLocale)} {isId ? "ekor tersisa" : "shrimp remaining"}
+                  {Math.round(currentPopulation).toLocaleString(numberLocale)} {"shrimp remaining"}
                 </span>
               </div>
               <input
@@ -472,10 +570,10 @@ Calculated via Shrimply (shrimplytech.com/resources/vannamei-feeding-rate)`;
         <div>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "6px" }}>
             <label htmlFor="calc-abw" style={{ fontWeight: 700, fontSize: "0.88rem", color: "var(--navy)" }}>
-              {isId ? "Bobot Rata-Rata Udang (ABW / MBW)" : "Average Body Weight (ABW / MBW)"}
+              {"Average Body Weight (ABW / MBW)"}
             </label>
             <span style={{ fontSize: "0.9rem", fontWeight: 700, color: "var(--blue)" }}>
-              {formatDecimal(abw, 1)} g (~{shrimpCountPerKg} {isId ? "ekor/kg" : "pcs/kg"})
+              {formatDecimal(abw, 1)} g (~{shrimpCountPerKg} {"pcs/kg"})
             </span>
           </div>
           <input
@@ -489,7 +587,7 @@ Calculated via Shrimply (shrimplytech.com/resources/vannamei-feeding-rate)`;
             style={{ width: "100%", accentColor: "var(--blue)", cursor: "pointer", marginBottom: "8px" }}
           />
           <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.75rem", color: "var(--muted)" }}>
-            <span>{isId ? "1,65 g" : "1.65 g"}</span>
+            <span>{"1.65 g"}</span>
             <span>15 g</span>
             <span>35 g</span>
           </div>
@@ -499,10 +597,10 @@ Calculated via Shrimply (shrimplytech.com/resources/vannamei-feeding-rate)`;
         <div>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "6px" }}>
             <label htmlFor="calc-feedings" style={{ fontWeight: 700, fontSize: "0.88rem", color: "var(--navy)" }}>
-              {isId ? "Jumlah Pemberian Pakan per Hari" : "Feedings Per Day"}
+              {"Feedings Per Day"}
             </label>
             <span style={{ fontSize: "0.9rem", fontWeight: 700, color: "var(--blue)" }}>
-              {feedingsPerDay} {isId ? "kali per hari" : "meals / day"}
+              {feedingsPerDay} {"meals / day"}
             </span>
           </div>
           <input
@@ -516,9 +614,9 @@ Calculated via Shrimply (shrimplytech.com/resources/vannamei-feeding-rate)`;
             style={{ width: "100%", accentColor: "var(--blue)", cursor: "pointer", marginBottom: "8px" }}
           />
           <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.75rem", color: "var(--muted)" }}>
-            <span>{isId ? "2 kali" : "2 meals"}</span>
-            <span>{isId ? "4 kali (standar)" : "4 meals (Standard)"}</span>
-            <span>{isId ? "6 kali (tinggi)" : "6 meals (High)"}</span>
+            <span>{"2 meals"}</span>
+            <span>{"4 meals (Standard)"}</span>
+            <span>{"6 meals (High)"}</span>
           </div>
         </div>
 
@@ -527,14 +625,14 @@ Calculated via Shrimply (shrimplytech.com/resources/vannamei-feeding-rate)`;
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "6px" }}>
             <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
               <label htmlFor="calc-tray-pct" style={{ fontWeight: 700, fontSize: "0.88rem", color: "var(--navy)" }}>
-                {isId ? "Porsi Pakan untuk Anco (%)" : "Feed Tray Allocation (%)"}
+                {"Feed Tray Allocation (%)"}
               </label>
-              <span title={isId ? "Persentase pakan per pemberian yang dimasukkan ke anco" : "Percentage of meal ration placed into monitoring check trays"} style={{ color: "var(--muted)", cursor: "help" }}>
+              <span title="Percentage of meal ration placed into monitoring check trays" style={{ color: "var(--muted)", cursor: "help" }}>
                 <Info size={14} />
               </span>
             </div>
             <span style={{ fontSize: "0.9rem", fontWeight: 700, color: "var(--blue)" }}>
-              {formatDecimal(trayPercentage, 1)}% {isId ? "untuk" : "across"} {trayCount} {isId ? "anco" : "trays"}
+              {formatDecimal(trayPercentage, 1)}% {"across"} {trayCount} {"trays"}
             </span>
           </div>
           <div style={{ display: "flex", gap: "10px", alignItems: "center" }}>
@@ -551,7 +649,7 @@ Calculated via Shrimply (shrimplytech.com/resources/vannamei-feeding-rate)`;
             <select
               value={trayCount}
               onChange={(e) => setTrayCount(Number(e.target.value))}
-              aria-label={isId ? "Jumlah anco" : "Number of feed check trays"}
+              aria-label="Number of feed check trays"
               style={{
                 padding: "6px 10px",
                 borderRadius: "6px",
@@ -564,7 +662,7 @@ Calculated via Shrimply (shrimplytech.com/resources/vannamei-feeding-rate)`;
             >
               {[2, 3, 4, 6, 8].map((n) => (
                 <option key={n} value={n}>
-                  {n} {isId ? "anco" : "trays"}
+                  {n} {"trays"}
                 </option>
               ))}
             </select>
@@ -575,7 +673,7 @@ Calculated via Shrimply (shrimplytech.com/resources/vannamei-feeding-rate)`;
       {/* Main Results Grid */}
       <div style={{ marginBottom: "28px" }}>
         <div style={{ fontSize: "0.82rem", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.05em", color: "var(--muted)", marginBottom: "12px" }}>
-          {isId ? "Hasil Perhitungan Ransum Harian" : "Calculated Daily Ration & Meal Breakdown"}
+          {"Calculated Daily Ration & Meal Breakdown"}
         </div>
 
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 210px), 1fr))", gap: "14px" }}>
@@ -589,13 +687,13 @@ Calculated via Shrimply (shrimplytech.com/resources/vannamei-feeding-rate)`;
             }}
           >
             <div style={{ fontSize: "0.78rem", fontWeight: 700, color: "var(--muted)", textTransform: "uppercase", letterSpacing: "0.04em", marginBottom: "6px" }}>
-              {isId ? "1. Takaran Pakan (% Biomassa)" : "1. Feeding Rate (% Biomass)"}
+              {"1. Feeding Rate (% Biomass)"}
             </div>
             <div style={{ fontSize: "1.75rem", fontWeight: 800, color: "var(--navy)", lineHeight: 1.1, marginBottom: "6px" }}>
-              {formatDecimal(feedingRatePercent, 2)}% <span style={{ fontSize: "0.95rem", fontWeight: 600, color: "var(--blue)" }}>{isId ? "per hari" : "/ day"}</span>
+              {formatDecimal(feedingRatePercent, 2)}% <span style={{ fontSize: "0.95rem", fontWeight: 600, color: "var(--blue)" }}>{"/ day"}</span>
             </div>
             <div style={{ fontSize: "0.78rem", color: "var(--ocean)", fontWeight: 500 }}>
-              {isId ? `Perkiraan pada bobot rata-rata ${formatDecimal(abw, 1)} g` : `Linear interpolation for ${abw.toFixed(1)}g ABW`}
+              {`Linear interpolation for ${abw.toFixed(1)}g ABW`}
             </div>
           </div>
 
@@ -609,13 +707,13 @@ Calculated via Shrimply (shrimplytech.com/resources/vannamei-feeding-rate)`;
             }}
           >
             <div style={{ fontSize: "0.78rem", fontWeight: 700, color: "var(--blue)", textTransform: "uppercase", letterSpacing: "0.04em", marginBottom: "6px" }}>
-              {isId ? "2. Total Pakan Harian" : "2. Total Daily Feed"}
+              {"2. Total Daily Feed"}
             </div>
             <div style={{ fontSize: "1.75rem", fontWeight: 800, color: "var(--navy)", lineHeight: 1.1, marginBottom: "6px" }}>
-              {dailyFeedKg.toLocaleString(numberLocale)} <span style={{ fontSize: "0.95rem", fontWeight: 600, color: "var(--blue)" }}>{isId ? "kg/hari" : "kg / day"}</span>
+              {dailyFeedKg.toLocaleString(numberLocale)} <span style={{ fontSize: "0.95rem", fontWeight: 600, color: "var(--blue)" }}>{"kg / day"}</span>
             </div>
             <div style={{ fontSize: "0.78rem", color: "var(--ocean)", fontWeight: 600 }}>
-              ~{formatDecimal(dailyFeedKg / 25, 1)} {isId ? "karung isi 25 kg" : "bags of 25kg"}
+              ~{formatDecimal(dailyFeedKg / 25, 1)} {"bags of 25kg"}
             </div>
           </div>
 
@@ -629,13 +727,13 @@ Calculated via Shrimply (shrimplytech.com/resources/vannamei-feeding-rate)`;
             }}
           >
             <div style={{ fontSize: "0.78rem", fontWeight: 700, color: "var(--muted)", textTransform: "uppercase", letterSpacing: "0.04em", marginBottom: "6px" }}>
-              {isId ? "3. Pakan per Pemberian" : "3. Feed Per Meal"}
+              {"3. Feed Per Meal"}
             </div>
             <div style={{ fontSize: "1.75rem", fontWeight: 800, color: "var(--navy)", lineHeight: 1.1, marginBottom: "6px" }}>
               {feedPerMealKg.toLocaleString(numberLocale)} <span style={{ fontSize: "0.95rem", fontWeight: 600, color: "var(--blue)" }}>kg</span>
             </div>
             <div style={{ fontSize: "0.78rem", color: "var(--ocean)", fontWeight: 500 }}>
-              {isId ? `Dibagi menjadi ${feedingsPerDay} kali pemberian per hari` : `Divided across ${feedingsPerDay} daily meals`}
+              {`Divided across ${feedingsPerDay} daily meals`}
             </div>
           </div>
 
@@ -649,13 +747,13 @@ Calculated via Shrimply (shrimplytech.com/resources/vannamei-feeding-rate)`;
             }}
           >
             <div style={{ fontSize: "0.78rem", fontWeight: 700, color: "var(--muted)", textTransform: "uppercase", letterSpacing: "0.04em", marginBottom: "6px" }}>
-              {isId ? "4. Takaran Pakan per Anco" : "4. Feed Tray Quota"}
+              {"4. Feed Tray Quota"}
             </div>
             <div style={{ fontSize: "1.75rem", fontWeight: 800, color: "var(--navy)", lineHeight: 1.1, marginBottom: "6px" }}>
-              {gramsPerTray} <span style={{ fontSize: "0.95rem", fontWeight: 600, color: "var(--blue)" }}>{isId ? "g/anco" : "g / tray"}</span>
+              {gramsPerTray} <span style={{ fontSize: "0.95rem", fontWeight: 600, color: "var(--blue)" }}>{"g / tray"}</span>
             </div>
             <div style={{ fontSize: "0.78rem", color: "var(--ocean)", fontWeight: 500 }}>
-              {isId ? "Waktu awal pemeriksaan anco" : "Starting check window:"} <strong style={{ color: "var(--navy)" }}>{trayCheckWindow}</strong>
+              {"Starting check window:"} <strong style={{ color: "var(--navy)" }}>{trayCheckWindow}</strong>
             </div>
           </div>
         </div>
@@ -678,14 +776,14 @@ Calculated via Shrimply (shrimplytech.com/resources/vannamei-feeding-rate)`;
       >
         <div>
           <span style={{ fontSize: "0.76rem", fontWeight: 700, color: "var(--blue)", textTransform: "uppercase", letterSpacing: "0.04em" }}>
-            {isId ? "Takaran awal untuk diperiksa di kolam" : "Baseline, not an automatic feeding instruction"}
+            {"Baseline, not an automatic feeding instruction"}
           </span>
           <div style={{ fontSize: "1.05rem", fontWeight: 700, color: "var(--navy)", marginTop: "2px" }}>
-            {isId ? "Cek takaran dengan hasil pemeriksaan anco, penimbangan terbaru, catatan panen, kualitas air, dan petunjuk pada kemasan pakan." : "Confirm the ration with trays, recent sampling, harvests, water quality, and the feed label."}
+            {"Confirm the ration with trays, recent sampling, harvests, water quality, and the feed label."}
           </div>
         </div>
         <div style={{ fontSize: "0.82rem", color: "var(--ocean)", fontWeight: 500 }}>
-          {isId ? "Biomassa untuk perhitungan" : "Biomass used:"} <strong>{effectiveBiomassKg.toLocaleString(numberLocale, { maximumFractionDigits: 1 })} kg</strong>
+          {"Biomass used:"} <strong>{effectiveBiomassKg.toLocaleString(numberLocale, { maximumFractionDigits: 1 })} kg</strong>
         </div>
       </div>
 
@@ -715,10 +813,10 @@ Calculated via Shrimply (shrimplytech.com/resources/vannamei-feeding-rate)`;
           </div>
           <div>
             <h3 style={{ fontSize: "1.02rem", fontWeight: 700, color: "var(--navy)", margin: "0 0 6px 0" }}>
-              {isId ? "Pencatatan Pakan di Shrimply" : "Automatically Tracked Inside Shrimply"}
+              {"Automatically Tracked Inside Shrimply"}
             </h3>
             <p style={{ fontSize: "0.88rem", color: "var(--ocean)", lineHeight: 1.5, margin: 0, fontWeight: 500 }}>
-              {isId ? "Kurva takaran pakan ini juga dipakai di alat tambak Shrimply. Catatan pemberian pakan dapat mengurangi stok. Catatan pengambilan sampel tidak mengubah stok. Jika data kolam mencukupi, Shrimply membandingkan perkiraan biomassa dari pakan dengan biomassa yang tercatat agar tim bisa memeriksa selisihnya." : "This Feeding Rate (FR) curve is shared with Shrimply's farm tools. Feed records can reduce inventory, while biological sampling records do not. When enough pond records exist, Shrimply also compares feed-based and recorded biomass estimates so the team can investigate a mismatch."}
+              {"This Feeding Rate (FR) curve is shared with Shrimply's farm tools. Feed records can reduce inventory, while biological sampling records do not. When enough pond records exist, Shrimply also compares feed-based and recorded biomass estimates so the team can investigate a mismatch."}
             </p>
           </div>
         </div>

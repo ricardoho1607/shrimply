@@ -499,8 +499,8 @@ export default async function ResourceArticlePageVI({ params }: ResourcePageProp
                           </div>
                         ) : null}
                         {section.note ? (
-                          <aside style={{ borderLeft: "4px solid var(--sky)", background: "var(--off-white)", borderRadius: "0 12px 12px 0", padding: "18px 20px", color: "var(--ocean)", fontWeight: 600 }}>
-                            <strong style={{ color: "var(--ink)" }}>Lưu ý: </strong>{renderInlineLinks(section.note)}
+                          <aside className="resource-article-note">
+                            <strong>Lưu ý: </strong>{renderInlineLinks(section.note)}
                           </aside>
                         ) : null}
                         {section.heading.toLowerCase().includes("công cụ tính") || section.heading.toLowerCase().includes("calculator") ? (

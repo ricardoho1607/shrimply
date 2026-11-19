@@ -1060,6 +1060,18 @@ nav.scrolled {
   grid-template-columns: minmax(0, 1fr);
 }
 
+.resource-article-note {
+  padding: 18px 20px;
+  border-radius: 18px;
+  background: var(--off-white);
+  color: var(--ocean);
+  font-weight: 600;
+}
+
+.resource-article-note > strong {
+  color: var(--ink);
+}
+
 .resource-table-scroll-hint {
   margin: 0 0 10px;
   color: var(--blue);

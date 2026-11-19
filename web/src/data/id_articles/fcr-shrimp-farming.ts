@@ -7,9 +7,9 @@ export const article: ResourceArticle = {
   label: "Pakan dan Inventaris",
   author: defaultResourceAuthorID,
   reviewer: defaultNutritionReviewerID,
-  title: "Optimalisasi FCR Tambak Udang: Cara Menghitung dan Menganalisis Rasio Konversi Pakan secara Tepat",
+  title: "Rumus FCR Udang Vaname & Kalkulator Gratis",
   description:
-    "Pahami rasio konversi pakan (FCR) udang vaname, mengapa nilai FCR krusial bagi profitabilitas tambak, faktor penyebab distorsi angka FCR, serta cara memperbaiki efisiensi pakan melalui pencatatan log pakan, estimasi biomassa, mortalitas, dan hasil panen yang akurat.",
+    "FCR = total pakan ÷ pertambahan biomassa. Lihat contoh perhitungan dengan panen parsial dan hitung FCR udang vaname dengan kalkulator gratis.",
   readTime: "7 menit baca",
   tags: [
     "FCR",
@@ -28,7 +28,7 @@ export const article: ResourceArticle = {
     width: 1535,
     height: 1024,
   },
-  updatedAt: "2026-09-12",
+  updatedAt: "2026-11-20",
   relatedFeature: { label: "Software Manajemen Pakan", href: "/id/features/feed-inventory" },
   takeaways: [
     "FCR membandingkan total pakan yang diberikan terhadap pertambahan biomassa udang, namun pencatatan data yang buruk dapat menghasilkan angka FCR yang menyesatkan.",
@@ -39,7 +39,7 @@ export const article: ResourceArticle = {
     {
       question: "Bagaimana cara menghitung FCR pada tambak udang?",
       answer:
-        "FCR (Feed Conversion Ratio) dihitung dengan membagi total pakan yang digunakan dengan total pertambahan biomassa udang. Untuk perhitungan kolam yang akurat, akumulasikan seluruh tonase panen parsial, panen total, dan estimasi biomassa tersisa di kolam, kemudian kurangi dengan biomassa awal saat tebar benur jika datanya terdokumentasi dengan baik.",
+        "Bagi total pakan yang diberikan dengan pertambahan biomassa pada periode yang sama. Untuk menghitung pertambahan biomassa, jumlahkan biomassa akhir di kolam dan semua panen dalam periode itu, termasuk panen parsial, lalu kurangi biomassa awal periode.",
     },
     {
       question: "Mengapa nilai FCR udang saya membengkak atau meningkat?",
@@ -49,11 +49,12 @@ export const article: ResourceArticle = {
   ],
   sections: [
     {
-      heading: "Rumus dasar perhitungan FCR tambak udang",
+      heading: "Cara menghitung FCR udang vaname",
       body: [
-        "Rumus standar rasio konversi pakan adalah: FCR = total pakan terpakai / pertambahan biomassa udang. Sebagai contoh, jika satu kolam menghabiskan 10.000 kg pakan dan menghasilkan pertambahan biomassa udang sebesar 8.000 kg, maka nilai FCR kolam tersebut adalah 1,25.",
-        "Pada tambak udang, pertambahan biomassa harus memperhitungkan hasil panen riil secara keseluruhan, bukan hanya standing biomass yang tersisa di kolam pada akhir siklus. Rumus praktis operasional tambak adalah: FCR = total pakan terpakai / (biomassa panen + biomassa tersisa − biomassa tebar awal). Banyak tambak menganggap biomassa tebar awal benur (post-larvae) mendekati nol karena bobotnya sangat kecil, namun memasukkannya ke dalam kalkulasi tetap memberikan akurasi data yang lebih presisi jika pencatatannya tersedia.",
-        "Untuk kolam yang menerapkan panen parsial, seluruh tonase panen parsial wajib diakumulasikan ke dalam total biomassa panen. Jika tidak, tambak akan membebankan seluruh pakan yang telah terpakai hanya pada hasil panen akhir, sehingga membuat angka FCR tampak membengkak jauh lebih buruk daripada performa kolam yang sebenarnya.",
+        "Rasio konversi pakan (FCR) menunjukkan berapa kilogram pakan yang diberikan untuk setiap kilogram pertambahan biomassa udang. Gunakan catatan pakan dan biomassa dari periode yang sama.",
+        "FCR = total pakan yang diberikan ÷ (biomassa akhir di kolam + total biomassa yang dipanen − biomassa awal periode).",
+        "Contohnya, kolam menerima 2.400 kg pakan. Biomassa awal 100 kg, biomassa tersisa 1.500 kg, dan panen parsial 500 kg. Pertambahan biomassa = 1.500 + 500 − 100 = 1.900 kg. FCR = 2.400 ÷ 1.900 = 1,26 setelah dibulatkan.",
+        "Jumlahkan semua panen dalam periode tersebut, termasuk panen parsial. Pakai angka biomassa awal dari catatan jika tersedia. Perhitungan ini menggunakan biomassa kolam dan hasil panen yang tercatat, tanpa koreksi mortalitas.",
       ],
     },
     {
@@ -75,6 +76,7 @@ export const article: ResourceArticle = {
       body: [
         "Jadikan FCR sebagai pemantik evaluasi kritis di lapangan. Jika FCR mingguan terpantau merangkak naik, segera periksa nafsu makan udang, evaluasi sisa pakan di anco, pantau kadar DO fajar, amonia, nitrit, tanda-tanda mortalitas, serta akurasi sampling bobot (MBW) terkini. Peningkatan efisiensi FCR di tambak udang biasanya dicapai melalui disiplin pencatatan log pakan riil, estimasi biomassa yang realistis, pembacaan anco yang objektif, dan respons cepat terhadap stres kualitas air. Sebaliknya, jika FCR tampak menurun drastis secara tiba-tiba, verifikasi terlebih dahulu kelengkapan data biomassa dan laporan panen sebelum menyimpulkan bahwa performa kolam membaik.",
         "Gunakan [Tabel & Kalkulator Feeding Rate Vannamei](/id/resources/vannamei-feeding-rate) untuk menetapkan acuan ransum awal berbasis biomassa, lalu lakukan penyesuaian harian berdasarkan respons pakan anco, tren kualitas air, dan catatan historis kolam terkini.",
+        "Untuk meninjau FCR antarperiode, gunakan [catatan tambak di Shrimply](/id/shrimp-farm-management-software) untuk melihat data pakan, sampling, dan panen per kolam.",
       ],
     },
   ],
