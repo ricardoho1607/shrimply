@@ -10,6 +10,7 @@ import { storedDate } from '@/lib/storedDate';
 import { getFunctions, httpsCallable } from 'firebase/functions';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAgentOperations } from "../../../../../../orson/useAgentOperations";
+import { isInventoryTransfer } from "../../../../../../shared/financeIntegrity";
 import { getFarmDateKey } from "../../../../../../shared/farmDate";
 import { mergeOrsonOperation } from "../../../../../../shared/orsonAgentContract";
 import { useSaveOperation } from "../../../../../../shared/useSaveOperation";
@@ -198,7 +199,7 @@ export function useInventoryFeedsState() {
     const totalAdditiveValue = additives.reduce((s, a) => s + (a.totalCost || 0), 0);
     const feedStockValue = feeds.reduce((s, f) => s + (f.totalCost || 0), 0);
     const totalFeedUsed = feeds.reduce((sum, feed) => (
-      sum + (feed.usageHistory || []).reduce((usageSum, usage) => usageSum + (Number(usage.quantity) || 0), 0)
+      sum + (feed.usageHistory || []).reduce((usageSum, usage) => usageSum + (isInventoryTransfer(usage) ? 0 : Number(usage.quantity) || 0), 0)
     ), 0);
 
     // Low stock count
@@ -291,7 +292,7 @@ export function useInventoryFeedsState() {
   const itemSuggestions = modalType === 'add' ? existingItems.filter(item => {
     const name = normalizeItemText(formData.itemName);
     const brand = normalizeItemText(itemType === 'feed' ? formData.brand : formData.manufacturer);
-    return Boolean(name || brand) && (!name || normalizeItemText(item.itemName).includes(name)) &&
+    return item.inventoryKind !== 'feedMix' && Boolean(name || brand) && (!name || normalizeItemText(item.itemName).includes(name)) &&
       (!brand || normalizeItemText(`${item.brand || ''} ${item.productLabel?.manufacturer || ''}`).includes(brand));
   }).slice(0, 6) : [];
 

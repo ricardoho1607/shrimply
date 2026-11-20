@@ -73,7 +73,7 @@ export function InventoryOverview({ activeTab, dashboardMetrics, copy, metrics, 
                     <strong>{item.itemName}</strong>
                     <small>{formatQuantity(item.totalStock)} {item.unit} {copy('remaining')}</small>
                   </div>
-                  {canEditInventory && (
+                  {canEditInventory && item.inventoryKind !== 'feedMix' && (
                     <button
                       type="button"
                       className={styles.inventoryCardSecondaryAction}
@@ -272,7 +272,7 @@ export function InventoryOverview({ activeTab, dashboardMetrics, copy, metrics, 
                   <strong>{item.itemName}</strong>
                   <p>{item.brand || item.productLabel?.manufacturer} · {copy('Out of stock')}</p>
                   <div style={{ display: 'flex', gap: 16 }}>
-                    {canEditInventory && <button type="button" onClick={() => handleOpenModal('stockIn', item, activeTab)} disabled={savePending}>{copy('Restock now')}</button>}
+                    {canEditInventory && item.inventoryKind !== 'feedMix' && <button type="button" onClick={() => handleOpenModal('stockIn', item, activeTab)} disabled={savePending}>{copy('Restock now')}</button>}
                     <button type="button" onClick={() => handleOpenModal('history', item, activeTab)} disabled={savePending}>{copy('History')}</button>
                   </div>
                 </div>
@@ -361,13 +361,13 @@ export function InventoryOverview({ activeTab, dashboardMetrics, copy, metrics, 
 
                   {canEditInventory && (
                     <div className={styles.inventoryCardActions}>
-                      <button
+                      {item.inventoryKind !== 'feedMix' && <button
                         type="button"
                         className={styles.inventoryCardPrimaryAction}
                         onClick={() => handleOpenModal('stockIn', item, activeTab)} disabled={savePending}
                       >
                         {t.inventory.stockIn}
-                      </button>
+                      </button>}
                       <button
                         type="button"
                         className={styles.inventoryCardSecondaryAction}

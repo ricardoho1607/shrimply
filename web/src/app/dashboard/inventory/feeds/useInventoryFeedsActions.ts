@@ -291,6 +291,10 @@ export function useInventoryFeedsActions(context: Context) {
         (item.feedType || item.category) === formData.category && item.unit === formData.unit
       );
       if (duplicate) {
+        if (duplicate.inventoryKind === 'feedMix') {
+          showAppAlert(copy('That inventory name already exists.'));
+          return;
+        }
         showAppAlert(copy('This item already exists. Restock the existing item to keep its history together.'));
         handleOpenModal('stockIn', duplicate, itemType);
         return;

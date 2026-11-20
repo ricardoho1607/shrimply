@@ -218,7 +218,7 @@ function OpenInventoryEntryDialog({ closeInventoryModal, modalType, copy, itemTy
                                   <Pencil size={14} aria-hidden="true" />{t.actions.edit}
                                 </button>
                               )}
-                              {(itemType === 'feed' || itemType === 'additive') && canEditInventory && canUseOrson && h.id && h.date && (
+                              {(itemType === 'feed' || itemType === 'additive') && canEditInventory && canUseOrson && h.id && h.date && h.source !== 'treatmentMixProduction' && (
                                 <button
                                   type="button"
                                   onClick={() => void prepareVoidStockIn(h)}

@@ -5,6 +5,7 @@ import {
   doc,
   runTransaction,
   serverTimestamp,
+  type Transaction,
 } from 'firebase/firestore';
 import { getFarmDateKey } from '../../../shared/farmDate';
 import {
@@ -21,6 +22,7 @@ export interface TreatmentMixComponent {
   additiveName: string;
   quantity: number;
   unit: string;
+  collection?: 'feeds';
 }
 
 export interface TreatmentMixRecipe {
@@ -29,13 +31,29 @@ export interface TreatmentMixRecipe {
   notes?: string;
 }
 
+export type MixRecipe = TreatmentMixRecipe | {
+  yieldKg: number;
+  components: TreatmentMixComponent[];
+  notes?: string;
+};
+
+export type MixKind = 'treatmentMix' | 'feedMix';
+
+const mixCollection = (kind: MixKind) => kind === 'feedMix' ? 'feeds' : 'additives';
+export const mixYield = (recipe?: MixRecipe) => recipe ? ('yieldKg' in recipe ? recipe.yieldKg : recipe.yieldLiters) : 0;
+export const ingredientKey = (component: { collection?: 'feeds'; additiveId: string }) =>
+  `${component.collection ?? 'additives'}:${component.additiveId}`;
+
 export interface TreatmentMixInventoryItem {
   id: string;
   companyId: string;
   itemName: string;
   additiveName?: string;
   category: string;
-  inventoryKind?: 'additive' | 'treatmentMix';
+  feedName?: string;
+  archived?: boolean;
+  inventoryKind?: 'additive' | MixKind;
+  feedMixRecipe?: Extract<MixRecipe, { yieldKg: number }>;
   treatmentMixRecipe?: TreatmentMixRecipe;
   unit?: string;
   stockInHistory: Array<{ quantity: number; price: number; totalCost?: number; [key: string]: unknown }>;
@@ -45,70 +63,130 @@ export interface TreatmentMixInventoryItem {
   [key: string]: unknown;
 }
 
+export const mixRecipe = (item?: TreatmentMixInventoryItem) => item?.feedMixRecipe ?? item?.treatmentMixRecipe;
+
 type ProduceInput = {
+  kind: MixKind;
   companyId: string;
   treatmentMixId: string;
   treatmentMixName?: string;
-  recipe?: TreatmentMixRecipe;
-  expectedRecipe?: TreatmentMixRecipe;
+  recipe?: MixRecipe;
+  expectedRecipe?: MixRecipe;
   createNew: boolean;
   operationId?: string;
   timeZone?: string;
 };
 
-const sameRecipe = (left: TreatmentMixRecipe, right: TreatmentMixRecipe) =>
-  left.yieldLiters === right.yieldLiters
+const sameRecipe = (left: MixRecipe, right: MixRecipe) =>
+  ('yieldKg' in left) === ('yieldKg' in right)
+  && mixYield(left) === mixYield(right)
   && left.notes === right.notes
   && left.components.length === right.components.length
   && left.components.every((component, index) => {
     const other = right.components[index];
-    return component.additiveId === other.additiveId
+    return ingredientKey(component) === ingredientKey(other)
       && component.quantity === other.quantity
       && component.unit === other.unit;
   });
 
 const recipeChangedMessage = 'The recipe changed. Close this dialog and reopen it to review the latest ingredients.';
 
-export const updateTreatmentMixIngredients = async (
-  companyId: string,
-  treatmentMixId: string,
-  expectedRecipe: TreatmentMixRecipe,
-  components: TreatmentMixComponent[],
-) => {
-  if (!components.length || components.some(component => !Number.isFinite(component.quantity) || component.quantity <= 0)) {
+const inventoryName = (item: TreatmentMixInventoryItem) => item.feedName || item.additiveName || item.itemName;
+
+const validateRecipe = (kind: MixKind, recipe: MixRecipe) => {
+  const quantity = roundInventoryQuantity(mixYield(recipe));
+  if (!Number.isFinite(quantity) || quantity <= 0 || (kind === 'feedMix') !== ('yieldKg' in recipe)) {
+    throw new Error(kind === 'feedMix' ? 'Final mix weight must be greater than zero' : 'Final mix volume must be greater than zero');
+  }
+  const components = recipe.components;
+  if (!components.length || components.some(component => !Number.isFinite(component.quantity) || roundInventoryQuantity(component.quantity) <= 0)) {
     throw new Error('Select at least one ingredient and enter a positive quantity for each.');
   }
-  if (new Set(components.map(component => component.additiveId)).size !== components.length) {
-    throw new Error('Each additive can only be included once');
+  if (new Set(components.map(ingredientKey)).size !== components.length) {
+    throw new Error('Each ingredient can only be included once');
   }
+  if (kind === 'treatmentMix' && components.some(component => component.collection)) {
+    throw new Error('Treatment mixes use additive ingredients only.');
+  }
+  return quantity;
+};
 
-  const mixRef = doc(db, 'companies', companyId, 'additives', treatmentMixId);
-  await runTransaction(db, async (tx) => {
-    const snapshot = await tx.get(mixRef);
-    const mix = snapshot.data() as TreatmentMixInventoryItem | undefined;
-    if (mix?.inventoryKind !== 'treatmentMix' || !mix.treatmentMixRecipe) throw new Error('Treatment mix not found');
-    if (!sameRecipe(mix.treatmentMixRecipe, expectedRecipe)) throw new Error(recipeChangedMessage);
+const recipeFields = (recipe: MixRecipe, quantity: number, components: TreatmentMixComponent[]) => {
+  const details = { components, ...(recipe.notes?.trim() ? { notes: recipe.notes.trim() } : {}) };
+  return 'yieldKg' in recipe
+    ? { feedMixRecipe: { yieldKg: quantity, ...details } }
+    : { treatmentMixRecipe: { yieldLiters: quantity, ...details } };
+};
 
-    const ingredients = await Promise.all(components.map(async component => {
-      const additiveSnapshot = await tx.get(doc(db, 'companies', companyId, 'additives', component.additiveId));
-      const additive = additiveSnapshot.data() as TreatmentMixInventoryItem | undefined;
-      if (!additive) throw new Error(`${component.additiveName} no longer exists`);
-      if (additive.inventoryKind === 'treatmentMix') throw new Error('Treatment mixes cannot be recipe ingredients');
-      const unit = additive.unit || 'kg';
-      if (unit !== component.unit) throw new Error(`${component.additiveName} unit changed from ${component.unit} to ${unit}`);
-      return { ...component, additiveName: additive.additiveName || component.additiveName };
-    }));
+const readIngredients = (tx: Transaction, companyId: string, recipe: MixRecipe) =>
+  Promise.all(recipe.components.map(async component => {
+    const ref = doc(db, 'companies', companyId, component.collection ?? 'additives', component.additiveId);
+    const snapshot = await tx.get(ref);
+    const item = snapshot.data() as TreatmentMixInventoryItem | undefined;
+    if (!item || item.archived) throw new Error(`${component.additiveName} is no longer available`);
+    if (item.inventoryKind === 'treatmentMix' || item.inventoryKind === 'feedMix') {
+      throw new Error('Prepared mixes cannot be recipe ingredients.');
+    }
+    const unit = item.unit || 'kg';
+    if (unit !== component.unit) throw new Error(`${inventoryName(item)} unit changed from ${component.unit} to ${unit}`);
+    return { ref, item, component: { ...component, additiveName: inventoryName(item) } };
+  }));
 
+export const updateMixRecipe = async (
+  companyId: string,
+  mixId: string,
+  kind: MixKind,
+  expected: { name: string; recipe: MixRecipe },
+  input: { name: string; recipe: MixRecipe },
+) => {
+  const name = input.name.trim();
+  if (!name) throw new Error('Mix name is required');
+  const quantity = validateRecipe(kind, input.recipe);
+  const mixRef = doc(db, 'companies', companyId, mixCollection(kind), mixId);
+  await runTransaction(db, async tx => {
+    const mix = (await tx.get(mixRef)).data() as TreatmentMixInventoryItem | undefined;
+    if (mix?.inventoryKind !== kind || mix.archived) throw new Error('Mix not found');
+    const currentRecipe = mixRecipe(mix);
+    if (!currentRecipe || !sameRecipe(currentRecipe, expected.recipe) || inventoryName(mix) !== expected.name) {
+      throw new Error(recipeChangedMessage);
+    }
+    const ingredients = await readIngredients(tx, companyId, input.recipe);
     tx.update(mixRef, {
-      treatmentMixRecipe: { ...mix.treatmentMixRecipe, components: ingredients },
+      [kind === 'feedMix' ? 'feedName' : 'additiveName']: name,
+      ...recipeFields(input.recipe, quantity, ingredients.map(({ component }) => component)),
       lastUpdated: serverTimestamp(),
     });
   });
 };
 
-const produceBatch = async ({ companyId, treatmentMixId, treatmentMixName, recipe: requestedRecipe, expectedRecipe, createNew, timeZone, operationId }: ProduceInput) => {
-  const mixRef = doc(db, 'companies', companyId, 'additives', treatmentMixId);
-  const batchId = operationId || doc(collection(db, 'companies', companyId, 'treatmentMixBatches')).id;
+export const archiveTreatmentMix = (companyId: string, mixId: string) => {
+  const ref = doc(db, 'companies', companyId, 'additives', mixId);
+  return runTransaction(db, async tx => {
+    const mix = (await tx.get(ref)).data() as TreatmentMixInventoryItem | undefined;
+    if (mix?.inventoryKind !== 'treatmentMix') throw new Error('Mix not found');
+    if (mix.archived) return;
+    if (mix.totalStock !== 0) throw new Error('Use the remaining stock before deleting this mix.');
+    tx.update(ref, { archived: true, lastUpdated: serverTimestamp() });
+  });
+};
+
+const costFeedIngredient = (item: TreatmentMixInventoryItem, quantity: number) => {
+  if (!Number.isFinite(item.totalCost) || item.totalCost < 0 || !(item.totalStock > 0)) {
+    throw new Error(`${inventoryName(item)} has invalid inventory cost`);
+  }
+  const unitPrice = item.totalCost / item.totalStock;
+  const totalCost = roundInventoryCost(Math.min(item.totalCost, unitPrice * quantity));
+  return {
+    unitPrice: roundInventoryCost(unitPrice),
+    totalCost,
+    remainingCost: roundInventoryCost(item.totalCost - totalCost),
+  };
+};
+
+const produceBatch = async ({ kind, companyId, treatmentMixId, treatmentMixName, recipe: requestedRecipe, expectedRecipe, createNew, timeZone, operationId }: ProduceInput) => {
+  const mixRef = doc(db, 'companies', companyId, mixCollection(kind), treatmentMixId);
+  const batchId = operationId || doc(collection(db, 'companies', companyId, mixCollection(kind))).id;
+  const unit = kind === 'feedMix' ? 'kg' : 'L';
 
   await runTransaction(db, async (tx) => {
     const mixSnapshot = await tx.get(mixRef);
@@ -116,45 +194,36 @@ const produceBatch = async ({ companyId, treatmentMixId, treatmentMixName, recip
     if (createNew && mixSnapshot.exists()) throw new Error('Treatment mix already exists');
     if (!createNew && !mixSnapshot.exists()) throw new Error('Treatment mix not found');
     const existingMix = mixSnapshot.exists() ? mixSnapshot.data() as TreatmentMixInventoryItem : null;
-    if (existingMix && existingMix.inventoryKind !== 'treatmentMix') throw new Error('Selected item is not a treatment mix');
+    if (existingMix && (existingMix.inventoryKind !== kind || existingMix.archived)) throw new Error('Mix not found');
 
-    const name = (treatmentMixName || existingMix?.additiveName || '').trim();
-    const recipe = requestedRecipe || existingMix?.treatmentMixRecipe;
-    if (!name) throw new Error('Treatment mix name is required');
-    if (!recipe || !Number.isFinite(recipe.yieldLiters) || recipe.yieldLiters <= 0) throw new Error('Final mix volume must be greater than zero');
+    const name = (treatmentMixName || (existingMix && inventoryName(existingMix)) || '').trim();
+    const recipe = requestedRecipe || mixRecipe(existingMix ?? undefined);
+    if (!name || !recipe) throw new Error('Mix name and recipe are required');
     if (expectedRecipe && !sameRecipe(recipe, expectedRecipe)) throw new Error(recipeChangedMessage);
-    const components = recipe.components.filter((component) => Number.isFinite(component.quantity) && component.quantity > 0);
-    if (components.length === 0) throw new Error('Select at least one additive');
-    if (new Set(components.map(component => component.additiveId)).size !== components.length) throw new Error('Each additive can only be included once');
+    const quantity = validateRecipe(kind, recipe);
 
-    const refs = components.map((component) => doc(db, 'companies', companyId, 'additives', component.additiveId));
-    const snapshots = await Promise.all(refs.map((ref) => tx.get(ref)));
-    const shortages: string[] = [];
-    const deductions = snapshots.map((snapshot, index) => {
-      const component = components[index];
-      if (!snapshot.exists()) throw new Error(`${component.additiveName} no longer exists`);
-      const additive = snapshot.data() as TreatmentMixInventoryItem;
-      if (additive.inventoryKind === 'treatmentMix') throw new Error('Treatment mixes cannot be recipe ingredients');
-      const unit = additive.unit || 'kg';
-      if (unit !== component.unit) throw new Error(`${additive.additiveName || additive.itemName} unit changed from ${component.unit} to ${unit}`);
-      if ((additive.totalStock || 0) + 0.0005 < component.quantity) {
-        shortages.push(`${additive.additiveName || additive.itemName}: need ${component.quantity} ${unit}, available ${additive.totalStock || 0} ${unit}`);
-      }
-      return { additive, component, ref: refs[index] };
-    });
-    if (shortages.length) throw new Error(`Insufficient stock:\n${shortages.join('\n')}`);
+    const deductions = await readIngredients(tx, companyId, recipe);
+    const shortages = deductions.filter(({ item, component }) => (item.totalStock || 0) + 0.0005 < component.quantity);
+    if (shortages.length) {
+      const details = shortages.map(({ item, component }) =>
+        `${component.additiveName}: need ${component.quantity} ${component.unit}, available ${item.totalStock || 0} ${component.unit}`);
+      throw new Error(`Insufficient stock:\n${details.join('\n')}`);
+    }
 
     const now = Timestamp.now();
     const date = getFarmDateKey(now.toDate(), timeZone);
     let batchCost = 0;
     const batchComponents: Array<TreatmentMixComponent & { unitPrice: number; totalCost: number }> = [];
-    for (const { additive, component, ref } of deductions) {
-      const cost = calculateFifoConsumption(additive.stockInHistory || [], additive.usageHistory || [], component.quantity);
+    for (const { item, component, ref } of deductions) {
+      // Feed logging uses the current inventory value per kg, including feed returns.
+      const cost = component.collection === 'feeds'
+        ? costFeedIngredient(item, component.quantity)
+        : calculateFifoConsumption(item.stockInHistory || [], item.usageHistory || [], component.quantity);
       batchCost += cost.totalCost;
-      batchComponents.push({ ...component, additiveName: additive.additiveName || additive.itemName, unitPrice: cost.unitPrice, totalCost: cost.totalCost });
+      batchComponents.push({ ...component, unitPrice: cost.unitPrice, totalCost: cost.totalCost });
       tx.update(ref, {
         usageHistory: arrayUnion({
-          id: `${batchId}-${component.additiveId}`,
+          id: `${batchId}-${kind === 'feedMix' ? ingredientKey(component) : component.additiveId}`,
           date,
           quantity: component.quantity,
           unitPrice: cost.unitPrice,
@@ -165,7 +234,7 @@ const produceBatch = async ({ companyId, treatmentMixId, treatmentMixName, recip
           batchId,
           createdAt: now,
         }),
-        totalStock: roundInventoryQuantity((additive.totalStock || 0) - component.quantity),
+        totalStock: roundInventoryQuantity((item.totalStock || 0) - component.quantity),
         totalCost: cost.remainingCost,
         lastUpdated: serverTimestamp(),
       });
@@ -175,10 +244,10 @@ const produceBatch = async ({ companyId, treatmentMixId, treatmentMixName, recip
     const stock = {
       id: batchId,
       date,
-      quantity: roundInventoryQuantity(recipe.yieldLiters),
-      price: roundInventoryCost(batchCost / recipe.yieldLiters),
+      quantity,
+      price: roundInventoryCost(batchCost / quantity),
       totalCost: batchCost,
-      unit: 'L',
+      unit,
       source: 'treatmentMixProduction',
       treatmentMixId,
       treatmentMixName: name,
@@ -186,21 +255,14 @@ const produceBatch = async ({ companyId, treatmentMixId, treatmentMixName, recip
       ...(recipe.notes ? { notes: recipe.notes } : {}),
       createdAt: now,
     };
-    const savedRecipe = {
-      yieldLiters: roundInventoryQuantity(recipe.yieldLiters),
-      components: deductions.map(({ additive, component }) => ({ ...component, additiveName: additive.additiveName || additive.itemName })),
-      ...(recipe.notes ? { notes: recipe.notes } : {}),
-    };
-
     if (createNew) {
       tx.set(mixRef, {
         id: treatmentMixId,
         companyId,
-        additiveName: name,
-        category: 'Other',
-        inventoryKind: 'treatmentMix',
-        treatmentMixRecipe: savedRecipe,
-        unit: 'L',
+        ...(kind === 'feedMix' ? { feedName: name, feedType: 'Other' } : { additiveName: name, category: 'Other' }),
+        inventoryKind: kind,
+        ...recipeFields(recipe, quantity, deductions.map(({ component }) => component)),
+        unit,
         reorderLevel: 0,
         stockInHistory: [stock],
         usageHistory: [],
@@ -220,20 +282,19 @@ const produceBatch = async ({ companyId, treatmentMixId, treatmentMixName, recip
   });
 };
 
-export const createTreatmentMix = async (
+export const createMix = async (
   companyId: string,
-  input: { name: string; yieldLiters: number; components: TreatmentMixComponent[]; notes?: string; timeZone?: string; operationId?: string },
+  kind: MixKind,
+  input: { name: string; recipe: MixRecipe; timeZone?: string; operationId?: string },
 ) => {
-  const ref = input.operationId ? doc(db, 'companies', companyId, 'additives', input.operationId) : doc(collection(db, 'companies', companyId, 'additives'));
+  const path = ['companies', companyId, mixCollection(kind)] as const;
+  const ref = input.operationId ? doc(db, ...path, input.operationId) : doc(collection(db, ...path));
   await produceBatch({
+    kind,
     companyId,
     treatmentMixId: ref.id,
-    treatmentMixName: input.name.trim(),
-    recipe: {
-      yieldLiters: input.yieldLiters,
-      components: input.components,
-      ...(input.notes?.trim() ? { notes: input.notes.trim() } : {}),
-    },
+    treatmentMixName: input.name,
+    recipe: input.recipe,
     createNew: true,
     timeZone: input.timeZone,
     operationId: input.operationId,
@@ -241,9 +302,9 @@ export const createTreatmentMix = async (
   return ref.id;
 };
 
-export const makeTreatmentMixBatch = (
-  companyId: string, treatmentMixId: string, timeZone?: string, operationId?: string, expectedRecipe?: TreatmentMixRecipe,
-) => produceBatch({ companyId, treatmentMixId, createNew: false, timeZone, operationId, expectedRecipe });
+export const makeMixBatch = (
+  companyId: string, mixId: string, kind: MixKind, timeZone?: string, operationId?: string, expectedRecipe?: MixRecipe,
+) => produceBatch({ kind, companyId, treatmentMixId: mixId, createNew: false, timeZone, operationId, expectedRecipe });
 
 export const useTreatmentMix = async (
   companyId: string,
@@ -262,7 +323,7 @@ export const useTreatmentMix = async (
     if (!snapshot.exists()) throw new Error('Treatment mix not found');
     const mix = snapshot.data() as TreatmentMixInventoryItem;
     if ((mix.usageHistory || []).some(entry => entry.id === usageId)) return;
-    if (mix.inventoryKind !== 'treatmentMix') throw new Error('Selected item is not a treatment mix');
+    if (mix.inventoryKind !== 'treatmentMix' || mix.archived) throw new Error('Selected item is not a treatment mix');
     if ((mix.totalStock || 0) + 0.0005 < dose.requiredMixLiters) {
       throw new Error(`Insufficient ${mix.additiveName}: need ${dose.requiredMixLiters} L, available ${mix.totalStock || 0} L`);
     }

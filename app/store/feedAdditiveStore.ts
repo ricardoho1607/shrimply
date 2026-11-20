@@ -102,6 +102,7 @@ export interface UsageHistory {
 }
 
 export interface Feed {
+  inventoryKind?: 'feedMix';
   archived?: boolean;
   id: string;
   companyId: string;
@@ -267,7 +268,7 @@ const produceTreatmentMixBatch = async ({
   }
   if (createNew && existingMix) throw new Error('Treatment mix already exists');
   if (!createNew && !existingMix) throw new Error('Treatment mix not found');
-  if (existingMix && existingMix.inventoryKind !== 'treatmentMix') throw new Error('Selected item is not a treatment mix');
+  if (existingMix && (existingMix.archived || existingMix.inventoryKind !== 'treatmentMix')) throw new Error('Selected item is not a treatment mix');
   const name = (treatmentMixName || existingMix?.additiveName || '').trim();
   const recipe = requestedRecipe || existingMix?.treatmentMixRecipe;
   if (!name) throw new Error('Treatment mix name is required');
@@ -280,7 +281,7 @@ const produceTreatmentMixBatch = async ({
   const shortages: string[] = [];
   const deductions = components.map((component) => {
     const additive = additives.find((item) => item.id === component.additiveId);
-    if (!additive) throw new Error(`${component.additiveName} no longer exists`);
+    if (!additive || additive.archived) throw new Error(`${component.additiveName} is no longer available`);
     if (additive.inventoryKind === 'treatmentMix') throw new Error('Treatment mixes cannot be used as recipe ingredients');
     const unit = additive.unit || 'kg';
     if (unit !== component.unit) throw new Error(`${additive.additiveName} unit changed from ${component.unit} to ${unit}`);
@@ -1162,7 +1163,7 @@ export const useFeedAdditiveStore = create<FeedAdditiveStore>((set, get) => ({
       requestOfflineMutationFlush(auth.currentUser!.uid, currentCompanyId);
       return { quantityLiters: previous.quantity, totalCost: previous.totalCost || 0 };
     }
-    if (mix.inventoryKind !== 'treatmentMix') throw new Error('Selected item is not a treatment mix');
+    if (mix.archived || mix.inventoryKind !== 'treatmentMix') throw new Error('Selected item is not a treatment mix');
     if ((mix.totalStock || 0) + 0.0005 < dose.requiredMixLiters) {
       throw new Error(`Insufficient ${mix.additiveName}: need ${dose.requiredMixLiters} L, available ${mix.totalStock || 0} L`);
     }

@@ -1,3 +1,4 @@
+import { isInventoryTransfer } from '../../shared/financeIntegrity';
 import { getUserErrorMessage } from '../../shared/userError';
 import { AppAlert as Alert } from '../../components/alerts/appAlert';
 import { useSaveOperation } from '../../shared/useSaveOperation';
@@ -148,6 +149,7 @@ function FeedAdditivesScreenContent() {
     let totalFeedCost = 0;
     store.feeds.forEach(f => {
       (f.usageHistory || []).forEach(u => {
+        if (isInventoryTransfer(u)) return;
         const avgPrice = f.totalStock > 0 ? (f.totalCost || 0) / (f.totalStock + u.quantity) : 0;
         totalFeedCost += u.quantity * avgPrice;
       });
@@ -519,9 +521,9 @@ function FeedAdditivesScreenContent() {
         </View>
 
         <View style={styles.actions}>
-          <TouchableOpacity style={styles.actionBtn} onPress={() => openModal('stockIn', item as any, type)}>
+          {item.inventoryKind !== 'feedMix' && <TouchableOpacity style={styles.actionBtn} onPress={() => openModal('stockIn', item as any, type)}>
             <Text style={styles.actionText}>{t.inventory.stockIn}</Text>
-          </TouchableOpacity>
+          </TouchableOpacity>}
           <TouchableOpacity style={[styles.actionBtn, styles.actionBtnSec]} onPress={() => openModal('usage', item as any, type)}>
             <Text style={[styles.actionText, styles.actionTextSec]}>{t.inventory.use}</Text>
           </TouchableOpacity>

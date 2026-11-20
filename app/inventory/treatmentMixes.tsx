@@ -55,11 +55,11 @@ export default function TreatmentMixesScreen({ embedded = false }: { embedded?: 
   }, [company?.id, company?.timeZone, embedded]);
 
   const additives = useMemo(
-    () => store.additives.filter((item) => item.inventoryKind !== 'treatmentMix'),
+    () => store.additives.filter((item) => item.inventoryKind !== 'treatmentMix' && !item.archived),
     [store.additives],
   );
   const mixes = useMemo(
-    () => store.additives.filter((item) => item.inventoryKind === 'treatmentMix'),
+    () => store.additives.filter((item) => item.inventoryKind === 'treatmentMix' && !item.archived),
     [store.additives],
   );
   const activePonds = useMemo(() => ponds.filter(isPondCycleActive), [ponds]);

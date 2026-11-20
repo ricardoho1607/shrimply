@@ -41,12 +41,21 @@ test('treatment mix page header and dose guidance stay container free', () => {
 
 test('treatment mix creation explicitly selects additive inventory', () => {
   assert.match(source, /const \[selectedIngredientIds, setSelectedIngredientIds\]/);
-  assert.match(source, /const selectedAdditives = useMemo/);
-  assert.match(source, /const components: TreatmentMixComponent\[\] = selectedAdditives\.flatMap/);
-  assert.match(source, /aria-label=\{copy\('Select treatment mix ingredients'\)\}/);
+  assert.match(source, /const selectedIngredients = selectedIngredientIds.flatMap/);
+  assert.match(source, /const components: TreatmentMixComponent\[\] = selectedIngredients\.flatMap/);
+  assert.match(source, /aria-label=\{copy\('Select ingredients'\)\}/);
   assert.match(source, /role="menuitemcheckbox"/);
   assert.match(source, /aria-checked=\{isSelected\}/);
   assert.match(source, /No stocked additives are available/);
-  assert.match(source, /await createTreatmentMix\(companyId/);
-  assert.match(source, /await makeTreatmentMixBatch\(companyId/);
+  assert.match(source, /await createMix\(companyId/);
+  assert.match(source, /await makeMixBatch\(companyId/);
+});
+
+test('the web mix page offers kg batches and preserves the treatment recipe actions', () => {
+  assert.match(source, /'Final prepared weight \(kg\)' : 'Final prepared volume \(L\)'/);
+  assert.match(source, /'Feed Mixes' : 'Treatment Mixes'/);
+  assert.match(source, /await updateMixRecipe\(companyId/);
+  assert.match(source, /!isFeedMix && mix.totalStock === 0/);
+  assert.match(source, /await archiveTreatmentMix\(companyId/);
+  assert.match(source, /href="\/dashboard\/feed"/);
 });

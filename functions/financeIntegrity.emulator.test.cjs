@@ -63,3 +63,60 @@ test('manual entries remain editable by finance managers and operators cannot al
   await assertFails(updateDoc(doc(dbFor('operator'), 'companies/farm/expenses/manual'), { settlements: [] }));
   await assertSucceeds(deleteDoc(ref));
 });
+
+test('feed batches add kg stock without a purchase expense and allow normal feed usage', async () => {
+  const db = dbFor('operator');
+  const rawFeed = doc(db, 'companies/farm/feeds/raw');
+  const mix = doc(db, 'companies/farm/feeds/mix');
+  await env.withSecurityRulesDisabled(ctx => setDoc(doc(ctx.firestore(), rawFeed.path), {
+    feedName: 'Grower', totalStock: 20, totalCost: 200, usageHistory: [],
+  }));
+  const stock = { id: 'batch-1', quantity: 5, price: 10, unit: 'kg', source: 'treatmentMixProduction' };
+  const recipe = { yieldKg: 5, components: [{ collection: 'feeds', additiveId: 'raw', quantity: 5, unit: 'kg' }] };
+  const prepared = {
+    id: 'mix', companyId: 'farm', feedName: 'Grower mix', inventoryKind: 'feedMix',
+    unit: 'kg', feedMixRecipe: recipe, stockInHistory: [stock], usageHistory: [], totalStock: 5, totalCost: 50,
+  };
+  const batch = writeBatch(db);
+  batch.update(rawFeed, { totalStock: 15, totalCost: 150, usageHistory: [{
+    quantity: 5, totalCost: 50, source: 'treatmentMixProduction', treatmentMixId: 'mix',
+  }] });
+  batch.set(mix, prepared);
+  await assertSucceeds(batch.commit());
+  await assertSucceeds(updateDoc(mix, {
+    stockInHistory: [stock, { ...stock, id: 'batch-2' }], totalStock: 10, totalCost: 100,
+  }));
+  await assertSucceeds(updateDoc(mix, {
+    totalStock: 8, totalCost: 80, usageHistory: [{ id: 'daily-usage', quantity: 2, totalCost: 20, pondId: 'p1' }],
+  }));
+  await assertFails(updateDoc(mix, { unit: 'L' }));
+  await assertFails(updateDoc(mix, { stockInHistory: [stock], totalStock: 5 }));
+  await assertFails(updateDoc(doc(dbFor('outsider'), mix.path), { totalStock: 9 }));
+  await assertFails(setDoc(doc(db, 'companies/farm/additives/mix'), prepared));
+  await assertFails(setDoc(doc(db, 'companies/farm/feeds/mix-invalid'), {
+    ...prepared, id: 'mix-invalid', feedMixRecipe: { ...recipe, yieldKg: 0 },
+  }));
+  await assertFails(setDoc(doc(db, 'companies/farm/feeds/ordinary'), {
+    ...prepared, id: 'ordinary', inventoryKind: 'treatmentMix',
+  }));
+});
+
+test('treatment mixes can be edited and archived at zero stock while retaining history', async () => {
+  const db = dbFor('operator');
+  const mix = doc(db, 'companies/farm/additives/treatment');
+  const stock = { id: 'batch-1', quantity: 5, price: 10, unit: 'L', source: 'treatmentMixProduction' };
+  await assertSucceeds(setDoc(mix, {
+    additiveName: 'Ionisation', inventoryKind: 'treatmentMix',
+    stockInHistory: [stock], usageHistory: [], totalStock: 5, totalCost: 50,
+  }));
+  await assertSucceeds(updateDoc(mix, { additiveName: 'Ionisation 2' }));
+  await assertFails(updateDoc(mix, { archived: true }));
+  await assertSucceeds(updateDoc(mix, {
+    totalStock: 0, totalCost: 0, usageHistory: [{ id: 'application', quantity: 5, totalCost: 50, pondId: 'p1' }],
+  }));
+  await assertSucceeds(updateDoc(mix, { archived: true }));
+  await assertFails(deleteDoc(mix));
+  await assertFails(updateDoc(mix, {
+    archived: false, stockInHistory: [stock, { ...stock, id: 'batch-2' }], totalStock: 5, totalCost: 50,
+  }));
+});

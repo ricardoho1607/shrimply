@@ -1157,9 +1157,11 @@ service cloud.firestore {
         let entries = data.get('financeEntries', {});
         let oldEntries = previous.get('financeEntries', {});
         let added = entries.keys().removeAll(oldEntries.keys());
-        return (data.get('inventoryKind', '') == 'treatmentMix'
+        let kind = data.get('inventoryKind', '');
+        return (((kind == 'treatmentMix' && inventoryCollection == 'additives') || kind == 'feedMix')
+            && !previous.get('archived', false) && !data.get('archived', false)
             && stock.get('source', '') == 'treatmentMixProduction' && entries == oldEntries)
-          || (added.size() == 1 && entries.diff(oldEntries).affectedKeys().hasOnly(added)
+          || (kind != 'feedMix' && added.size() == 1 && entries.diff(oldEntries).affectedKeys().hasOnly(added)
             && inventoryAppendLedgerMatches(companyId, data, stock, added[0], inventoryCollection, inventoryId));
       }
       function inventoryAppendLedgerMatches(companyId, data, stock, entryId, inventoryCollection, inventoryId) {
@@ -1173,11 +1175,27 @@ service cloud.firestore {
           && ledger.amount == stock.quantity * stock.price
           && ledger.amount == entry.amount && ledger.reference == entry.reference && ledger.date == entry.date;
       }
+      function validFeedMix(companyId, data, inventoryCollection, inventoryId) {
+        return data.get('inventoryKind', '') != 'feedMix'
+          || (inventoryCollection == 'feeds' && data.id == inventoryId && data.companyId == companyId
+            && data.feedName is string && data.feedName.size() > 0 && data.unit == 'kg'
+            && data.feedMixRecipe.yieldKg is number && data.feedMixRecipe.yieldKg > 0
+            && data.feedMixRecipe.components is list && data.feedMixRecipe.components.size() > 0);
+      }
+      function validMixArchive(data, previous) {
+        return !(data.get('inventoryKind', '') in ['treatmentMix', 'feedMix'])
+          || data.get('archived', false) == previous.get('archived', false)
+          || (data.get('archived', false) == true && previous.totalStock == 0 && data.totalStock == 0)
+          || data.get('archived', false) == false;
+      }
       match /{inventoryCollection}/{inventoryId} {
         allow read: if currentSessionAllowed() && (inventoryCollection in ['feeds', 'additives'] && (isFounderAdmin() || hasCompanyPermission(companyId, 'viewFarm')));
         allow create: if currentSessionAllowed() && (inventoryCollection in ['feeds', 'additives'] && hasCompanyPermission(companyId, 'manageFeedInventory')
+          && validFeedMix(companyId, request.resource.data, inventoryCollection, inventoryId)
           && validInventorySource(companyId, request.resource.data, {}, inventoryCollection, inventoryId));
         allow update: if currentSessionAllowed() && (inventoryCollection in ['feeds', 'additives'] && hasCompanyPermission(companyId, 'manageFeedInventory')
+          && validFeedMix(companyId, request.resource.data, inventoryCollection, inventoryId)
+          && validMixArchive(request.resource.data, resource.data)
           && validInventorySource(companyId, request.resource.data, resource.data, inventoryCollection, inventoryId)
           && request.resource.data.get('inventoryKind', '') == resource.data.get('inventoryKind', ''));
         allow delete: if currentSessionAllowed() && (inventoryCollection in ['feeds', 'additives'] && (isFounderAdmin() || hasCompanyPermission(companyId, 'manageFeedInventory'))

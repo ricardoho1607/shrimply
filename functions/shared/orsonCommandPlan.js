@@ -836,6 +836,8 @@ async function planCommands({ auth, commands, operationId, transaction }) {
         if (c.type === "stock_in_inventory") {
           if (stock.inventoryKind === "treatmentMix")
             fail("Use treatment mix production to replenish this item.");
+          if (stock.inventoryKind === "feedMix")
+            fail("Make a new batch from the feed mix recipe to replenish this item.");
           const history = [...(stock.stockInHistory || [])];
           const index = c.recordId
             ? history.findIndex((r) => r.id === c.recordId)

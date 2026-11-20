@@ -9,6 +9,7 @@ export interface StockHistory {
   expiry?: string;
   unit?: string;
   createdAt: unknown;
+  source?: string;
   voided?: boolean;
   voidedAt?: unknown;
   voidedBy?: string;
@@ -37,7 +38,7 @@ export interface InventoryItem {
   brand?: string;
   category: string;
   feedType?: string;
-  inventoryKind?: 'additive' | 'treatmentMix';
+  inventoryKind?: 'additive' | 'treatmentMix' | 'feedMix';
   productLabel?: InventoryProductLabel | null;
   unit?: string;
   reorderLevel?: number;
