@@ -759,7 +759,7 @@ const isPureNewFarmEntry = (text) => {
   return hasNewEntryIntent;
 };
 
-exports.generateOrsonResponse = onCall({ timeoutSeconds: 150, minInstances: 1, secrets: [geminiApiKeySecret, openaiApiKeySecret] }, async (request, callableResponse) => {
+exports.generateOrsonResponse = onCall({ timeoutSeconds: 150, minInstances: 0, secrets: [geminiApiKeySecret, openaiApiKeySecret] }, async (request, callableResponse) => {
   const requestStartedAt = Date.now();
   const uid = request.auth?.uid;
   const companyId = typeof request.data?.companyId === "string" ? request.data.companyId.trim() : "";
