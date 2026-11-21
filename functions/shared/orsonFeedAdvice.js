@@ -34,18 +34,29 @@ const feedClarification = question => {
   return 'I can’t set a reliable feed amount from these records. What do the latest feed trays show, and what feeding protocol applies?';
 };
 
+const STREAM_BOUNDARY = /\n[ \t]*\n|[.!?](?=[ \t]+\S|\n(?![ \t]*\n))/;
+
 const guardFeedAdvice = (text, question) => {
+  const input = String(text || '');
   let blocked = false;
-  const result = String(text || '').split(/(\n[ \t]*\n)/).map(part => {
-    if (!unsafeFeedAmount(part)) return part;
+  const check = segment => {
+    if (!unsafeFeedAmount(segment)) return segment;
     blocked = true;
-    return feedClarification(question);
-  }).join('');
-  return { text: result, blocked };
+    return feedClarification(question) + (segment.match(/\s*$/)?.[0] || '');
+  };
+  let start = 0;
+  let safeText = '';
+  for (const boundary of input.matchAll(new RegExp(STREAM_BOUNDARY, 'g'))) {
+    const end = boundary.index + boundary[0].length;
+    safeText += check(input.slice(start, end));
+    start = end;
+  }
+  return { text: safeText + check(input.slice(start)), blocked };
 };
 
-// A paragraph is checked before any of it reaches the client. In particular,
-// a quantity split over deltas or a single newline cannot bypass this check.
+// Check each complete sentence or paragraph before streaming it to the client.
+// Patterns never cross sentence-ending punctuation, so flushing safe sentences
+// cuts TTFT without letting split quantities bypass the check.
 const createFeedAdviceStream = (onTextDelta, question) => {
   let pending = '', streamed = '', blocked = false;
   const emit = async text => { if (text) { streamed += text; await onTextDelta?.(text); } };
@@ -53,9 +64,10 @@ const createFeedAdviceStream = (onTextDelta, question) => {
     async push(delta) {
       pending += delta;
       let boundary;
-      while ((boundary = /\n[ \t]*\n/.exec(pending))) {
+      while ((boundary = STREAM_BOUNDARY.exec(pending))) {
         const end = boundary.index + boundary[0].length;
-        const checked = guardFeedAdvice(pending.slice(0, end), question);
+        const segment = pending.slice(0, end);
+        const checked = guardFeedAdvice(segment, question);
         blocked ||= checked.blocked;
         await emit(checked.text);
         pending = pending.slice(end);
@@ -64,7 +76,6 @@ const createFeedAdviceStream = (onTextDelta, question) => {
     async finish(finalText) {
       const checked = guardFeedAdvice(finalText, question);
       blocked ||= checked.blocked;
-      // The provider may return a completed answer without emitting deltas.
       if (!streamed) await emit(checked.text);
       else if (checked.text.startsWith(streamed)) await emit(checked.text.slice(streamed.length));
       pending = '';

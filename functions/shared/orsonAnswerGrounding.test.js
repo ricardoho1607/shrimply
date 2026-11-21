@@ -61,7 +61,7 @@ test('individual ADG cannot mathematically explain the recorded FCR change', () 
   assert.deepEqual(findUnsupportedClaims('ADG cannot mathematically explain the recorded FCR change without matching feed and biomass-gain windows.', getClaimLimits(promptFor())), []);
 });
 
-test('single-pass streaming checks each paragraph before showing it', async () => {
+test('single-pass streaming shows checked sentences before the answer is complete', async () => {
   const chunks = [];
   let calls = 0;
   const firstParagraph = 'ADG fell from 0.31 to 0.22 g/day.\n\n';
@@ -76,7 +76,7 @@ test('single-pass streaming checks each paragraph before showing it', async () =
       await options.onTextDelta('ADG fell from ');
       assert.deepEqual(chunks, []);
       await options.onTextDelta('0.31 to 0.22 g/day.\n\n');
-      assert.deepEqual(chunks, [firstParagraph]);
+      assert.equal(chunks.join(''), firstParagraph);
       await options.onTextDelta('The cause is not established by these records.');
       return reply(finalText);
     },
@@ -84,7 +84,26 @@ test('single-pass streaming checks each paragraph before showing it', async () =
   assert.equal(calls, 1);
   assert.equal(result.text, finalText);
   assert.equal(result.groundingStatus, 'passed');
-  assert.deepEqual(chunks, [firstParagraph, 'The cause is not established by these records.']);
+  assert.equal(chunks.join(''), finalText);
+});
+
+test('the chat route cannot disable feed checks, including for amounts split across streamed chunks', async () => {
+  const chunks = [];
+  const parts = ['The latest feed was recorded. Increase feed by 1', '0\nkg tomorrow. ', 'Check the trays first.'];
+  const result = await generateGroundedOrsonResponse({
+    prompt: 'USER QUESTION:\nHow much should I feed tomorrow?',
+    questionRoute: 'out_of_scope',
+    onTextDelta: async text => chunks.push(text),
+    generate: async ({ onTextDelta }) => {
+      for (const part of parts) await onTextDelta(part);
+      assert.doesNotMatch(chunks.join(''), /10\s+kg/);
+      return reply(parts.join(''));
+    },
+  });
+  assert.equal(result.feedAdviceStatus, 'withheld');
+  assert.doesNotMatch(result.text, /10\s+kg/);
+  assert.match(result.text, /The latest feed was recorded.*Check the trays first/s);
+  assert.equal(chunks.join(''), result.text);
 });
 
 test('incomplete drafts use a disclosed fallback without a second model call', async () => {

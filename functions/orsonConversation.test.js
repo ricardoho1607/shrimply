@@ -551,7 +551,17 @@ function handlerHarness(options = {}) {
     FieldValue: { increment: (n) => n, serverTimestamp: () => now },
   });
   const agentModule = localRequire('./orsonAgentTools');
-  const api = localRequire('./shared/metaModelApi');
+  const generate = (provider) => async args => {
+    now += 23;
+    requests.push({ ...args, provider });
+    if (options.modelError) throw options.modelError;
+    if (options.unsupportedWeb && args.useWebLookup) {
+      const error = new Error('private-error-body-sentinel');
+      error.webLookupUnsupported = true;
+      throw error;
+    }
+    return { text: 'Safe reply.', finishReason: 'STOP', sources: [], doseSafety: 'no_application_guidance', inputTokens: 2, outputTokens: 3 };
+  };
   const modules = {
     './firebaseAdmin': { firestore },
     './shared/guardedCallable': { onCall: (_config, fn) => ({ run: fn }) },
@@ -584,17 +594,8 @@ function handlerHarness(options = {}) {
     },
     './shared/orsonNitrogenSafety': { guardOrsonNitrogenAnswer: async ({ answer }) => { now += 13; return answer; } },
     './shared/orsonAnswerGrounding': { generateGroundedOrsonResponse: (args) => args.generate({}) },
-    './shared/metaModelApi': { ...api, generateMetaModelResponse: async (args) => {
-      now += 23;
-      requests.push(args);
-      if (options.modelError) throw options.modelError;
-      if (options.unsupportedWeb && args.useWebLookup) {
-        const error = new Error('private-error-body-sentinel');
-        error.webLookupUnsupported = true;
-        throw error;
-      }
-      return { text: 'Safe reply.', finishReason: 'STOP', sources: [], doseSafety: 'no_application_guidance', inputTokens: 2, outputTokens: 3 };
-    } },
+    './shared/geminiModelApi': { ...localRequire('./shared/geminiModelApi'), generateGeminiModelResponse: generate('gemini') },
+    './shared/openaiModelApi': { ...localRequire('./shared/openaiModelApi'), generateOpenAiModelResponse: generate('openai') },
   };
   const output = { exports: {} };
   const logger = Object.fromEntries(['info', 'warn', 'error', 'log'].map((level) => [level, (...args) => logs.push({ level, args })]));
@@ -604,12 +605,22 @@ function handlerHarness(options = {}) {
   );
   return {
     companyId, logs, requests, chunks,
-    run: (message, route = 'farm_analysis') => output.exports.generateOrsonResponse.run({
+    run: (message, route = 'farm_analysis', mode = 'standard') => output.exports.generateOrsonResponse.run({
       auth: { uid: 'owner' }, acceptsStreaming: true,
-      data: { companyId, prompt: `ORIGINAL CONTEXT\n\nUSER QUESTION:\n${message}`, userMessage: message, questionRoute: route, agentVersion: 1 },
+      data: { companyId, prompt: `ORIGINAL CONTEXT\n\nUSER QUESTION:\n${message}`, userMessage: message, questionRoute: route, mode, agentVersion: 1 },
     }, { sendChunk: async (chunk) => chunks.push(chunk) }),
   };
 }
+
+test('actual handler uses Gemini for standard chat and OpenAI for both diagnostic modes', async () => {
+  const h = handlerHarness();
+  await h.run('Hello', 'out_of_scope');
+  await h.run('Review pond 1', 'farm_analysis', 'pond_diagnostic');
+  await h.run('Investigate mortality in pond 1', 'farm_analysis', 'mortality_diagnostic');
+  assert.deepEqual(h.requests.map(({ provider, reasoningEffort }) => [provider, reasoningEffort]), [
+    ['gemini', 'minimal'], ['openai', 'medium'], ['openai', 'medium'],
+  ]);
+});
 
 test('actual handler sends compact instructions only for new records and full context/tools for existing actions', async () => {
   for (const message of ['Record pH pond 1 morning 7.8', 'Delete feed record pond 1', '修改1号池pH为7.8', 'End cycle for pond 1', 'Record pH 7.8 and delete the old feed entry']) {

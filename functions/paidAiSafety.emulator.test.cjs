@@ -42,6 +42,19 @@ test('shared account budget survives company switching and is atomic under concu
   await db.doc('users/owner').update({ companyId: 'b' });
   await assert.rejects(reserve('b'), { code: 'resource-exhausted' });
 });
+
+test('Orson can combine its burst limit with the paid budget and reuse current access data', async () => {
+  const { reservePaidAiRequest } = require('./shared/paidAiSafety');
+  const guarded = {
+    identity: { uid: 'owner', emailVerified: true, disabled: false },
+    userSnap: await db.doc('users/owner').get(),
+    extraLimits: [{ namespace: 'orsonPaidBurst', scope: 'user:owner', limit: 1, windowMs: 60000, message: 'Orson burst limit' }],
+  };
+  await reservePaidAiRequest(db, 'owner', 'a', guarded);
+  await assert.rejects(reservePaidAiRequest(db, 'owner', 'a', guarded), { code: 'resource-exhausted', message: 'Orson burst limit' });
+  await reserve();
+  await assert.rejects(reserve(), { code: 'resource-exhausted', message: 'Your daily AI safety limit has been reached. Try again later.' });
+});
 test('thirty-day budget survives a daily reset; old unbound companies cannot use AI', async () => {
   await assert.rejects(reserve('b'), { code: 'permission-denied' });
   await reserve(); await reserve(); clock += 86400001;

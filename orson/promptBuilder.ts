@@ -9,6 +9,7 @@ import {
 } from './sourceOfTruth';
 import { selectOrsonKnowledge } from './knowledge/knowledgeSelector';
 import { calculateUserReportedChanges } from './userReportedMeasurements';
+import { stripOrsonTimelineRanges } from './timelineHint';
 import type { SelectedKnowledge } from './knowledge/knowledgeTypes';
 import { isMortalityDiagnosticQuestion } from './mortalityDiagnostic';
 import {
@@ -1204,7 +1205,7 @@ export const buildOrsonQuestionFocus = (
   }
 
   const inferredRoute = inferOrsonConversationRoute(question, conversationHistory);
-  const containsUserReportedMeasurements = requestedDates.length === 0 && USER_REPORTED_MEASUREMENT_PATTERN.test(question);
+  const containsUserReportedMeasurements = requestedDates.length === 0 && USER_REPORTED_MEASUREMENT_PATTERN.test(stripOrsonTimelineRanges(question));
   const route = !EXPLICIT_GENERAL.test(question)
     && (mentionedPayloads.length > 0 || previousMentionedPayloads.length > 0 || ALL_PONDS_REQUESTED.test(question) || singlePondLookup || (containsUserReportedMeasurements && isPondDiagnosticQuestion(question)))
     && inferredRoute !== 'inventory_product'

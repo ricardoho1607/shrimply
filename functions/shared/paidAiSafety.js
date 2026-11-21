@@ -14,22 +14,27 @@ const positiveLimit = (value, fallback) => {
   return parsed;
 };
 
-async function reservePaidAiRequest(db, uid, companyId) {
+async function reservePaidAiRequest(db, uid, companyId, options = {}) {
   if (!uid || !companyId) throw new HttpsError('unauthenticated', 'Sign in to use AI.');
   if (process.env.AI_GENERATION_PAUSED === 'true') {
     throw new HttpsError('unavailable', 'AI generation is temporarily paused.');
   }
-  let identity;
-  try { identity = await admin.auth().getUser(uid); }
-  catch { throw new HttpsError('unauthenticated', 'Sign in again before using AI.'); }
+  let identity = options.identity;
+  if (!identity) {
+    try { identity = await admin.auth().getUser(uid); }
+    catch { throw new HttpsError('unauthenticated', 'Sign in again before using AI.'); }
+  }
   if (identity.disabled || identity.emailVerified !== true) {
     throw new HttpsError('permission-denied', 'Verify your email address before using AI.');
   }
-  const profile = (await db.collection('users').doc(uid).get()).data();
+  const userSnap = options.userSnap ?? await db.collection('users').doc(uid).get();
+  const profile = userSnap.data();
   if (profile?.companyId !== companyId || profile.founderAccessSuspended === true) {
     throw new HttpsError('permission-denied', 'Finish setup for your current company before using AI.');
   }
+  const extraLimits = Array.isArray(options.extraLimits) ? options.extraLimits : [];
   await enforceFixedWindowLimits({ db, admin, limits: [
+    ...extraLimits,
     { namespace: 'paidAiUserDaily', scope: uid, limit: positiveLimit(process.env.AI_USER_DAILY_SAFETY_LIMIT, 100),
       windowMs: 86400000, message: 'Your daily AI safety limit has been reached. Try again later.' },
     { namespace: 'paidAiUserThirtyDays', scope: uid, limit: positiveLimit(process.env.AI_USER_30_DAY_SAFETY_LIMIT, 2000),

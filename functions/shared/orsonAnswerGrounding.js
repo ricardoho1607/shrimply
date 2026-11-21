@@ -466,13 +466,15 @@ const isWaterQualityConcept = question => (
   && /\b(?:alkalinity|alkalinitas|dissolved oxygen|morning do|dawn do|do|ph|salinity|salinitas|temperature|suhu|hardness|ca:?mg|calcium|magnesium)\b/i.test(String(question))
 );
 
-const generateGroundedOrsonResponse = async ({ generate, prompt, mode = 'standard', questionRoute, onTextDelta, reviewSafety, guardFeedAmounts = true, deadlineMs = Date.now() + 140000 }) => {
+const generateGroundedOrsonResponse = async ({ generate, prompt, mode = 'standard', questionRoute, reasoningEffort, onTextDelta, reviewSafety, guardFeedAmounts = true, deadlineMs = Date.now() + 140000 }) => {
   const limits = getClaimLimits(prompt);
-  // Only trusted server code can bypass this for a user-requested farm-entry
-  // draft. A client prompt or model assertion cannot authorize an amount.
+  // Only an explicit farm-entry draft may skip the feed guard. The chat route is a client hint.
   const protectFeed = guardFeedAmounts;
   const feedStream = protectFeed ? createFeedAdviceStream(onTextDelta, limits.question) : null;
-  const settings = getOrsonGenerationSettings(mode);
+  const settings = {
+    ...getOrsonGenerationSettings(mode),
+    ...(reasoningEffort ? { reasoningEffort } : {}),
+  };
   const remainingTimeout = cap => Math.max(1, Math.min(cap, deadlineMs - Date.now()));
 
   const draft = await generate({

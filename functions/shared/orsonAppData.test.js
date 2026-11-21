@@ -112,6 +112,27 @@ test('top-level assets require company ownership even for an exact ID', async ()
   assert.ok(reader.paths.some(item => item.value === 'company' && item.field === 'companyId'));
 });
 
+test('focused calendar history uses the farm date, including short, leap-month, and empty windows', async () => {
+  const hint = { pondId: 'a1', fields: ['feedKg'] };
+  for (const [period, today, endDate, days] of [
+    ['this_month', '2026-11-02', '2026-11-02', 2],
+    ['this_month', '2026-12-31', '2026-12-31', 31],
+    ['last_month', '2028-03-01', '2028-02-29', 29],
+    ['this_week', '2026-11-23', '2026-11-23', 1],
+    ['last_week', '2026-11-23', '2026-11-22', 7],
+  ]) {
+    let called = false;
+    const result = await loadFocusedOrsonTimeline({ ...hint, period }, async (name, args) => {
+      called = true;
+      assert.equal(name, 'read_pond_timeline');
+      assert.deepEqual(args, { ...hint, days, endDate });
+      return { status: 'ok', coverage: { recordedDays: 0 } };
+    }, today);
+    assert.ok(called);
+    assert.match(result, /"recordedDays":0/);
+  }
+});
+
 test('pond timeline returns date-aligned chart series without inventing missing mortality', async () => {
   const reader = fixture('technician', {
     pondName: 'Pond A', pondCycleId: 'cycle-a',

@@ -15,3 +15,19 @@ test('only preloads a clearly named pond with a bounded history window and reque
   assert.equal(buildOrsonTimelineHint(question, { ...focus, comparedPondNames: ['Benchmark A1', 'B2'] }), undefined);
   assert.equal(buildOrsonTimelineHint('What is the current feed record?', focus), undefined);
 });
+
+test('calendar periods use server-side date resolution and rolling windows keep their exact length', () => {
+  const pond = { id: 'pond-a', pondName: 'Benchmark A1', docStart: '2026-09-28', samplings: [] };
+  const question = 'For Benchmark A1, list the daily feed for this month.';
+  const analyze = (text: string) => buildOrsonAnalysis([pond], text, new Date('2026-11-21T00:00:00Z')).promptPackage.questionFocus;
+  const hint = (text: string) => buildOrsonTimelineHint(text, analyze(text));
+  const expected = { pondId: 'pond-a', fields: ['feedKg'] };
+  assert.deepEqual(hint(question), { ...expected, period: 'this_month' });
+  assert.deepEqual(hint('For Benchmark A1, list the daily feed for the past 2 weeks.'), { ...expected, days: 14 });
+  assert.deepEqual(hint('For Benchmark A1, list the daily feed for the past 3 days.'), { ...expected, days: 3 });
+  assert.equal(hint('List the last 8 feed entries for Benchmark A1.'), undefined);
+  assert.equal(buildOrsonTimelineHint(question, { ...analyze(question), requestedDates: ['2026-11-20'] }), undefined);
+  const reported = 'For Benchmark A1, the feed was 26 kg. Compare it with the past 3 days.';
+  assert.equal(analyze(reported).containsUserReportedMeasurements, true);
+  assert.equal(hint(reported), undefined);
+});

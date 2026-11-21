@@ -118,5 +118,6 @@ test('server applies shared policy and final nitrogen validation before streamin
   assert.ok(finalGuard < source.indexOf('await callableResponse.sendChunk({ type: "text_delta", text })'));
   assert.match(source, /generated\.nitrogenSafety !== "withheld"/);
   const client = fs.readFileSync(require.resolve('../../orson/promptBuilder.ts'), 'utf8');
-  assert.match(client, /orson_general_v5_/); // Invalidate answers cached before nitrogen validation.
+  const [, cacheVersion] = client.match(/orson_general_v(\d+)_/) ?? [];
+  assert.ok(Number(cacheVersion) >= 5, 'Invalidate answers cached before nitrogen validation.');
 });

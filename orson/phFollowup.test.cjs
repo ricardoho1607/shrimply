@@ -26,7 +26,7 @@ test('a pH follow-up keeps the date reached by a day-before lookup and uses only
   assert.equal(pkg.questionFocus.focusedPondId,'test');
   assert.deepEqual(pkg.questionFocus.requestedDates,['2026-09-02']);
   assert.deepEqual(pkg.questionFocus.requestedFields,['ph_morning','ph_evening']);
-  assert.match(pkg.exactRecordAnswer,/2026-09-02: Morning pH: 7\.71; Evening pH: 8\.23/);
+  assert.equal(pkg.exactRecordAnswer, 'Test Pond · 2026-09-02 · Morning pH: 7.71 · Evening pH: 8.23');
   assert.doesNotMatch(pkg.exactRecordAnswer,/oxygen|8\.6|8\.9|2026-09-03/);
   assert.doesNotMatch(pkg.context,/ORSON RISK PAYLOAD:/);
   const prompt = buildOrsonRequestPrompt(pkg.context,pkg.userMessage);
@@ -45,7 +45,7 @@ test('retrying the pH follow-up after the reported error still resolves the orig
 test('an explicit new date and time win over the inherited reading', () => {
   const pkg = analyze('What about morning pH on 2026-09-03?');
   assert.deepEqual(pkg.questionFocus.requestedDates,['2026-09-03']);
-  assert.match(pkg.exactRecordAnswer,/2026-09-03: Morning pH: 7\.8/);
+  assert.equal(pkg.exactRecordAnswer, 'Test Pond · 2026-09-03 · Morning pH: 7.8');
   assert.doesNotMatch(pkg.exactRecordAnswer,/Evening|7\.71/);
 });
 

@@ -172,6 +172,8 @@ const checkAbort = (signal) => {
 
 const generateMetaModelResponse = async ({
   apiKey,
+  baseUrl = META_MODEL_API_BASE_URL,
+  model = META_MODEL_API_MODEL,
   systemInstruction,
   prompt,
   maxOutputTokens,
@@ -219,7 +221,7 @@ const generateMetaModelResponse = async ({
     const requestStart = Date.now();
     let response;
     try {
-      response = await fetchImpl(`${META_MODEL_API_BASE_URL}/responses`, {
+      response = await fetchImpl(`${baseUrl}/responses`, {
         method: 'POST',
         signal: effectiveSignal,
         redirect: 'error',
@@ -228,7 +230,7 @@ const generateMetaModelResponse = async ({
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          model: META_MODEL_API_MODEL,
+          model,
           instructions: systemInstruction,
           input,
           max_output_tokens: maxOutputTokens,

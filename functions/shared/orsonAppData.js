@@ -64,18 +64,34 @@ const timelineFields = [
   'waterExchangePercent', 'events',
 ];
 const timelineFieldSet = new Set(timelineFields);
+const timelinePeriods = new Set(['this_week', 'last_week', 'this_month', 'last_month']);
 const isFocusedTimelineRequest = hint =>
-  hint && typeof hint === 'object' && validId(hint.pondId) && Number.isInteger(hint.days) &&
-  hint.days >= 7 && hint.days <= 30 && (hint.endDate === undefined || validDateKey(hint.endDate)) &&
+  hint && typeof hint === 'object' && validId(hint.pondId) &&
+  (hint.period === undefined
+    ? Number.isInteger(hint.days) && hint.days >= 1 && hint.days <= 30 && (hint.endDate === undefined || validDateKey(hint.endDate))
+    : timelinePeriods.has(hint.period) && hint.days === undefined && hint.endDate === undefined) &&
   Array.isArray(hint.fields) && hint.fields.length > 0 && hint.fields.length <= timelineFields.length &&
   hint.fields.every(field => timelineFieldSet.has(field));
 
-const loadFocusedOrsonTimeline = async (hint, execute) => {
-  if (!isFocusedTimelineRequest(hint)) return null;
+const resolveTimelinePeriod = (period, today) => {
+  if (period.endsWith('_week')) {
+    const day = new Date(`${today}T00:00:00Z`).getUTCDay();
+    const daysThisWeek = (day + 6) % 7 + 1;
+    return period === 'this_week'
+      ? { days: daysThisWeek, endDate: today }
+      : { days: 7, endDate: shiftDate(today, -daysThisWeek) };
+  }
+  const endDate = period === 'this_month' ? today : shiftDate(`${today.slice(0, 7)}-01`, -1);
+  return { days: Number(endDate.slice(-2)), endDate };
+};
+
+const loadFocusedOrsonTimeline = async (hint, execute, today) => {
+  if (!isFocusedTimelineRequest(hint) || (hint.period && !validDateKey(today))) return null;
   try {
-    const { pondId, days, endDate, fields } = hint;
-    const result = await execute('read_pond_timeline', { pondId, days, endDate, fields });
-    return result.status === 'ok' && result.coverage.recordedDays > 0
+    const { pondId, days, endDate, fields, period } = hint;
+    const window = period ? resolveTimelinePeriod(period, today) : { days, endDate };
+    const result = await execute('read_pond_timeline', { pondId, ...window, fields });
+    return result.status === 'ok' && (period || result.coverage.recordedDays > 0)
       ? `ORSON PRELOADED POND TIMELINE:\n${JSON.stringify(result)}`
       : null;
   } catch {
@@ -89,7 +105,7 @@ const timelineTool = {
   parameters: {
     type: 'object', properties: {
       pondId: { type: 'string', description: 'Exact pond ID from ORSON context or a ponds list lookup.' },
-      days: { type: 'integer', minimum: 7, maximum: 90, description: 'Calendar lookback. Defaults to 30 days.' },
+      days: { type: 'integer', minimum: 1, maximum: 90, description: 'Calendar lookback. Defaults to 30 days.' },
       endDate: { type: 'string', description: 'Optional inclusive farm date in YYYY-MM-DD format.' },
       fields: {
         type: 'array', items: { type: 'string', enum: timelineFields },
@@ -488,7 +504,7 @@ const createOrsonAppDataReader = ({ db, company, user, uid, companyId }) => {
   const execute = async (name, args) => {
     if (name === timelineTool.name) {
       if (!args || !allowed('viewFarm') || !validId(args.pondId)) throw new Error('Not permitted');
-      if (args.days !== undefined && (!Number.isInteger(args.days) || args.days < 7 || args.days > 90)) throw new Error('Invalid days');
+      if (args.days !== undefined && (!Number.isInteger(args.days) || args.days < 1 || args.days > 90)) throw new Error('Invalid days');
       if (args.endDate !== undefined && !validDateKey(args.endDate)) throw new Error('Invalid date');
       if (args.refresh !== undefined && typeof args.refresh !== 'boolean') throw new Error('Invalid refresh');
       if (args.fields !== undefined && (!Array.isArray(args.fields) || !args.fields.length ||
