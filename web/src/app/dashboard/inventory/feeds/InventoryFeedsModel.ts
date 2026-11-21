@@ -1,5 +1,6 @@
 import { validId, type OrsonCommand, type OrsonOperation } from "../../../../../../shared/orsonAgentContract";
 import { type InventoryProductLabel } from "../../../../../../shared/productLabel";
+import type { SupplierReturnRecord } from '../../../../../../shared/financeSync';
 export interface StockHistory {
   id: string;
   date: string;
@@ -43,6 +44,7 @@ export interface InventoryItem {
   unit?: string;
   reorderLevel?: number;
   stockInHistory: StockHistory[];
+  supplierReturnHistory?: SupplierReturnRecord[];
   usageHistory: UsageHistory[];
   totalStock: number;
   totalCost: number;

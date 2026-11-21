@@ -1,9 +1,9 @@
-import { buildHarvestRevenue, buildInventoryLedgerEntries, financeSyncDocumentId, type HarvestFinanceSource } from './financeSync';
+import { buildHarvestRevenue, buildInventoryLedgerEntries, buildSupplierReturnExpense, financeSyncDocumentId, type HarvestFinanceSource, type SupplierReturnRecord } from './financeSync';
 import { monetaryValue, isSourceLinkedFinance } from './financeIntegrity';
 export interface ReconciliationEntry { id: string; reference?: string; amount?: unknown; voided?: boolean }
 export function reconcileFinanceSources(input: {
   harvests: (HarvestFinanceSource & { voided?: boolean })[];
-  feeds: ({ id: string } & Parameters<typeof buildInventoryLedgerEntries>[1])[];
+  feeds: ({ id: string; supplierReturnHistory?: SupplierReturnRecord[] } & Parameters<typeof buildInventoryLedgerEntries>[1])[];
   additives: ({ id: string } & Parameters<typeof buildInventoryLedgerEntries>[1])[];
   expenses: ReconciliationEntry[]; revenues: ReconciliationEntry[];
 }) {
@@ -18,6 +18,12 @@ export function reconcileFinanceSources(input: {
       try {
         for (const entry of buildInventoryLedgerEntries(item.id, item, type)) expected.push({ collection: 'expenses', id: entry.id, reference: entry.record.reference, amount: entry.record.amount });
       } catch { issues.push({ kind: 'invalid-source', collection: 'expenses', reference: item.id, ids: [] }); }
+    }
+  }
+  for (const feed of input.feeds) {
+    for (const returned of feed.supplierReturnHistory || []) {
+      const record = buildSupplierReturnExpense(feed.id, feed.feedName || 'Feed', feed.unit || 'kg', returned);
+      expected.push({ collection: 'expenses', id: financeSyncDocumentId(record.reference), reference: record.reference, amount: record.amount });
     }
   }
   for (const source of expected) {

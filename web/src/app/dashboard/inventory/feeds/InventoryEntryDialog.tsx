@@ -1,6 +1,8 @@
 "use client";
 import { getUserErrorMessage } from '@/lib/userError';
 import { app } from '@/lib/firebase';
+import { useLanguage } from '@/contexts/LanguageContext';
+import { useState } from 'react';
 import {
   Loader2,
   Pencil,
@@ -10,6 +12,7 @@ import {
 import { getFarmDateKey } from "../../../../../../shared/farmDate";
 import { canEditInventoryHistory, startInventoryHistoryEdit } from "../../../../../../shared/inventoryHistoryEdit";
 import { useInventoryHistoryEdit } from "../../../../../../shared/useInventoryHistoryEdit";
+import { returnableQuantity, useSupplierReturn } from "../../../../../../shared/useSupplierReturn";
 import styles from "./InventoryFeeds.module.css";
 import { ADDITIVE_CATEGORIES, FEED_CATEGORIES, formatQuantity, formatUsageDisplay, isVoidSaved, UNITS } from './InventoryFeedsModel';
 
@@ -65,6 +68,11 @@ export function InventoryEntryDialog(props: Props) {
 function OpenInventoryEntryDialog({ closeInventoryModal, modalType, copy, itemType, t, selectedItem, save, savePending, agent, voidActionBusy, historyItem, voidPreparationError, acceptedInScope, voidStatusPanelRef, checkingVoidStatus, acceptedVoid, preparingVoidRecordId, pendingVoidOperation, acceptedVoidItemName, formatDate, voidStatusUncertain, canRetryVoid, retryVoidStockIn, recoverVoidStockIn, canEditInventory, canUseOrson, formatCurrency, prepareVoidStockIn, hasOpenVoidOperation, usageRemovalError, ponds, handleRemoveUsage, removingUsageId, handleAction, formData, setFormData, itemSuggestions, handleOpenModal, activePonds, currencyConfig, company }: Props) {
   const historyEdit = useInventoryHistoryEdit(app, save);
   const editDraft = historyEdit.draft;
+  const { currentLanguage } = useLanguage();
+  const supplierReturn = useSupplierReturn(app, save, company?.timeZone, currencyConfig.decimalPlaces, currentLanguage);
+  const { draft: returnDraft, copy: returnCopy, open: openSupplierReturn } = supplierReturn;
+  const returns = historyItem?.supplierReturnHistory || [];
+  const [returnSaved, setReturnSaved] = useState(false);
   const canStartHistoryEdit = canEditInventory && Boolean(company?.id);
   const historyBusy = savePending || agent.busy || voidActionBusy || hasOpenVoidOperation;
   const purchaseEdit = editDraft?.kind === 'purchase';
@@ -94,7 +102,7 @@ function OpenInventoryEntryDialog({ closeInventoryModal, modalType, copy, itemTy
           <div>
             <div>
               <h2 id="inventory-modal-title" style={{ fontSize: '17px', fontWeight: 600, color: 'var(--text-primary)', margin: 0 }}>
-                {editDraft ? editTitle : modalType === 'add' ? `${copy('Add New')} ${copy(itemType === 'feed' ? 'Feed' : 'Additive')}` :
+                {returnDraft ? returnCopy.action : editDraft ? editTitle : modalType === 'add' ? `${copy('Add New')} ${copy(itemType === 'feed' ? 'Feed' : 'Additive')}` :
                   modalType === 'stockIn' ? t.inventory.stockIn :
                     modalType === 'usage' ? t.inventory.recordUsage :
                       modalType === 'history' ? t.inventory.transactionHistory : copy(itemType === 'additive' ? 'Product Label & Threshold' : 'Threshold Settings')}
@@ -120,7 +128,44 @@ function OpenInventoryEntryDialog({ closeInventoryModal, modalType, copy, itemTy
         </div>
 
         <div className="responsive-modal-body inventory-modal-body" style={{ flex: 1, overflowY: 'auto', padding: '16px' }}>
-          {editDraft && historyItem ? (
+          {returnDraft && historyItem ? (
+            <form className="inventory-form" onSubmit={async event => {
+              event.preventDefault();
+              if (canEditInventory && company?.id && await supplierReturn.submit(company.id, historyItem.id)) setReturnSaved(true);
+            }}>
+              <fieldset className={styles.historyEditFields} disabled={savePending}>
+                <p>{returnCopy.purchase} · {formatDate(supplierReturn.purchaseDate || '')}<br />
+                  {returnCopy.available} · {formatQuantity(returnableQuantity(historyItem.totalStock, returnDraft.purchase, returns))} {historyItem.unit || 'kg'}
+                </p>
+                <label>{t.inventory.quantity} ({historyItem.unit || 'kg'})
+                  <input required type="number" step="any" value={returnDraft.quantity}
+                    onChange={event => supplierReturn.change({ quantity: event.target.value })} />
+                </label>
+                <label>{returnCopy.amount} ({currencyConfig.symbol})
+                  <input required type="number" step="any" value={supplierReturn.amountText}
+                    onChange={event => supplierReturn.change({ amount: event.target.value })} />
+                </label>
+                <label>{returnCopy.date}
+                  <input required type="date" min={supplierReturn.purchaseDate || undefined} max={supplierReturn.today} value={returnDraft.date}
+                    onChange={event => supplierReturn.change({ date: event.target.value })} />
+                </label>
+                <label>{t.inventory.notesOptional}
+                  <textarea rows={2} maxLength={500} value={returnDraft.notes}
+                    onChange={event => supplierReturn.change({ notes: event.target.value })} />
+                </label>
+                <label className={styles.supplierRefundOption}>
+                  <input type="checkbox" checked={returnDraft.refundReceived}
+                    onChange={event => supplierReturn.change({ refundReceived: event.target.checked })} />
+                  {returnCopy.refund}
+                </label>
+                {supplierReturn.error && <p role="alert" className={styles.historyEditError}>{supplierReturn.error}</p>}
+                <div className="responsive-modal-footer inventory-modal-footer">
+                  <button type="button" className="btn-secondary" onClick={() => openSupplierReturn(null)}>{t.actions.cancel}</button>
+                  <button type="submit" className="btn-primary">{returnCopy.save}</button>
+                </div>
+              </fieldset>
+            </form>
+          ) : editDraft && historyItem ? (
             <form className="inventory-form" onSubmit={event => {
               event.preventDefault();
               if (canEditInventory && company?.id) void historyEdit.submit(company.id, historyItem.id, itemType);
@@ -157,6 +202,7 @@ function OpenInventoryEntryDialog({ closeInventoryModal, modalType, copy, itemTy
             </form>
           ) : modalType === 'history' && historyItem ? (
             <div className={styles.historySections}>
+              {returnSaved && <p role="status">{returnCopy.saved}</p>}
               {(voidActionBusy || voidPreparationError || agent.error || acceptedInScope) && (
                 <section ref={voidStatusPanelRef} className={styles.historySection} aria-live="polite" aria-busy={voidActionBusy}>
                   <h3>{copy('Removal status')}</h3>
@@ -218,7 +264,8 @@ function OpenInventoryEntryDialog({ closeInventoryModal, modalType, copy, itemTy
                                   <Pencil size={14} aria-hidden="true" />{t.actions.edit}
                                 </button>
                               )}
-                              {(itemType === 'feed' || itemType === 'additive') && canEditInventory && canUseOrson && h.id && h.date && h.source !== 'treatmentMixProduction' && (
+                              {(itemType === 'feed' || itemType === 'additive') && canEditInventory && canUseOrson && h.id && h.date && h.source !== 'treatmentMixProduction' &&
+                                !returns.some(row => row.purchaseId === h.id) && (
                                 <button
                                   type="button"
                                   onClick={() => void prepareVoidStockIn(h)}
@@ -248,6 +295,11 @@ function OpenInventoryEntryDialog({ closeInventoryModal, modalType, copy, itemTy
                             </div>
                           </div>
                           {h.notes && <p className={styles.historyNote}>{h.notes}</p>}
+                          {itemType === 'feed' && canStartHistoryEdit && historyItem.inventoryKind !== 'feedMix' && !historyItem.archived &&
+                            returnableQuantity(historyItem.totalStock, h, returns) > 0 && (
+                              <button type="button" className={styles.editHistoryButton} disabled={historyBusy}
+                                onClick={() => { setReturnSaved(false); openSupplierReturn(h); }}>{returnCopy.action}</button>
+                          )}
                         </div>
                       ))}
                     </section>
@@ -289,6 +341,20 @@ function OpenInventoryEntryDialog({ closeInventoryModal, modalType, copy, itemTy
                   </>
                 );
               })()}
+              {returns.length > 0 && (
+                <section className={styles.historySection}>
+                  <h3>{returnCopy.history} <span>{returns.length}</span></h3>
+                  {[...returns].reverse().map(row => (
+                    <div key={row.id} className={styles.historyRecord}>
+                      <div className={styles.overviewRow}>
+                        <strong>{formatDate(row.date)}</strong>
+                        <strong>−{formatQuantity(row.quantity)} {historyItem.unit || 'kg'} · {formatCurrency(row.amount)}</strong>
+                      </div>
+                      {row.notes && <p className={styles.historyNote}>{row.notes}</p>}
+                    </div>
+                  ))}
+                </section>
+              )}
               <section className={styles.historySection}>
                 <h3>{copy('Usage History')} <span>{historyItem.usageHistory?.length || 0}</span></h3>
                 {usageRemovalError && <p role="alert" className={styles.historyNote} style={{ color: '#b42318' }}>{usageRemovalError}</p>}

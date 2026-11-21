@@ -12,6 +12,23 @@ export const sumMoney = (records: { amount?: unknown; voided?: boolean }[]): num
 }, 0);
 export const isSourceLinkedFinance = (record: { reference?: string }): boolean =>
   /^(HARVEST-|INVENTORY-|ASSET-)/.test(record.reference || '');
+export const isSupplierReturn = (record: { reference?: string }): boolean =>
+  (record.reference || '').startsWith('INVENTORY-RETURN-');
+
+type PaymentRecord = { amount?: unknown; supplierReturnApplied?: number; settlements?: { id: string; date: string; amount: number }[] };
+
+export function amountAfterSupplierReturns(record: PaymentRecord): number | null {
+  const amount = monetaryValue(record.amount);
+  const applied = monetaryValue(record.supplierReturnApplied ?? 0);
+  if (amount === null || applied === null || applied < 0 || (applied > 0 && applied > amount + 0.000001)) return null;
+  return applied === 0 ? amount : Math.max(0, amount - applied);
+}
+
+export function outstandingPayment(record: PaymentRecord): number {
+  const amount = amountAfterSupplierReturns(record);
+  if (amount === null) return 0;
+  return Math.max(0, amount - (record.settlements || []).reduce((sum, payment) => sum + payment.amount, 0));
+}
 export const NON_OPERATING_INCOME = ['Loan Received', 'Capital Contribution', 'Asset Sale'];
 export const CAPITAL_CATEGORIES = ['Equipment', 'Property', 'Infrastructure'];
 export const FINANCING_CATEGORIES = ['Loan Payment', 'Owner Withdrawal', 'Dividend'];
@@ -44,12 +61,12 @@ export function requireAvailableStock(stock: unknown, quantity: number) {
   return available - quantity;
 }
 
-export function appendSettlement(record: { amount?: unknown; voided?: boolean; settlements?: { id: string; date: string; amount: number }[] }, payment: { id: string; date: string; amount: number }) {
+export function appendSettlement(record: PaymentRecord & { voided?: boolean; reference?: string }, payment: { id: string; date: string; amount: number }) {
   const entries = record.settlements || [];
   if (entries.some(entry => entry.id === payment.id)) return entries;
-  const amount = monetaryValue(record.amount);
+  const amount = amountAfterSupplierReturns(record);
   const paid = entries.reduce((sum, entry) => sum + (monetaryValue(entry.amount) ?? Number.NaN), 0);
-  if (record.voided || amount === null || !Number.isFinite(paid) || !/^\d{4}-\d{2}-\d{2}$/.test(payment.date)
+  if (record.voided || isSupplierReturn(record) || amount === null || !Number.isFinite(paid) || !/^\d{4}-\d{2}-\d{2}$/.test(payment.date)
     || new Date(payment.date + 'T00:00:00Z').toISOString().slice(0, 10) !== payment.date
     || !Number.isFinite(payment.amount) || payment.amount <= 0 || paid + payment.amount > amount + 0.001) {
     throw new Error('Enter a valid payment date and an amount no greater than the outstanding balance.');

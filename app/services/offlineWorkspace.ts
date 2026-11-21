@@ -427,10 +427,16 @@ const applyRemoteMutation = async (mutation: OfflineMutation): Promise<void> => 
     return;
   }
   if (mutation.settlement) {
-    await runTransaction(db, async transaction => {
+    const payment = mutation.settlement;
+    const credited = await runTransaction(db, async transaction => {
       const snapshot = await transaction.get(reference);
       if (!snapshot.exists()) throw new Error('Finance entry was not found');
-      transaction.update(reference, { settlements: appendSettlement(snapshot.data(), mutation.settlement!), updatedAt: serverTimestamp() });
+      if (mutation.path[2] === 'expenses' && snapshot.data().supplierReturnApplied > 0) return true;
+      transaction.update(reference, { settlements: appendSettlement(snapshot.data(), payment), updatedAt: serverTimestamp() });
+      return false;
+    });
+    if (credited) await httpsCallable(getFunctions(app), 'recordCreditedPurchasePayment')({
+      companyId: mutation.companyId, expenseId: reference.id, payment,
     });
     return;
   }

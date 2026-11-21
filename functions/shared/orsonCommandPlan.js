@@ -605,6 +605,13 @@ async function planCommands({ auth, commands, operationId, transaction }) {
           netUsageStock += uQty;
           netUsageCost += uCost;
         }
+        for (const returned of stock.supplierReturnHistory || []) {
+          if (returned.purchaseId === c.recordId) fail("This purchase has a supplier return and cannot be voided.");
+          if (!Number.isFinite(returned.quantity) || returned.quantity <= 0 || !Number.isFinite(returned.inventoryCost) || returned.inventoryCost < 0)
+            fail("Supplier return history contains invalid quantity or cost.");
+          netUsageStock += returned.quantity;
+          netUsageCost += returned.inventoryCost;
+        }
         if (netUsageStock < -0.005 || netUsageCost < -0.01)
           fail("Usage history contains invalid quantity or cost.");
 
@@ -847,6 +854,8 @@ async function planCommands({ auth, commands, operationId, transaction }) {
           const previous = index >= 0 ? history[index] : null;
           if (previous?.voided)
             fail("A voided purchase cannot be corrected or resurrected.");
+          if (previous && stock.supplierReturnHistory?.some(entry => entry.purchaseId === previous.id))
+            fail("This purchase has a supplier return and cannot be corrected here.");
           if (previous && (stock.usageHistory || []).length)
             fail(
               "Consumed purchases require reconciliation in inventory before their quantity or price can be corrected.",

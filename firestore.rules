@@ -1,5 +1,9 @@
 rules_version = '2';
 
+// Supplier returns are written atomically by the backend. Feed documents hold
+// supplierReturnHistory (list). Expenses store supplierReturnApplied or
+// supplierRefundAmount (currency amounts), with separate return expense rows.
+
 service cloud.firestore {
   match /databases/{database}/documents {
     function signedIn() {
@@ -1146,10 +1150,10 @@ service cloud.firestore {
         let oldHistory = previous.get('stockInHistory', []);
         let entries = data.get('financeEntries', {});
         let oldEntries = previous.get('financeEntries', {});
-        return (history == oldHistory && entries == oldEntries)
+        return data.get('supplierReturnHistory', []) == previous.get('supplierReturnHistory', []) && ((history == oldHistory && entries == oldEntries)
           || (history.size() == oldHistory.size() + 1
             && history.removeAll([history[history.size() - 1]]) == oldHistory
-            && validInventoryAppend(companyId, data, previous, inventoryCollection, inventoryId));
+            && validInventoryAppend(companyId, data, previous, inventoryCollection, inventoryId)));
       }
       function validInventoryAppend(companyId, data, previous, inventoryCollection, inventoryId) {
         let history = data.stockInHistory;
@@ -1199,7 +1203,8 @@ service cloud.firestore {
           && validInventorySource(companyId, request.resource.data, resource.data, inventoryCollection, inventoryId)
           && request.resource.data.get('inventoryKind', '') == resource.data.get('inventoryKind', ''));
         allow delete: if currentSessionAllowed() && (inventoryCollection in ['feeds', 'additives'] && (isFounderAdmin() || hasCompanyPermission(companyId, 'manageFeedInventory'))
-          && resource.data.get('stockInHistory', []).size() == 0 && resource.data.get('usageHistory', []).size() == 0);
+          && resource.data.get('stockInHistory', []).size() == 0 && resource.data.get('usageHistory', []).size() == 0
+          && resource.data.get('supplierReturnHistory', []).size() == 0);
       }
 
       function protectedFinanceReference(data) {
@@ -1208,6 +1213,14 @@ service cloud.firestore {
       function paymentOnlyUpdate() {
         return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['settlements', 'updatedAt'])
           && request.resource.data.settlements is list;
+      }
+      function supplierReturnExpense(expenseId, data) {
+        return expenseId.matches('sync_INVENTORY-RETURN-.*')
+          || data.get('reference', '').matches('INVENTORY-RETURN-.*')
+          || data.get('sourceKind', '') == 'inventoryReturn';
+      }
+      function unchangedSupplierReturnAmounts(data, previous) {
+        return !data.diff(previous).affectedKeys().hasAny(['supplierReturnApplied', 'supplierRefundAmount']);
       }
       function matchingInventorySource(companyId, expenseId) {
         let data = request.resource.data;
@@ -1236,13 +1249,18 @@ service cloud.firestore {
       }
       match /expenses/{expenseId} {
         allow read: if currentSessionAllowed() && (isFounderAdmin() || hasCompanyPermission(companyId, 'viewFinance'));
-        allow create: if currentSessionAllowed() && ((hasCompanyPermission(companyId, 'manageFinance') && !protectedFinanceReference(request.resource.data))
+        allow create: if currentSessionAllowed() && !supplierReturnExpense(expenseId, request.resource.data)
+          && unchangedSupplierReturnAmounts(request.resource.data, {}) && ((hasCompanyPermission(companyId, 'manageFinance') && !protectedFinanceReference(request.resource.data))
           || (hasCompanyPermission(companyId, 'manageFeedInventory') && matchingInventorySource(companyId, expenseId)));
-        allow update: if currentSessionAllowed() && ((hasCompanyPermission(companyId, 'manageFinance')
+        allow update: if currentSessionAllowed() && !supplierReturnExpense(expenseId, resource.data) && !supplierReturnExpense(expenseId, request.resource.data)
+          && unchangedSupplierReturnAmounts(request.resource.data, resource.data)
+          && (resource.data.get('supplierReturnApplied', 0) == 0 || request.resource.data.get('settlements', []) == resource.data.get('settlements', []))
+          && ((hasCompanyPermission(companyId, 'manageFinance')
             && ((!protectedFinanceReference(resource.data) && !protectedFinanceReference(request.resource.data)) || paymentOnlyUpdate()))
           || (hasCompanyPermission(companyId, 'manageFeedInventory') && matchingInventorySource(companyId, expenseId)
             && request.resource.data.get('settlements', []) == resource.data.get('settlements', [])));
-        allow delete: if currentSessionAllowed() && ((isFounderAdmin() || hasCompanyPermission(companyId, 'manageFinance')) && !protectedFinanceReference(resource.data));
+        allow delete: if currentSessionAllowed() && !supplierReturnExpense(expenseId, resource.data)
+          && ((isFounderAdmin() || hasCompanyPermission(companyId, 'manageFinance')) && !protectedFinanceReference(resource.data));
       }
       match /revenues/{revenueId} {
         allow read: if currentSessionAllowed() && (isFounderAdmin() || hasCompanyPermission(companyId, 'viewFinance'));

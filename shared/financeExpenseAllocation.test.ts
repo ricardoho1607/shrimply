@@ -13,6 +13,24 @@ const ponds: ExpensePond[] = [
 ];
 const reportInput = { ponds: ponds.map(pond => ({ ...pond, cycleId: pond.cycleId || undefined, cycleName: pond.cycleName || undefined })), expenses: [], revenues: [], feedUsage: [], additiveUsage: [], harvests: [], cycleScope: 'all', scopeLabel: 'All', startDateKey: '2026-09-01', endDateKey: '2026-09-30', normalizeCategory: (category: string) => category };
 
+test('supplier credits change the bill balance and confirmed refunds enter cash flow once', () => {
+  const purchase = { id: 'bill', date: '2026-09-04', category: 'Feed', amount: 200, reference: 'INVENTORY-feed-f1-s1',
+    supplierReturnApplied: 30, settlements: [{ id: 'paid', date: '2026-09-09', amount: 170 }] };
+  const credit = { id: 'credit', date: '2026-09-06', category: 'Feed', amount: -30,
+    reference: 'INVENTORY-RETURN-f1-r1', supplierRefundAmount: 0 };
+  const refund = { ...credit, id: 'refund', date: '2026-09-12', amount: -10,
+    reference: 'INVENTORY-RETURN-f1-r2', supplierRefundAmount: 10 };
+  const expenses = [purchase, credit, refund];
+  const cash = buildConfirmedCashFlow({ ...reportInput, expenses });
+  assert.equal(cash.operating.paymentToSuppliers, 170);
+  assert.equal(cash.operating.otherOperatingCash, 10);
+  assert.equal(cash.invalidCount, 0);
+  assert.equal(cash.unconfirmedCount, 0);
+  assert.equal(buildConfirmedCashFlow({ ...reportInput, expenses, startDateKey: '2026-09-13' }).openingBalance, -160);
+  assert.equal(buildProfitLoss({ ...reportInput, expenses }).totalCOGS, 0);
+  assert.equal(scopeExpenseRecords(expenses, 'all', ponds).reduce((sum, entry) => sum + entry.amount, 0), 160);
+});
+
 test('PLN example includes twelve stocked ponds across two blocks and balances whole rupiah', () => {
   const farm: ExpensePond[] = ['a', 'b'].flatMap((block, index) => Array.from({ length: 8 }, (_, pondIndex) => ({ id: `${block}${pondIndex}`, pondName: `${block}${pondIndex}`, blockId: block, cycleId: cycles[index].id, cycleStatus: pondIndex < 6 ? 'active' : 'ended', pondArea: 5000, docStart: '2026-09-01' })));
   const targets = getActiveExpensePonds(farm, cycles, '2026-09-10');

@@ -1,5 +1,5 @@
 import { buildCogsReport, type CogsTransaction } from './cogsReport';
-import { CAPITAL_CATEGORIES, FINANCING_CATEGORIES, OTHER_EXPENSE_CATEGORIES, NON_PRODUCTION_CATEGORIES, NON_OPERATING_INCOME, monetaryValue } from './financeIntegrity';
+import { CAPITAL_CATEGORIES, FINANCING_CATEGORIES, OTHER_EXPENSE_CATEGORIES, NON_PRODUCTION_CATEGORIES, NON_OPERATING_INCOME, amountAfterSupplierReturns, isSupplierReturn, monetaryValue } from './financeIntegrity';
 import { isDateKeyInRange, normalizeFarmDateKey } from './farmDate';
 import { expenseAmountForCycle, expenseMatchesCycle, requiresProductionAllocation } from './financeExpenseAllocation';
 
@@ -45,6 +45,8 @@ export function buildProfitLoss(input: Parameters<typeof buildCogsReport>[0], op
 
 export interface SettledTransaction extends CogsTransaction {
   paymentType?: string;
+  supplierReturnApplied?: number;
+  supplierRefundAmount?: number;
   settlements?: { id: string; date: string; amount: number }[];
 }
 /** Cash-flow uses confirmed settlement dates. Legacy entries require confirmation. */
@@ -58,7 +60,15 @@ export function buildConfirmedCashFlow(input: { expenses: SettledTransaction[]; 
   for (const [records, sign] of [[input.revenues, 1], [input.expenses, -1]] as const) {
     for (const record of records) {
       // Voiding a sale does not undo money actually received; refunds need their own recorded cash movement.
-      const amount = monetaryValue(record.amount);
+      if (sign === -1 && isSupplierReturn(record)) {
+        const refund = monetaryValue(record.supplierRefundAmount);
+        const date = normalizeFarmDateKey(record.date, input.timeZone);
+        if (refund === null || refund < 0 || refund > -(monetaryValue(record.amount) ?? 0) || !date) { invalidCount++; continue; }
+        if (input.startDateKey && date < input.startDateKey) openingBalance += refund;
+        else if (isDateKeyInRange(date, input.startDateKey, input.endDateKey, input.timeZone)) operating.otherOperatingCash += refund;
+        continue;
+      }
+      const amount = amountAfterSupplierReturns(record);
       if (amount === null) { invalidCount++; continue; }
       const settlements = record.settlements || [];
       const ids = new Set<string>();

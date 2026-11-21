@@ -18,6 +18,8 @@ export interface Expense {
   id: string;
   voided?: boolean;
   settlements?: { id: string; date: string; amount: number }[];
+  supplierReturnApplied?: number;
+  supplierRefundAmount?: number;
   companyId: string;
   date: string;
   category: string;

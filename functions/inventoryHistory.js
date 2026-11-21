@@ -129,6 +129,9 @@ async function editInventoryHistory(request, db) {
       const quantityDelta = quantity - Number(record.quantity);
       const costDelta = nextExpense.amount - previousCost;
       const purchaseChanged = quantityDelta !== 0 || price !== Number(record.price) || dateChanged;
+      if (purchaseChanged && item.supplierReturnHistory?.some(entry => entry.purchaseId === recordId)) {
+        throw unavailable("The date, quantity and price are locked because this purchase has a supplier return.");
+      }
       if (purchaseChanged && (ledger.paymentType !== "Unconfirmed" ||
         (ledger.settlements != null && (!Array.isArray(ledger.settlements) || ledger.settlements.length > 0)))) {
         throw unavailable("The date, quantity and price are locked because this purchase has been paid or confirmed.");

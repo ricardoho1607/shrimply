@@ -398,3 +398,99 @@
 .searchField {
   min-width: 0;
 }
+.historyEditFields .supplierRefundOption {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.supplierRefundOption input[type='checkbox'] {
+  width: auto;
+}
+
+.bulkReturnDialog {
+  position: fixed;
+  inset: 0;
+  width: min(560px, calc(100% - 24px));
+  max-height: calc(100dvh - 24px);
+  margin: auto;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  color: var(--text-primary);
+  background: white;
+  box-shadow: 0 24px 64px rgb(15 23 42 / 18%);
+}
+
+.bulkReturnDialog::backdrop {
+  background: rgb(15 23 42 / 45%);
+}
+
+.bulkReturnForm {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100dvh - 26px);
+}
+
+.bulkReturnForm header,
+.bulkReturnForm footer,
+.bulkReturnEmpty {
+  padding: 16px;
+}
+
+.bulkReturnForm h2 {
+  margin: 0;
+  font-size: 1.125rem;
+}
+
+.bulkReturnForm header p,
+.bulkReturnForm footer p {
+  margin: 6px 0 0;
+}
+
+.bulkReturnForm header p,
+.bulkReturnControls time,
+.bulkReturnRow small {
+  color: var(--text-muted);
+}
+
+.bulkReturnControls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 16px 8px;
+}
+
+.bulkReturnList {
+  min-height: 0;
+  overflow: auto;
+  padding: 0 16px;
+}
+
+.bulkReturnRow {
+  border-top: 1px solid var(--border);
+  padding: 12px 0;
+}
+
+.bulkReturnRow label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  cursor: pointer;
+}
+
+.bulkReturnRow label span {
+  flex: 1 1 120px;
+}
+
+.bulkReturnRow small {
+  display: block;
+  margin: 4px 0 0 22px;
+}
+
+.bulkReturnForm footer {
+  display: grid;
+  gap: 8px;
+  border-top: 1px solid var(--border);
+}

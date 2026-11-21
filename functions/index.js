@@ -28,3 +28,6 @@ exports.reconcileFounderAccess = require('./founderDashboard').reconcileFounderA
 Object.assign(exports, require("./sop"));
 Object.assign(exports, require('./webEfficiency'));
 exports.updateInventoryHistory = require('./inventoryHistory').updateInventoryHistory;
+exports.recordSupplierReturn = require('./supplierReturns').recordSupplierReturn;
+exports.recordSupplierReturnBatch = require('./supplierReturns').recordSupplierReturnBatch;
+exports.recordCreditedPurchasePayment = require('./supplierReturns').recordCreditedPurchasePayment;

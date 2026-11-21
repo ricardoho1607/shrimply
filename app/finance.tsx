@@ -2,7 +2,7 @@ import { useShallow } from 'zustand/react/shallow';
 import { getUserErrorMessage } from '../shared/userError';
 import { AppAlert as Alert } from '../components/alerts/appAlert';
 import { useSaveOperation } from '../shared/useSaveOperation';
-import { isSourceLinkedFinance, monetaryValue } from '../shared/financeIntegrity';
+import { isSourceLinkedFinance, isSupplierReturn, monetaryValue, outstandingPayment } from '../shared/financeIntegrity';
 // app/finance.tsx - Optimized with consistent Android styles
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useRouter } from 'expo-router';
@@ -497,6 +497,8 @@ export default function FinancePage() {
   const renderLedgerItem = (item: Expense | Revenue, type: 'expense' | 'revenue') => {
     const original = type === 'expense' ? expenses.find(row => row.id === item.id) || item : item;
     const isSynced = isSourceLinkedFinance(original);
+    const hasSupplierCredit = type === 'expense' && Boolean((original as Expense).supplierReturnApplied);
+    const canRecordPayment = !isSupplierReturn(original) && (!hasSupplierCredit || outstandingPayment(original) > 0);
     
     return (
       <View key={item.id} style={styles.ledgerItem}>
@@ -523,12 +525,13 @@ export default function FinancePage() {
           </Text>
         </View>
         {'billAmount' in item && <Text style={styles.ledgerMetaText}>{allocationCopy.billTotal}: {formatCurrency(Number(item.billAmount))}</Text>}
+        {hasSupplierCredit && <Text style={styles.ledgerMetaText}>{currentLanguage === 'id' ? 'Sisa tagihan' : 'Balance due'} · {formatCurrency(outstandingPayment(original))}</Text>}
         {type === 'expense' && <FinanceAllocationBreakdown rows={(item as Expense).pondAllocations || []} copy={allocationCopy} formatCurrency={formatCurrency} />}
         {item.reference && !isSynced && <Text style={styles.ledgerReference}>Ref: {item.reference}</Text>}
         <View style={styles.ledgerFooter}>
           <Text style={styles.ledgerAddedBy}>{item.addedByName}</Text>
           {canManageFinance && <View style={styles.ledgerActions}>
-            <TouchableOpacity onPress={() => { setPaymentTarget({ item: original, type }); setPaymentAmount(''); setPaymentDate(getFarmDateKey(new Date(), company?.timeZone)); }}><Text style={{ color: '#0F4C75' }}>Record payment</Text></TouchableOpacity>
+            {canRecordPayment && <TouchableOpacity onPress={() => { setPaymentTarget({ item: original, type }); setPaymentAmount(hasSupplierCredit ? String(outstandingPayment(original)) : ''); setPaymentDate(getFarmDateKey(new Date(), company?.timeZone)); }}><Text style={{ color: '#0F4C75' }}>Record payment</Text></TouchableOpacity>}
             <TouchableOpacity onPress={() => handleEdit(type, original)}
               style={[styles.iconButton, isSynced && styles.iconButtonDisabled]} disabled={isSynced}>
               <Ionicons name="create-outline" size={18} color={isSynced ? "#BDC3C7" : "#3498DB"} />

@@ -2,6 +2,8 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.financeSourceEntry = exports.buildInventoryExpense = exports.buildHarvestRevenue = exports.financeSyncDocumentId = void 0;
+exports.supplierReturnCurrency = supplierReturnCurrency;
+exports.buildSupplierReturnExpense = buildSupplierReturnExpense;
 exports.buildInventoryLedgerEntries = buildInventoryLedgerEntries;
 const finiteNumber = (value) => {
     const parsed = Number(value);
@@ -9,6 +11,28 @@ const finiteNumber = (value) => {
 };
 const financeSyncDocumentId = (reference) => `sync_${encodeURIComponent(reference)}`;
 exports.financeSyncDocumentId = financeSyncDocumentId;
+function supplierReturnCurrency(company, fallback = 'IDR') {
+    const configured = company?.currency ?? company?.currencyCode;
+    const code = typeof configured === 'string' && ['USD', 'AUD', 'IDR', 'THB', 'CNY', 'VND'].includes(configured) ? configured : fallback;
+    return { code, decimals: ['IDR', 'VND'].includes(code) ? 0 : 2 };
+}
+function buildSupplierReturnExpense(itemId, itemName, unit, record) {
+    return {
+        date: record.date,
+        category: 'Feed',
+        item: `Supplier Return · ${itemName} (${record.quantity} ${unit})`,
+        amount: -record.amount,
+        sourceKind: 'inventoryReturn',
+        sourceCollection: 'feeds',
+        sourceId: itemId,
+        sourceLineId: record.id,
+        purchaseId: record.purchaseId,
+        supplierRefundAmount: record.refundAmount,
+        reference: `INVENTORY-RETURN-${itemId}-${record.id}`,
+        linkedInventory: itemName,
+        notes: record.notes,
+    };
+}
 const buildHarvestRevenue = (harvest) => {
     const totals = harvest.ponds.reduce((result, pond) => {
         const biomass = finiteNumber(pond.biomass);

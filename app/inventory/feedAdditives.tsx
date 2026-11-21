@@ -7,8 +7,8 @@ import NetInfo from '@react-native-community/netinfo';
 import { getFunctions, httpsCallable } from 'firebase/functions';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useRouter } from 'expo-router';
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, FlatList, Modal, Platform, ScrollView, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
+import { ActivityIndicator, FlatList, Modal, Platform, ScrollView, StatusBar, StyleSheet, Switch, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import app, { auth } from '../../config/firebase';
 import { useAuth } from '../../context/AuthContext';
@@ -24,6 +24,9 @@ import { getFarmDateKey } from '../../shared/farmDate';
 import { inventoryUsageDateFromPicker } from '../../shared/inventoryUsageDate';
 import { canEditInventoryHistory, startInventoryHistoryEdit } from '../../shared/inventoryHistoryEdit';
 import { useInventoryHistoryEdit } from '../../shared/useInventoryHistoryEdit';
+import { returnableQuantity, useSupplierReturn } from '../../shared/useSupplierReturn';
+import { useBulkSupplierReturn } from '../../shared/useBulkSupplierReturn';
+import { formatReturnQuantity } from '../../shared/bulkSupplierReturn';
 import { buildInventoryProductLabel } from '../../shared/productLabel';
 import { useAgentOperations } from '../../orson/useAgentOperations';
 import OrsonAgentCards from '../components/OrsonAgentCards';
@@ -82,8 +85,8 @@ function FeedAdditivesScreenContent() {
   const { user, company } = useAuth();
   const store = useFeedAdditiveStore();
   const { ponds } = usePondStore();
-  const { t } = useLanguage();
-  const { formatCurrency } = useCurrency();
+  const { t, currentLanguage } = useLanguage();
+  const { formatCurrency, currencyConfig } = useCurrency();
   const activePonds = useMemo(() => ponds.filter(isPondCycleActive), [ponds]);
 
   const canEditInventory = hasFarmPermission(user, 'manageFeedInventory', company?.ownerId);
@@ -113,6 +116,9 @@ function FeedAdditivesScreenContent() {
   const { save, busy: savePending } = useSaveOperation();
   const historyEdit = useInventoryHistoryEdit(app, save);
   const { draft: editDraft, open: openHistoryEdit } = historyEdit;
+  const supplierReturn = useSupplierReturn(app, save, company?.timeZone, currencyConfig.decimalPlaces, currentLanguage);
+  const { draft: returnDraft, open: openSupplierReturn, copy: returnCopy } = supplierReturn;
+  const bulkReturn = useBulkSupplierReturn(app, save, company, currentLanguage);
   const [modalVisible, setModalVisible] = useState(false);
   const [menuModalVisible, setMenuModalVisible] = useState(false);
   const [lowStockExpanded, setLowStockExpanded] = useState(false);
@@ -120,6 +126,7 @@ function FeedAdditivesScreenContent() {
   const [modalType, setModalType] = useState<ModalType>('add');
   const [itemType, setItemType] = useState<ItemType>('feed');
   const [selectedItem, setSelectedItem] = useState<Feed | Additive | null>(null);
+  const returnItem = returnDraft && store.feeds.find(item => item.id === selectedItem?.id);
   const [removingUsageId, setRemovingUsageId] = useState<string | null>(null);
   const [showArchived, setShowArchived] = useState(false);
   const [stockStatusFilter, setStockStatusFilter] = useState<'all' | 'inStock' | 'outOfStock'>('inStock');
@@ -275,12 +282,13 @@ function FeedAdditivesScreenContent() {
     if (save.busy) return;
     resetForm();
     openHistoryEdit(null);
+    openSupplierReturn(null);
     setModalVisible(false);
     setSelectedItem(null);
     setModalType('add');
     setVoidError('');
     setActiveVoidOpId(null);
-  }, [openHistoryEdit, resetForm, save]);
+  }, [openHistoryEdit, openSupplierReturn, resetForm, save]);
 
   const handleAction = useCallback(async (action: () => Promise<void>, successMsg: string) => {
     if (!save.acquire()) return;
@@ -477,7 +485,8 @@ function FeedAdditivesScreenContent() {
     const totalStockInCost = activeStockHistory.reduce((s, h) => s + ((h.quantity || 0) * (h.price || 0)), 0);
     const lastPrice = activeStockHistory[activeStockHistory.length - 1]?.price ?? 0;
     const avgPrice = totalStockInQty > 0 ? totalStockInCost / totalStockInQty : lastPrice;
-    const totalOut = item.usageHistory?.reduce((s, h) => s + (h.quantity || 0), 0) || 0;
+    const returnedQuantity = (item as Feed).supplierReturnHistory?.reduce((total, row) => total + row.quantity, 0) || 0;
+    const totalOut = (item.usageHistory?.reduce((s, h) => s + (h.quantity || 0), 0) || 0) + returnedQuantity;
     const isLow = (item.reorderLevel ?? 0) > 0 && item.totalStock <= (item.reorderLevel ?? 0);
 
     return (
@@ -540,6 +549,7 @@ function FeedAdditivesScreenContent() {
   const renderHistoryModal = () => {
     if (!selectedItem) return null;
     const currentItem = (itemType === 'feed' ? store.feeds : store.additives).find(i => i.id === selectedItem.id) || selectedItem;
+    const returns = (currentItem as Feed).supplierReturnHistory || [];
     const activeStockHistory = (currentItem.stockInHistory || []).filter(h => !h.voided).reverse();
     const voidedStockHistory = (currentItem.stockInHistory || []).filter(h => h.voided).reverse();
     const usageHistory = [...(currentItem.usageHistory || [])].reverse();
@@ -564,7 +574,8 @@ function FeedAdditivesScreenContent() {
       <>
         <Text style={styles.historyTitle}>{type === 'stock' ? t.inventory.stockInHistory : t.inventory.usageHistory} ({history.length})</Text>
         {history.map((h: any) => (
-          <View key={h.id || `${h.date}_${h.quantity}`} style={styles.historyItem}>
+          <Fragment key={h.id || `${h.date}_${h.quantity}`}>
+          <View style={styles.historyItem}>
             <View style={[styles.historyIcon, { backgroundColor: type === 'stock' ? '#27ae60' : '#e74c3c' }]}>
               <Ionicons name={type === 'stock' ? 'arrow-down' : 'arrow-up'} size={16} color="#fff" />
             </View>
@@ -589,7 +600,8 @@ function FeedAdditivesScreenContent() {
                 <Ionicons name="pencil-outline" size={18} color="#315f57" />
               </TouchableOpacity>
             )}
-            {type === 'stock' && canEditInventory && canUseOrson && h.id && h.date && (
+            {type === 'stock' && canEditInventory && canUseOrson && h.id && h.date &&
+              !returns.some(row => row.purchaseId === h.id) && (
               <TouchableOpacity
                 style={styles.voidRecordBtn}
                 disabled={savePending || agent.busy || preparingRecordId === h.id}
@@ -618,6 +630,16 @@ function FeedAdditivesScreenContent() {
               </TouchableOpacity>
             )}
           </View>
+          {type === 'stock' && itemType === 'feed' && canEditInventory && company?.id &&
+            currentItem.inventoryKind !== 'feedMix' && !currentItem.archived &&
+            returnableQuantity(currentItem.totalStock, h, returns) > 0 && (
+              <TouchableOpacity style={styles.supplierReturnAction} accessibilityRole="button"
+                disabled={savePending || agent.busy || preparingRecordId !== null}
+                onPress={() => openSupplierReturn(h)}>
+                <Text style={styles.actionTextSec}>{returnCopy.action}</Text>
+              </TouchableOpacity>
+          )}
+          </Fragment>
         ))}
       </>
     );
@@ -672,6 +694,20 @@ function FeedAdditivesScreenContent() {
           </View>
         )}
         {renderHistory(activeStockHistory, 'stock')}
+        {returns.length > 0 && (
+          <>
+            <Text style={styles.historyTitle}>{returnCopy.history}</Text>
+            {[...returns].reverse().map(row => (
+              <View key={row.id} style={styles.historyItem}>
+                <View style={styles.historyContent}>
+                  <Text style={styles.historyQty}>−{historyQuantityFormat.format(row.quantity)} {getUnitLabel(currentItem.unit || 'kg')} · {formatCurrency(row.amount)}</Text>
+                  <Text style={styles.historyDate}>{formatDate(row.date)}</Text>
+                  {row.notes ? <Text style={styles.historyNotes}>{row.notes}</Text> : null}
+                </View>
+              </View>
+            ))}
+          </>
+        )}
         {voidedStockHistory.length > 0 && (
           <>
             <View style={{ marginTop: 20 }} />
@@ -1010,17 +1046,77 @@ function FeedAdditivesScreenContent() {
         )}
       </View>
 
-      <Modal visible={menuModalVisible} animationType="fade" transparent>
-        <TouchableOpacity style={styles.modalOverlay} activeOpacity={1} onPress={() => setMenuModalVisible(false)}>
+      <Modal visible={menuModalVisible || bulkReturn.rows !== null} animationType="fade" transparent
+        onRequestClose={() => bulkReturn.rows ? bulkReturn.close() : setMenuModalVisible(false)}>
+        {bulkReturn.rows ? (
+          <SafeAreaView style={styles.modalContainer}>
+            <View style={styles.bulkReturnSheet} accessibilityViewIsModal>
+              <View style={styles.modalHeader}>
+                <Text style={styles.modalTitle}>{bulkReturn.copy.action}</Text>
+                <TouchableOpacity onPress={bulkReturn.close} disabled={savePending} accessibilityRole="button" accessibilityLabel={t.actions.cancel}>
+                  <Ionicons name="close-circle" size={28} color="#dce8f2" />
+                </TouchableOpacity>
+              </View>
+              {bulkReturn.rows.length > 0 ? <>
+                <View style={styles.bulkReturnIntro}>
+                  <Text style={styles.historyNotes}>{bulkReturn.copy.instructions}</Text>
+                  <Text style={styles.historyDate}>{returnCopy.date} · {formatDate(bulkReturn.date)}</Text>
+                  <TouchableOpacity onPress={bulkReturn.toggleAll} disabled={savePending} accessibilityRole="button"
+                    style={styles.bulkReturnSelectAll}>
+                    <Text style={styles.actionTextSec}>{bulkReturn.allSelected ? bulkReturn.copy.deselectAll : bulkReturn.copy.selectAll}</Text>
+                  </TouchableOpacity>
+                </View>
+                <ScrollView style={styles.bulkReturnList}>
+                  {bulkReturn.rows.map(row => {
+                    const checked = bulkReturn.selected.includes(row.id);
+                    return (
+                      <TouchableOpacity key={row.id} style={styles.bulkReturnRow} onPress={() => bulkReturn.toggle(row.id)}
+                        accessibilityRole="checkbox" accessibilityState={{ checked, disabled: savePending }} disabled={savePending}>
+                        <Ionicons name={checked ? 'checkbox' : 'square-outline'} size={22} color="#0F4C75" />
+                        <View style={styles.historyContent}>
+                          <Text style={styles.historyQty}>{row.name}</Text>
+                          <Text style={styles.historyDate}>{formatReturnQuantity(row.quantity)} {getUnitLabel(row.unit)} · {bulkReturn.formatCurrency(row.amount)}</Text>
+                          {row.stock - row.quantity > 0.000001 && <Text style={styles.historyDate}>{bulkReturn.copy.stock} · {formatReturnQuantity(row.stock)} {getUnitLabel(row.unit)}</Text>}
+                          {checked && row.allocations.map(line => (
+                            <Text key={line.purchaseId} style={styles.historyNotes}>
+                              {bulkReturn.copy.purchase} {formatDate(line.purchaseDate)} · {formatReturnQuantity(line.quantity)} {getUnitLabel(row.unit)} · {bulkReturn.formatCurrency(line.amount)}
+                            </Text>
+                          ))}
+                        </View>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </ScrollView>
+                <View style={styles.bulkReturnFooter}>
+                  <Text style={styles.historyQty}>{bulkReturn.copy.total} · {bulkReturn.formatCurrency(bulkReturn.total)}</Text>
+                  {bulkReturn.error ? <Text accessibilityRole="alert" style={styles.voidErrorText}>{bulkReturn.error}</Text> : null}
+                  <TouchableOpacity style={[styles.btnSubmit, styles.bulkReturnSubmit, (!bulkReturn.canSubmit || savePending) && styles.bulkReturnDisabled]} disabled={!bulkReturn.canSubmit || savePending}
+                    accessibilityRole="button" accessibilityState={{ disabled: !bulkReturn.canSubmit || savePending }}
+                    onPress={async () => {
+                      if (canEditInventory && await bulkReturn.submit()) Alert.alert(bulkReturn.copy.action, bulkReturn.copy.saved);
+                    }}>
+                    {savePending ? <ActivityIndicator color="#fff" /> : <Text style={styles.btnSubmitText}>{bulkReturn.copy.submit}</Text>}
+                  </TouchableOpacity>
+                </View>
+              </> : <Text style={styles.bulkReturnIntro}>{bulkReturn.copy.empty}</Text>}
+            </View>
+          </SafeAreaView>
+        ) : <TouchableOpacity style={styles.modalOverlay} activeOpacity={1} onPress={() => setMenuModalVisible(false)}>
           <View style={styles.menuModal}>
-            <Text style={styles.menuTitle}>{t.inventory.addInventory}</Text>
+            <Text style={styles.menuTitle}>{bulkReturn.copy.menu}</Text>
             {(['feed', 'additive'] as const).map((type) => (
               <TouchableOpacity key={type} style={styles.menuOption} onPress={() => { setItemType(type); openModal('add'); }}>
                 <Text style={styles.menuText}>{type === 'feed' ? t.inventory.addFeed : t.inventory.addAdditive}</Text>
               </TouchableOpacity>
             ))}
+            {canEditInventory && <TouchableOpacity style={styles.menuOption} accessibilityRole="button" onPress={() => {
+              setMenuModalVisible(false);
+              bulkReturn.open(store.feeds);
+            }}>
+              <Text style={styles.menuText}>{bulkReturn.copy.action}</Text>
+            </TouchableOpacity>}
           </View>
-        </TouchableOpacity>
+        </TouchableOpacity>}
       </Modal>
 
       <Modal visible={categoryModalVisible} animationType="fade" transparent>
@@ -1066,7 +1162,7 @@ function FeedAdditivesScreenContent() {
           <View style={styles.modalContent} pointerEvents={savePending ? 'none' : 'auto'}>
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>
-                {editDraft ? `${t.actions.edit} · ${editDraft.kind === 'purchase' ? t.inventory.stockIn : t.inventory.recordUsage}` :
+                {returnDraft ? returnCopy.action : editDraft ? `${t.actions.edit} · ${editDraft.kind === 'purchase' ? t.inventory.stockIn : t.inventory.recordUsage}` :
                   modalType === 'add' ? `${itemType === 'feed' ? t.inventory.addFeed : t.inventory.addAdditive}` :
                   modalType === 'stockIn' ? t.inventory.stockIn :
                     modalType === 'usage' ? t.inventory.recordUsage :
@@ -1077,7 +1173,50 @@ function FeedAdditivesScreenContent() {
               </TouchableOpacity>
             </View>
 
-            {editDraft && selectedItem ? (
+            {returnDraft && selectedItem ? (
+              <ScrollView style={styles.form} keyboardShouldPersistTaps="handled">
+                <Text style={styles.historyQty}>{(selectedItem as Feed).feedName}</Text>
+                <Text style={styles.historyDate}>{returnCopy.purchase} · {formatDate(returnDraft.purchase.date)}</Text>
+                <Text style={styles.historyDate}>
+                  {returnCopy.available} · {historyQuantityFormat.format(returnableQuantity(
+                    (returnItem || selectedItem).totalStock,
+                    returnDraft.purchase,
+                    returnItem ? returnItem.supplierReturnHistory : undefined,
+                  ))} {getUnitLabel(selectedItem.unit || 'kg')}
+                </Text>
+                {renderFormInput(`${t.inventory.quantity} (${getUnitLabel(selectedItem.unit || 'kg')})`, t.inventory.quantityPlaceholder,
+                  returnDraft.quantity, quantity => supplierReturn.change({ quantity }), { keyboardType: 'decimal-pad', required: true })}
+                {renderFormInput(`${returnCopy.amount} (${currencyConfig.symbol})`, t.inventory.unitPricePlaceholder,
+                  supplierReturn.amountText, amount => supplierReturn.change({ amount }), { keyboardType: 'decimal-pad', required: true })}
+                <View style={styles.input}>
+                  <AppDatePicker label={returnCopy.date} value={returnDraft.date}
+                    minimumDate={supplierReturn.purchaseDate ? new Date(`${supplierReturn.purchaseDate}T00:00:00`) : undefined}
+                    maximumDate={new Date(`${supplierReturn.today}T23:59:59`)}
+                    onChange={date => supplierReturn.change({ date: inventoryUsageDateFromPicker(date) })}
+                    cancelLabel={t.actions.cancel} confirmLabel={t.actions.confirm} />
+                </View>
+                {renderFormInput(t.inventory.notesOptional, t.inventory.notesPlaceholder, returnDraft.notes,
+                  notes => supplierReturn.change({ notes: notes.slice(0, 500) }), { multiline: true })}
+                <View style={styles.supplierRefundOption}>
+                  <Text style={[styles.historyQty, styles.supplierRefundLabel]}>{returnCopy.refund}</Text>
+                  <Switch value={returnDraft.refundReceived} accessibilityLabel={returnCopy.refund}
+                    onValueChange={refundReceived => supplierReturn.change({ refundReceived })} disabled={savePending} />
+                </View>
+                {supplierReturn.error ? <Text accessibilityRole="alert" style={styles.voidErrorText}>{supplierReturn.error}</Text> : null}
+                <View style={styles.buttons}>
+                  <TouchableOpacity style={styles.btnCancel} disabled={savePending} onPress={() => openSupplierReturn(null)}>
+                    <Text style={styles.btnCancelText}>{t.actions.cancel}</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity style={styles.btnSubmit} disabled={savePending} onPress={async () => {
+                    if (canEditInventory && company?.id && await supplierReturn.submit(company.id, selectedItem.id)) {
+                      Alert.alert(returnCopy.action, returnCopy.saved);
+                    }
+                  }}>
+                    <Text style={styles.btnSubmitText}>{returnCopy.save}</Text>
+                  </TouchableOpacity>
+                </View>
+              </ScrollView>
+            ) : editDraft && selectedItem ? (
               <ScrollView style={styles.form} keyboardShouldPersistTaps="handled">
                 {renderFormInput(`${t.inventory.quantity} (${getUnitLabel(selectedItem.unit || 'kg')})`, t.inventory.quantityPlaceholder,
                   editDraft.fields.quantity, value => historyEdit.change('quantity', value), { keyboardType: 'decimal-pad', required: true })}
@@ -1265,6 +1404,17 @@ function FeedAdditivesScreenContent() {
 }
 
 const styles = StyleSheet.create({
+  bulkReturnSheet: { maxHeight: '85%', backgroundColor: '#fff', borderTopLeftRadius: 20, borderTopRightRadius: 20, overflow: 'hidden' },
+  bulkReturnIntro: { padding: 16, gap: 4 },
+  bulkReturnSelectAll: { alignSelf: 'flex-start', paddingVertical: 10, paddingRight: 12 },
+  bulkReturnList: { flexShrink: 1, paddingHorizontal: 16 },
+  bulkReturnRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, paddingVertical: 12, borderTopWidth: 1, borderTopColor: '#E8F0F5' },
+  bulkReturnFooter: { padding: 16, gap: 8, borderTopWidth: 1, borderTopColor: '#E8F0F5' },
+  bulkReturnSubmit: { flex: 0 },
+  bulkReturnDisabled: { opacity: 0.5 },
+  supplierReturnAction: { alignSelf: 'flex-start', paddingHorizontal: 12, paddingVertical: 9, marginBottom: 12, borderRadius: 8, backgroundColor: '#E8F4F8' },
+  supplierRefundOption: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginVertical: 12, gap: 12 },
+  supplierRefundLabel: { flexShrink: 1 },
   outerContainer: { flex: 1, backgroundColor: '#f4f8fc' },
   topSafeArea: { backgroundColor: '#dce8f2' },
   container: { flex: 1, backgroundColor: '#f4f8fc' },

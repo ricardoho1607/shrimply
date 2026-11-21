@@ -120,3 +120,69 @@ test('treatment mixes can be edited and archived at zero stock while retaining h
     archived: false, stockInHistory: [stock, { ...stock, id: 'batch-2' }], totalStock: 5, totalCost: 50,
   }));
 });
+
+test('supplier return history and finance adjustments are backend-owned', async () => {
+  const feedPath = 'companies/farm/feeds/feed';
+  const billPath = `companies/farm/expenses/${expenseId}`;
+  const returnPath = 'companies/farm/expenses/sync_INVENTORY-RETURN-feed-return-1';
+  const returned = { id: 'return-1', purchaseId: 'stock', quantity: 2, amount: 20, date: '2026-09-10' };
+  const adjustment = { sourceKind: 'inventoryReturn', reference: 'INVENTORY-RETURN-feed-return-1', amount: -20, supplierRefundAmount: 0 };
+  const db = dbFor('owner');
+  await assertFails(setDoc(doc(db, returnPath), adjustment));
+  await env.withSecurityRulesDisabled(async ctx => {
+    const admin = ctx.firestore();
+    await setDoc(doc(admin, feedPath), { companyId: 'farm', stockInHistory: [{ id: 'stock', quantity: 10, price: 10 }], supplierReturnHistory: [returned] });
+    await setDoc(doc(admin, billPath), { ...purchase, supplierReturnApplied: 20 });
+    await setDoc(doc(admin, returnPath), adjustment);
+  });
+  await assertFails(updateDoc(doc(db, feedPath), { supplierReturnHistory: [] }));
+  await assertFails(updateDoc(doc(db, billPath), { supplierReturnApplied: 0 }));
+  await assertFails(updateDoc(doc(db, billPath), { settlements: [{ id: 'p', amount: 100, date: '2026-09-10' }] }));
+  await assertFails(updateDoc(doc(db, returnPath), { supplierRefundAmount: 20 }));
+  await assertFails(deleteDoc(doc(db, returnPath)));
+  await assertSucceeds(updateDoc(doc(db, feedPath), { totalStock: 7, totalCost: 70 }));
+});
+
+test('real Firestore transactions save one full return when two requests race', async () => {
+  const assert = require('node:assert/strict');
+  const { initializeApp, deleteApp } = require('firebase-admin/app');
+  const { getFirestore } = require('firebase-admin/firestore');
+  process.env.NODE_ENV = 'test';
+  const { recordSupplierReturn } = require('./supplierReturns').__test;
+  const app = initializeApp({ projectId: 'demo-shrimply-finance-integrity' }, 'supplier-return-test');
+  const db = getFirestore(app);
+  try {
+    const feed = db.doc('companies/farm/feeds/feed');
+    const bill = db.doc(`companies/farm/expenses/${expenseId}`);
+    const usageHistory = [{ id: 'feeding', quantity: 8, totalCost: 80 }];
+    await Promise.all([
+      feed.set({
+        companyId: 'farm', feedName: 'Finisher', unit: 'kg', totalStock: 2, totalCost: 20, usageHistory,
+        stockInHistory: [{ id: 'stock', date: purchase.date, quantity: 10, price: 10 }],
+        financeEntries: { [expenseId]: { date: purchase.date, amount: 100, reference: purchase.reference, voided: false } },
+      }),
+      bill.set(purchase),
+    ]);
+    const makeReturn = operationId => ({
+      auth: { uid: 'operator' },
+      data: { companyId: 'farm', itemId: 'feed', purchaseId: 'stock', operationId,
+        date: '2026-09-10', amount: 20, quantity: 2, refundReceived: false },
+    });
+    const first = makeReturn('one');
+    const second = makeReturn('two');
+    const results = await Promise.allSettled([recordSupplierReturn(first, db), recordSupplierReturn(second, db)]);
+    assert.equal(results.filter(result => result.status === 'fulfilled').length, 1);
+    assert.equal(results.find(result => result.status === 'rejected').reason.code, 'failed-precondition');
+    await recordSupplierReturn(results[0].status === 'fulfilled' ? first : second, db);
+    const feedData = (await feed.get()).data();
+    assert.equal(feedData.totalStock, 0);
+    assert.deepEqual(feedData.usageHistory, usageHistory);
+    assert.equal(feedData.supplierReturnHistory.length, 1);
+    assert.equal((await bill.get()).data().supplierReturnApplied, 20);
+    const ledger = await bill.parent.get();
+    assert.equal(ledger.size, 2);
+    assert.equal(ledger.docs.reduce((total, doc) => total + doc.data().amount, 0), 80);
+  } finally {
+    await deleteApp(app);
+  }
+});

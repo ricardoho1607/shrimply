@@ -1,4 +1,5 @@
 import { getUsageReturnCost } from '../../shared/financeIntegrity';
+import type { SupplierReturnRecord } from '../../shared/financeSync';
 import { removeAdditiveUsage } from '../../shared/additiveUsageRemoval';
 import { create } from 'zustand';
 import { collection, doc, query, where, onSnapshot, Timestamp } from 'firebase/firestore';
@@ -112,6 +113,7 @@ export interface Feed {
   unit?: string;
   reorderLevel?: number;
   stockInHistory: StockHistory[];
+  supplierReturnHistory?: SupplierReturnRecord[];
   usageHistory: UsageHistory[];
   totalStock: number;
   totalCost: number;

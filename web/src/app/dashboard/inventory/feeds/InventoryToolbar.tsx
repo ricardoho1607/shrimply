@@ -3,7 +3,8 @@ import {
   Box,
   FlaskConical,
   LayoutDashboard,
-  Plus
+  Plus,
+  RotateCcw
 } from 'lucide-react';
 import Link from 'next/link';
 
@@ -21,8 +22,8 @@ type Props = Pick<InventoryFeedsViewModel,
   | 'isInputMenuOpen'
   | 'setTransactionFilterOpen'
   | 'setInputMenuOpen'
-  | 'handleOpenModal'>;
-export function InventoryToolbar({ t, setActiveTab, activeTab, savePending, setShowArchived, showArchived, canEditInventory, inputMenuRef, copy, isInputMenuOpen, setTransactionFilterOpen, setInputMenuOpen, handleOpenModal }: Props) {
+  | 'handleOpenModal'> & { openBulkReturn: () => void; bulkReturnLabel: string };
+export function InventoryToolbar({ t, setActiveTab, activeTab, savePending, setShowArchived, showArchived, canEditInventory, inputMenuRef, copy, isInputMenuOpen, setTransactionFilterOpen, setInputMenuOpen, handleOpenModal, openBulkReturn, bulkReturnLabel }: Props) {
   return (<><div className="inventory-primary-toolbar animate-fade-up">
     <div className="inventory-section-tabs">
       {[
@@ -81,6 +82,13 @@ export function InventoryToolbar({ t, setActiveTab, activeTab, savePending, setS
             }} disabled={savePending}>
               <FlaskConical size={16} />
               <span><strong>{t.inventory.addAdditive}</strong><small>{copy('Add an inventory additive')}</small></span>
+            </button>
+            <button type="button" role="menuitem" onClick={() => {
+              setInputMenuOpen(false);
+              openBulkReturn();
+            }} disabled={savePending}>
+              <RotateCcw size={16} />
+              <span><strong>{bulkReturnLabel}</strong></span>
             </button>
           </div>
         )}

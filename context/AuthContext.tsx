@@ -82,6 +82,8 @@ interface Company {
   logo?: string;
   logoUrl?: string;
   timeZone?: string;
+  currency?: string;
+  currencyCode?: string;
   harvestProjectionMarketPrices?: Record<string, number>;
   deletionRequest?: CompanyDeletionRequest;
 }

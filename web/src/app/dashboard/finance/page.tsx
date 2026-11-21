@@ -4,7 +4,7 @@ import { getUserErrorMessage } from '@/lib/userError';
 import { showAppAlert, confirmAppAction } from '@/lib/appDialogs';
 
 
-import { isSourceLinkedFinance, appendSettlement, monetaryValue } from '../../../../../shared/financeIntegrity';
+import { isSourceLinkedFinance, isSupplierReturn, appendSettlement, outstandingPayment } from '../../../../../shared/financeIntegrity';
 import { useSaveOperation } from '../../../../../shared/useSaveOperation';
 import { createRecordOnce } from '@/lib/saveData';
 import { prepareSaveData as removeUndefinedFields } from '@/lib/saveData';
@@ -29,7 +29,8 @@ import {
   deleteDoc, 
   serverTimestamp 
 } from 'firebase/firestore';
-import { db } from '@/lib/firebase';
+import { app, db } from '@/lib/firebase';
+import { getFunctions, httpsCallable } from 'firebase/functions';
 import { useCurrency } from '@/contexts/CurrencyContext';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { getFinanceBalanceMessage, useDashboardCopy } from '@/hooks/useDashboardCopy';
@@ -60,6 +61,8 @@ interface Transaction extends ExpenseAllocationFields {
   item: string;
   amount: number;
   settlements?: { id: string; date: string; amount: number }[];
+  supplierReturnApplied?: number;
+  supplierRefundAmount?: number;
   paymentType: string;
   reference: string;
   notes: string;
@@ -77,6 +80,9 @@ const conciseFinanceDescription = (value: string) => value
   .replace(/\s*\(Batch:[^)]+\)/gi, '')
   .replace(/\s+/g, ' ')
   .trim();
+
+const canRecordPayment = (record: Transaction) =>
+  !isSupplierReturn(record) && (!record.supplierReturnApplied || outstandingPayment(record) > 0);
 
 export default function FinancePage() {
   const copy = useDashboardCopy();
@@ -292,7 +298,8 @@ export default function FinancePage() {
     if (save.busy) return;
     if (!company?.id || !canManageFinance) return;
     record = (type === 'expense' ? expenses : income).find(row => row.id === record.id) || record;
-    const outstanding = (monetaryValue(record.amount) ?? 0) - (record.settlements || []).reduce((sum, payment) => sum + payment.amount, 0);
+    if (!canRecordPayment(record)) return;
+    const outstanding = outstandingPayment(record);
     const raw = window.prompt(`Amount ${type === 'income' ? 'received' : 'paid'} (${currencyConfig.symbol}), outstanding ${outstanding}`, String(outstanding));
     if (raw === null) return;
     const date = window.prompt('Payment date (YYYY-MM-DD)', today);
@@ -301,10 +308,15 @@ export default function FinancePage() {
     if (!save.acquire()) return;
     try {
       const ref = doc(db, 'companies', company.id, type === 'expense' ? 'expenses' : 'revenues', record.id);
-      await runTransaction(db, async tx => {
+      const credited = await runTransaction(db, async tx => {
         const snapshot = await tx.get(ref);
         if (!snapshot.exists()) throw new Error('Finance entry not found');
+        if (type === 'expense' && snapshot.data().supplierReturnApplied > 0) return true;
         tx.update(ref, removeUndefinedFields({ settlements: appendSettlement(snapshot.data(), payment), updatedAt: serverTimestamp() }));
+        return false;
+      });
+      if (credited) await httpsCallable(getFunctions(app), 'recordCreditedPurchasePayment')({
+        companyId: company.id, expenseId: record.id, payment,
       });
       await financeView.refresh({ id: record.id, type });
       save.complete();
@@ -522,7 +534,7 @@ export default function FinancePage() {
                   <time>{new Date(transaction.date).toLocaleDateString(currentLanguage === 'id' ? 'id-ID' : undefined, { day: 'numeric', month: 'short', year: 'numeric' })}</time>
                   <span>{categoryLabel(transaction.category)}</span>
                   <strong title={transaction.item}>{conciseFinanceDescription(transaction.item)}</strong>
-                  <em className={transaction.type === 'income' ? styles.incomeValue : styles.expenseValue}>{transaction.type === 'income' ? '+' : '-'}{formatCurrency(transaction.amount)}</em>
+                  <em className={transaction.type === 'income' || isSupplierReturn(transaction) ? styles.incomeValue : styles.expenseValue}>{transaction.type === 'income' || isSupplierReturn(transaction) ? '+' : '-'}{formatCurrency(Math.abs(transaction.amount))}</em>
                 </div>
               ))}
             </div>
@@ -577,17 +589,18 @@ export default function FinancePage() {
                     </td>
                     <td style={{ padding: '20px 32px' }}>
                       <div style={{ fontSize: '16px', fontWeight: 600, color: t.type === 'income' ? '#27AE60' : '#ef4444' }}>
-                        {t.type === 'income' ? '+' : '-'}{formatCurrency(t.amount)}
+                        {t.type === 'income' || isSupplierReturn(t) ? '+' : '-'}{formatCurrency(Math.abs(t.amount))}
                       </div>
                       {'billAmount' in t && <small>{allocationCopy.billTotal}: {formatCurrency(Number(t.billAmount))}</small>}
                     </td>
                     <td style={{ padding: '20px 32px' }}>
                       <div style={{ fontSize: '13px', fontWeight: 600 }}>{t.paymentType}</div>
-                      <div style={{ fontSize: '11px', color: 'var(--text-faint)', fontWeight: 600 }}>Confirmed: {formatCurrency((t.settlements || []).reduce((sum, payment) => sum + payment.amount, 0))}</div>
+                      {!isSupplierReturn(t) && <div style={{ fontSize: '11px', color: 'var(--text-faint)', fontWeight: 600 }}>Confirmed: {formatCurrency((t.settlements || []).reduce((sum, payment) => sum + payment.amount, 0))}</div>}
+                      {!!t.supplierReturnApplied && <small>{currentLanguage === 'id' ? 'Sisa tagihan' : 'Balance due'} · {formatCurrency(outstandingPayment(t))}</small>}
                     </td>
                     <td style={{ padding: '20px 32px', fontSize: '13px', fontWeight: 600 }}>{t.cycleName || (t.pondAllocations?.length ? allocationCopy.production : generalCategoryLabel)}</td>
                     <td style={{ padding: '20px 32px', textAlign: 'right' }}>
-                      {canManageFinance && <button type="button" onClick={() => recordPayment(t, t.type)} style={{ color: '#0F4C75', padding: 8 }} disabled={savePending}>Record payment</button>}
+                      {canManageFinance && canRecordPayment(t) && <button type="button" onClick={() => recordPayment(t, t.type)} style={{ color: '#0F4C75', padding: 8 }} disabled={savePending}>Record payment</button>}
                       {canManageFinance && !isSourceLinkedFinance(t) && <button type="button" onClick={() => openEditTransaction({ ...t, type: activeTab === 'income' ? 'income' : 'expense' })} disabled={savePending} style={{ color: '#0F4C75', padding: 8 }}>{copy('Edit')}</button>}
                       {canManageFinance && !isSourceLinkedFinance(t) && (
                       <button 
@@ -617,11 +630,12 @@ export default function FinancePage() {
                     <h3 title={transaction.item}>{conciseFinanceDescription(transaction.item)}</h3>
                     <p>{transaction.paymentType} · {transaction.cycleName || (transaction.pondAllocations?.length ? allocationCopy.production : generalCategoryLabel)}</p>
                   </div>
-                  <strong className={transaction.type === 'income' ? styles.incomeValue : styles.expenseValue}>{transaction.type === 'income' ? '+' : '-'}{formatCurrency(transaction.amount)}</strong>
+                  <strong className={transaction.type === 'income' || isSupplierReturn(transaction) ? styles.incomeValue : styles.expenseValue}>{transaction.type === 'income' || isSupplierReturn(transaction) ? '+' : '-'}{formatCurrency(Math.abs(transaction.amount))}</strong>
                 </div>
                 <FinanceAllocationBreakdown rows={transaction.pondAllocations || []} copy={allocationCopy} formatCurrency={formatCurrency} />
                 {'billAmount' in transaction && <small>{allocationCopy.billTotal}: {formatCurrency(Number(transaction.billAmount))}</small>}
-                {canManageFinance ? <div className={styles.mobileLedgerActions}><button type="button" onClick={() => recordPayment(transaction, transaction.type)} disabled={savePending}>Record payment</button>{!isSourceLinkedFinance(transaction) && <button type="button" onClick={() => openEditTransaction({ ...transaction, type: activeTab === 'income' ? 'income' : 'expense' })} disabled={savePending}>{copy('Edit')}</button>}{!isSourceLinkedFinance(transaction) ? <button type="button" aria-label={t.actions.delete} onClick={() => handleDelete(transaction.id, transaction.type)} disabled={savePending}><Trash2 size={17} /></button> : null}</div> : null}
+                {!!transaction.supplierReturnApplied && <small>{currentLanguage === 'id' ? 'Sisa tagihan' : 'Balance due'} · {formatCurrency(outstandingPayment(transaction))}</small>}
+                {canManageFinance ? <div className={styles.mobileLedgerActions}>{canRecordPayment(transaction) && <button type="button" onClick={() => recordPayment(transaction, transaction.type)} disabled={savePending}>Record payment</button>}{!isSourceLinkedFinance(transaction) && <button type="button" onClick={() => openEditTransaction({ ...transaction, type: activeTab === 'income' ? 'income' : 'expense' })} disabled={savePending}>{copy('Edit')}</button>}{!isSourceLinkedFinance(transaction) ? <button type="button" aria-label={t.actions.delete} onClick={() => handleDelete(transaction.id, transaction.type)} disabled={savePending}><Trash2 size={17} /></button> : null}</div> : null}
               </article>
             ))}
           </div>

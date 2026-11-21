@@ -36,6 +36,43 @@ const finiteNumber = (value: number | string | undefined) => {
 
 export const financeSyncDocumentId = (reference: string) => `sync_${encodeURIComponent(reference)}`;
 
+export function supplierReturnCurrency(company?: { currency?: unknown; currencyCode?: unknown }, fallback = 'IDR') {
+  const configured = company?.currency ?? company?.currencyCode;
+  const code = typeof configured === 'string' && ['USD', 'AUD', 'IDR', 'THB', 'CNY', 'VND'].includes(configured) ? configured : fallback;
+  return { code, decimals: ['IDR', 'VND'].includes(code) ? 0 : 2 };
+}
+
+export interface SupplierReturnRecord {
+  id: string;
+  purchaseId: string;
+  date: string;
+  quantity: number;
+  amount: number;
+  inventoryCost: number;
+  appliedAmount: number;
+  refundAmount: number;
+  notes: string;
+  createdBy: string;
+}
+
+export function buildSupplierReturnExpense(itemId: string, itemName: string, unit: string, record: SupplierReturnRecord) {
+  return {
+    date: record.date,
+    category: 'Feed',
+    item: `Supplier Return · ${itemName} (${record.quantity} ${unit})`,
+    amount: -record.amount,
+    sourceKind: 'inventoryReturn',
+    sourceCollection: 'feeds',
+    sourceId: itemId,
+    sourceLineId: record.id,
+    purchaseId: record.purchaseId,
+    supplierRefundAmount: record.refundAmount,
+    reference: `INVENTORY-RETURN-${itemId}-${record.id}`,
+    linkedInventory: itemName,
+    notes: record.notes,
+  };
+}
+
 export const buildHarvestRevenue = (harvest: HarvestFinanceSource) => {
   const totals = harvest.ponds.reduce<{ biomass: number; amount: number }>((result, pond) => {
     const biomass = finiteNumber(pond.biomass);

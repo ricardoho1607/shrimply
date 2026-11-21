@@ -280,7 +280,8 @@ export function InventoryOverview({ activeTab, dashboardMetrics, copy, metrics, 
               const isLow = (item.reorderLevel || 0) > 0 && item.totalStock <= (item.reorderLevel || 0);
               const averagePrice = item.totalStock > 0 ? item.totalCost / item.totalStock : 0;
               const totalIn = item.stockInHistory?.filter(h => !h.voided).reduce((s, h) => s + (h.quantity || 0), 0) || 0;
-              const totalOut = item.usageHistory?.reduce((s, h) => s + (h.quantity || 0), 0) || 0;
+              const returnedQuantity = item.supplierReturnHistory?.reduce((total, row) => total + row.quantity, 0) || 0;
+              const totalOut = (item.usageHistory?.reduce((s, h) => s + (h.quantity || 0), 0) || 0) + returnedQuantity;
 
               return (
                 <div key={item.id} className="glass-card animate-fade-up" style={{
