@@ -105,7 +105,7 @@ the helper independently checks HEAD, the changed-file scope and uncommitted sou
 | Stage | Required evidence |
 | --- | --- |
 | `push` | `sha`, `branch`, `remoteVerified:true`, verified against remote Git |
-| `cloudflare-start` | Exact `commit`, `branch:"v4.1"`, numeric-string `buildId`, exact repository `buildUrl`, `status:"queued"` or `"in_progress"`; completed runs also require `conclusion:"success"` |
+| `cloudflare-start` | Exact `commit`, `branch:"v4.5"`, numeric-string `buildId`, exact repository `buildUrl`, `status:"queued"` or `"in_progress"`; completed runs also require `conclusion:"success"` |
 | `cloudflare` (later verification) | `worker:"shrimply-web"`, account ID, `status:"SUCCESS"`, exact `commit`, `buildProvider:"github"`, numeric-string `buildId`, exact GitHub `buildUrl`, `versionId`, `deploymentUrl:"https://www.shrimplytech.com"`, `liveCommitVerified:true` |
 | `vercel` (historical journals only) | `project:"out"`, `status:"READY"`, `commit`, `deploymentUrl` ending in `.vercel.app` |
 | `firebase` | Exact sorted `targets`, `verified:true`; if none, `targets:[]` and `skipped:true` |
@@ -134,7 +134,7 @@ Report a blocker after two focused unsuccessful repair attempts, unavailable cre
 external services, or a repair needing material product decisions or destructive work outside
 the release scope. Never bypass a failing required check.
 
-PUSHWEB: fresh compact gate, intended commit, Git push to `v4.1`, exact remote SHA and accepted exact-commit GitHub run. Return with the run URL/status while web deployment continues. It forbids Firebase deployment, Android/iOS OTA, native builds, merges and store submission. The helper rejects detected Firebase and native app changes for this mode.
+PUSHWEB: fresh compact gate, intended commit, Git push to `v4.5`, exact remote SHA and accepted exact-commit GitHub run. Return with the run URL/status while web deployment continues. It forbids Firebase deployment, Android/iOS OTA, native builds, merges and store submission. The helper rejects detected Firebase and native app changes for this mode.
 
 PUSHALL/SHIPALL: fresh gate, intended commit, affected Firebase targets **before the Git push**, then push and record the accepted web run, publish and verify the Android-only production OTA, and return without waiting for Cloudflare. Do not skip Firebase or Android because the web run has started. No iOS OTA without an explicit request; no native builds, store submission, branch merges or unrelated data mutations.
 
@@ -150,12 +150,12 @@ GitHub Actions continues all checks in `.github/workflows/cloudflare.yml`, deplo
 Locate the accepted exact-commit run without watching it to completion:
 
 ```sh
-gh run list --repo ricardoho1607/shrimply --workflow cloudflare.yml --branch v4.1 --commit FULL_SHA --json databaseId,headSha,status,conclusion,url
+gh run list --repo ricardoho1607/shrimply --workflow cloudflare.yml --branch v4.5 --commit FULL_SHA --json databaseId,headSha,status,conclusion,url
 ```
 
 Replace `FULL_SHA` with the remotely verified release SHA. Record the run ID/URL and observed queued/running status as `cloudflare-start`, then return once the other shortcut steps are complete. Completed runs must have a successful conclusion. Failed, canceled, timed-out or approval-blocked runs are blockers. Do not use `gh run watch`, poll for web completion, create a monitoring automation or promise a later update by default.
 
-Documentation-only pushes may be skipped by path filters. If no matching run exists, verify the remote `v4.1` head still equals the intended SHA, dispatch `gh workflow run cloudflare.yml --repo ricardoho1607/shrimply --ref v4.1`, and confirm that exact run was accepted. Do not dispatch a duplicate or substitute another commit's run.
+Documentation-only pushes may be skipped by path filters. If no matching run exists, verify the remote `v4.5` head still equals the intended SHA, dispatch `gh workflow run cloudflare.yml --repo ricardoho1607/shrimply --ref v4.5`, and confirm that exact run was accepted. Do not dispatch a duplicate or substitute another commit's run.
 
 Report “web deployment queued/running; not yet verified live” with the run URL. If the user later asks for verification, inspect the successful exact-commit run and active Cloudflare version, run `npm run cloudflare:verify` from the matching clean checkout, and only then record `cloudflare`/`verify` evidence. Editing these definitions does not itself authorize a release.
 

@@ -125,7 +125,7 @@ function evidenceFor(stage, input, record, head) {
   }
   if (stage === 'cloudflare-start') {
     const validStatus = ['queued', 'in_progress', 'completed'].includes(e.status) && (e.status === 'completed' ? e.conclusion === 'success' : !e.conclusion);
-    if (e.commit !== record.commit || e.branch !== record.branch || e.branch !== 'v4.1' || typeof e.buildId !== 'string' || !/^\d{1,20}$/.test(e.buildId) || e.buildUrl !== `https://github.com/ricardoho1607/shrimply/actions/runs/${e.buildId}` || !validStatus) throw Error('Cloudflare handoff needs an accepted exact-commit production run with no known failure');
+    if (e.commit !== record.commit || e.branch !== record.branch || e.branch !== 'v4.5' || typeof e.buildId !== 'string' || !/^\d{1,20}$/.test(e.buildId) || e.buildUrl !== `https://github.com/ricardoho1607/shrimply/actions/runs/${e.buildId}` || !validStatus) throw Error('Cloudflare handoff needs an accepted exact-commit production run with no known failure');
     return { commit: e.commit, branch: e.branch, buildId: e.buildId, buildUrl: e.buildUrl, status: e.status, ...(e.status === 'completed' ? { conclusion: 'success' } : {}) };
   }
   if (stage === 'cloudflare') {
