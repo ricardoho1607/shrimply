@@ -95,7 +95,7 @@ export default function TabsLayout() {
             tabBarIcon: ({ focused, color }) => (
               <Ionicons
                 name={focused ? "business" : "business-outline"}
-                color={color}
+                style={{ color }}
                 size={Platform.OS === 'android' ? 26 : 30}
               />
             )
@@ -157,7 +157,8 @@ export default function TabsLayout() {
 function FarmBottomTabBar({
   state,
   descriptors,
-  navigation,
+  emitter,
+  navigateToTab,
   bottomInset,
   isLargeScreen,
 }: BottomTabBarProps & { bottomInset: number; isLargeScreen: boolean }) {
@@ -184,14 +185,14 @@ function FarmBottomTabBar({
     const color = TEAL_ROUTE_NAMES.has(route.name) ? TEAL : NAVY;
 
     const onPress = () => {
-      const event = navigation.emit({
+      const event = emitter.emit({
         type: 'tabPress',
         target: route.key,
         canPreventDefault: true,
       });
 
       if (!focused && !event.defaultPrevented) {
-        navigation.navigate(route.name, route.params);
+        navigateToTab(route.key);
       }
     };
 

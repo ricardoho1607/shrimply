@@ -6,7 +6,7 @@ import { SopObservationTimes } from '../components/SopObservationTimes';
 import { parseObservationTimes } from '../../shared/sop/observationTimes';
 import { labMeasurementLabel, validateLabRow } from '../../functions/shared/labMeasurementContract';
 import React, { useState, useMemo, useCallback, useRef } from "react";
-import { FlatList, StyleSheet, Text, View, TouchableOpacity, Modal, TextInput, ScrollView, StatusBar, Platform, KeyboardAvoidingView, ActivityIndicator, Linking, InteractionManager } from 'react-native';
+import { FlatList, StyleSheet, Text, View, TouchableOpacity, Modal, TextInput, ScrollView, StatusBar, Platform, KeyboardAvoidingView, ActivityIndicator, Linking } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -109,7 +109,7 @@ const createEmptyWaterQualityValues = (): WaterQualityValues => ({
 });
 
 const waitForNativePickerWindow = () => new Promise<void>((resolve) => {
-  InteractionManager.runAfterInteractions(() => {
+  requestIdleCallback(() => {
     setTimeout(resolve, 650);
   });
 });
@@ -822,7 +822,7 @@ export default function WaterQualityScreen() {
 
   return (
     <>
-      <StatusBar barStyle="dark-content" backgroundColor="#f4f8fc" />
+      <StatusBar barStyle="dark-content" />
       <View style={styles.container}>
         <View style={styles.header}>
           <DashboardIcon name="water-quality" size={28} color="#315f57" />
@@ -966,7 +966,7 @@ export default function WaterQualityScreen() {
                   </View>
                 )}
               </View>
-            ) : null}
+            ) : undefined}
             contentContainerStyle={[
               styles.scrollContent,
               { paddingBottom: Platform.OS === 'android' ? Math.max(insets.bottom, 20) + 80 : 100 }

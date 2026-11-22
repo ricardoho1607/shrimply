@@ -465,7 +465,7 @@ export default function CycleReportScreen() {
   return (
     <>
       <Stack.Screen options={{ headerShown: false }} />
-      <StatusBar barStyle="dark-content" backgroundColor="#dce8f2" />
+      <StatusBar barStyle="dark-content" />
       <View style={styles.container}>
         <SafeAreaView style={styles.topSafeArea} edges={['top', 'left', 'right']}>
           <View style={styles.header}>

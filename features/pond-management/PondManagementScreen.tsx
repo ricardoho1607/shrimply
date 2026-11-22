@@ -92,7 +92,7 @@ export default function PondManagementScreen() {
   }
   return (
     <>
-      <StatusBar barStyle="dark-content" backgroundColor="#f4f8fc" />
+      <StatusBar barStyle="dark-content" />
       <View style={styles.container}>
         {(user?.role === 'owner' || user?.role === 'co-owner') ? (
           <ProfileCompletionCard
@@ -325,10 +325,10 @@ export default function PondManagementScreen() {
                   </TouchableOpacity>
                 ))}
               </>
-            ) : null
+            ) : undefined
           }
           ListEmptyComponent={
-            cycleFilter === 'inactive' && idlePhysicalPonds.length > 0 ? null :
+            cycleFilter === 'inactive' && idlePhysicalPonds.length > 0 ? undefined :
               <View style={styles.emptyState}>
                 <Ionicons name="home-outline" size={80} color="#315f57" />
                 <Text style={styles.emptyTitle}>{t.home.noPondsYet}</Text>

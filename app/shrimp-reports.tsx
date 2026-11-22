@@ -198,7 +198,7 @@ export default function ShrimpReportsScreen() {
 
   return (
     <View style={s.container}>
-      <StatusBar barStyle="dark-content" backgroundColor="#dce8f2" />
+      <StatusBar barStyle="dark-content" />
       <SafeAreaView style={s.topSafeArea} edges={['top', 'left', 'right']}>
         <View style={s.header}>
           <TouchableOpacity

@@ -117,7 +117,7 @@ export default function HarvestDetailsScreen() {
             headerTitleStyle: { fontWeight: 'bold', fontSize: Platform.OS === 'android' ? 17 : 18 },
             headerShadowVisible: false,
           }} />
-        <StatusBar barStyle="dark-content" backgroundColor="#dce8f2" />
+        <StatusBar barStyle="dark-content" />
         <View style={styles.container}>
           <View style={styles.emptyState}>
             <Ionicons name="cash-outline" size={80} color="#315f57" />
@@ -139,7 +139,7 @@ export default function HarvestDetailsScreen() {
           headerTitleStyle: { fontWeight: 'bold', fontSize: Platform.OS === 'android' ? 17 : 18 },
           headerShadowVisible: false,
         }} />
-      <StatusBar barStyle="dark-content" backgroundColor="#dce8f2" />
+      <StatusBar barStyle="dark-content" />
       <View style={styles.container}>
         <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
           <View style={styles.dateHeader}>

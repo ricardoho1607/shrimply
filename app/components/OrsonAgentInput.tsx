@@ -4,7 +4,7 @@ import { Text, TouchableOpacity, StyleSheet } from "react-native";
 import * as DocumentPicker from "expo-document-picker";
 import * as ImagePicker from "expo-image-picker";
 import { randomUUID } from "expo-crypto";
-import { requireOptionalNativeModule } from "expo-modules-core";
+import { requireOptionalNativeModule } from "expo";
 import { getFunctions, httpsCallable } from "firebase/functions";
 import { ref, uploadBytes, deleteObject } from "firebase/storage";
 import app, { auth, storage } from "../../config/firebase";

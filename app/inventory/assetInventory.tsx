@@ -566,7 +566,7 @@ export default function AssetInventoryScreen() {
   if (store.loading) {
     return (
       <View style={styles.outerContainer}>
-        <StatusBar barStyle="dark-content" backgroundColor="#dce8f2" />
+        <StatusBar barStyle="dark-content" />
         <SafeAreaView style={styles.topSafeArea} edges={['top', 'left', 'right']}>
           <View style={styles.loadingContainer}>
             <Text style={styles.loadingText}>{t.asset?.loadingAssets || 'Loading assets...'}</Text>
@@ -578,7 +578,7 @@ export default function AssetInventoryScreen() {
 
   return (
     <View style={styles.outerContainer}>
-      <StatusBar barStyle="dark-content" backgroundColor="#dce8f2" />
+      <StatusBar barStyle="dark-content" />
       <SafeAreaView style={styles.topSafeArea} edges={['top', 'left', 'right']}>
         <View style={styles.header}>
           <TouchableOpacity

@@ -105,7 +105,7 @@ export default function WaterQualityHistoryScreen() {
 
   return (
     <>
-      <StatusBar barStyle="light-content" backgroundColor="#0d2137" />
+      <StatusBar barStyle="light-content" />
       <View style={styles.container}>
         <FlatList
           data={waterQualityHistory}

@@ -2,11 +2,13 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createRequire } = require('node:module');
 test('router query decoding handles valid links and malformed percent input without recursive work', () => {
- const query = require('query-string');
- assert.equal(query.parse('pond=A+B').pond,'A B');
- assert.equal(query.parse('pond=%E8%99%BE').pond,'虾');
- const malformed = '%FF'.repeat(10000);
- assert.equal(query.parse(`pond=${malformed}`).pond,malformed);
+  const { getStateFromPath } = require('expo-router/build/fork/getStateFromPath');
+  const getPond = (value) =>
+    getStateFromPath(`/feed?pond=${value}`, { screens: { feed: 'feed' } }).routes[0].params.pond;
+
+  assert.equal(getPond('A+B'), 'A B');
+  assert.equal(getPond('%E8%99%BE'), '虾');
+  assert.equal(getPond('%FF'.repeat(10000)), '\uFFFD'.repeat(10000));
 });
 test('patched xcode UUID dependency preserves the native project identifier format', () => {
  const xcode = require('xcode');

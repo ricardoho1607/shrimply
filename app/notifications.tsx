@@ -342,7 +342,7 @@ export default function NotificationsScreen() {
 
   return (
     <View style={styles.container}>
-      <StatusBar barStyle="dark-content" backgroundColor="#dce8f2" />
+      <StatusBar barStyle="dark-content" />
       
       <SafeAreaView style={styles.topSafeArea} edges={['top', 'left', 'right']}>
         <View style={styles.header}>
@@ -431,16 +431,16 @@ export default function NotificationsScreen() {
         onEndReachedThreshold={0.4}
         ListFooterComponent={loadingMore ? (
           <ActivityIndicator size="small" color="#0d2137" style={{ marginVertical: 20 }} />
-        ) : null}
+        ) : undefined}
         ListHeaderComponent={loading ? (
            <ActivityIndicator size="large" color="#0d2137" style={{ marginTop: 50 }} />
-        ) : null}
+        ) : undefined}
         ListEmptyComponent={!loading ? (
           <View style={styles.emptyContainer}>
             <Ionicons name="notifications-off-outline" size={64} color="#dce8f2" />
             <Text style={styles.emptyTitle}>{t.notifications?.noNotifications || 'Clear skies!'}</Text>
           </View>
-        ) : null}
+        ) : undefined}
       />
     </View>
   );

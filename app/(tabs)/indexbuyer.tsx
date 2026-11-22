@@ -380,7 +380,7 @@ export default function BuyerHomeScreen() {
 
   return (
     <>
-      <StatusBar barStyle="dark-content" backgroundColor="#f4f8fc" />
+      <StatusBar barStyle="dark-content" />
       <View style={styles.container}>
         <FlatList
           data={monitoredCompanies}

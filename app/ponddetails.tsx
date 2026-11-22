@@ -933,7 +933,7 @@ export default function PondDetails() {
           headerShadowVisible: false,
         }}
       />
-      <StatusBar barStyle="dark-content" backgroundColor="#dce8f2" />
+      <StatusBar barStyle="dark-content" />
       <GestureHandlerRootView style={styles.container}>
         <ScrollView 
           style={styles.scrollView} 

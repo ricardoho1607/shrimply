@@ -642,7 +642,7 @@ export default function DiseaseReportScreen() {
 
   return (
     <View style={styles.container}>
-      <StatusBar barStyle="dark-content" backgroundColor="#dce8f2" />
+      <StatusBar barStyle="dark-content" />
       {renderHeader()}
       {renderMap()}
       {renderStatsBar()}

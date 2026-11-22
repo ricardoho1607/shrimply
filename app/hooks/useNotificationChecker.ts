@@ -2,7 +2,6 @@
 // This hook runs periodic checks for overdue assets and low stock items
 
 import { useEffect } from 'react';
-import { InteractionManager } from 'react-native';
 import { doc, onSnapshot } from 'firebase/firestore';
 import { getFunctions, httpsCallable } from 'firebase/functions';
 import { useAuth } from '../../context/AuthContext';
@@ -94,7 +93,7 @@ const setupLegacyNotificationChecker = (companyId: string, companyTimeZone?: str
       scheduleCheck();
     });
 
-    const interactionTask = InteractionManager.runAfterInteractions(() => {
+    const idleTask = requestIdleCallback(() => {
       if (cancelled) return;
 
       if (__DEV__) console.log('[NotificationChecker] background setup started');
@@ -115,7 +114,7 @@ const setupLegacyNotificationChecker = (companyId: string, companyTimeZone?: str
 
     return () => {
       cancelled = true;
-      interactionTask.cancel();
+      cancelIdleCallback(idleTask);
       if (checkTimer) clearTimeout(checkTimer);
       if (checkInterval) clearInterval(checkInterval);
       unsubscribeAssets();

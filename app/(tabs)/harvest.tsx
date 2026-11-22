@@ -623,7 +623,7 @@ export default function HarvestScreen() {
 
   return (
     <>
-      <StatusBar barStyle="light-content" backgroundColor="#0d2137" />
+      <StatusBar barStyle="light-content" />
       <View style={styles.container}>
         <View style={styles.header}>
           <DashboardIcon name="harvest" size={28} color="#315f57" />

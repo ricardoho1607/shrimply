@@ -68,7 +68,7 @@ export const MenuButton = ({ icon, text, onPress, color = "#0d2137", active = fa
 export const RegularSidebar: React.FC = () => {
   const [teamMemberCount, setTeamMemberCount] = useState(0);
   const [pendingInviteCount, setPendingInviteCount] = useState(0);
-  const scrollViewRef = useRef<ScrollView>(null);
+  const scrollViewRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const scrollPositionRef = useRef(0);
   const insets = useSafeAreaInsets();
 

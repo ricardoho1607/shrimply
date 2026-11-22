@@ -2,7 +2,7 @@ import { useShallow } from 'zustand/react/shallow';
 import { AppAlert as Alert } from '../../components/alerts/appAlert';
 import { filterPondRecordsForUser } from '../../shared/pondAssignments';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useNavigation, useRouter } from 'expo-router';
 import React, { useMemo, useRef, useState } from "react";
 import { FlatList, Modal, ScrollView, StatusBar, StyleSheet, Platform, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useAuth } from '../../context/AuthContext';
@@ -21,6 +21,7 @@ import { useEnterpriseBlocks } from '../hooks/useEnterpriseBlocks';
 import AppDatePicker from '../components/forms/AppDatePicker';
 import { hasFarmPermission } from '../../shared/permissions';
 import DashboardIcon from '../components/icons/DashboardIcon';
+import { recordFeedDayForPlayReview } from '../services/playReview';
 
 interface FeedAllocationInput {
   inventoryFeedId: string;
@@ -47,6 +48,7 @@ Input.displayName = 'Input';
 
 export default function FeedManagementScreen() {
   const router = useRouter();
+  const navigation = useNavigation();
   const { t } = useLanguage();
   const { user, company } = useAuth();
   const cycles = usePondStore((state) => state.cycles);
@@ -78,8 +80,11 @@ export default function FeedManagementScreen() {
   const [feedDate, setFeedDate] = useState(farmToday);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const submitLockRef = useRef(false);
+  const reviewOpportunity = useRef(0);
 
-
+  useFocusEffect(React.useCallback(() => () => {
+    reviewOpportunity.current++;
+  }, []));
 
   React.useEffect(() => {
     if (!user?.companyId) return undefined;
@@ -239,6 +244,13 @@ export default function FeedManagementScreen() {
       setFeedingResponse(null);
       setFeedDate(farmToday);
       setIsModalVisible(false);
+      if (Platform.OS === 'android') {
+        const generation = ++reviewOpportunity.current;
+        const day = getFarmDateKey(new Date(), company?.timeZone);
+        const canPrompt = () => reviewOpportunity.current === generation && navigation.isFocused();
+        // Let the feed editor finish closing before opening Google's card.
+        setTimeout(() => { void recordFeedDayForPlayReview(day, canPrompt); }, 700);
+      }
     } catch (error: any) {
       console.error('Failed to save feed data:', error);
       const errorMessages: Record<string, string> = {
@@ -272,6 +284,7 @@ export default function FeedManagementScreen() {
   };
 
   const openModal = () => {
+    reviewOpportunity.current++;
     submitLockRef.current = false;
     setIsSubmitting(false);
     const today = getFarmDateKey(new Date(), company?.timeZone);
@@ -291,7 +304,7 @@ export default function FeedManagementScreen() {
 
   return (
     <>
-      <StatusBar barStyle="light-content" backgroundColor="#0d2137" />
+      <StatusBar barStyle="light-content" />
       <View style={styles.container}>
         <View style={styles.header}>
           <DashboardIcon name="feed" size={28} color="#315f57" />

@@ -1,3 +1,7 @@
+import com.android.build.api.artifact.SingleArtifact.BUNDLE
+import com.android.bundle.Config.BundleConfig
+import java.util.zip.ZipFile
+
 apply plugin: "com.android.application"
 apply plugin: "org.jetbrains.kotlin.android"
 apply plugin: "com.facebook.react"
@@ -94,7 +98,7 @@ android {
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 2
-        versionName "3.2.1"
+        versionName "3.2.2"
 
         buildConfigField "String", "REACT_NATIVE_RELEASE_LEVEL", "\"${findProperty('reactNativeReleaseLevel') ?: 'stable'}\""
     }
@@ -189,5 +193,75 @@ dependencies {
         implementation("com.facebook.react:hermes-android")
     } else {
         implementation jscFlavor
+    }
+}
+
+androidComponents {
+    def ndk = sdkComponents.ndkDirectory
+
+    onVariants(selector().withBuildType("release")) { variant ->
+        def bundle = variant.artifacts.get(BUNDLE.INSTANCE)
+        def bundleTaskName = "bundle${variant.name.capitalize()}"
+
+        tasks.matching { it.name == bundleTaskName }.configureEach {
+            doLast { task ->
+                def prebuilt = ndk.get().dir("toolchains/llvm/prebuilt").asFile
+                def objdump = prebuilt.listFiles()?.findResult { host ->
+                    ["llvm-objdump", "llvm-objdump.exe"]
+                        .collect { new File(host, "bin/${it}") }
+                        .find { it.isFile() }
+                }
+                if (objdump == null) {
+                    throw new GradleException("The Android NDK is missing llvm-objdump.")
+                }
+
+                def result = verifyPageAlignment(bundle.get().asFile, objdump, task.temporaryDir)
+                task.logger.lifecycle("16 KB alignment verified for the release bundle and ${result} native libraries.")
+            }
+        }
+    }
+}
+
+int verifyPageAlignment(File bundle, File objdump, File workingDirectory) {
+    new ZipFile(bundle).withCloseable { archive ->
+        def config = archive.getEntry("BundleConfig.pb")
+        if (config == null) {
+            throw new GradleException("Missing BundleConfig.pb in ${bundle.name}.")
+        }
+        def packaging = archive.getInputStream(config).withCloseable {
+            BundleConfig.parseFrom(it).optimizations.uncompressNativeLibraries
+        }
+        if (packaging.alignment.name() != "PAGE_ALIGNMENT_16K") {
+            throw new GradleException("${bundle.name} requests ${packaging.alignment}. Expected PAGE_ALIGNMENT_16K.")
+        }
+
+        // Android's 16 KB page size check applies to the 64-bit ABIs.
+        def libraries = archive.entries().findAll { it.name ==~ /[^\/]+\/lib\/(arm64-v8a|x86_64)\/[^\/]+\.so/ }
+        if (libraries.isEmpty()) {
+            throw new GradleException("No 64-bit native libraries found in ${bundle.name}.")
+        }
+
+        def libraryFile = new File(workingDirectory, "library.so")
+        def incompatible = libraries.findAll { entry ->
+            archive.getInputStream(entry).withCloseable { input ->
+                libraryFile.withOutputStream { output -> input.transferTo(output) }
+            }
+            def process = new ProcessBuilder(objdump.absolutePath, "-p", libraryFile.absolutePath)
+                .redirectErrorStream(true)
+                .start()
+            def output = process.inputStream.getText("UTF-8")
+            if (process.waitFor() != 0) {
+                throw new GradleException("Could not inspect ${entry.name}: ${output.trim()}")
+            }
+            def segments = output.readLines().findAll { it.trim().startsWith("LOAD ") }
+            segments.isEmpty() || segments.any { line ->
+                def alignment = line =~ /\balign\s+2\*\*(\d+)\s*$/
+                !alignment.find() || alignment.group(1).toInteger() < 14
+            }
+        }
+        if (!incompatible.isEmpty()) {
+            throw new GradleException("Native libraries with less than 16 KB alignment:\n" + incompatible*.name.join("\n"))
+        }
+        libraries.size()
     }
 }

@@ -133,7 +133,7 @@ function Input({
   numeric?: boolean;
   multiline?: boolean;
 }) {
-  const focusRef = useRef<TextInput>(null);
+  const focusRef = useRef<React.ComponentRef<typeof TextInput>>(null);
   return (
     <SopEditorAnchor id={id} focusRef={focusRef}>
       <View style={styles.field}>
@@ -232,7 +232,7 @@ function SopScreenContent({ mode }: { mode: "sops" | "todo" }) {
   const [savingDraft, setSavingDraft] = useState(false);
   const savingDraftRef = useRef(false);
   const [reading, setReading] = useState<SopDocument | null>(null);
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   useEffect(() => {
     if (reading) scrollRef.current?.scrollTo({ y: 0, animated: false });
   }, [reading]);

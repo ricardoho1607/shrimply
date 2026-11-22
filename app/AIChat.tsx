@@ -126,7 +126,7 @@ function AIChatSession() {
   
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const scrollViewRef = useRef<ScrollView>(null);
+  const scrollViewRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const followReply = useRef(true);
   const userScrolling = useRef(false);
   const scrollFrame = useRef<number | null>(null);
@@ -258,7 +258,7 @@ function AIChatSession() {
 
   return (
     <View style={styles.fullContainer}>
-      <StatusBar barStyle="dark-content" backgroundColor="#f4f8fc" />
+      <StatusBar barStyle="dark-content" />
 
       <SafeAreaView style={styles.topSafeArea} edges={['top', 'left', 'right']}>
         <View style={styles.hero}>

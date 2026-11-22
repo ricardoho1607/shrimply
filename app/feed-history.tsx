@@ -262,7 +262,7 @@ export default function FeedHistoryScreen() {
           headerTitleStyle: { fontWeight: 'bold', fontSize: Platform.OS === 'android' ? 17 : 18 },
           headerShadowVisible: false,
         }} />
-      <StatusBar barStyle="light-content" backgroundColor="#0d2137" />
+      <StatusBar barStyle="light-content" />
       <GestureHandlerRootView style={styles.container}>
         {canEditFeed && feedHistory.length > 0 && (
           <View style={styles.editHint}>
@@ -458,7 +458,9 @@ export default function FeedHistoryScreen() {
           visible={Boolean(deletingRecord)}
           animationType="fade"
           transparent
-          onRequestClose={() => !isDeleting && setDeletingRecord(null)}
+          onRequestClose={() => {
+            if (!isDeleting) setDeletingRecord(null);
+          }}
         >
           <View style={styles.confirmOverlay}>
             <View style={styles.confirmCard}>
