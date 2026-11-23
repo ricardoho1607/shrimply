@@ -47,6 +47,25 @@ after(async () => {
   await testEnvironment.cleanup();
 });
 
+test("a user can set or clear their own nickname alongside profile changes", async () => {
+  await seed([
+    ["users/member-a", { email: "member@example.com", name: "Demo Farmer", companyId: "farm", role: "manager" }],
+    ["users/member-b", { email: "other@example.com", companyId: "farm", role: "technician" }],
+  ]);
+  const db = testEnvironment.authenticatedContext("member-a", { email: "member@example.com" }).firestore();
+  const profile = doc(db, "users/member-a");
+  await assertSucceeds(updateDoc(profile, { nickname: "Demo", name: "Demo Farmer Jr.", profileImage: "https://example.test/photo.jpg" }));
+  const saved = (await getDoc(profile)).data();
+  assert.equal(saved.nickname, "Demo");
+  assert.equal(saved.name, "Demo Farmer Jr.");
+  assert.equal(saved.profileImage, "https://example.test/photo.jpg");
+  await assertFails(updateDoc(doc(db, "users/member-b"), { nickname: "Other" }));
+  await assertFails(updateDoc(profile, { nickname: "a".repeat(41) }));
+  await assertFails(updateDoc(profile, { nickname: 123 }));
+  await assertSucceeds(updateDoc(profile, { nickname: "" }));
+  assert.equal((await getDoc(profile)).data().nickname, "");
+});
+
 test("a stale company team entry cannot read company data", async () => {
   await seed([
     ["users/stale-user", { email: "stale@example.com", companyId: "other-company", role: "manager" }],

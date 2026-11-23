@@ -1,3 +1,5 @@
+import { FARM_HEADER_OVERLAP, farmEdgeStyles } from './components/FarmEdgeGradient';
+import { farmSurfaceColors } from '../constants/Colors';
 import { useShallow } from 'zustand/react/shallow';
 import { getUserErrorMessage } from '../shared/userError';
 import { AppAlert as Alert } from '../components/alerts/appAlert';
@@ -23,8 +25,13 @@ import { FARM_OPERATIONAL_DAY_ROLLOVER_HOUR, getFarmDateKey } from '../shared/fa
 import { getAssignedEnterpriseBlockIds } from '../shared/enterpriseBlocks';
 import { useEnterpriseBlocks } from './hooks/useEnterpriseBlocks';
 import AppDatePicker from './components/forms/AppDatePicker';
+import FarmFormActions from './components/FarmFormActions';
+import FarmModalBackdrop from './components/FarmModalBackdrop';
+import { FarmHeaderButton } from './components/FarmPageHeader';
 import { hasFarmPermission } from '../shared/permissions';
 import { useFarmDateKey } from './hooks/useFarmDateKey';
+import { PondGrowthChart } from '../features/pond-management/PondGrowthChart';
+import { pondDetailTranslations } from '../shared/pondDetailI18n';
 
 const InputField = React.memo(({ 
   label, 
@@ -49,26 +56,23 @@ const InputField = React.memo(({
       onChangeText={onChangeText} 
       keyboardType={keyboardType}
       style={styles.input} 
-      placeholderTextColor="#6b8aa0" 
+      placeholderTextColor={farmSurfaceColors.mutedText}
     />
     {hint && <Text style={styles.inputHint}>{hint}</Text>}
   </View>
 ));
 InputField.displayName = 'InputField';
 
-const DataRow = React.memo(({ 
-  label, 
-  value, 
-  unit = '' 
-}: { 
-  label: string; 
-  value: string | number; 
-  unit?: string 
+const DataRow = React.memo(({ label, value, unit, summary = false }: {
+  label: string;
+  value: string | number;
+  unit?: string;
+  summary?: boolean;
 }) => (
-  <View style={styles.dataRow}>
-    <Text style={styles.dataLabel}>{label}:</Text>
-    <Text style={styles.dataValue}>
-      {value} <Text style={styles.dataUnit}>{unit}</Text>
+  <View style={summary ? styles.summaryItem : styles.dataRow}>
+    <Text style={styles.dataLabel}>{label}</Text>
+    <Text style={[styles.dataValue, summary && styles.summaryValue]}>
+      {value}{unit ? <Text style={styles.dataUnit}> {unit}</Text> : null}
     </Text>
   </View>
 ));
@@ -81,7 +85,7 @@ const getLabStatusStyle = (
   labels: { critical: string; warning: string; watch: string; good: string },
 ) => {
   if (status === 'critical') return { label: labels.critical, bg: '#fee2e2', color: '#991b1b', icon: 'warning-outline' as const };
-  if (status === 'warning') return { label: labels.warning, bg: '#fef3c7', color: '#92400e', icon: 'alert-circle-outline' as const };
+  if (status === 'warning') return { label: labels.warning, bg: farmSurfaceColors.warningSurface, color: farmSurfaceColors.warningText, icon: 'alert-circle-outline' as const };
   if (status === 'watch') return { label: labels.watch, bg: '#e0f2fe', color: '#0F4C75', icon: 'eye-outline' as const };
   return { label: labels.good, bg: '#dcfce7', color: '#166534', icon: 'checkmark-circle-outline' as const };
 };
@@ -100,11 +104,12 @@ const EditInputField = React.memo(({
   <View style={styles.editInputContainer}>
     <Text style={styles.editInputLabel}>{label}</Text>
     <TextInput
+      accessibilityLabel={label}
       style={styles.editInput}
       value={value}
       onChangeText={onChangeText}
       keyboardType={keyboardType}
-      placeholderTextColor="#6b8aa0"
+      placeholderTextColor={farmSurfaceColors.mutedText}
       blurOnSubmit={false}
       returnKeyType="next"
       autoCorrect={false}
@@ -114,144 +119,55 @@ const EditInputField = React.memo(({
 ));
 EditInputField.displayName = 'EditInputField';
 
-const EditSamplingModal = ({ 
-  visible, 
-  sample, 
-  onClose, 
-  onSave 
-}: {
-  visible: boolean;
-  sample: Sampling | null;
+type SamplingEdits = Pick<Sampling, 'mbw' | 'mortality' | 'feed'>;
+
+function EditSamplingModal({ sample, title, onClose, onSave }: {
+  sample: Sampling;
+  title: string;
   onClose: () => void;
-  onSave: (id: string, data: { 
-    mbw: number; 
-    mortality: number; 
-    feed: number 
-  }) => void;
-}) => {
+  onSave: (id: string, data: SamplingEdits) => boolean;
+}) {
   const { t } = useLanguage();
-  
-  const [mbw, setMbw] = useState('');
-  const [mortality, setMortality] = useState('');
-  const [feed, setFeed] = useState('');
+  const [mbw, setMbw] = useState(() => String(getSamplingMbw(sample)));
+  const [mortality, setMortality] = useState(() => String(sample.mortality ?? 0));
+  const [feed, setFeed] = useState(() => String(sample.feed ?? 0));
 
-  const [draftInputs1, setDraftInputs1] = useState<readonly unknown[] | null>(null);
-  const nextDraftInputs1 = [sample, visible];
-  if (!draftInputs1 || nextDraftInputs1.some((value, index) => !Object.is(value, draftInputs1[index]))) {
-    setDraftInputs1(nextDraftInputs1);
-    (() => {
-    if (sample && visible) {
-      setMbw(sample.mbw ? sample.mbw.toString() : '0');
-      setMortality(sample.mortality ? sample.mortality.toString() : '0');
-      setFeed(sample.feed ? sample.feed.toString() : '0');
-    }
-
-    })();
-  }
-
-  const [draftInputs2, setDraftInputs2] = useState<readonly unknown[] | null>(null);
-  const nextDraftInputs2 = [visible];
-  if (!draftInputs2 || nextDraftInputs2.some((value, index) => !Object.is(value, draftInputs2[index]))) {
-    setDraftInputs2(nextDraftInputs2);
-    (() => {
-    if (!visible) {
-      setMbw('');
-      setMortality('');
-      setFeed('');
-    }
-
-    })();
-  }
+  const parseInput = (value: string) => value.trim() ? Number(value.trim().replace(',', '.')) : NaN;
+  const data = { mbw: parseInput(mbw), mortality: parseInput(mortality), feed: parseInput(feed) };
+  const canSave = Object.values(data).every((value) => Number.isFinite(value) && value >= 0)
+    && Number.isInteger(data.mortality);
 
   const handleSave = () => {
-    if (!sample || !mbw || !mortality || !feed) return;
-    
-    onSave(sample.id, {
-      mbw: Number(mbw),
-      mortality: Number(mortality),
-      feed: Number(feed)
-    });
-    
-    onClose();
+    if (canSave && onSave(sample.id, data)) onClose();
   };
 
   return (
-    <Modal visible={visible} animationType="none" transparent>
-      <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
-        <View style={styles.editModalContainer}>
-          <KeyboardAvoidingView 
-            behavior={Platform.OS === "ios" ? "padding" : "height"}
-            style={{ width: '100%', alignItems: 'center' }}
-          >
-            <View style={styles.editModalContent}>
-          <View style={styles.editModalHeader}>
-            <Text style={styles.editModalTitle}>
-              {t.actions.edit} {t.home.samplingData}
-            </Text>
-            <TouchableOpacity
-              onPress={onClose}
-              style={styles.closeButton}
-              accessibilityRole="button"
-              accessibilityLabel="Close"
-              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-            >
-              <Ionicons name="close" size={24} color="#315f57" />
-            </TouchableOpacity>
+    <Modal animationType="none" transparent onRequestClose={onClose}>
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : Platform.OS === 'android' ? 'height' : undefined}
+        style={styles.samplingModalContainer}
+      >
+        <FarmModalBackdrop />
+        <View style={[styles.editModalContent, styles.samplingModalContent]}>
+          <View style={[styles.editModalHeader, styles.samplingModalHeader]}>
+            <Text style={styles.editModalTitle}>{title}</Text>
+            <FarmHeaderButton icon="close" label={t.actions.cancel} onPress={onClose} />
           </View>
-          
-          <ScrollView 
-            style={styles.editModalScrollView}
-            contentContainerStyle={styles.editModalScrollContent}
-            keyboardShouldPersistTaps="handled" 
-            showsVerticalScrollIndicator={false}
-            nestedScrollEnabled={true}
-            bounces={false}
-          >
-            <EditInputField
-              label={t.shrimp.meanBodyWeight}
-              value={mbw}
-              onChangeText={setMbw}
-              keyboardType="numeric"
-            />
-            <EditInputField
-              label={t.shrimp.mortality}
-              value={mortality}
-              onChangeText={setMortality}
-              keyboardType="numeric"
-            />
-            <EditInputField
-              label={t.shrimp.feedAmount}
-              value={feed}
-              onChangeText={setFeed}
-              keyboardType="numeric"
-            />
-          </ScrollView>
-          
-            <View style={styles.editButtonContainer}>
-              <TouchableOpacity 
-                style={styles.editCancelButton} 
-                onPress={onClose}
-              >
-                <Text style={styles.editCancelText}>
-                  {t.actions.cancel}
-                </Text>
-              </TouchableOpacity>
-              <TouchableOpacity 
-                style={styles.editSaveButton} 
-                onPress={handleSave}
-              >
-                <Text style={styles.editSaveText}>
-                  {t.actions.save}
-                </Text>
-              </TouchableOpacity>
+          <EditInputField label={t.shrimp.meanBodyWeight} value={mbw} onChangeText={setMbw} keyboardType="numeric" />
+          <View style={styles.samplingInputRow}>
+            <View style={styles.samplingInputColumn}>
+              <EditInputField label={t.shrimp.mortality} value={mortality} onChangeText={setMortality} keyboardType="numeric" />
+            </View>
+            <View style={styles.samplingInputColumn}>
+              <EditInputField label={t.shrimp.feedAmount} value={feed} onChangeText={setFeed} keyboardType="numeric" />
             </View>
           </View>
-        </KeyboardAvoidingView>
-      </View>
-    </TouchableWithoutFeedback>
-  </Modal>
-);
-};
+          <FarmFormActions onCancel={onClose} onSave={handleSave} disabled={!canSave} />
+        </View>
+      </KeyboardAvoidingView>
+    </Modal>
+  );
+}
 
 const EditMortalityModal = ({
   visible,
@@ -334,7 +250,7 @@ const EditMortalityModal = ({
   };
 
   return (
-    <Modal visible={visible} animationType="none" transparent>
+    <Modal visible={visible} animationType="none" transparent onRequestClose={onClose}>
       <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
         <View style={styles.editModalContainer}>
           <KeyboardAvoidingView 
@@ -351,9 +267,8 @@ const EditMortalityModal = ({
                   style={styles.closeButton}
                   accessibilityRole="button"
                   accessibilityLabel="Close"
-                  hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
                 >
-                  <Ionicons name="close" size={24} color="#315f57" />
+                  <Ionicons name="close" size={24} color={farmSurfaceColors.secondaryText} />
                 </TouchableOpacity>
               </View>
 
@@ -374,6 +289,8 @@ const EditMortalityModal = ({
                         styles.obsTypePill,
                         observationType === 'estimated_total' && styles.obsTypePillActive,
                       ]}
+                      accessibilityRole="radio"
+                      accessibilityState={{ checked: observationType === 'estimated_total' }}
                       onPress={() => setObservationType('estimated_total')}
                     >
                       <Text
@@ -390,6 +307,8 @@ const EditMortalityModal = ({
                         styles.obsTypePill,
                         observationType === 'observed_recovered' && styles.obsTypePillActive,
                       ]}
+                      accessibilityRole="radio"
+                      accessibilityState={{ checked: observationType === 'observed_recovered' }}
                       onPress={() => setObservationType('observed_recovered')}
                     >
                       <Text
@@ -406,6 +325,8 @@ const EditMortalityModal = ({
                         styles.obsTypePill,
                         observationType === 'none_observed' && styles.obsTypePillActive,
                       ]}
+                      accessibilityRole="radio"
+                      accessibilityState={{ checked: observationType === 'none_observed' }}
                       onPress={() => {
                         setObservationType('none_observed');
                         setCount('0');
@@ -442,6 +363,8 @@ const EditMortalityModal = ({
                             key={shift}
                             style={[styles.obsTypePill, siponShift === shift && styles.obsTypePillActive]}
                             onPress={() => setSiponShift(shift)}
+                            accessibilityRole="radio"
+                            accessibilityState={{ checked: siponShift === shift }}
                           >
                             <Text style={[styles.obsTypePillText, siponShift === shift && styles.obsTypePillTextActive]}>
                               {shift === 'morning' ? t.dailyOperationsReports.morning : t.dailyOperationsReports.evening}
@@ -462,7 +385,7 @@ const EditMortalityModal = ({
                     value={notes}
                     onChangeText={setNotes}
                     placeholder={t.home.mortalityNotesHint || 'Notes (optional)'}
-                    placeholderTextColor="#6b8aa0"
+                    placeholderTextColor={farmSurfaceColors.mutedText}
                     multiline
                     numberOfLines={3}
                   />
@@ -498,7 +421,8 @@ const EditMortalityModal = ({
 export default function PondDetails() {
   const router = useRouter();
   const { pondId } = useLocalSearchParams();
-  const { t } = useLanguage();
+  const { currentLanguage, t } = useLanguage();
+  const copy = pondDetailTranslations[currentLanguage];
   const { user, company } = useAuth();
   const calendarToday = useFarmDateKey(company?.timeZone);
   const farmToday = useFarmDateKey(company?.timeZone, FARM_OPERATIONAL_DAY_ROLLOVER_HOUR);
@@ -544,7 +468,6 @@ export default function PondDetails() {
   
   const [pond, setPond] = useState<Pond | null>(null);
   const [activeHistoryTab, setActiveHistoryTab] = useState<'sampling' | 'mortality'>('sampling');
-  const [editModalVisible, setEditModalVisible] = useState(false);
   const [selectedSample, setSelectedSample] = useState<Sampling | null>(null);
   const [editMortalityModalVisible, setEditMortalityModalVisible] = useState(false);
   const [selectedMortalityRecord, setSelectedMortalityRecord] = useState<MortalityRecord | null>(null);
@@ -699,7 +622,6 @@ export default function PondDetails() {
     }
     
     setSelectedSample(sample);
-    setEditModalVisible(true);
   }, [canRecordPondData, pond, t]);
 
   const handleStartNewCycle = useCallback(async () => {
@@ -772,23 +694,18 @@ export default function PondDetails() {
   }, [activeFarmCycle, addPond, canManageCycles, canManagePonds, company, isEnterpriseTechnician, newCycleForm, pond, ponds, router, t]);
 
   const closeEditModal = useCallback(() => {
-    setEditModalVisible(false);
     setSelectedSample(null);
   }, []);
 
-  const handleSaveEdit = useCallback((
-    sampleId: string, 
-    data: { mbw: number; mortality: number; feed: number }
-  ) => {
-    if (!pond) return;
-    
-    updateSampling(pond.id, sampleId, data);
-    
-    const updatedPond = getPondById(pond.id);
-    if (updatedPond) {
-      setPond(updatedPond);
-    }
-  }, [pond, updateSampling, getPondById]);
+  const handleSaveEdit = useCallback((sampleId: string, data: SamplingEdits) => {
+    const currentPond = pond && getPondById(pond.id);
+    if (!canRecordPondData || !currentPond || !isPondCycleActive(currentPond)) return false;
+    if (!currentPond.samplings?.some((sample) => sample.id === sampleId)) return false;
+
+    updateSampling(currentPond.id, sampleId, data);
+    setPond(getPondById(currentPond.id) ?? currentPond);
+    return true;
+  }, [canRecordPondData, pond, updateSampling, getPondById]);
 
   const openEditMortalityModal = useCallback((record: MortalityRecord) => {
     if (!canRecordPondData || !pond || !isPondCycleActive(pond)) {
@@ -875,18 +792,7 @@ export default function PondDetails() {
   if (!pond || !calculations) {
     return (
       <View style={styles.container}>
-        <View style={styles.header}>
-            <TouchableOpacity 
-              onPress={() => router.back()} 
-              style={styles.backButton}
-              accessibilityRole="button"
-              accessibilityLabel="Go back"
-              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-            >
-            <Ionicons name="arrow-back" size={24} color="#0d2137" />
-          </TouchableOpacity>
-          <Text style={styles.pondName}>{t.actions.loading}</Text>
-        </View>
+        <Stack.Screen options={{ title: t.actions.loading }} />
         <View style={styles.loadingContainer}>
           <Text style={styles.loadingText}>{t.messages.loadingData}</Text>
         </View>
@@ -911,6 +817,7 @@ export default function PondDetails() {
     pondSamplingData,
     feedBiomassInsight
   } = calculations;
+  const isEnded = getPondCycleStatus(pond) === 'ended';
   const latestLabStatus = pond.latestLabStatus;
   const waterQualityLabStatus = latestLabStatus?.byType?.water_quality
     ?? (latestLabStatus?.reportType === 'water_quality' || (!latestLabStatus?.reportType && !latestLabStatus?.byType) ? latestLabStatus : undefined);
@@ -927,193 +834,74 @@ export default function PondDetails() {
         options={{
           title: pond.pondName,
           headerBackTitle: t.nav.ponds,
-          headerStyle: { backgroundColor: '#dce8f2' },
-          headerTintColor: '#0d2137',
-          headerTitleStyle: { fontWeight: 'bold', fontSize: 18 },
-          headerShadowVisible: false,
         }}
       />
       <StatusBar barStyle="dark-content" />
       <GestureHandlerRootView style={styles.container}>
         <ScrollView 
-          style={styles.scrollView} 
+          style={[styles.scrollView, farmEdgeStyles.underHeaderScroll]}
           showsVerticalScrollIndicator={false}
           contentContainerStyle={{ 
+          paddingTop: FARM_HEADER_OVERLAP + 10,
           paddingBottom: Platform.OS === 'android' 
             ? Math.max(insets.bottom, 20) + 20 
             : 20 
         }}
         >
-          <Text style={styles.title}>{t.shrimp.pondDetails}</Text>
-          <View style={styles.statusRow}>
-            <View style={[styles.statusBadge, getPondCycleStatus(pond) === 'ended' && styles.statusBadgeEnded]}>
-              <Text style={styles.statusBadgeText}>{getPondCycleStatus(pond) === 'ended' ? 'Ended Cycle' : 'Active Cycle'}</Text>
+          <View style={styles.summaryCard}>
+            {(isEnded || pond.cycleStartMode === 'midcycle') && (
+              <View style={styles.statusRow}>
+                <View style={styles.statusDetails}>
+                  {isEnded && <Text style={styles.statusText}>{copy.ended}</Text>}
+                  {pond.cycleStartMode === 'midcycle' && (
+                    <Text style={styles.statusText}>{t.midcycleOnboarding.importedMidcycle}</Text>
+                  )}
+                </View>
+                {isEnded && canManagePonds && canManageCycles && (
+                  <TouchableOpacity accessibilityRole="button" style={styles.startCycleButton} onPress={() => setStartCycleVisible(true)}>
+                    <Text style={styles.startCycleButtonText}>{copy.startNewCycle}</Text>
+                  </TouchableOpacity>
+                )}
+              </View>
+            )}
+            <View style={[styles.summaryRow, !isEnded && pond.cycleStartMode !== 'midcycle' && styles.firstSummaryRow]}>
+              <DataRow summary label={copy.ageDoc} value={doc} unit={copy.days} />
+              <DataRow summary label={copy.estimatedBiomass} value={estBiomass.toLocaleString(currentLanguage, { maximumFractionDigits: 1 })} unit="kg" />
             </View>
-            {pond.cycleStartMode === 'midcycle' && (
-              <View style={styles.midcycleBadge}>
-                <Text style={styles.midcycleBadgeText}>{t.midcycleOnboarding.importedMidcycle}</Text>
-              </View>
-            )}
-            {getPondCycleStatus(pond) === 'ended' && canManagePonds && canManageCycles && (
-              <TouchableOpacity style={styles.startCycleButton} onPress={() => setStartCycleVisible(true)}>
-                <Text style={styles.startCycleButtonText}>Start New Cycle</Text>
-              </TouchableOpacity>
-            )}
-          </View>
-
-          <View style={styles.detailsBubble}>
-            <View style={styles.columnContainer}>
-              <View style={styles.column}>
-                <DataRow 
-                  label={t.forms.pondSize.replace(' (square meters)', '')} 
-                  value={pond.pondArea.toLocaleString()} 
-                  unit="m²" 
-                />
-                <DataRow 
-                  label={`${t.home.total} ${t.shrimp.population}`} 
-                  value={pond.initialPopulation.toLocaleString()} 
-                  unit="pcs" 
-                />
-                <DataRow 
-                  label={`${t.home.estimated} ${t.shrimp.biomass}`} 
-                  value={estBiomass.toFixed(1)} 
-                  unit="kg" 
-                />
-                <DataRow 
-                  label={t.shrimp.size} 
-                  value={size} 
-                />
-                <DataRow 
-                  label={`${t.shrimp.current} ${t.shrimp.adg}`} 
-                  value={lastADG.toFixed(2)} 
-                  unit="g/day" 
-                />
-                <DataRow 
-                  label={`${t.home.total} ${t.nav.feed}`} 
-                  value={totalFeed.toFixed(1)} 
-                  unit="kg" 
-                />
-                <DataRow 
-                  label={t.shrimp.fcr} 
-                  value={fcr} 
-                />
-              </View>
-              <View style={styles.column}>
-                <DataRow 
-                  label={t.forms.density.replace(' (pieces per square meter)', '')} 
-                  value={pond.density} 
-                  unit="per m²" 
-                />
-                <DataRow 
-                  label={`${t.shrimp.current} ${t.shrimp.population}`} 
-                  value={currentPopulation.toLocaleString()} 
-                  unit="pcs" 
-                />
-                <DataRow 
-                  label={t.shrimp.doc} 
-                  value={doc} 
-                  unit="days" 
-                />
-                <DataRow 
-                  label={t.home.estimatedSR} 
-                  value={sr} 
-                  unit="%" 
-                />
-                <DataRow 
-                  label={`${t.home.average} ${t.shrimp.adg}`} 
-                  value={avgADG.toFixed(2)} 
-                  unit="g/day" 
-                />
-                <DataRow 
-                  label={t.forms.supplier} 
-                  value={getPondPlSupplier(pond)} 
-                />
-              </View>
+            <View style={styles.summaryRow}>
+              <DataRow summary label={copy.averageDailyGrowth} value={lastADG.toFixed(2)} unit={`g/${copy.days}`} />
+              <DataRow summary label={copy.survivalRate} value={`${sr}%`} />
             </View>
           </View>
 
           {feedBiomassInsight?.latest && (
             <View style={styles.feedInsightStrip}>
               <View style={styles.feedInsightIcon}>
-                <Ionicons name="analytics-outline" size={18} color="#92400e" />
+                <Ionicons name="analytics-outline" size={18} color={farmSurfaceColors.warningText} />
               </View>
               <View style={styles.feedInsightContent}>
-                <Text style={styles.feedInsightTitle}>Feed response needs review</Text>
+                <Text style={styles.feedInsightTitle}>{copy.feedReview}</Text>
                 <Text style={styles.feedInsightText}>
-                  Feed-based biomass differs from records across {feedBiomassInsight.requiredRecords} recent records.
+                  {copy.feedDifference.replace('{{count}}', String(feedBiomassInsight.requiredRecords))}
                 </Text>
                 <View style={styles.feedInsightStats}>
-                  <Text style={styles.feedInsightStat}>Records {feedBiomassInsight.latest.recordBiomassKg.toFixed(1)} kg</Text>
-                  <Text style={styles.feedInsightStat}>Feed est. {feedBiomassInsight.latest.feedBasedBiomassKg.toFixed(1)} kg</Text>
-                  <Text style={styles.feedInsightStat}>{feedBiomassInsight.latest.differencePercent.toFixed(0)}% diff</Text>
+                  <Text style={styles.feedInsightStat}>{copy.records} {feedBiomassInsight.latest.recordBiomassKg.toFixed(1)} kg</Text>
+                  <Text style={styles.feedInsightStat}>{copy.feedEstimate} {feedBiomassInsight.latest.feedBasedBiomassKg.toFixed(1)} kg</Text>
+                  <Text style={styles.feedInsightStat}>{feedBiomassInsight.latest.differencePercent.toFixed(0)}% {copy.difference}</Text>
                 </View>
               </View>
             </View>
           )}
 
-          <View style={styles.labStatusCard}>
-            <View style={styles.labStatusHeader}>
-              <View style={styles.labStatusTitleRow}>
-                <Ionicons name="flask-outline" size={18} color="#315f57" />
-                <Text style={styles.labStatusTitle}>{t.waterQuality.labReports}</Text>
-              </View>
-            </View>
-            {labStatusCards.length === 0 ? (
-              <View style={styles.labStatusEmpty}>
-                <Text style={styles.labStatusIssue}>{t.waterQuality.noConfirmedLabWarning}</Text>
-              </View>
-            ) : (
-              <View style={styles.labStatusGrid}>
-                {labStatusCards.map((item) => {
-                  const statusStyle = getLabStatusStyle(item.status?.status, {
-                    critical: t.waterQuality.statusCritical,
-                    warning: t.waterQuality.statusWarning,
-                    watch: t.waterQuality.statusWatch,
-                    good: t.waterQuality.statusGood,
-                  });
-                  return (
-                    <View key={item.key} style={styles.labStatusTypeCard}>
-                      <View style={styles.labStatusTypeHeader}>
-                        <View style={styles.labStatusTitleRow}>
-                          <Ionicons name={item.icon} size={16} color="#315f57" />
-                          <Text style={styles.labStatusTypeTitle}>{item.title}</Text>
-                        </View>
-                        <View style={[styles.labStatusBadge, { backgroundColor: statusStyle.bg }]}>
-                          <Ionicons name={statusStyle.icon} size={13} color={statusStyle.color} />
-                          <Text style={[styles.labStatusBadgeText, { color: statusStyle.color }]}>{statusStyle.label}</Text>
-                        </View>
-                      </View>
-                      <Text style={styles.labStatusIssue}>{item.status?.mainIssue || t.waterQuality.noConfirmedLabWarning}</Text>
-                      {item.status?.sampleDate && (
-                        <Text style={styles.labStatusDate}>
-                          {t.waterQuality.lastLab}: {new Date(item.status.sampleDate).toLocaleDateString()}
-                        </Text>
-                      )}
-                      {item.status?.keyRisks && item.status.keyRisks.length > 0 && (
-                        <View style={styles.labStatusList}>
-                          {item.status.keyRisks.slice(0, 2).map((risk, index) => (
-                            <Text key={`${item.key}-${risk}-${index}`} style={styles.labStatusListItem}>• {risk}</Text>
-                          ))}
-                        </View>
-                      )}
-                      {item.status?.recommendations?.[0] && (
-                        <View style={styles.labStatusRecommendation}>
-                          <Text style={styles.labStatusRecommendationTitle}>{t.waterQuality.recommendedAction}</Text>
-                          <Text style={styles.labStatusRecommendationText}>{item.status.recommendations[0]}</Text>
-                        </View>
-                      )}
-                    </View>
-                  );
-                })}
-              </View>
-            )}
-          </View>
+          <PondGrowthChart pond={pond} timeZone={company?.timeZone} copy={copy} docLabel={t.shrimp.doc} locale={currentLanguage} />
 
           {/* Segmented History Switcher */}
           <View style={styles.segmentedControl}>
             <TouchableOpacity
               style={[styles.segmentButton, activeHistoryTab === 'sampling' && styles.segmentButtonActive]}
               onPress={() => setActiveHistoryTab('sampling')}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: activeHistoryTab === 'sampling' }}
               activeOpacity={0.8}
             >
               <Text style={[styles.segmentText, activeHistoryTab === 'sampling' && styles.segmentTextActive]}>
@@ -1129,6 +917,8 @@ export default function PondDetails() {
             <TouchableOpacity
               style={[styles.segmentButton, activeHistoryTab === 'mortality' && styles.segmentButtonActive]}
               onPress={() => setActiveHistoryTab('mortality')}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: activeHistoryTab === 'mortality' }}
               activeOpacity={0.8}
             >
               <Text style={[styles.segmentText, activeHistoryTab === 'mortality' && styles.segmentTextActive]}>
@@ -1218,10 +1008,11 @@ export default function PondDetails() {
                       {canRecordPondData && isPondCycleActive(pond) && (
                         <TouchableOpacity
                           style={styles.samplingEditBtn}
-                          onPress={() => openEditMortalityModal(record)}
-                          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                          onPress={(event) => { event.stopPropagation(); openEditMortalityModal(record); }}
+                          accessibilityRole="button"
+                          accessibilityLabel={`${t.actions.edit} ${t.home.mortalityHistory} · ${record.date}`}
                         >
-                          <Ionicons name="pencil-outline" size={15} color="#0F4C75" />
+                          <Ionicons name="pencil-outline" size={15} color={farmSurfaceColors.text} />
                         </TouchableOpacity>
                       )}
                     </TouchableOpacity>
@@ -1239,7 +1030,7 @@ export default function PondDetails() {
                           accessibilityRole="button"
                           accessibilityLabel={`${t.actions.delete}: ${record.date}`}
                         >
-                          <Ionicons name="trash-outline" size={18} color="#FFFFFF" />
+                          <Ionicons name="trash-outline" size={18} color={farmSurfaceColors.onPrimary} />
                           <Text style={styles.swipeDeleteText}>{t.actions.delete}</Text>
                         </TouchableOpacity>
                       )}
@@ -1300,10 +1091,11 @@ export default function PondDetails() {
                       {canRecordPondData && isPondCycleActive(pond) && (
                         <TouchableOpacity 
                           style={styles.samplingEditBtn} 
-                          onPress={() => openEditModal(sample)}
-                          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                          onPress={(event) => { event.stopPropagation(); openEditModal(sample); }}
+                          accessibilityRole="button"
+                          accessibilityLabel={`${t.actions.edit} ${t.home.samplingHistory} · ${sample.date}`}
                         >
-                          <Ionicons name="pencil-outline" size={15} color="#0F4C75" />
+                          <Ionicons name="pencil-outline" size={15} color={farmSurfaceColors.text} />
                         </TouchableOpacity>
                       )}
                     </TouchableOpacity>
@@ -1321,7 +1113,7 @@ export default function PondDetails() {
                           accessibilityRole="button"
                           accessibilityLabel={`${t.actions.delete}: ${sample.date}`}
                         >
-                          <Ionicons name="trash-outline" size={18} color="#FFFFFF" />
+                          <Ionicons name="trash-outline" size={18} color={farmSurfaceColors.onPrimary} />
                           <Text style={styles.swipeDeleteText}>{t.actions.delete}</Text>
                         </TouchableOpacity>
                       )}
@@ -1337,21 +1129,106 @@ export default function PondDetails() {
               </View>
             )
           )}
+
+          <View style={styles.labStatusCard}>
+            <View style={styles.labStatusHeader}>
+              <View style={styles.labStatusTitleRow}>
+                <Ionicons name="flask-outline" size={18} color={farmSurfaceColors.secondaryText} />
+                <Text style={styles.labStatusTitle}>{t.waterQuality.labReports}</Text>
+              </View>
+            </View>
+            {labStatusCards.length === 0 ? (
+              <View style={styles.labStatusEmpty}>
+                <Text style={styles.labStatusIssue}>{t.waterQuality.noConfirmedLabWarning}</Text>
+              </View>
+            ) : (
+              <View style={styles.labStatusGrid}>
+                {labStatusCards.map((item) => {
+                  const statusStyle = getLabStatusStyle(item.status?.status, {
+                    critical: t.waterQuality.statusCritical,
+                    warning: t.waterQuality.statusWarning,
+                    watch: t.waterQuality.statusWatch,
+                    good: t.waterQuality.statusGood,
+                  });
+                  return (
+                    <View key={item.key} style={styles.labStatusTypeCard}>
+                      <View style={styles.labStatusTypeHeader}>
+                        <View style={styles.labStatusTitleRow}>
+                          <Ionicons name={item.icon} size={16} color={farmSurfaceColors.secondaryText} />
+                          <Text style={styles.labStatusTypeTitle}>{item.title}</Text>
+                        </View>
+                        <View style={[styles.labStatusBadge, { backgroundColor: statusStyle.bg }]}>
+                          <Ionicons name={statusStyle.icon} size={13} color={statusStyle.color} />
+                          <Text style={[styles.labStatusBadgeText, { color: statusStyle.color }]}>{statusStyle.label}</Text>
+                        </View>
+                      </View>
+                      <Text style={styles.labStatusIssue}>{item.status?.mainIssue || t.waterQuality.noConfirmedLabWarning}</Text>
+                      {item.status?.sampleDate && (
+                        <Text style={styles.labStatusDate}>
+                          {t.waterQuality.lastLab}: {new Date(item.status.sampleDate).toLocaleDateString()}
+                        </Text>
+                      )}
+                      {item.status?.keyRisks && item.status.keyRisks.length > 0 && (
+                        <View style={styles.labStatusList}>
+                          {item.status.keyRisks.slice(0, 2).map((risk, index) => (
+                            <Text key={`${item.key}-${risk}-${index}`} style={styles.labStatusListItem}>• {risk}</Text>
+                          ))}
+                        </View>
+                      )}
+                      {item.status?.recommendations?.[0] && (
+                        <View style={styles.labStatusRecommendation}>
+                          <Text style={styles.labStatusRecommendationTitle}>{t.waterQuality.recommendedAction}</Text>
+                          <Text style={styles.labStatusRecommendationText}>{item.status.recommendations[0]}</Text>
+                        </View>
+                      )}
+                    </View>
+                  );
+                })}
+              </View>
+            )}
+          </View>
+
+          <View style={styles.detailsBubble}>
+            <Text accessibilityRole="header" style={styles.sectionTitle}>{copy.detailedMetrics}</Text>
+            <View style={styles.columnContainer}>
+              <View style={styles.column}>
+                <Text style={styles.detailGroupTitle}>{copy.biologicalAndFeed}</Text>
+                <DataRow label={copy.currentPopulation} value={currentPopulation.toLocaleString(currentLanguage)} unit={copy.pieces} />
+                <DataRow label={copy.currentSize} value={size} unit={`${copy.pieces}/kg`} />
+                <DataRow label={copy.totalFeedUsed} value={totalFeed.toFixed(1)} unit="kg" />
+                <DataRow label={copy.fcrEstimated} value={fcr} />
+                <DataRow label={`${t.home.average} ${t.shrimp.adg}`} value={avgADG.toFixed(2)} unit={`g/${copy.days}`} />
+                {(pond.totalHarvestedBiomass || 0) > 0 && (
+                  <DataRow label={t.shrimp.harvested} value={(pond.totalHarvestedBiomass || 0).toFixed(1)} unit="kg" />
+                )}
+              </View>
+              <View style={styles.column}>
+                <Text style={styles.detailGroupTitle}>{copy.pondSpecifications}</Text>
+                <DataRow label={copy.totalArea} value={pond.pondArea?.toLocaleString(currentLanguage) ?? '—'} unit="m²" />
+                <DataRow label={copy.targetDensity} value={pond.density} unit="PL/m²" />
+                <DataRow label={`${t.home.total} ${t.shrimp.population}`} value={pond.initialPopulation?.toLocaleString(currentLanguage) ?? '—'} unit={copy.pieces} />
+                <DataRow label={copy.plSupplier} value={getPondPlSupplier(pond)} />
+              </View>
+            </View>
+          </View>
         </ScrollView>
 
-        <EditSamplingModal
-          visible={editModalVisible}
-          sample={selectedSample}
-          onClose={closeEditModal}
-          onSave={handleSaveEdit}
-        />
+        {selectedSample && (
+          <EditSamplingModal
+            key={selectedSample.id}
+            sample={selectedSample}
+            title={copy.editSampling}
+            onClose={closeEditModal}
+            onSave={handleSaveEdit}
+          />
+        )}
         <EditMortalityModal
           visible={editMortalityModalVisible}
           record={selectedMortalityRecord}
           onClose={closeEditMortalityModal}
           onSave={handleSaveMortalityEdit}
         />
-        <Modal visible={startCycleVisible} animationType="slide" transparent>
+        <Modal visible={startCycleVisible} animationType="slide" transparent onRequestClose={() => setStartCycleVisible(false)}>
           <KeyboardAvoidingView
             behavior={Platform.OS === "ios" ? "padding" : "height"}
             style={styles.editModalContainer}
@@ -1359,8 +1236,8 @@ export default function PondDetails() {
             <View style={styles.editModalContent}>
               <View style={styles.editModalHeader}>
                 <Text style={styles.editModalTitle}>Start New Cycle</Text>
-                <TouchableOpacity onPress={() => setStartCycleVisible(false)} style={styles.closeButton}>
-                  <Ionicons name="close" size={24} color="#315f57" />
+                <TouchableOpacity onPress={() => setStartCycleVisible(false)} style={styles.closeButton} accessibilityRole="button" accessibilityLabel={t.actions.cancel}>
+                  <Ionicons name="close" size={24} color={farmSurfaceColors.secondaryText} />
                 </TouchableOpacity>
               </View>
               <ScrollView
@@ -1405,86 +1282,90 @@ export default function PondDetails() {
 }
 
 const styles = StyleSheet.create({
-  backButton: { marginRight: Platform.OS === 'android' ? 12 : 16 },
-  container: { flex: 1, backgroundColor: '#f4f8fc' },
-  header: { flexDirection: 'row', alignItems: 'center', padding: Platform.OS === 'android' ? 12 : 16 },
-  pondName: { fontSize: Platform.OS === 'android' ? 17 : 18, color: '#0d2137', fontWeight: 'bold' },
-  scrollView: { flex: 1, padding: Platform.OS === 'android' ? 16 : 20 },
-  title: { fontSize: Platform.OS === 'android' ? 22 : 24, fontWeight: 'bold', color: '#0d2137', marginBottom: Platform.OS === 'android' ? 20 : 24 },
-  statusRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 16 },
-  statusBadge: { backgroundColor: '#315f57', borderRadius: 999, paddingVertical: 8, paddingHorizontal: 14 },
-  statusBadgeEnded: { backgroundColor: '#6b8aa0' },
-  statusBadgeText: { color: '#FFFFFF', fontSize: 12, fontWeight: '700' },
-  midcycleBadge: { backgroundColor: '#BBE1FA', borderRadius: 999, paddingVertical: 8, paddingHorizontal: 14 },
-  midcycleBadgeText: { color: '#0F4C75', fontSize: 12, fontWeight: '800' },
-  startCycleButton: { backgroundColor: '#0d2137', borderRadius: 12, paddingVertical: 10, paddingHorizontal: 14 },
-  startCycleButtonText: { color: '#FFFFFF', fontSize: 13, fontWeight: '700' },
-  sectionTitle: { fontSize: Platform.OS === 'android' ? 18 : 20, fontWeight: 'bold', color: '#0d2137', marginBottom: Platform.OS === 'android' ? 12 : 16, marginTop: Platform.OS === 'android' ? 20 : 24 },
-  detailsBubble: { backgroundColor: '#FFFFFF', borderRadius: 16, padding: 20, borderWidth: 1, borderColor: '#e8f2f9', marginBottom: 12, elevation: 3 },
-  columnContainer: { flexDirection: 'row', gap: 20 },
-  column: { flex: 1 },
-  dataRow: { marginBottom: 16 },
-  dataLabel: { fontSize: 13, color: '#0d2137', marginBottom: 4, fontWeight: '500' },
-  dataValue: { fontSize: 17, color: '#0d2137', fontWeight: '600' },
-  dataUnit: { fontSize: 13, color: '#315f57' },
-  feedInsightStrip: { flexDirection: 'row', gap: 12, backgroundColor: '#fffbeb', borderRadius: 14, padding: 14, borderWidth: 1, borderColor: '#fde68a', marginBottom: 12 },
-  feedInsightIcon: { width: 34, height: 34, borderRadius: 10, backgroundColor: '#fef3c7', alignItems: 'center', justifyContent: 'center' },
+  container: { flex: 1, backgroundColor: farmSurfaceColors.background },
+  scrollView: { flex: 1, paddingHorizontal: 14 },
+  summaryCard: { marginBottom: 12, borderRadius: 15, borderWidth: 1, borderColor: farmSurfaceColors.border, backgroundColor: farmSurfaceColors.card },
+  statusRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8, paddingHorizontal: 12, paddingVertical: 7 },
+  statusDetails: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
+  statusText: { color: farmSurfaceColors.secondaryText, fontWeight: '700', fontSize: 11 },
+  startCycleButton: { minHeight: 44, justifyContent: 'center', borderRadius: 10, paddingHorizontal: 12, backgroundColor: farmSurfaceColors.primary },
+  startCycleButtonText: { color: farmSurfaceColors.onPrimary, fontSize: 12, fontWeight: '700' },
+  firstSummaryRow: { borderTopWidth: 0 },
+  summaryRow: { flexDirection: 'row', borderTopWidth: 1, borderTopColor: farmSurfaceColors.border },
+  summaryItem: { flex: 1, minWidth: 0, paddingVertical: 8, paddingHorizontal: 12, gap: 2 },
+  sectionTitle: { fontSize: 15, fontWeight: '800', color: farmSurfaceColors.text, marginBottom: 10 },
+  detailsBubble: { backgroundColor: farmSurfaceColors.card, borderRadius: 15, padding: 12, borderWidth: 1, borderColor: farmSurfaceColors.border, marginBottom: 12 },
+  columnContainer: { flexDirection: 'row', gap: 12 },
+  column: { flex: 1, minWidth: 0 },
+  detailGroupTitle: { color: farmSurfaceColors.text, fontSize: 12, fontWeight: '800', marginBottom: 8 },
+  dataRow: { marginBottom: 8, gap: 1 },
+  dataLabel: { fontSize: 11, color: farmSurfaceColors.secondaryText, fontWeight: '500' },
+  dataValue: { fontSize: 14, color: farmSurfaceColors.text, fontWeight: '700' },
+  summaryValue: { fontSize: 20, fontWeight: '800' },
+  dataUnit: { fontSize: 11, color: farmSurfaceColors.secondaryText, fontWeight: '500' },
+  feedInsightStrip: { flexDirection: 'row', gap: 12, backgroundColor: farmSurfaceColors.warningSurface, borderRadius: 14, padding: 14, borderWidth: 1, borderColor: farmSurfaceColors.warningBorder, marginBottom: 12 },
+  feedInsightIcon: { width: 34, height: 34, borderRadius: 10, backgroundColor: farmSurfaceColors.warningInset, alignItems: 'center', justifyContent: 'center' },
   feedInsightContent: { flex: 1, gap: 5 },
-  feedInsightTitle: { color: '#78350f', fontSize: 14, fontWeight: '900' },
-  feedInsightText: { color: '#92400e', fontSize: 12, fontWeight: '700', lineHeight: 17 },
+  feedInsightTitle: { color: farmSurfaceColors.warningText, fontSize: 14, fontWeight: '900' },
+  feedInsightText: { color: farmSurfaceColors.warningText, fontSize: 12, fontWeight: '700', lineHeight: 17 },
   feedInsightStats: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 4 },
-  feedInsightStat: { color: '#78350f', fontSize: 11, fontWeight: '900', backgroundColor: '#fef3c7', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 999 },
-  labStatusCard: { backgroundColor: '#FFFFFF', borderRadius: 16, padding: 16, marginBottom: 12, borderWidth: 1, borderColor: '#e8f2f9', elevation: 3 },
+  feedInsightStat: { color: farmSurfaceColors.warningText, fontSize: 11, fontWeight: '900', backgroundColor: farmSurfaceColors.warningInset, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 999 },
+  labStatusCard: { backgroundColor: farmSurfaceColors.card, borderRadius: 16, padding: 16, marginBottom: 12, borderWidth: 1, borderColor: farmSurfaceColors.border, elevation: 3 },
   labStatusHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 10 },
   labStatusTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  labStatusTitle: { color: '#0d2137', fontSize: 15, fontWeight: '900' },
+  labStatusTitle: { color: farmSurfaceColors.text, fontSize: 15, fontWeight: '900' },
   labStatusGrid: { gap: 10 },
-  labStatusTypeCard: { backgroundColor: '#f8fbfd', borderRadius: 14, padding: 13, borderWidth: 1, borderColor: '#e8f2f9' },
+  labStatusTypeCard: { backgroundColor: farmSurfaceColors.inset, borderRadius: 14, padding: 13, borderWidth: 1, borderColor: farmSurfaceColors.border },
   labStatusTypeHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 8 },
-  labStatusTypeTitle: { color: '#0d2137', fontSize: 13, fontWeight: '900' },
-  labStatusEmpty: { backgroundColor: '#f8fbfd', borderRadius: 14, padding: 13, borderWidth: 1, borderColor: '#e8f2f9' },
+  labStatusTypeTitle: { color: farmSurfaceColors.text, fontSize: 13, fontWeight: '900' },
+  labStatusEmpty: { backgroundColor: farmSurfaceColors.inset, borderRadius: 14, padding: 13, borderWidth: 1, borderColor: farmSurfaceColors.border },
   labStatusBadge: { flexDirection: 'row', alignItems: 'center', gap: 5, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 6 },
   labStatusBadgeText: { fontSize: 11, fontWeight: '900' },
-  labStatusIssue: { color: '#0d2137', fontSize: 14, fontWeight: '800', lineHeight: 21 },
-  labStatusDate: { color: '#6b8aa0', fontSize: 12, fontWeight: '700', marginTop: 6 },
+  labStatusIssue: { color: farmSurfaceColors.text, fontSize: 14, fontWeight: '800', lineHeight: 21 },
+  labStatusDate: { color: farmSurfaceColors.secondaryText, fontSize: 12, fontWeight: '700', marginTop: 6 },
   labStatusList: { marginTop: 10, gap: 4 },
-  labStatusListItem: { color: '#315f57', fontSize: 13, fontWeight: '700', lineHeight: 19 },
-  labStatusRecommendation: { marginTop: 12, backgroundColor: '#f4f8fc', borderRadius: 12, padding: 12, borderWidth: 1, borderColor: '#e8f2f9' },
-  labStatusRecommendationTitle: { color: '#0d2137', fontSize: 11, fontWeight: '900', marginBottom: 4, textTransform: 'uppercase' },
-  labStatusRecommendationText: { color: '#315f57', fontSize: 13, fontWeight: '700', lineHeight: 19 },
+  labStatusListItem: { color: farmSurfaceColors.secondaryText, fontSize: 13, fontWeight: '700', lineHeight: 19 },
+  labStatusRecommendation: { marginTop: 12, backgroundColor: farmSurfaceColors.inset, borderRadius: 12, padding: 12, borderWidth: 1, borderColor: farmSurfaceColors.border },
+  labStatusRecommendationTitle: { color: farmSurfaceColors.text, fontSize: 11, fontWeight: '900', marginBottom: 4, textTransform: 'uppercase' },
+  labStatusRecommendationText: { color: farmSurfaceColors.secondaryText, fontSize: 13, fontWeight: '700', lineHeight: 19 },
   loadingContainer: { flex: 1, justifyContent: 'center', alignItems: 'center' },
-  loadingText: { color: '#315f57', fontSize: 16 },
+  loadingText: { color: farmSurfaceColors.secondaryText, fontSize: 16 },
   samplingContainer: { marginBottom: 20 },
-  samplingRow: { flexDirection: 'row', alignItems: 'center', padding: 14, backgroundColor: '#FFFFFF', borderRadius: 12, marginBottom: 8, borderWidth: 1, borderColor: '#e8f2f9' },
+  samplingRow: { flexDirection: 'row', alignItems: 'center', padding: 14, backgroundColor: farmSurfaceColors.card, borderRadius: 12, marginBottom: 8, borderWidth: 1, borderColor: farmSurfaceColors.border },
   samplingData: { flex: 1 },
-  samplingDate: { fontWeight: 'bold', color: '#0d2137' },
-  samplingValue: { color: '#315f57', fontSize: 12 },
-  editButton: { padding: 8, backgroundColor: '#f4f8fc', borderRadius: 8, borderWidth: 1, borderColor: '#e8f2f9' },
+  samplingDate: { fontWeight: 'bold', color: farmSurfaceColors.text },
+  samplingValue: { color: farmSurfaceColors.secondaryText, fontSize: 12 },
+  editButton: { padding: 8, backgroundColor: farmSurfaceColors.control, borderRadius: 8, borderWidth: 1, borderColor: farmSurfaceColors.border },
   
   // MODAL STYLES
-  editModalContainer: { flex: 1, backgroundColor: 'rgba(15, 76, 117, 0.7)', justifyContent: 'center', alignItems: 'center', padding: 20 },
-  editModalContent: { backgroundColor: '#FFFFFF', borderRadius: 20, width: '100%', maxWidth: 400, maxHeight: '85%', padding: 24 },
+  samplingModalContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 16 },
+  samplingModalContent: { maxHeight: '100%', padding: 16, borderWidth: 1, borderColor: farmSurfaceColors.border },
+  samplingModalHeader: { marginBottom: 12 },
+  samplingInputRow: { flexDirection: 'row', gap: 12 },
+  samplingInputColumn: { flex: 1, minWidth: 0 },
+  editModalContainer: { flex: 1, backgroundColor: farmSurfaceColors.modalBackdrop, justifyContent: 'center', alignItems: 'center', padding: 20 },
+  editModalContent: { backgroundColor: farmSurfaceColors.card, borderRadius: 20, width: '100%', maxWidth: 400, maxHeight: '85%', padding: 24 },
   editModalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 24 },
-  editModalTitle: { fontSize: 20, fontWeight: 'bold', color: '#0d2137' },
+  editModalTitle: { flex: 1, marginRight: 8, fontSize: 20, fontWeight: 'bold', color: farmSurfaceColors.text },
   editModalScrollView: { flexGrow: 0, flexShrink: 1 },
   editModalScrollContent: { paddingBottom: 12 },
-  closeButton: { padding: 4 },
+  closeButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: farmSurfaceColors.control },
   editInputContainer: { marginBottom: 16 },
-  editInputLabel: { color: '#0d2137', fontSize: 14, fontWeight: '600', marginBottom: 8 },
-  editInput: { borderWidth: 1, borderColor: '#e8f2f9', padding: 12, borderRadius: 8, backgroundColor: '#f4f8fc', color: '#0d2137' },
-  cycleHint: { color: '#315f57', fontSize: 13, lineHeight: 18, marginBottom: 16 },
+  editInputLabel: { color: farmSurfaceColors.text, fontSize: 14, fontWeight: '600', marginBottom: 8 },
+  editInput: { borderWidth: 1, borderColor: farmSurfaceColors.border, padding: 12, borderRadius: 8, backgroundColor: farmSurfaceColors.inset, color: farmSurfaceColors.text },
+  cycleHint: { color: farmSurfaceColors.secondaryText, fontSize: 13, lineHeight: 18, marginBottom: 16 },
   editButtonContainer: { flexDirection: 'row', justifyContent: 'space-between', gap: 12, marginTop: 8 },
-  editCancelButton: { flex: 1, padding: 12, borderRadius: 8, borderWidth: 1, borderColor: '#e74c3c', alignItems: 'center' },
-  editCancelText: { color: '#e74c3c', fontWeight: 'bold' },
-  editSaveButton: { flex: 1, padding: 12, borderRadius: 8, backgroundColor: '#0d2137', alignItems: 'center' },
-  editSaveText: { color: '#FFFFFF', fontWeight: 'bold' },
+  editCancelButton: { flex: 1, minHeight: 44, backgroundColor: farmSurfaceColors.control, padding: 12, borderRadius: 8, borderWidth: 1, borderColor: farmSurfaceColors.border, alignItems: 'center' },
+  editCancelText: { color: farmSurfaceColors.text, fontWeight: 'bold' },
+  editSaveButton: { flex: 1, minHeight: 44, padding: 12, borderRadius: 8, backgroundColor: farmSurfaceColors.primary, alignItems: 'center' },
+  editSaveText: { color: farmSurfaceColors.onPrimary, fontWeight: 'bold' },
   inputContainer: { marginBottom: 16 },
-  inputLabel: { color: '#0d2137', fontSize: 14, fontWeight: '600', marginBottom: 8 },
-  input: { borderWidth: 1, borderColor: '#e8f2f9', padding: 12, borderRadius: 8, backgroundColor: '#f4f8fc', color: '#0d2137' },
-  inputHint: { color: '#0d2137', fontSize: 12, marginTop: 4, fontStyle: 'italic' },
+  inputLabel: { color: farmSurfaceColors.text, fontSize: 14, fontWeight: '600', marginBottom: 8 },
+  input: { borderWidth: 1, borderColor: farmSurfaceColors.border, padding: 12, borderRadius: 8, backgroundColor: farmSurfaceColors.inset, color: farmSurfaceColors.text },
+  inputHint: { color: farmSurfaceColors.text, fontSize: 12, marginTop: 4, fontStyle: 'italic' },
   segmentedControl: {
     flexDirection: 'row',
-    backgroundColor: '#e8f2f9',
+    backgroundColor: farmSurfaceColors.inset,
     borderRadius: 14,
     padding: 4,
     marginBottom: 14,
@@ -1493,6 +1374,7 @@ const styles = StyleSheet.create({
   },
   segmentButton: {
     flex: 1,
+    minHeight: 44,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -1502,47 +1384,42 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   segmentButtonActive: {
-    backgroundColor: '#FFFFFF',
-    shadowColor: '#0F4C75',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.08,
-    shadowRadius: 4,
-    elevation: 2,
+    backgroundColor: farmSurfaceColors.selected,
   },
   segmentText: {
     fontSize: 13,
     fontWeight: '600',
-    color: '#6b8aa0',
+    color: farmSurfaceColors.secondaryText,
   },
   segmentTextActive: {
-    color: '#0F4C75',
+    color: farmSurfaceColors.text,
     fontWeight: '800',
   },
   segmentBadge: {
     paddingHorizontal: 6,
     paddingVertical: 1.5,
     borderRadius: 999,
-    backgroundColor: 'rgba(107, 138, 160, 0.15)',
+    backgroundColor: farmSurfaceColors.card,
   },
   segmentBadgeActive: {
-    backgroundColor: '#e0f2fe',
+    backgroundColor: farmSurfaceColors.card,
   },
   segmentBadgeText: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#6b8aa0',
+    color: farmSurfaceColors.secondaryText,
   },
   segmentBadgeTextActive: {
-    color: '#0F4C75',
+    color: farmSurfaceColors.text,
   },
   mortalitySummaryCard: {
     flexDirection: 'row',
-    backgroundColor: '#FFFFFF',
+    backgroundColor: farmSurfaceColors.card,
     borderRadius: 14,
     paddingVertical: 14,
     paddingHorizontal: 16,
     borderWidth: 1,
-    borderColor: '#e8f2f9',
+    borderColor: farmSurfaceColors.border,
     marginBottom: 12,
     alignItems: 'center',
   },
@@ -1553,12 +1430,12 @@ const styles = StyleSheet.create({
   mortalitySummaryDivider: {
     width: 1,
     height: '70%',
-    backgroundColor: '#e8f2f9',
+    backgroundColor: farmSurfaceColors.inset,
   },
   mortalitySummaryLabel: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#6b8aa0',
+    color: farmSurfaceColors.secondaryText,
     textTransform: 'uppercase',
     letterSpacing: 0.3,
     marginBottom: 4,
@@ -1567,26 +1444,26 @@ const styles = StyleSheet.create({
   mortalitySummaryValue: {
     fontSize: 16,
     fontWeight: '800',
-    color: '#0d2137',
+    color: farmSurfaceColors.text,
     textAlign: 'center',
   },
   mortalitySummaryUnit: {
     fontSize: 12,
     fontWeight: '500',
-    color: '#315f57',
+    color: farmSurfaceColors.secondaryText,
   },
   mortalitySummarySub: {
     fontSize: 11,
     fontWeight: '600',
-    color: '#315f57',
+    color: farmSurfaceColors.secondaryText,
     marginTop: 2,
     textAlign: 'center',
   },
   mortalityListCard: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: farmSurfaceColors.card,
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: '#e8f2f9',
+    borderColor: farmSurfaceColors.border,
     marginBottom: 20,
     overflow: 'hidden',
   },
@@ -1596,11 +1473,11 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingVertical: 12,
     paddingHorizontal: 16,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: farmSurfaceColors.card,
   },
   mortalityItemBorder: {
     borderBottomWidth: 1,
-    borderBottomColor: '#f1f5f9',
+    borderBottomColor: farmSurfaceColors.border,
   },
   mortalityItemLeft: {
     flex: 1,
@@ -1609,12 +1486,12 @@ const styles = StyleSheet.create({
   mortalityItemDate: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#0d2137',
+    color: farmSurfaceColors.text,
   },
   mortalityItemNote: {
     fontSize: 12,
     fontWeight: '500',
-    color: '#6b8aa0',
+    color: farmSurfaceColors.secondaryText,
     fontStyle: 'italic',
     marginTop: 3,
   },
@@ -1626,7 +1503,7 @@ const styles = StyleSheet.create({
     fontWeight: '800',
   },
   countLoss: {
-    color: '#0d2137',
+    color: farmSurfaceColors.text,
   },
   countNone: {
     color: '#16a34a',
@@ -1634,15 +1511,15 @@ const styles = StyleSheet.create({
   mortalityWeightSub: {
     fontSize: 11,
     fontWeight: '600',
-    color: '#315f57',
+    color: farmSurfaceColors.secondaryText,
     marginTop: 2,
   },
   emptyMortalityCard: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: farmSurfaceColors.card,
     borderRadius: 14,
     padding: 24,
     borderWidth: 1,
-    borderColor: '#e8f2f9',
+    borderColor: farmSurfaceColors.border,
     marginBottom: 20,
     alignItems: 'center',
     justifyContent: 'center',
@@ -1650,13 +1527,13 @@ const styles = StyleSheet.create({
   emptyMortalityTitle: {
     fontSize: 14,
     fontWeight: '700',
-    color: '#0d2137',
+    color: farmSurfaceColors.text,
     marginBottom: 2,
   },
   emptyMortalityText: {
     fontSize: 12,
     fontWeight: '500',
-    color: '#6b8aa0',
+    color: farmSurfaceColors.secondaryText,
     textAlign: 'center',
   },
   samplingItemRow: {
@@ -1665,7 +1542,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingVertical: 12,
     paddingHorizontal: 16,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: farmSurfaceColors.card,
   },
   samplingItemLeft: {
     flex: 1,
@@ -1673,7 +1550,7 @@ const styles = StyleSheet.create({
   samplingItemDate: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#0d2137',
+    color: farmSurfaceColors.text,
     marginBottom: 3,
   },
   samplingMetricsRow: {
@@ -1684,16 +1561,16 @@ const styles = StyleSheet.create({
   },
   samplingMetricTag: {
     fontSize: 12,
-    color: '#315f57',
+    color: farmSurfaceColors.secondaryText,
     fontWeight: '500',
   },
   samplingMetricBold: {
     fontWeight: '700',
-    color: '#0d2137',
+    color: farmSurfaceColors.text,
   },
   samplingMetricDivider: {
     fontSize: 10,
-    color: '#94a3b8',
+    color: farmSurfaceColors.secondaryText,
   },
   samplingMetricTagLoss: {
     fontSize: 12,
@@ -1702,13 +1579,13 @@ const styles = StyleSheet.create({
   },
   samplingFeedName: {
     fontSize: 11,
-    color: '#6b8aa0',
+    color: farmSurfaceColors.secondaryText,
     marginTop: 3,
     fontStyle: 'italic',
   },
   samplingEditBtn: {
     padding: 7,
-    backgroundColor: '#f1f5f9',
+    backgroundColor: farmSurfaceColors.control,
     borderRadius: 8,
     marginLeft: 10,
   },
@@ -1719,37 +1596,38 @@ const styles = StyleSheet.create({
   },
   obsTypePill: {
     flex: 1,
+    minHeight: 44,
     paddingVertical: 9,
     paddingHorizontal: 4,
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: '#dce8f2',
-    backgroundColor: '#f8fbfd',
+    borderColor: farmSurfaceColors.border,
+    backgroundColor: farmSurfaceColors.control,
     alignItems: 'center',
     justifyContent: 'center',
   },
   obsTypePillActive: {
-    borderColor: '#0F4C75',
-    backgroundColor: '#0F4C75',
+    borderColor: farmSurfaceColors.selected,
+    backgroundColor: farmSurfaceColors.selected,
   },
   obsTypePillText: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#6b8aa0',
+    color: farmSurfaceColors.secondaryText,
     textAlign: 'center',
   },
   obsTypePillTextActive: {
-    color: '#FFFFFF',
+    color: farmSurfaceColors.text,
   },
   swipeDeleteButton: {
     width: 76,
-    backgroundColor: '#E74C3C',
+    backgroundColor: farmSurfaceColors.danger,
     alignItems: 'center',
     justifyContent: 'center',
     gap: 2,
   },
   swipeDeleteText: {
-    color: '#FFFFFF',
+    color: farmSurfaceColors.onPrimary,
     fontSize: 11,
     fontWeight: '800',
   },

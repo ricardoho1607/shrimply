@@ -67,27 +67,34 @@ test('navigation cancels pending confirmations and resolves their cancel handler
 
 function renderMobileHost(platform) {
   const fs = require('node:fs'), path = require('node:path'), ts = require('typescript');
-  const source = fs.readFileSync(path.resolve(__dirname, '../components/alerts/AppAlertHost.tsx'), 'utf8');
-  const compiled = ts.transpileModule(source, { compilerOptions: {
-    module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true,
-  } }).outputText;
-  const module = { exports: {} };
-  const jsx = (type, props) => ({ type, props });
+  const jsx = (type, props) => typeof type === 'function' ? type(props) : ({ type, props });
   const dependencies = {
     react: { useEffect() {}, useSyncExternalStore: (_, snapshot) => snapshot() },
     'react/jsx-runtime': { jsx, jsxs: jsx },
     'expo-router': { usePathname: () => '/feed-history' },
-    '@expo/vector-icons/Ionicons': { __esModule: true, default: 'Icon' },
     'react-native': { Platform: { OS: platform }, StyleSheet: { create: value => value, absoluteFill: {} },
-      Modal: 'Modal', Pressable: 'Pressable', ScrollView: 'ScrollView', Text: 'Text', View: 'View' },
+      ActivityIndicator: 'ActivityIndicator', Modal: 'Modal', Pressable: 'Pressable', ScrollView: 'ScrollView', Text: 'Text', View: 'View' },
+    'react-native-safe-area-context': { SafeAreaView: 'SafeAreaView' },
     'react-native-screens': { FullWindowOverlay: 'FullWindowOverlay' },
+    '../../app/components/FarmModalBackdrop': { __esModule: true, default: 'FarmModalBackdrop' },
+    '../../app/components/FarmPageHeader': { farmPageStyles: {} },
+    '../../constants/Colors': require('../constants/Colors.ts'),
     './appAlert': dialogs,
   };
-  new Function('require', 'module', 'exports', compiled)(name => {
-    assert.ok(Object.hasOwn(dependencies, name), `Unexpected dependency: ${name}`);
-    return dependencies[name];
-  }, module, module.exports);
-  return module.exports.default();
+  const load = file => {
+    const source = fs.readFileSync(path.resolve(__dirname, '../components/alerts', file), 'utf8');
+    const compiled = ts.transpileModule(source, { compilerOptions: {
+      module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true,
+    } }).outputText;
+    const module = { exports: {} };
+    new Function('require', 'module', 'exports', compiled)(name => {
+      assert.ok(Object.hasOwn(dependencies, name), `Unexpected dependency: ${name}`);
+      return dependencies[name];
+    }, module, module.exports);
+    return module.exports;
+  };
+  dependencies['./FarmMessageDialog'] = load('FarmMessageDialog.tsx');
+  return load('AppAlertHost.tsx').default();
 }
 function nodes(node) {
   if (!node || typeof node !== 'object') return [];

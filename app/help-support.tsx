@@ -1,3 +1,4 @@
+import { FARM_HEADER_OVERLAP, farmEdgeStyles } from './components/FarmEdgeGradient';
 import { AppAlert as Alert } from '../components/alerts/appAlert';
 import Constants from 'expo-constants';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -7,18 +8,8 @@ import { Linking, Platform, ScrollView, StatusBar, StyleSheet, Text, TextInput, 
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
-
-const COLORS = {
-  background: '#f4f8fc',
-  surface: '#FFFFFF',
-  navy: '#0F4C75',
-  dark: '#0d2137',
-  blue: '#3282B8',
-  paleBlue: '#EAF4FB',
-  border: '#dce8f2',
-  muted: '#486581',
-  faint: '#627d98',
-};
+import { farmSurfaceColors } from '../constants/Colors';
+import FarmPageHeader, { farmPageStyles } from './components/FarmPageHeader';
 
 const SUPPORT_EMAIL = 'shrimply.tech@gmail.com';
 
@@ -178,7 +169,7 @@ export default function HelpSupportPage() {
       return;
     }
     if (id === 'settings') {
-      router.push('/settings' as any);
+      router.dismissTo('/settings');
       return;
     }
     void openSupportEmail(id === 'report' ? 'problem' : 'support');
@@ -188,47 +179,41 @@ export default function HelpSupportPage() {
     <View style={styles.container}>
       <StatusBar barStyle="dark-content" />
       <SafeAreaView style={styles.topSafeArea} edges={['top', 'left', 'right']}>
-        <View style={styles.header}>
-          <TouchableOpacity
-            onPress={() => router.back()}
-            style={styles.headerButton}
-            accessibilityRole="button"
-            accessibilityLabel={t.actions?.back || 'Go back'}
-            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-          >
-            <Ionicons name="arrow-back" size={24} color={COLORS.dark} />
-          </TouchableOpacity>
-          <Text style={styles.headerTitle}>{t.sidebar?.helpSupport || 'Help & Support'}</Text>
-          <View style={styles.headerButton} />
-        </View>
+        <FarmPageHeader
+          title={t.sidebar?.helpSupport || 'Help & Support'}
+          onBack={() => {
+            if (router.canGoBack()) router.back();
+            else router.replace('/settings');
+          }}
+          backLabel={t.actions.back}
+        />
       </SafeAreaView>
 
-      <ScrollView
+      <ScrollView style={farmEdgeStyles.underHeaderScroll}
         contentContainerStyle={[styles.content, { paddingBottom: Math.max(insets.bottom, 40) }]}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
         <View style={styles.searchBox}>
-          <Ionicons name="search-outline" size={20} color={COLORS.faint} />
+          <Ionicons name="search-outline" size={20} color={farmSurfaceColors.mutedText} />
           <TextInput
             value={searchQuery}
             onChangeText={setSearchQuery}
             placeholder="Search help topics"
-            placeholderTextColor={COLORS.faint}
+            placeholderTextColor={farmSurfaceColors.mutedText}
             style={styles.searchInput}
             accessibilityLabel="Search help topics"
             returnKeyType="search"
           />
           {searchQuery.length > 0 && (
-            <TouchableOpacity onPress={() => setSearchQuery('')} accessibilityRole="button" accessibilityLabel="Clear help search">
-              <Ionicons name="close-circle" size={20} color={COLORS.faint} />
+            <TouchableOpacity onPress={() => setSearchQuery('')} hitSlop={12} accessibilityRole="button" accessibilityLabel="Clear help search">
+              <Ionicons name="close-circle" size={20} color={farmSurfaceColors.mutedText} />
             </TouchableOpacity>
           )}
         </View>
 
         <View style={styles.sectionHeading}>
           <Text style={styles.sectionTitle}>Quick actions</Text>
-          <Text style={styles.sectionCaption}>Go straight to the support path you need.</Text>
         </View>
         <View style={styles.quickGrid}>
           {QUICK_ACTIONS.map((action) => (
@@ -241,7 +226,7 @@ export default function HelpSupportPage() {
               accessibilityLabel={action.title}
             >
               <View style={styles.quickIcon}>
-                <Ionicons name={action.icon} size={21} color={COLORS.navy} />
+                <Ionicons name={action.icon} size={21} color={farmSurfaceColors.primary} />
               </View>
               <Text style={styles.quickTitle}>{action.title}</Text>
               <Text style={styles.quickSubtitle}>{action.subtitle}</Text>
@@ -270,19 +255,19 @@ export default function HelpSupportPage() {
             >
               <View style={styles.topicHeader}>
                 <View style={styles.topicIcon}>
-                  <Ionicons name={topic.icon} size={21} color={COLORS.navy} />
+                  <Ionicons name={topic.icon} size={21} color={farmSurfaceColors.primary} />
                 </View>
                 <View style={styles.topicCopy}>
                   <Text style={styles.topicTitle}>{topic.title}</Text>
                   <Text style={styles.topicDescription}>{topic.description}</Text>
                 </View>
-                <Ionicons name={isExpanded ? 'chevron-up' : 'chevron-down'} size={19} color={COLORS.faint} />
+                <Ionicons name={isExpanded ? 'chevron-up' : 'chevron-down'} size={19} color={farmSurfaceColors.mutedText} />
               </View>
               {isExpanded && (
                 <View style={styles.details}>
                   {topic.details.map((detail) => (
                     <View key={detail} style={styles.detailRow}>
-                      <Ionicons name="checkmark-circle" size={16} color={COLORS.blue} />
+                      <Ionicons name="checkmark-circle" size={16} color={farmSurfaceColors.secondaryText} />
                       <Text style={styles.detailText}>{detail}</Text>
                     </View>
                   ))}
@@ -292,10 +277,10 @@ export default function HelpSupportPage() {
           );
         }) : (
           <View style={styles.emptyState}>
-            <Ionicons name="search-outline" size={26} color={COLORS.blue} />
+            <Ionicons name="search-outline" size={26} color={farmSurfaceColors.secondaryText} />
             <Text style={styles.emptyTitle}>No matching help topics</Text>
             <Text style={styles.emptyText}>Try a broader search or email support with your question.</Text>
-            <TouchableOpacity style={styles.emptyAction} onPress={() => void openSupportEmail('support')}>
+            <TouchableOpacity style={styles.emptyAction} accessibilityRole="button" onPress={() => void openSupportEmail('support')}>
               <Text style={styles.emptyActionText}>Email support</Text>
             </TouchableOpacity>
           </View>
@@ -304,7 +289,7 @@ export default function HelpSupportPage() {
         <View style={styles.workspaceCard}>
           <View style={styles.workspaceHeader}>
             <View style={styles.workspaceIcon}>
-              <Ionicons name="business-outline" size={20} color={COLORS.navy} />
+              <Ionicons name="business-outline" size={20} color={farmSurfaceColors.primary} />
             </View>
             <View style={styles.workspaceHeaderCopy}>
               <Text style={styles.workspaceEyebrow}>YOUR WORKSPACE</Text>
@@ -329,14 +314,14 @@ export default function HelpSupportPage() {
 
         <View style={styles.supportCard}>
           <View style={styles.supportIcon}>
-            <Ionicons name="chatbubbles-outline" size={24} color={COLORS.navy} />
+            <Ionicons name="chatbubbles-outline" size={24} color={farmSurfaceColors.primary} />
           </View>
           <Text style={styles.supportTitle}>Still need a hand?</Text>
           <Text style={styles.supportText}>
             Send us a message and include what you were trying to do. Your workspace, role, and app version will be added automatically.
           </Text>
           <TouchableOpacity style={styles.contactButton} onPress={() => void openSupportEmail('support')} accessibilityRole="button" accessibilityLabel="Contact Shrimply support">
-            <Ionicons name="mail-outline" size={18} color="#FFFFFF" />
+            <Ionicons name="mail-outline" size={18} color={farmSurfaceColors.onPrimary} />
             <Text style={styles.contactButtonText}>Contact support</Text>
           </TouchableOpacity>
           <Text style={styles.supportEmail}>{SUPPORT_EMAIL}</Text>
@@ -353,56 +338,53 @@ export default function HelpSupportPage() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: COLORS.background },
-  topSafeArea: { backgroundColor: COLORS.background },
-  header: { minHeight: 58, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  headerButton: { width: 42, height: 42, alignItems: 'center', justifyContent: 'center' },
-  headerTitle: { flex: 1, textAlign: 'center', color: COLORS.dark, fontSize: 19, fontWeight: '700' },
-  content: { padding: 18, gap: 16 },
-  searchBox: { minHeight: 52, paddingHorizontal: 15, flexDirection: 'row', alignItems: 'center', borderRadius: 13, borderWidth: 1, borderColor: COLORS.border, backgroundColor: COLORS.surface },
-  searchInput: { flex: 1, color: COLORS.dark, fontSize: 15, paddingHorizontal: 10, paddingVertical: Platform.OS === 'android' ? 8 : 12 },
+  container: { flex: 1, backgroundColor: farmSurfaceColors.background },
+  topSafeArea: { zIndex: 1 },
+  content: { padding: 18, paddingTop: FARM_HEADER_OVERLAP + 18, gap: 16 },
+  searchBox: { minHeight: 52, paddingHorizontal: 15, flexDirection: 'row', alignItems: 'center', borderRadius: 13, borderWidth: 1, borderColor: farmSurfaceColors.border, backgroundColor: farmSurfaceColors.card },
+  searchInput: { flex: 1, color: farmSurfaceColors.text, fontSize: 15, paddingHorizontal: 10, paddingVertical: Platform.OS === 'android' ? 8 : 12 },
   sectionHeading: { marginTop: 2 },
-  sectionTitle: { color: COLORS.dark, fontSize: 18, fontWeight: '800' },
-  sectionCaption: { color: COLORS.muted, fontSize: 12, lineHeight: 17, marginTop: 3 },
+  sectionTitle: { color: farmSurfaceColors.text, fontSize: 18, fontWeight: '800' },
+  sectionCaption: { color: farmSurfaceColors.secondaryText, fontSize: 12, lineHeight: 17, marginTop: 3 },
   quickGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  quickAction: { width: '48%', minHeight: 124, padding: 14, borderRadius: 15, borderWidth: 1, borderColor: COLORS.border, backgroundColor: COLORS.surface },
-  quickIcon: { width: 36, height: 36, borderRadius: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: COLORS.paleBlue, marginBottom: 10 },
-  quickTitle: { color: COLORS.dark, fontSize: 14, fontWeight: '800' },
-  quickSubtitle: { color: COLORS.muted, fontSize: 11, lineHeight: 15, marginTop: 4 },
-  topicCard: { padding: 14, borderRadius: 15, borderWidth: 1, borderColor: COLORS.border, backgroundColor: COLORS.surface },
-  topicCardExpanded: { borderColor: '#b7d4e7' },
+  quickAction: { ...farmPageStyles.card, flexGrow: 1, flexBasis: '46%', minHeight: 124, padding: 14 },
+  quickIcon: { width: 36, height: 36, borderRadius: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: farmSurfaceColors.inset, marginBottom: 10 },
+  quickTitle: { color: farmSurfaceColors.text, fontSize: 14, fontWeight: '800' },
+  quickSubtitle: { color: farmSurfaceColors.secondaryText, fontSize: 11, lineHeight: 15, marginTop: 4 },
+  topicCard: { ...farmPageStyles.card, padding: 14 },
+  topicCardExpanded: { backgroundColor: farmSurfaceColors.selected },
   topicHeader: { flexDirection: 'row', alignItems: 'center' },
-  topicIcon: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: COLORS.paleBlue, marginRight: 12 },
+  topicIcon: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: farmSurfaceColors.inset, marginRight: 12 },
   topicCopy: { flex: 1, paddingRight: 10 },
-  topicTitle: { color: COLORS.dark, fontSize: 15, fontWeight: '800' },
-  topicDescription: { color: COLORS.muted, fontSize: 12, lineHeight: 17, marginTop: 3 },
-  details: { marginTop: 14, paddingTop: 12, borderTopWidth: 1, borderTopColor: COLORS.border, gap: 10 },
+  topicTitle: { color: farmSurfaceColors.text, fontSize: 15, fontWeight: '800' },
+  topicDescription: { color: farmSurfaceColors.secondaryText, fontSize: 12, lineHeight: 17, marginTop: 3 },
+  details: { marginTop: 14, paddingTop: 12, borderTopWidth: 1, borderTopColor: farmSurfaceColors.border, gap: 10 },
   detailRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
-  detailText: { flex: 1, color: COLORS.dark, fontSize: 13, lineHeight: 19 },
-  emptyState: { padding: 24, alignItems: 'center', borderRadius: 15, borderWidth: 1, borderColor: COLORS.border, backgroundColor: COLORS.surface },
-  emptyTitle: { color: COLORS.dark, fontSize: 15, fontWeight: '800', marginTop: 10 },
-  emptyText: { color: COLORS.muted, fontSize: 13, lineHeight: 18, textAlign: 'center', marginTop: 5 },
-  emptyAction: { marginTop: 14, paddingHorizontal: 16, paddingVertical: 9, borderRadius: 9, backgroundColor: COLORS.paleBlue },
-  emptyActionText: { color: COLORS.navy, fontSize: 13, fontWeight: '800' },
-  workspaceCard: { padding: 16, borderRadius: 15, borderWidth: 1, borderColor: COLORS.border, backgroundColor: COLORS.surface },
-  workspaceHeader: { flexDirection: 'row', alignItems: 'center', paddingBottom: 13, borderBottomWidth: 1, borderBottomColor: COLORS.border },
-  workspaceIcon: { width: 42, height: 42, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: COLORS.paleBlue, marginRight: 11 },
+  detailText: { flex: 1, color: farmSurfaceColors.text, fontSize: 13, lineHeight: 19 },
+  emptyState: { ...farmPageStyles.card, padding: 24, alignItems: 'center' },
+  emptyTitle: { color: farmSurfaceColors.text, fontSize: 15, fontWeight: '800', marginTop: 10 },
+  emptyText: { color: farmSurfaceColors.secondaryText, fontSize: 13, lineHeight: 18, textAlign: 'center', marginTop: 5 },
+  emptyAction: { ...farmPageStyles.secondaryButton, marginTop: 14, paddingHorizontal: 16, paddingVertical: 9, backgroundColor: farmSurfaceColors.inset },
+  emptyActionText: { ...farmPageStyles.secondaryButtonText, color: farmSurfaceColors.primary, fontSize: 13, fontWeight: '800' },
+  workspaceCard: { ...farmPageStyles.card, padding: 16 },
+  workspaceHeader: { flexDirection: 'row', alignItems: 'center', paddingBottom: 13, borderBottomWidth: 1, borderBottomColor: farmSurfaceColors.border },
+  workspaceIcon: { width: 42, height: 42, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: farmSurfaceColors.inset, marginRight: 11 },
   workspaceHeaderCopy: { flex: 1 },
-  workspaceEyebrow: { color: COLORS.blue, fontSize: 10, fontWeight: '800', letterSpacing: 1.1 },
-  workspaceTitle: { color: COLORS.dark, fontSize: 16, fontWeight: '800', marginTop: 3 },
+  workspaceEyebrow: { color: farmSurfaceColors.secondaryText, fontSize: 10, fontWeight: '800', letterSpacing: 1.1 },
+  workspaceTitle: { color: farmSurfaceColors.text, fontSize: 16, fontWeight: '800', marginTop: 3 },
   workspaceRows: { paddingTop: 2 },
   workspaceRow: { minHeight: 35, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
-  workspaceLabel: { color: COLORS.muted, fontSize: 12 },
-  workspaceValue: { flex: 1, color: COLORS.dark, fontSize: 12, fontWeight: '700', textAlign: 'right' },
-  supportCard: { padding: 20, alignItems: 'center', borderRadius: 18, backgroundColor: COLORS.surface, borderWidth: 1, borderColor: COLORS.border },
-  supportIcon: { width: 48, height: 48, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: COLORS.paleBlue },
-  supportTitle: { color: COLORS.dark, fontSize: 18, fontWeight: '800', marginTop: 12 },
-  supportText: { color: COLORS.muted, fontSize: 13, lineHeight: 19, textAlign: 'center', marginTop: 6, marginBottom: 16 },
-  contactButton: { minHeight: 46, paddingHorizontal: 20, borderRadius: 11, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', backgroundColor: COLORS.navy },
-  contactButtonText: { color: '#FFFFFF', fontSize: 14, fontWeight: '800', marginLeft: 8 },
-  supportEmail: { color: COLORS.blue, fontSize: 12, fontWeight: '700', marginTop: 11 },
+  workspaceLabel: { color: farmSurfaceColors.secondaryText, fontSize: 12 },
+  workspaceValue: { flex: 1, color: farmSurfaceColors.text, fontSize: 12, fontWeight: '700', textAlign: 'right' },
+  supportCard: { ...farmPageStyles.card, padding: 20, alignItems: 'center' },
+  supportIcon: { width: 48, height: 48, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: farmSurfaceColors.inset },
+  supportTitle: { color: farmSurfaceColors.text, fontSize: 18, fontWeight: '800', marginTop: 12 },
+  supportText: { color: farmSurfaceColors.secondaryText, fontSize: 13, lineHeight: 19, textAlign: 'center', marginTop: 6, marginBottom: 16 },
+  contactButton: { ...farmPageStyles.primaryButton, minHeight: 46, paddingHorizontal: 20, flexDirection: 'row' },
+  contactButtonText: { ...farmPageStyles.primaryButtonText, fontSize: 14, fontWeight: '800', marginLeft: 8 },
+  supportEmail: { color: farmSurfaceColors.secondaryText, fontSize: 12, fontWeight: '700', marginTop: 11 },
   footer: { alignItems: 'center', paddingTop: 4 },
-  footerTitle: { color: COLORS.dark, fontSize: 14, fontWeight: '800' },
-  footerText: { color: COLORS.muted, fontSize: 11, marginTop: 4 },
-  versionText: { color: COLORS.faint, fontSize: 10, marginTop: 5 },
+  footerTitle: { color: farmSurfaceColors.text, fontSize: 14, fontWeight: '800' },
+  footerText: { color: farmSurfaceColors.secondaryText, fontSize: 11, marginTop: 4 },
+  versionText: { color: farmSurfaceColors.mutedText, fontSize: 10, marginTop: 5 },
 });

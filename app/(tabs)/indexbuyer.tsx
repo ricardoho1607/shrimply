@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
+  Linking,
   Modal,
   Platform,
   StatusBar,
@@ -14,7 +15,10 @@ import {
   TouchableOpacity,
   View
 } from 'react-native';
+import { AppAlert as Alert } from '../../components/alerts/appAlert';
+import FarmMessageDialog from '../../components/alerts/FarmMessageDialog';
 import { db } from '../../config/firebase';
+import { farmSurfaceColors } from '../../constants/Colors';
 import { useAuth } from '../../context/AuthContext';
 import { useBuyerStore, type MonitoredCompany } from '../store/buyerStore';
 
@@ -50,7 +54,7 @@ const buildPublicCompanyMetrics = (companyId: string, data: Record<string, any>)
     : data.primaryLocation?.address || data.location || 'Unknown Location',
   farmType: data.farmType,
   businessSize: formatBusinessSize(data.businessSize),
-  contactPhone: data.contactPhone,
+  contactPhone: typeof data.contactPhone === 'string' ? data.contactPhone : undefined,
   totalPonds: asFiniteNumber(data.publicPondCount ?? data.pondCount),
   averageDOC: asFiniteNumber(data.publicAverageDOC ?? data.averageDOC ?? data.avgDOC),
   averageSize: asFiniteNumber(data.publicAverageSize ?? data.averageSize ?? data.avgSize),
@@ -71,7 +75,7 @@ const DetailItem = ({
   return (
     <View style={styles.detailItem}>
       {iconName ? (
-        <Ionicons name={iconName as any} size={16} color="#dce8f2" />
+        <Ionicons name={iconName as any} size={16} color={farmSurfaceColors.mutedText} />
       ) : (
         <View style={{ width: 16 }} />
       )}
@@ -225,19 +229,26 @@ export default function BuyerHomeScreen() {
     setCompanyToDelete(null);
   }, []);
 
+  const contactSupplier = async (phone: string) => {
+    try {
+      await Linking.openURL(`tel:${phone}`);
+    } catch {
+      Alert.alert('Unable to open the phone dialer', phone);
+    }
+  };
+
   const CompanyCard = ({ company }: { company: MonitoredCompany }) => {
     const metrics = companyMetrics.get(company.id);
+    const contactPhone = metrics?.contactPhone || company.contactPhone;
+    const dialablePhone = typeof contactPhone === 'string' ? contactPhone.replace(/[\s().-]/g, '') : '';
     
     return (
-      <TouchableOpacity 
-        style={styles.companyCard}
-        onPress={() => console.log('Navigate to company details:', company.id)}
-      >
+      <View style={styles.companyCard}>
         <View style={styles.companyHeader}>
           <View style={styles.companyNameContainer}>
             <Text style={styles.companyName}>{company.companyName}</Text>
             <View style={styles.locationContainer}>
-              <Ionicons name="location-outline" size={12} color="#315f57" />
+              <Ionicons name="location-outline" size={12} color={farmSurfaceColors.secondaryText} />
               <Text style={styles.locationText}>{company.location}</Text>
             </View>
             {company.farmType && (
@@ -247,17 +258,18 @@ export default function BuyerHomeScreen() {
           <View style={styles.headerRight}>
             {metrics && metrics.averageDOC !== undefined && metrics.averageDOC > 0 && (
               <View style={[styles.docBadge, { backgroundColor: getDOCColor(metrics.averageDOC) }]}>
-                <Text style={styles.docText}>AVG DOC {metrics.averageDOC}</Text>
+                <Text style={[styles.docText, metrics.averageDOC >= 60 && metrics.averageDOC < 90 && styles.docTextOnLight]}>
+                  AVG DOC {metrics.averageDOC}
+                </Text>
               </View>
             )}
             <TouchableOpacity 
               style={styles.deleteButton}
-              onPress={(e) => {
-                e.stopPropagation();
-                handleDeleteCompany(company);
-              }}
+              onPress={() => handleDeleteCompany(company)}
+              accessibilityRole="button"
+              accessibilityLabel={`Remove ${company.companyName}`}
             >
-              <Ionicons name="trash-outline" size={18} color="#e74c3c" />
+              <Ionicons name="trash-outline" size={18} color={farmSurfaceColors.danger} />
             </TouchableOpacity>
           </View>
         </View>
@@ -296,34 +308,25 @@ export default function BuyerHomeScreen() {
             <DetailItem 
               iconName="call-outline" 
               label="Phone" 
-              value={company.contactPhone || 'N/A'} 
+              value={contactPhone || 'N/A'}
             />
           </View>
         </View>
 
-        <View style={styles.actionsContainer}>
-          <TouchableOpacity 
-            style={styles.actionButton}
-            onPress={(e) => {
-              e.stopPropagation();
-              console.log('Contact company:', company.id);
-            }}
-          >
-            <Ionicons name="mail-outline" size={16} color="#0d2137" />
-            <Text style={styles.actionButtonText}>Contact</Text>
-          </TouchableOpacity>
-          <TouchableOpacity 
-            style={[styles.actionButton, styles.primaryActionButton]}
-            onPress={(e) => {
-              e.stopPropagation();
-              console.log('View details:', company.id);
-            }}
-          >
-            <Ionicons name="eye-outline" size={16} color="#FFFFFF" />
-            <Text style={[styles.actionButtonText, styles.primaryActionButtonText]}>View Details</Text>
-          </TouchableOpacity>
-        </View>
-      </TouchableOpacity>
+        {dialablePhone && /^\+?\d+$/.test(dialablePhone) && (
+          <View style={styles.actionsContainer}>
+            <TouchableOpacity
+              style={styles.actionButton}
+              onPress={() => void contactSupplier(dialablePhone)}
+              accessibilityRole="button"
+              accessibilityLabel={`Contact ${company.companyName}`}
+            >
+              <Ionicons name="call-outline" size={16} color={farmSurfaceColors.onPrimary} />
+              <Text style={styles.actionButtonText}>Contact</Text>
+            </TouchableOpacity>
+          </View>
+        )}
+      </View>
     );
   };
 
@@ -333,7 +336,7 @@ export default function BuyerHomeScreen() {
         <View style={styles.searchResultInfo}>
           <Text style={styles.searchResultName}>{company.companyName}</Text>
           <View style={styles.locationContainer}>
-            <Ionicons name="location-outline" size={12} color="#315f57" />
+            <Ionicons name="location-outline" size={12} color={farmSurfaceColors.secondaryText} />
             <Text style={styles.locationText}>{company.location}</Text>
           </View>
           {company.farmType && (
@@ -342,6 +345,8 @@ export default function BuyerHomeScreen() {
         </View>
         <TouchableOpacity 
           style={styles.addButton}
+          accessibilityRole="button"
+          accessibilityLabel={`Add ${company.companyName}`}
           onPress={() => {
             const monitoredCompany: MonitoredCompany = {
               id: company.id,
@@ -355,7 +360,7 @@ export default function BuyerHomeScreen() {
             handleAddCompany(monitoredCompany);
           }}
         >
-          <Ionicons name="add-circle" size={32} color="#315f57" />
+          <Ionicons name="add-circle" size={32} color={farmSurfaceColors.secondaryText} />
         </TouchableOpacity>
       </View>
       <View style={styles.searchResultStats}>
@@ -405,7 +410,7 @@ export default function BuyerHomeScreen() {
           }
           ListEmptyComponent={
             <View style={styles.emptyState}>
-              <Ionicons name="search-outline" size={80} color="#315f57" />
+              <Ionicons name="search-outline" size={80} color={farmSurfaceColors.secondaryText} />
               <Text style={styles.emptyTitle}>No suppliers monitored yet</Text>
               <Text style={styles.emptySubtitle}>
                 Search for companies in your area to start monitoring their farms
@@ -418,42 +423,24 @@ export default function BuyerHomeScreen() {
         <TouchableOpacity 
           style={styles.floatingButton} 
           onPress={() => setSearchModalVisible(true)}
+          accessibilityRole="button"
+          accessibilityLabel="Find suppliers"
         >
-          <Ionicons name="search" size={28} color="#fff" />
+          <Ionicons name="search" size={28} color={farmSurfaceColors.onPrimary} />
         </TouchableOpacity>
 
-        <Modal visible={deleteModalVisible} animationType="fade" transparent>
-          <View style={styles.deleteModalContainer}>
-            <View style={styles.deleteModalContent}>
-              <View style={styles.deleteModalIcon}>
-                <Ionicons name="warning-outline" size={48} color="#e74c3c" />
-              </View>
-              <Text style={styles.deleteModalTitle}>Remove Supplier</Text>
-              <Text style={styles.deleteModalMessage}>
-                Are you sure you want to stop monitoring {companyToDelete?.companyName}?
-              </Text>
-              <Text style={styles.deleteModalWarning}>
-                You can add them back anytime from the search.
-              </Text>
-              <View style={styles.deleteModalButtons}>
-                <TouchableOpacity 
-                  style={styles.deleteModalCancelButton} 
-                  onPress={cancelDeleteCompany}
-                >
-                  <Text style={styles.deleteModalCancelText}>Cancel</Text>
-                </TouchableOpacity>
-                <TouchableOpacity 
-                  style={styles.deleteModalConfirmButton} 
-                  onPress={confirmDeleteCompany}
-                >
-                  <Text style={styles.deleteModalConfirmText}>Remove</Text>
-                </TouchableOpacity>
-              </View>
-            </View>
-          </View>
+        <Modal visible={deleteModalVisible} animationType="fade" transparent onRequestClose={cancelDeleteCompany}>
+          <FarmMessageDialog
+            title="Remove Supplier"
+            message={`Are you sure you want to stop monitoring ${companyToDelete?.companyName}?\n\nYou can add them back anytime from the search.`}
+            actions={[
+              { label: 'Cancel', style: 'cancel', onPress: cancelDeleteCompany },
+              { label: 'Remove', style: 'destructive', onPress: confirmDeleteCompany },
+            ]}
+          />
         </Modal>
 
-        <Modal visible={searchModalVisible} animationType="slide" transparent>
+        <Modal visible={searchModalVisible} animationType="slide" transparent onRequestClose={() => setSearchModalVisible(false)}>
           <View style={styles.searchModalContainer}>
             <View style={styles.searchModalContent}>
               <View style={styles.searchModalHeader}>
@@ -461,17 +448,19 @@ export default function BuyerHomeScreen() {
                 <TouchableOpacity 
                   onPress={() => setSearchModalVisible(false)}
                   style={styles.closeButton}
+                  accessibilityRole="button"
+                  accessibilityLabel="Close supplier search"
                 >
-                  <Ionicons name="close" size={24} color="#dce8f2" />
+                  <Ionicons name="close" size={24} color={farmSurfaceColors.mutedText} />
                 </TouchableOpacity>
               </View>
 
               <View style={styles.searchInputContainer}>
-                <Ionicons name="search-outline" size={20} color="#315f57" />
+                <Ionicons name="search-outline" size={20} color={farmSurfaceColors.secondaryText} />
                 <TextInput
                   style={styles.searchInput}
                   placeholder="Search by company name or location"
-                  placeholderTextColor="#6b8aa0"
+                  placeholderTextColor={farmSurfaceColors.mutedText}
                   value={searchQuery}
                   onChangeText={setSearchQuery}
                 />
@@ -497,7 +486,7 @@ export default function BuyerHomeScreen() {
                   showsVerticalScrollIndicator={false}
                   ListEmptyComponent={
                     <View style={styles.noResultsContainer}>
-                      <Ionicons name="business-outline" size={48} color="#dce8f2" />
+                      <Ionicons name="business-outline" size={48} color={farmSurfaceColors.mutedText} />
                       <Text style={styles.noResultsText}>
                         {searchQuery ? 'No companies match your search' : 'No public companies available'}
                       </Text>
@@ -517,70 +506,58 @@ export default function BuyerHomeScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#f4f8fc' },
+  container: { flex: 1, backgroundColor: farmSurfaceColors.background },
   scrollContent: { padding: Platform.OS === 'android' ? 16 : 20, paddingTop: Platform.OS === 'android' ? 8 : 10, paddingBottom: 100 },
-  headerSection: { marginBottom: Platform.OS === 'android' ? 20 : 24, paddingBottom: Platform.OS === 'android' ? 14 : 16, borderBottomWidth: 1, borderBottomColor: '#dce8f2' },
-  welcomeText: { fontSize: Platform.OS === 'android' ? 22 : 24, fontWeight: 'bold', color: '#0d2137', marginBottom: 4 },
-  subtitleText: { fontSize: Platform.OS === 'android' ? 13 : 14, color: '#315f57' },
+  headerSection: { marginBottom: Platform.OS === 'android' ? 20 : 24, paddingBottom: Platform.OS === 'android' ? 14 : 16, borderBottomWidth: 1, borderBottomColor: farmSurfaceColors.border },
+  welcomeText: { fontSize: Platform.OS === 'android' ? 22 : 24, fontWeight: 'bold', color: farmSurfaceColors.text, marginBottom: 4 },
+  subtitleText: { fontSize: Platform.OS === 'android' ? 13 : 14, color: farmSurfaceColors.secondaryText },
   sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: Platform.OS === 'android' ? 14 : 16 },
-  sectionTitle: { fontSize: Platform.OS === 'android' ? 17 : 18, fontWeight: 'bold', color: '#0d2137' },
-  sectionCount: { fontSize: Platform.OS === 'android' ? 13 : 14, fontWeight: '600', color: '#315f57', backgroundColor: '#dce8f2', paddingHorizontal: Platform.OS === 'android' ? 10 : 12, paddingVertical: 4, borderRadius: 12 },
+  sectionTitle: { fontSize: Platform.OS === 'android' ? 17 : 18, fontWeight: 'bold', color: farmSurfaceColors.text },
+  sectionCount: { fontSize: Platform.OS === 'android' ? 13 : 14, fontWeight: '600', color: farmSurfaceColors.secondaryText, backgroundColor: farmSurfaceColors.inset, paddingHorizontal: Platform.OS === 'android' ? 10 : 12, paddingVertical: 4, borderRadius: 12 },
   emptyState: { alignItems: 'center', justifyContent: 'center', paddingVertical: Platform.OS === 'android' ? 60 : 80 },
-  emptyTitle: { color: '#0d2137', fontSize: Platform.OS === 'android' ? 22 : 24, fontWeight: 'bold', marginTop: Platform.OS === 'android' ? 16 : 20 },
-  emptySubtitle: { color: '#0d2137', fontSize: Platform.OS === 'android' ? 15 : 16, marginTop: 8, textAlign: 'center', paddingHorizontal: 40 },
-  companyCard: { backgroundColor: '#FFFFFF', padding: Platform.OS === 'android' ? 16 : 20, borderRadius: 16, marginBottom: Platform.OS === 'android' ? 12 : 16, borderWidth: 1, borderColor: '#e8f2f9', shadowColor: '#315f57', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.1, shadowRadius: 4, elevation: 3 },
+  emptyTitle: { color: farmSurfaceColors.text, fontSize: Platform.OS === 'android' ? 22 : 24, fontWeight: 'bold', marginTop: Platform.OS === 'android' ? 16 : 20 },
+  emptySubtitle: { color: farmSurfaceColors.secondaryText, fontSize: Platform.OS === 'android' ? 15 : 16, marginTop: 8, textAlign: 'center', paddingHorizontal: 40 },
+  companyCard: { backgroundColor: farmSurfaceColors.card, padding: Platform.OS === 'android' ? 16 : 20, borderRadius: 16, marginBottom: Platform.OS === 'android' ? 12 : 16, borderWidth: 1, borderColor: farmSurfaceColors.border },
   companyHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: Platform.OS === 'android' ? 12 : 16 },
-  companyNameContainer: { flex: 1 },
-  companyName: { fontSize: Platform.OS === 'android' ? 17 : 18, fontWeight: 'bold', color: '#0d2137', marginBottom: 4 },
+  companyNameContainer: { flex: 1, minWidth: 0 },
+  companyName: { fontSize: Platform.OS === 'android' ? 17 : 18, fontWeight: 'bold', color: farmSurfaceColors.text, marginBottom: 4 },
   locationContainer: { flexDirection: 'row', alignItems: 'center', marginBottom: 4 },
-  locationText: { fontSize: Platform.OS === 'android' ? 11 : 12, color: '#315f57', marginLeft: 4 },
-  farmTypeText: { fontSize: Platform.OS === 'android' ? 10 : 11, color: '#0d2137', fontStyle: 'italic' },
+  locationText: { flexShrink: 1, fontSize: Platform.OS === 'android' ? 11 : 12, color: farmSurfaceColors.secondaryText, marginLeft: 4 },
+  farmTypeText: { fontSize: Platform.OS === 'android' ? 10 : 11, color: farmSurfaceColors.text, fontStyle: 'italic' },
   headerRight: { flexDirection: 'row', alignItems: 'center' },
   docBadge: { paddingHorizontal: Platform.OS === 'android' ? 10 : 12, paddingVertical: Platform.OS === 'android' ? 5 : 6, borderRadius: 12, marginLeft: Platform.OS === 'android' ? 10 : 12 },
-  docText: { color: '#fff', fontSize: Platform.OS === 'android' ? 10 : 11, fontWeight: 'bold' },
-  deleteButton: { padding: Platform.OS === 'android' ? 6 : 8, marginLeft: 8, backgroundColor: 'rgba(231, 76, 60, 0.1)', borderRadius: 8, borderWidth: 1, borderColor: 'rgba(231, 76, 60, 0.3)' },
+  docText: { color: farmSurfaceColors.onPrimary, fontSize: Platform.OS === 'android' ? 10 : 11, fontWeight: 'bold' },
+  docTextOnLight: { color: farmSurfaceColors.text },
+  deleteButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginLeft: 8, backgroundColor: 'rgba(231, 76, 60, 0.1)', borderRadius: 8, borderWidth: 1, borderColor: 'rgba(231, 76, 60, 0.3)' },
   companyDetails: { marginBottom: Platform.OS === 'android' ? 10 : 12 },
   detailRow: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: Platform.OS === 'android' ? 10 : 12 },
   detailItem: { flex: 1, flexDirection: 'row', alignItems: 'center', marginHorizontal: 4, minWidth: 0 },
-  detailLabel: { color: '#0d2137', fontSize: Platform.OS === 'android' ? 11 : 12, marginLeft: 6, width: Platform.OS === 'android' ? 65 : 70, flexShrink: 0 },
-  detailValue: { color: '#0d2137', fontSize: Platform.OS === 'android' ? 11 : 12, fontWeight: '600', textAlign: 'right', flex: 1 },
-  actionsContainer: { flexDirection: 'row', gap: 8, paddingTop: Platform.OS === 'android' ? 10 : 12, borderTopWidth: 1, borderTopColor: '#dce8f2' },
-  actionButton: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingVertical: Platform.OS === 'android' ? 9 : 10, borderRadius: 10, backgroundColor: '#f4f8fc', borderWidth: 1, borderColor: '#e8f2f9' },
-  primaryActionButton: { backgroundColor: '#315f57', borderColor: '#315f57' },
-  actionButtonText: { color: '#0d2137', fontSize: Platform.OS === 'android' ? 13 : 14, fontWeight: '600', marginLeft: 6 },
-  primaryActionButtonText: { color: '#FFFFFF' },
-  floatingButton: { position: 'absolute', bottom: 30, right: 30, backgroundColor: '#0d2137', width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center', shadowColor: '#dce8f2', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 8, elevation: 8 },
+  detailLabel: { color: farmSurfaceColors.text, fontSize: Platform.OS === 'android' ? 11 : 12, marginLeft: 6, flex: 1 },
+  detailValue: { color: farmSurfaceColors.text, fontSize: Platform.OS === 'android' ? 11 : 12, fontWeight: '600', textAlign: 'right', flex: 1, marginLeft: 4 },
+  actionsContainer: { flexDirection: 'row', gap: 8, paddingTop: Platform.OS === 'android' ? 10 : 12, borderTopWidth: 1, borderTopColor: farmSurfaceColors.border },
+  actionButton: { flex: 1, minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingVertical: Platform.OS === 'android' ? 9 : 10, borderRadius: 12, backgroundColor: farmSurfaceColors.primary },
+  actionButtonText: { color: farmSurfaceColors.onPrimary, fontSize: Platform.OS === 'android' ? 13 : 14, fontWeight: '600', marginLeft: 6 },
+  floatingButton: { position: 'absolute', bottom: 30, right: 30, backgroundColor: farmSurfaceColors.primary, width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center', shadowColor: '#dce8f2', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 8, elevation: 8 },
   loadingContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', paddingVertical: 60 },
-  loadingText: { marginTop: 16, fontSize: 14, color: '#315f57' },
-  deleteModalContainer: { flex: 1, backgroundColor: 'rgba(15, 76, 117, 0.8)', justifyContent: 'center', alignItems: 'center', padding: 20 },
-  deleteModalContent: { backgroundColor: '#0d2137', padding: Platform.OS === 'android' ? 20 : 24, borderRadius: 20, width: '90%', maxWidth: 400, borderWidth: 1, borderColor: '#315f57', alignItems: 'center' },
-  deleteModalIcon: { marginBottom: Platform.OS === 'android' ? 12 : 16 },
-  deleteModalTitle: { fontSize: Platform.OS === 'android' ? 20 : 22, fontWeight: 'bold', color: '#f4f8fc', marginBottom: 12, textAlign: 'center' },
-  deleteModalMessage: { fontSize: Platform.OS === 'android' ? 15 : 16, color: '#f4f8fc', textAlign: 'center', marginBottom: 12, lineHeight: Platform.OS === 'android' ? 20 : 22 },
-  deleteModalWarning: { fontSize: Platform.OS === 'android' ? 13 : 14, color: '#dce8f2', textAlign: 'center', marginBottom: Platform.OS === 'android' ? 20 : 24, fontStyle: 'italic', lineHeight: Platform.OS === 'android' ? 18 : 20 },
-  deleteModalButtons: { flexDirection: 'row', gap: 12, width: '100%' },
-  deleteModalCancelButton: { flex: 1, paddingVertical: Platform.OS === 'android' ? 12 : 14, paddingHorizontal: Platform.OS === 'android' ? 16 : 20, borderRadius: 12, backgroundColor: '#315f57', alignItems: 'center' },
-  deleteModalCancelText: { color: '#f4f8fc', fontSize: Platform.OS === 'android' ? 15 : 16, fontWeight: '600' },
-  deleteModalConfirmButton: { flex: 1, paddingVertical: Platform.OS === 'android' ? 12 : 14, paddingHorizontal: Platform.OS === 'android' ? 16 : 20, borderRadius: 12, backgroundColor: '#e74c3c', alignItems: 'center' },
-  deleteModalConfirmText: { color: '#fff', fontSize: Platform.OS === 'android' ? 15 : 16, fontWeight: 'bold' },
-  searchModalContainer: { flex: 1, backgroundColor: 'rgba(15, 76, 117, 0.8)', justifyContent: 'flex-end' },
-  searchModalContent: { backgroundColor: '#FFFFFF', borderTopLeftRadius: 20, borderTopRightRadius: 20, height: '90%', borderWidth: 1, borderColor: '#e8f2f9' },
-  searchModalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: Platform.OS === 'android' ? 20 : 24, paddingBottom: Platform.OS === 'android' ? 14 : 16, borderBottomWidth: 1, borderBottomColor: '#dce8f2' },
-  searchModalTitle: { fontSize: Platform.OS === 'android' ? 22 : 24, fontWeight: 'bold', color: '#0d2137' },
-  closeButton: { padding: 4 },
-  searchInputContainer: { flexDirection: 'row', alignItems: 'center', marginHorizontal: Platform.OS === 'android' ? 20 : 24, marginTop: Platform.OS === 'android' ? 14 : 16, marginBottom: Platform.OS === 'android' ? 10 : 12, paddingHorizontal: Platform.OS === 'android' ? 14 : 16, paddingVertical: Platform.OS === 'android' ? 10 : 12, backgroundColor: '#f4f8fc', borderRadius: 12, borderWidth: 1, borderColor: '#e8f2f9' },
-  searchInput: { flex: 1, marginLeft: 12, fontSize: Platform.OS === 'android' ? 15 : 16, color: '#0d2137' },
-  searchResultsHeader: { paddingHorizontal: Platform.OS === 'android' ? 20 : 24, paddingVertical: Platform.OS === 'android' ? 10 : 12, backgroundColor: '#f4f8fc', borderTopWidth: 1, borderBottomWidth: 1, borderColor: '#e8f2f9' },
-  searchResultsTitle: { fontSize: Platform.OS === 'android' ? 13 : 14, fontWeight: '600', color: '#0d2137' },
+  loadingText: { marginTop: 16, fontSize: 14, color: farmSurfaceColors.secondaryText },
+  searchModalContainer: { flex: 1, backgroundColor: farmSurfaceColors.modalBackdrop, justifyContent: 'flex-end' },
+  searchModalContent: { backgroundColor: farmSurfaceColors.card, borderTopLeftRadius: 20, borderTopRightRadius: 20, height: '90%', borderWidth: 1, borderColor: farmSurfaceColors.border },
+  searchModalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: Platform.OS === 'android' ? 20 : 24, paddingBottom: Platform.OS === 'android' ? 14 : 16, borderBottomWidth: 1, borderBottomColor: farmSurfaceColors.border },
+  searchModalTitle: { fontSize: Platform.OS === 'android' ? 22 : 24, fontWeight: 'bold', color: farmSurfaceColors.text },
+  closeButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: farmSurfaceColors.control },
+  searchInputContainer: { flexDirection: 'row', alignItems: 'center', marginHorizontal: Platform.OS === 'android' ? 20 : 24, marginTop: Platform.OS === 'android' ? 14 : 16, marginBottom: Platform.OS === 'android' ? 10 : 12, paddingHorizontal: Platform.OS === 'android' ? 14 : 16, paddingVertical: Platform.OS === 'android' ? 10 : 12, backgroundColor: farmSurfaceColors.inset, borderRadius: 12, borderWidth: 1, borderColor: farmSurfaceColors.border },
+  searchInput: { flex: 1, marginLeft: 12, fontSize: Platform.OS === 'android' ? 15 : 16, color: farmSurfaceColors.text },
+  searchResultsHeader: { paddingHorizontal: Platform.OS === 'android' ? 20 : 24, paddingVertical: Platform.OS === 'android' ? 10 : 12, backgroundColor: farmSurfaceColors.inset, borderTopWidth: 1, borderBottomWidth: 1, borderColor: farmSurfaceColors.border },
+  searchResultsTitle: { fontSize: Platform.OS === 'android' ? 13 : 14, fontWeight: '600', color: farmSurfaceColors.text },
   searchResultsList: { flex: 1 },
-  searchResultCard: { padding: Platform.OS === 'android' ? 14 : 16, marginHorizontal: Platform.OS === 'android' ? 20 : 24, marginVertical: Platform.OS === 'android' ? 6 : 8, backgroundColor: '#FFFFFF', borderRadius: 12, borderWidth: 1, borderColor: '#e8f2f9' },
+  searchResultCard: { padding: Platform.OS === 'android' ? 14 : 16, marginHorizontal: Platform.OS === 'android' ? 20 : 24, marginVertical: Platform.OS === 'android' ? 6 : 8, backgroundColor: farmSurfaceColors.card, borderRadius: 12, borderWidth: 1, borderColor: farmSurfaceColors.border },
   searchResultHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: Platform.OS === 'android' ? 6 : 8 },
   searchResultInfo: { flex: 1 },
-  searchResultName: { fontSize: Platform.OS === 'android' ? 15 : 16, fontWeight: 'bold', color: '#0d2137', marginBottom: 4 },
-  addButton: { marginLeft: 12 },
+  searchResultName: { fontSize: Platform.OS === 'android' ? 15 : 16, fontWeight: 'bold', color: farmSurfaceColors.text, marginBottom: 4 },
+  addButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginLeft: 12 },
   searchResultStats: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  searchResultStat: { fontSize: Platform.OS === 'android' ? 11 : 12, color: '#315f57' },
+  searchResultStat: { fontSize: Platform.OS === 'android' ? 11 : 12, color: farmSurfaceColors.secondaryText },
   noResultsContainer: { alignItems: 'center', justifyContent: 'center', paddingVertical: Platform.OS === 'android' ? 50 : 60, paddingHorizontal: 40 },
-  noResultsText: { fontSize: Platform.OS === 'android' ? 13 : 14, color: '#315f57', marginTop: 12, textAlign: 'center' },
-  noResultsSubtext: { fontSize: Platform.OS === 'android' ? 11 : 12, color: '#dce8f2', marginTop: 8, textAlign: 'center' },
+  noResultsText: { fontSize: Platform.OS === 'android' ? 13 : 14, color: farmSurfaceColors.secondaryText, marginTop: 12, textAlign: 'center' },
+  noResultsSubtext: { fontSize: Platform.OS === 'android' ? 11 : 12, color: farmSurfaceColors.secondaryText, marginTop: 8, textAlign: 'center' },
 });

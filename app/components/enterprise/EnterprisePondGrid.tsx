@@ -1,7 +1,9 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { ScrollView, StyleSheet, Text, TouchableOpacity, useWindowDimensions, View } from 'react-native';
+import { farmSurfaceColors } from '../../../constants/Colors';
 import { useLanguage } from '../../../context/LanguageContext';
+import { FARM_HEADER_OVERLAP, farmEdgeStyles } from '../FarmEdgeGradient';
 import {
   getEnterpriseTechnicianLabel,
   type EnterprisePondRisk,
@@ -25,13 +27,15 @@ interface EnterprisePondGridProps<TPond extends GridPond> {
   getTone?: (pond: TPond) => TileTone;
   getSubtitle?: (pond: TPond) => string | undefined;
   emptyMessage: string;
+  header: ReactNode;
+  contentBottomPadding?: number;
 }
 
 const TILE_COLORS: Record<TileTone, { background: string; border: string; text: string }> = {
   stable: { background: '#C1E1C1', border: '#C1E1C1', text: '#1F5132' },
   warning: { background: '#FAC898', border: '#FAC898', text: '#5A3700' },
   'high-risk': { background: '#FAA0A0', border: '#FAA0A0', text: '#721C24' },
-  neutral: { background: '#3282B8', border: '#3282B8', text: '#FFFFFF' },
+  neutral: { background: farmSurfaceColors.selected, border: farmSurfaceColors.border, text: farmSurfaceColors.text },
 };
 
 export default function EnterprisePondGrid<TPond extends GridPond>({
@@ -42,6 +46,8 @@ export default function EnterprisePondGrid<TPond extends GridPond>({
   getTone = () => 'neutral',
   getSubtitle,
   emptyMessage,
+  header,
+  contentBottomPadding = 100,
 }: EnterprisePondGridProps<TPond>) {
   const { t } = useLanguage();
   const { width } = useWindowDimensions();
@@ -53,12 +59,14 @@ export default function EnterprisePondGrid<TPond extends GridPond>({
     ...(unassigned.length > 0 ? [{ id: '__unassigned__', companyId: '', name: t.enterprise.unassignedPonds }] : []),
   ], [blocks, t.enterprise.unassignedPonds, unassigned.length]);
 
-  if (displayBlocks.length === 0) {
-    return <View style={styles.empty}><Ionicons name="grid-outline" size={48} color="#5E829A" /><Text style={styles.emptyText}>{emptyMessage}</Text></View>;
-  }
-
   return (
-    <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+    <ScrollView
+      style={farmEdgeStyles.underHeaderScroll}
+      contentContainerStyle={[styles.content, { paddingBottom: contentBottomPadding }, displayBlocks.length === 0 && styles.emptyContent]}
+      showsVerticalScrollIndicator={false}
+    >
+      <View style={styles.listHeader}>{header}</View>
+      {displayBlocks.length === 0 && <View style={styles.empty}><Text style={styles.emptyText}>{emptyMessage}</Text></View>}
       {displayBlocks.map((block) => {
         const blockPonds = block.id === '__unassigned__' ? unassigned : ponds.filter((pond) => pond.blockId === block.id);
         const isExpanded = Boolean(expanded[block.id]);
@@ -112,8 +120,10 @@ export default function EnterprisePondGrid<TPond extends GridPond>({
 }
 
 const styles = StyleSheet.create({
-  content: { paddingHorizontal: 14, paddingBottom: 100, gap: 10 },
-  block: { backgroundColor: '#FFFFFF', borderRadius: 15, borderWidth: 1, borderColor: '#D9E5ED', overflow: 'hidden' },
+  content: { paddingHorizontal: 14, paddingTop: FARM_HEADER_OVERLAP, gap: 10 },
+  emptyContent: { flexGrow: 1 },
+  listHeader: { marginHorizontal: -14, marginBottom: -10 },
+  block: { backgroundColor: farmSurfaceColors.card, borderRadius: 15, borderWidth: 1, borderColor: farmSurfaceColors.border, overflow: 'hidden' },
   header: { minHeight: 58, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14 },
   headerCopy: { flex: 1 },
   blockTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
@@ -126,7 +136,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: 999,
-    backgroundColor: '#E8F3FA',
+    backgroundColor: farmSurfaceColors.inset,
   },
   technicianBadgeText: { flexShrink: 1, color: '#0F4C75', fontSize: 10, fontWeight: '800' },
   meta: { color: '#6B8191', fontSize: 10, marginTop: 3 },

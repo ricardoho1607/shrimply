@@ -36,7 +36,8 @@ export function PondMortalityForm({ t, formData, activePonds, updateForm }: Prop
               key={pond.id}
               style={[
                 styles.pondOption,
-                formData.selectedPond === pond.pondName && styles.pondOptionSelected,
+                styles.namedPondOption,
+                formData.selectedPond === pond.pondName && styles.namedPondOptionSelected,
               ]}
               onPress={() => updateForm('selectedPond', pond.pondName)}
             >

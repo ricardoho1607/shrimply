@@ -1,3 +1,8 @@
+import FarmEdgeGradient, { FARM_HEADER_OVERLAP, farmEdgeStyles } from './components/FarmEdgeGradient';
+import FarmModal from './components/FarmModal';
+import FarmModalBackdrop from './components/FarmModalBackdrop';
+import { FarmHeaderButton } from './components/FarmPageHeader';
+import { farmSurfaceColors } from '../constants/Colors';
 import { AppAlert as Alert } from '../components/alerts/appAlert';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import NetInfo from '@react-native-community/netinfo';
@@ -9,14 +14,15 @@ import { agentActivityLabel } from '../shared/orsonAgentPresentation';
 import OrsonAgentCards from './components/OrsonAgentCards';
 import OrsonAgentInput from './components/OrsonAgentInput';
 import React, { useCallback, useState, useRef, useEffect, useMemo } from 'react';
-import { View, Text, TextInput, TouchableOpacity, StyleSheet, KeyboardAvoidingView, Platform, StatusBar, ScrollView } from 'react-native';
+import { BackHandler, Keyboard, View, Text, TextInput, Pressable, TouchableOpacity, StyleSheet, KeyboardAvoidingView, Platform, StatusBar, ScrollView } from 'react-native';
 import type { NativeScrollEvent, NativeSyntheticEvent } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useRouter } from 'expo-router';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useGemini } from './hooks/useGemini';
-import { isPondCycleActive, usePondStore } from './store/pondStore';
+import { isFarmCycleOpen, isPondCycleActive, usePondStore } from './store/pondStore';
 import { useAuth } from '../context/AuthContext';
+import { useLanguage } from '../context/LanguageContext';
 import { orsonIdentityKey, OrsonSessionChangedError } from '../orson/session';
 import { cleanOrsonResponse } from '../orson/promptBuilder';
 import { parseOrsonMessageBlocks } from '../orson/messageBlocks';
@@ -32,7 +38,27 @@ interface ChatMessage {
   language?: string;
   retryPrompt?: string;
   operationIds?: string[];
+  cycleId?: string;
+  cycleName?: string;
 }
+
+const starterQuestions = [
+  {
+    icon: 'pulse-outline', label: 'Farm check', labelId: 'Cek tambak',
+    question: 'What should I check on the farm today based on the latest saved pond records?',
+    questionId: 'Apa yang perlu saya periksa di tambak hari ini berdasarkan catatan kolam terakhir?',
+  },
+  {
+    icon: 'cube-outline', label: 'Feed trends', labelId: 'Tren pakan',
+    question: 'Compare recorded feed totals over the last 7 days and flag any gaps.',
+    questionId: 'Bandingkan total pakan yang tercatat selama 7 hari terakhir dan tunjukkan jika ada data yang kurang.',
+  },
+  {
+    icon: 'water-outline', label: 'Water readings', labelId: 'Data kualitas air',
+    question: 'Show the latest saved water readings with their dates.',
+    questionId: 'Tampilkan catatan kualitas air terbaru beserta tanggalnya.',
+  },
+] as const;
 
 const OrsonAnswerContent = React.memo(function OrsonAnswerContent({ message }: { message: string }) {
   return parseOrsonMessageBlocks(cleanOrsonResponse(message)).map((block, index) => {
@@ -75,18 +101,11 @@ const detectLanguage = (text: string): string => {
   return detectedLang;
 };
 
-const getWelcomeMessage = (language: string) => {
-  const messages: { [key: string]: string } = {
-    en: "Hello! I'm Orson, your AI aquaculture advisor. I've analyzed your farm data and I'm ready to help you optimize growth and prevent issues. What's on your mind today?",
-    id: "Halo! Saya Orson, penasihat AI budidaya Anda. Saya telah menganalisis data tambak dan siap membantu mengoptimalkan pertumbuhan serta mencegah masalah. Apa yang ingin Anda tanyakan hari ini?",
-  };
-  return messages[language] || messages.en;
-};
-
 // --- MAIN COMPONENT ---
 export default function AIChat() {
   const { user, company, loading } = useAuth();
-  const { currentCompanyId, farmCacheUserId } = usePondStore();
+  const currentCompanyId = usePondStore(state => state.currentCompanyId);
+  const farmCacheUserId = usePondStore(state => state.farmCacheUserId);
   const identity = !loading && user?.companyId === company?.id && currentCompanyId === company?.id && farmCacheUserId === user?.uid
     ? orsonIdentityKey(user?.uid, company?.id) : null;
   if (!identity) return null;
@@ -94,12 +113,17 @@ export default function AIChat() {
 }
 
 function AIChatSession() {
-  const [messages, setMessages] = useState<ChatMessage[]>(() => [{ id: '1', type: 'ai', message: getWelcomeMessage('en'), timestamp: new Date(), language: 'en' }]);
+  const { currentLanguage } = useLanguage();
+  const isIndonesian = currentLanguage === 'id';
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [inputText, setInputText] = useState('');
-  const [conversationLanguage, setConversationLanguage] = useState('en');
+  const [conversationLanguage, setConversationLanguage] = useState<string>(currentLanguage);
   const [streamingReplyId, setStreamingReplyId] = useState<string | null>(null);
   const [preview, setPreview] = useState<OrsonResponsePreview | null>(null);
   const [analyzingDots, setAnalyzingDots] = useState('.');
+  const [chatMenuOpen, setChatMenuOpen] = useState(false);
+  const [contextPickerOpen, setContextPickerOpen] = useState(false);
+  const [selectedCycleId, setSelectedCycleId] = useState<string>();
   
   const { sendMessage, loading, clearChat } = useGemini();
 
@@ -112,8 +136,17 @@ function AIChatSession() {
     }, 450);
     return () => clearInterval(interval);
   }, [loading, streamingReplyId]);
-  const { ponds } = usePondStore(); 
+  const ponds = usePondStore(state => state.ponds);
+  const cycles = usePondStore(state => state.cycles);
   const activePonds = useMemo(() => ponds.filter(isPondCycleActive), [ponds]);
+  const cycleContexts = useMemo(() => {
+    const openCycles = cycles.filter(isFarmCycleOpen);
+    return openCycles.map(cycle => ({
+      id: cycle.id,
+      name: cycle.cycleName,
+      ponds: activePonds.filter(pond => pond.cycleId === cycle.id || (!pond.cycleId && openCycles.length === 1)),
+    }));
+  }, [activePonds, cycles]);
   const { user, company } = useAuth();
   const canUseOrson = hasFarmPermission(user, 'useOrson', company?.ownerId);
   const agentTransport = useCallback(async (name: string, data: Record<string, unknown>) => {
@@ -126,6 +159,7 @@ function AIChatSession() {
   
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const composerRef = useRef<React.ComponentRef<typeof TextInput>>(null);
   const scrollViewRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const followReply = useRef(true);
   const userScrolling = useRef(false);
@@ -141,10 +175,16 @@ function AIChatSession() {
     followReply.current = contentSize.height - contentOffset.y - layoutMeasurement.height < 64;
   };
   const generation = useRef(0);
-  const aiMessageCount = useMemo(() => messages.filter((message) => message.type === 'ai').length, [messages]);
   useEffect(() => () => { generation.current += 1; }, []);
 
-
+  useEffect(() => {
+    if (!chatMenuOpen) return;
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      setChatMenuOpen(false);
+      return true;
+    });
+    return () => subscription.remove();
+  }, [chatMenuOpen]);
 
   useEffect(() => () => {
     if (scrollFrame.current !== null) cancelAnimationFrame(scrollFrame.current);
@@ -152,26 +192,25 @@ function AIChatSession() {
   }, []);
 
   const confirmClearChat = () => {
+    setChatMenuOpen(false);
     Alert.alert(
-      "Clear Chat",
-      "Are you sure you want to delete all messages?",
+      isIndonesian ? 'Hapus riwayat percakapan?' : 'Clear conversation history?',
+      undefined,
       [
-        { text: "Cancel", style: "cancel" },
+        { text: isIndonesian ? 'Batal' : 'Cancel', style: 'cancel' },
         { 
-          text: "Clear", 
-          style: "destructive", 
+          text: isIndonesian ? 'Hapus' : 'Clear',
+          style: 'destructive',
           onPress: () => {
             generation.current += 1;
             clearChat();
+            followReply.current = true;
+            userScrolling.current = false;
             setPreview(null);
             setStreamingReplyId(null);
             setAnalyzingDots('.');
-            setMessages([{
-              id: Date.now().toString(),
-              type: 'ai',
-              message: getWelcomeMessage(conversationLanguage),
-              timestamp: new Date()
-            }]);
+            setInputText('');
+            setMessages([]);
           } 
         }
       ]
@@ -181,6 +220,15 @@ function AIChatSession() {
   const handleSend = useCallback(async (retryPrompt?: string, retryId?: string) => {
     const userText = (retryPrompt || inputText).trim();
     if (!userText || loading || agent.busy) return;
+    const retryMessage = retryId ? messages.find(message => message.id === retryId) : undefined;
+    const cycleId = retryMessage ? retryMessage.cycleId : selectedCycleId;
+    const cycle = cycleContexts.find(context => context.id === cycleId);
+    if (cycleId && !cycle?.ponds.length) return;
+    const scopedPonds = cycle?.ponds ?? activePonds;
+    const scope = { cycleId, cycleName: cycle?.name };
+    const scopeInstruction = cycle
+      ? `Use the selected cycle ${cycle.name} for this question. Its ponds are: ${scopedPonds.map(pond => pond.pondName).join(', ')}.`
+      : undefined;
     followReply.current = true;
     userScrolling.current = false;
     const currentGeneration = ++generation.current;
@@ -189,42 +237,46 @@ function AIChatSession() {
     if (detectedLang !== conversationLanguage && detectedLang !== 'en') {
       setConversationLanguage(detectedLang);
     }
+    const replyTimestamp = new Date();
     const userMessage: ChatMessage = {
-      id: Date.now().toString(),
+      id: `user-${currentGeneration}`,
       type: 'user',
       message: userText,
-      timestamp: new Date(),
-      language: detectedLang
+      timestamp: replyTimestamp,
+      language: detectedLang,
+      ...scope,
     };
-    if (!retryId) setMessages(prev => [...prev, userMessage]);
-    setInputText('');
+    if (!retryId) {
+      setMessages(prev => [...prev, userMessage]);
+      setInputText('');
+    }
     setAnalyzingDots('.');
     setPreview(null);
     let previewOpen = true;
-    const replyId = retryId || `orson-${Date.now()}`;
-    const replyTimestamp = new Date();
+    const replyId = retryId || `orson-${currentGeneration}`;
     const upsertReply = (message: string, retryPrompt?: string) => {
       if (!isCurrent()) return;
       setMessages((previous) => upsertReplyWithOperations(previous, {
-        id: replyId, type: 'ai', message, timestamp: replyTimestamp, ...(retryPrompt ? { retryPrompt } : {}),
+        id: replyId, type: 'ai', message, timestamp: replyTimestamp, ...scope, ...(retryPrompt ? { retryPrompt } : {}),
       }));
     };
     try {
-      const aiResponse = await sendMessage(userText, activePonds, {
+      const aiResponse = await sendMessage(userText, scopedPonds, {
         companyId: company?.id,
+        scopeInstruction,
         onPreview: value => { if (isCurrent() && previewOpen) setPreview(value); },
         onActivity: event => { if (isCurrent()) agent.onActivity(event); },
         onOperation: operation => {
           if (!isCurrent()) return;
           agent.receive(operation);
           setMessages(previous => linkOperationToReply(previous, {
-            id: replyId, type: 'ai', message: '', timestamp: replyTimestamp,
+            id: replyId, type: 'ai', message: '', timestamp: replyTimestamp, ...scope,
           }, operation.id));
         },
         agentOperationIds: agent.operations.map(op => op.id),
         timeZone: company?.timeZone,
         conversationHistory: messages
-          .filter(message => !message.retryPrompt && message.id !== retryId && message.id !== '1')
+          .filter(message => message.cycleId === cycleId && !message.retryPrompt && message.id !== retryId)
           .slice(-20)
           .map((message) => ({ role: message.type === 'ai' ? 'model' : 'user', text: message.message })),
         onPartialResponse: (partialResponse) => {
@@ -243,15 +295,31 @@ function AIChatSession() {
       previewOpen = false;
       if (isCurrent()) { setPreview(null); setStreamingReplyId(null); agent.clearActivity(); }
     }
-  }, [inputText, loading, conversationLanguage, sendMessage, activePonds, company, messages, agent]);
+  }, [inputText, loading, selectedCycleId, cycleContexts, conversationLanguage, sendMessage, activePonds, company, messages, agent]);
+
+  const busy = loading || agent.busy;
+  const draftIds = unlinkedDraftOperationIds(messages, agent.operations);
+  const isEmpty = !messages.length && !draftIds.length && !loading;
+  const selectedCycle = cycleContexts.find(cycle => cycle.id === selectedCycleId);
+  const scopeUnavailable = Boolean(selectedCycleId && !selectedCycle?.ponds.length);
+  const sendDisabled = !inputText.trim() || busy || scopeUnavailable;
+  const contextLabel = isIndonesian ? 'Konteks' : 'Context';
+  const allLabel = isIndonesian ? 'Semua' : 'All';
+  const scopeLabel = selectedCycle?.name ?? (scopeUnavailable ? (isIndonesian ? 'Tidak tersedia' : 'Unavailable') : allLabel);
+  const inputLabel = isIndonesian ? 'Ketik pertanyaan untuk Orson…' : 'Type a question for Orson…';
+  const assistantLabel = isIndonesian ? 'Asisten akuakultur' : 'Aquaculture assistant';
+  const backButton = (
+    <FarmHeaderButton icon="arrow-back" label={isIndonesian ? 'Kembali' : 'Go back'} onPress={() => {
+      if (router.canGoBack()) router.back();
+      else router.replace('/');
+    }} />
+  );
 
   if (!canUseOrson) return (
     <SafeAreaView style={styles.fullContainer}>
       <View style={styles.permissionState}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.backButton} accessibilityRole="button" accessibilityLabel="Go back">
-          <Ionicons name="arrow-back" size={24} color="#0F4C75" />
-        </TouchableOpacity>
-        <Text style={styles.permissionText}>You do not have permission to use Orson AI.</Text>
+        {backButton}
+        <Text style={styles.permissionText}>{isIndonesian ? 'Anda tidak memiliki izin untuk menggunakan Orson AI.' : 'You do not have permission to use Orson AI.'}</Text>
       </View>
     </SafeAreaView>
   );
@@ -261,175 +329,250 @@ function AIChatSession() {
       <StatusBar barStyle="dark-content" />
 
       <SafeAreaView style={styles.topSafeArea} edges={['top', 'left', 'right']}>
-        <View style={styles.hero}>
-          <View style={styles.heroTop}>
-            <TouchableOpacity
-              onPress={() => router.back()}
-              style={styles.backButton}
-              accessibilityRole="button"
-              accessibilityLabel="Go back"
-              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-            >
-              <Ionicons name="arrow-back" size={24} color="#0F4C75" />
-            </TouchableOpacity>
-
-            <View style={styles.heroTitleBlock}>
-              <Text style={styles.eyebrow}>Orson AI</Text>
-              <Text style={styles.heroTitle}>Aquaculture assistant</Text>
-            </View>
-          </View>
-
-          <View style={styles.statsRow}>
-            <View style={styles.statCard}>
-              <Text style={styles.statLabel}>Synced ponds</Text>
-              <Text style={styles.statValue}>{activePonds.length}</Text>
-            </View>
-            <View style={styles.statCard}>
-              <Text style={styles.statLabel}>AI replies</Text>
-              <Text style={styles.statValue}>{aiMessageCount}</Text>
-            </View>
-            <TouchableOpacity onPress={confirmClearChat} style={styles.resetButton} accessibilityRole="button" accessibilityLabel="Reset conversation">
-              <Ionicons name="trash-outline" size={16} color="#cf3636" />
-              <Text style={styles.resetText}>Reset</Text>
-            </TouchableOpacity>
-          </View>
+        <FarmEdgeGradient direction="down" header color={farmSurfaceColors.card} style={farmEdgeStyles.overHeader} />
+        <View style={styles.header}>
+          {backButton}
+          <Text accessibilityRole="header" style={styles.headerTitle}>Orson AI</Text>
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel={isIndonesian ? 'Opsi percakapan' : 'Chat options'}
+            accessibilityState={{ expanded: chatMenuOpen }}
+            onPress={() => setChatMenuOpen(open => !open)}
+            style={styles.optionsButton}
+          >
+            <Ionicons name="ellipsis-horizontal" size={22} color={farmSurfaceColors.secondaryText} />
+          </TouchableOpacity>
         </View>
       </SafeAreaView>
 
       <KeyboardAvoidingView
-        style={styles.chatArea}
+        style={[styles.chatArea, farmEdgeStyles.underHeaderScroll]}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
-        <View style={styles.chatCard}>
-          <ScrollView
-            ref={scrollViewRef}
-            style={styles.messagesContainer}
-            contentContainerStyle={styles.messagesContent}
-            showsVerticalScrollIndicator={false}
-            keyboardShouldPersistTaps="handled"
-            onContentSizeChange={scrollToLatest}
-            onLayout={scrollToLatest}
-            scrollEventThrottle={16}
-            onScrollBeginDrag={() => { userScrolling.current = true; followReply.current = false; }}
-            onMomentumScrollBegin={() => { userScrolling.current = true; }}
-            onScroll={event => {
-              if (userScrolling.current) updateFollowReply(event);
-            }}
-            onScrollEndDrag={event => {
-              updateFollowReply(event);
-              userScrolling.current = false;
-            }}
-            onMomentumScrollEnd={event => {
-              updateFollowReply(event);
-              userScrolling.current = false;
-            }}
-          >
-            {messages.map((message) => (
-              <View key={message.id} style={[styles.messageContainer, message.type === 'user' ? styles.userMessage : styles.aiMessage, !!message.operationIds?.length && styles.entryMessage]}>
-                <View style={[styles.messageStack, message.type === 'user' && styles.userMessageStack, !!message.operationIds?.length && styles.entryStack]}>
-                  {(message.message || message.retryPrompt) && <View style={[styles.messageBubble, message.type === 'user' && styles.userBubble]}>
-                    {message.type === 'ai' ? <OrsonAnswerContent message={message.message} /> : <Text style={[styles.messageText,styles.userText]}>{message.message}</Text>}
-                    {message.retryPrompt && (
-                      <TouchableOpacity disabled={loading} onPress={() => handleSend(message.retryPrompt, message.id)}>
-                        <Text style={styles.retryText}>Response interrupted. Retry</Text>
-                      </TouchableOpacity>
-                    )}
-                  </View>}
-                  {message.type === 'ai' && !!message.operationIds?.length && <OrsonAgentCards agent={agent} operationIds={message.operationIds} showStatus={false} />}
-                  <Text style={styles.timestamp}>
-                    {message.timestamp.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                  </Text>
-                </View>
+        <ScrollView
+          ref={scrollViewRef}
+          style={styles.messagesContainer}
+          contentContainerStyle={[styles.messagesContent, styles.headerInset]}
+          accessibilityLabel={assistantLabel}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+          onContentSizeChange={scrollToLatest}
+          onLayout={scrollToLatest}
+          scrollEventThrottle={16}
+          onScrollBeginDrag={() => { userScrolling.current = true; followReply.current = false; }}
+          onMomentumScrollBegin={() => { userScrolling.current = true; }}
+          onScroll={event => {
+            if (userScrolling.current) updateFollowReply(event);
+          }}
+          onScrollEndDrag={event => {
+            updateFollowReply(event);
+            userScrolling.current = false;
+          }}
+          onMomentumScrollEnd={event => {
+            updateFollowReply(event);
+            userScrolling.current = false;
+          }}
+        >
+          {isEmpty && (
+            <View style={styles.emptyChat}>
+              <Text accessibilityRole="header" style={styles.emptyTitle}>{isIndonesian ? 'Apa yang ingin Anda periksa?' : 'What would you like to check?'}</Text>
+              <Text style={styles.emptyDescription}>{isIndonesian
+                ? 'Tanyakan tentang catatan kolam, atau tambahkan berkas untuk ditinjau bersama Orson.'
+                : 'Ask about your pond records, or add a file to review it with Orson.'}</Text>
+              <View style={styles.starters}>
+                {starterQuestions.map(starter => {
+                  const label = isIndonesian ? starter.labelId : starter.label;
+                  return (
+                    <TouchableOpacity key={starter.label} accessibilityRole="button" accessibilityLabel={label} disabled={busy} style={[styles.starter, busy && styles.disabled]} onPress={() => {
+                      setInputText(isIndonesian ? starter.questionId : starter.question);
+                      composerRef.current?.focus();
+                    }}>
+                      <Ionicons name={starter.icon} size={17} color={farmSurfaceColors.secondaryText} />
+                      <Text style={styles.starterText}>{label}</Text>
+                    </TouchableOpacity>
+                  );
+                })}
               </View>
-            ))}
-            {loading && !streamingReplyId && preview && (
-              <View style={[styles.messageContainer, styles.aiMessage]} accessibilityLiveRegion="polite">
-                <View style={styles.messageStack}>
-                  <View style={styles.messageBubble}>
-                    <Text style={[styles.messageText, styles.aiText]}>{preview.title}{'\n'}{preview.text}</Text>
-                  </View>
-                </View>
-              </View>
-            )}
-            {loading && !agent.activityFinished && (!streamingReplyId || (agent.activity && agent.activity.step !== 'answer')) && (
-              <View style={styles.messageContainer}>
-                <View style={styles.messageStack}>
-                  <Text style={styles.thinkingText}>{agentActivityLabel(agent.activity?.step || 'working', conversationLanguage)}{analyzingDots}{agent.elapsed >= 10 ? ` (${agent.elapsed}s)` : ''}</Text>
-                </View>
-              </View>
-            )}
-            <OrsonAgentCards agent={agent} operationIds={unlinkedDraftOperationIds(messages, agent.operations)} />
-          </ScrollView>
-
-          <View style={[styles.inputContainer, { paddingBottom: Math.max(insets.bottom, 16) }]}>
-            <View style={styles.textInputContainer}>
-              <OrsonAgentInput companyId={company!.id} uid={user!.uid} agent={agent} disabled={loading || agent.busy} language={conversationLanguage} onTranscript={text => setInputText(previous => `${previous}${previous ? " " : ""}${text}`)} />
-              <TextInput
-                style={styles.textInput}
-                value={inputText}
-                onChangeText={setInputText}
-                placeholder="Type a question for Orson..."
-                placeholderTextColor="#7b8b99"
-                multiline
-                editable={!loading && !agent.busy}
-              />
-              <TouchableOpacity
-                style={[styles.sendButton, (!inputText.trim() || loading || agent.busy) && styles.sendButtonDisabled]}
-                onPress={() => handleSend()}
-                accessibilityRole="button"
-                accessibilityLabel="Send message"
-              >
-                <Ionicons name="arrow-up" size={22} color="#fff" />
-              </TouchableOpacity>
             </View>
+          )}
+          {messages.map((message) => (
+            <View key={message.id} style={[styles.messageContainer, message.type === 'user' ? styles.userMessage : styles.aiMessage, !!message.operationIds?.length && styles.entryMessage]}>
+              <View style={[styles.messageStack, message.type === 'user' && styles.userMessageStack, !!message.operationIds?.length && styles.entryStack]}>
+                {message.type === 'ai' && <Text style={styles.author}>Orson</Text>}
+                {(message.message || message.retryPrompt) && <View style={[styles.messageBubble, message.type === 'user' && styles.userBubble]}>
+                  {message.type === 'ai' ? <OrsonAnswerContent message={message.message} /> : <Text style={[styles.messageText, styles.userText]}>{message.message}</Text>}
+                  {message.retryPrompt && (
+                    <TouchableOpacity accessibilityRole="button" disabled={busy || Boolean(message.cycleId && !cycleContexts.some(cycle => cycle.id === message.cycleId && cycle.ponds.length))} onPress={() => handleSend(message.retryPrompt, message.id)}>
+                      <Text style={styles.retryText}>{isIndonesian ? 'Respons terputus. Coba lagi' : 'Response interrupted. Retry'}</Text>
+                    </TouchableOpacity>
+                  )}
+                </View>}
+                {message.type === 'ai' && !!message.operationIds?.length && <OrsonAgentCards agent={agent} operationIds={message.operationIds} showStatus={false} />}
+                {message.type === 'ai' && message.cycleName && <Text style={styles.timestamp}>{message.cycleName}</Text>}
+                <Text style={styles.timestamp}>
+                  {message.timestamp.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                </Text>
+              </View>
+            </View>
+          ))}
+          {loading && !streamingReplyId && preview && (
+            <View style={[styles.messageContainer, styles.aiMessage]} accessibilityLiveRegion="polite">
+              <View style={styles.messageStack}>
+                <View style={styles.messageBubble}>
+                  <Text style={[styles.messageText, styles.aiText]}>{preview.title}{'\n'}{preview.text}</Text>
+                </View>
+              </View>
+            </View>
+          )}
+          {loading && !agent.activityFinished && (!streamingReplyId || (agent.activity && agent.activity.step !== 'answer')) && (
+            <View style={styles.messageContainer}>
+              <View style={styles.messageStack}>
+                <Text style={styles.thinkingText}>{agentActivityLabel(agent.activity?.step || 'working', conversationLanguage)}{analyzingDots}{agent.elapsed >= 10 ? ` (${agent.elapsed}s)` : ''}</Text>
+              </View>
+            </View>
+          )}
+          <OrsonAgentCards agent={agent} operationIds={draftIds} />
+        </ScrollView>
+
+        <View style={[styles.inputContainer, { paddingBottom: Math.max(insets.bottom, 12) }]}>
+          <FarmEdgeGradient direction="up" color={farmSurfaceColors.card} style={farmEdgeStyles.aboveFooter} />
+          <View style={styles.composer}>
+            <TextInput
+              ref={composerRef}
+              style={styles.textInput}
+              value={inputText}
+              onChangeText={setInputText}
+              accessibilityLabel={inputLabel}
+              placeholder={inputLabel}
+              placeholderTextColor={farmSurfaceColors.mutedText}
+              multiline
+              editable={!busy}
+            />
+            <OrsonAgentInput companyId={company!.id} uid={user!.uid} agent={agent} disabled={busy} language={conversationLanguage} addFilesLabel={isIndonesian ? 'Tambahkan berkas' : 'Add files'} onTranscript={text => setInputText(previous => `${previous}${previous ? ' ' : ''}${text}`)}>
+              <View style={styles.scope}>
+                <Text style={styles.scopeLabel} accessible={false}>{contextLabel}</Text>
+                <TouchableOpacity
+                  accessibilityRole="button"
+                  accessibilityLabel={`${contextLabel} · ${scopeLabel}`}
+                  accessibilityState={{ expanded: contextPickerOpen }}
+                  disabled={busy}
+                  onPress={() => { Keyboard.dismiss(); setContextPickerOpen(true); }}
+                  style={[styles.scopeButton, busy && styles.disabled]}
+                >
+                  <Text style={styles.scopeText} numberOfLines={1}>{scopeLabel}</Text>
+                  <Ionicons name="chevron-down" size={14} color={farmSurfaceColors.secondaryText} />
+                </TouchableOpacity>
+              </View>
+              <TouchableOpacity
+                disabled={sendDisabled}
+                style={[styles.sendButton, sendDisabled && styles.disabled]}
+                onPress={() => { Keyboard.dismiss(); void handleSend(); }}
+                accessibilityRole="button"
+                accessibilityLabel={isIndonesian ? 'Kirim pesan' : 'Send message'}
+              >
+                <Ionicons name="arrow-up" size={22} color={farmSurfaceColors.onPrimary} />
+              </TouchableOpacity>
+            </OrsonAgentInput>
+            {scopeUnavailable && <Text style={styles.scopeStatus}>{isIndonesian ? 'Pilih siklus lain atau semua kolam.' : 'Choose another cycle or all ponds.'}</Text>}
           </View>
         </View>
       </KeyboardAvoidingView>
+
+      {chatMenuOpen && (
+        <View style={styles.menuOverlay} accessibilityViewIsModal>
+          <Pressable style={StyleSheet.absoluteFill} accessibilityRole="button" accessibilityLabel={isIndonesian ? 'Tutup opsi' : 'Close chat options'} onPress={() => setChatMenuOpen(false)} />
+          <View style={[styles.menuPanel, { top: insets.top + 54, right: insets.right + 16 }]}>
+            <TouchableOpacity accessibilityRole="button" accessibilityLabel={isIndonesian ? 'Atur ulang percakapan' : 'Reset conversation'} disabled={isEmpty} onPress={confirmClearChat} style={[styles.menuAction, isEmpty && styles.disabled]}>
+              <Ionicons name="trash-outline" size={18} color={farmSurfaceColors.danger} />
+              <Text style={styles.resetText}>{isIndonesian ? 'Atur ulang percakapan' : 'Reset chat'}</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      )}
+
+      <FarmModal visible={contextPickerOpen} transparent animationType="fade" onRequestClose={() => setContextPickerOpen(false)}>{() => (
+        <View style={styles.contextOverlay}>
+          <FarmModalBackdrop />
+          <Pressable style={StyleSheet.absoluteFill} accessible={false} onPress={() => setContextPickerOpen(false)} />
+          <View style={styles.contextPanel} accessibilityViewIsModal>
+            <View style={styles.contextHeader}>
+              <Text accessibilityRole="header" style={styles.headerTitle}>{contextLabel}</Text>
+              <FarmHeaderButton icon="close" label={isIndonesian ? 'Tutup' : 'Close'} onPress={() => setContextPickerOpen(false)} />
+            </View>
+            <ScrollView style={styles.contextOptions} keyboardShouldPersistTaps="handled" accessibilityRole="radiogroup">
+              {[{ id: undefined, name: allLabel, disabled: false }, ...cycleContexts.map(cycle => ({ id: cycle.id, name: cycle.name, disabled: !cycle.ponds.length }))].map(option => {
+                const selected = option.id === selectedCycleId;
+                return (
+                  <TouchableOpacity key={option.id ?? 'all'} accessibilityRole="radio" accessibilityLabel={option.name} accessibilityState={{ checked: selected, disabled: option.disabled }} disabled={option.disabled} style={[styles.contextOption, selected && styles.selectedContext, option.disabled && styles.disabled]} onPress={() => {
+                    setSelectedCycleId(option.id);
+                    setContextPickerOpen(false);
+                  }}>
+                    <Text style={styles.contextOptionText}>{option.name}</Text>
+                    {selected && <Ionicons name="checkmark" size={18} color={farmSurfaceColors.primary} />}
+                  </TouchableOpacity>
+                );
+              })}
+            </ScrollView>
+          </View>
+        </View>
+      )}</FarmModal>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  fullContainer: { flex: 1, backgroundColor: '#f4f8fc' },
-  topSafeArea: { backgroundColor: '#f4f8fc' },
+  fullContainer: { flex: 1, backgroundColor: farmSurfaceColors.card },
+  topSafeArea: { zIndex: 2 },
   permissionState: { flex: 1, padding: 20 },
-  permissionText: { marginTop: 32, color: '#0F4C75', fontSize: 16, lineHeight: 24 },
-  chatArea: { flex: 1, paddingHorizontal: 12, paddingBottom: 12, backgroundColor: '#f4f8fc' },
-  hero: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 16, gap: 16 },
-  heroTop: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  backButton: { width: 40, height: 40, justifyContent: 'center', alignItems: 'flex-start' },
-  heroTitleBlock: { flex: 1 },
-  eyebrow: { color: '#0F4C75', fontSize: 11, fontWeight: '700', letterSpacing: 1.2, textTransform: 'uppercase' },
-  heroTitle: { marginTop: 4, color: '#17324D', fontSize: 23, lineHeight: 28, fontWeight: '700' },
-  statsRow: { flexDirection: 'row', alignItems: 'stretch', gap: 8 },
-  statCard: { flex: 1, minWidth: 0, paddingHorizontal: 12, paddingVertical: 9, borderWidth: 1, borderColor: '#d9e4ec', borderRadius: 8, backgroundColor: '#FFFFFF' },
-  statLabel: { color: '#7b8b99', fontSize: 10, fontWeight: '600', textTransform: 'uppercase', letterSpacing: 0.5 },
-  statValue: { marginTop: 3, color: '#17324D', fontSize: 17, lineHeight: 19, fontWeight: '700' },
-  resetButton: { minWidth: 72, paddingHorizontal: 10, borderWidth: 1, borderColor: '#f4c7c7', borderRadius: 8, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center', gap: 4 },
-  resetText: { color: '#cf3636', fontSize: 12, fontWeight: '600' },
-  chatCard: { flex: 1, minHeight: 0, overflow: 'hidden', borderWidth: 1, borderColor: '#d9e4ec', borderRadius: 12, backgroundColor: '#FFFFFF', shadowColor: '#0F4C75', shadowOpacity: 0.08, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 2 },
+  permissionText: { marginTop: 32, color: farmSurfaceColors.text, fontSize: 16, lineHeight: 24 },
+  header: { minHeight: 56, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  headerTitle: { flex: 1, color: farmSurfaceColors.text, fontSize: 19, fontWeight: '700', textAlign: 'center' },
+  optionsButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  chatArea: { flex: 1, minHeight: 0, width: '100%', maxWidth: 720, alignSelf: 'center' },
   messagesContainer: { flex: 1 },
-  messagesContent: { padding: 20, paddingBottom: 26, gap: 18 },
+  headerInset: { paddingTop: FARM_HEADER_OVERLAP + 16 },
+  messagesContent: { flexGrow: 1, paddingHorizontal: 18, paddingBottom: 22, gap: 18 },
+  emptyChat: { flexGrow: 1, justifyContent: 'center', alignItems: 'center', gap: 10, paddingVertical: 16 },
+  emptyTitle: { color: farmSurfaceColors.text, fontSize: 23, fontWeight: '700', textAlign: 'center' },
+  emptyDescription: { maxWidth: 360, color: farmSurfaceColors.mutedText, fontSize: 14, lineHeight: 21, textAlign: 'center' },
+  starters: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8, marginTop: 8 },
+  starter: { maxWidth: '100%', minHeight: 44, paddingHorizontal: 10, paddingVertical: 8, flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 10, borderWidth: 1, borderColor: farmSurfaceColors.border, backgroundColor: farmSurfaceColors.inset },
+  starterText: { flexShrink: 1, color: farmSurfaceColors.text, fontSize: 13, fontWeight: '500' },
   messageContainer: { maxWidth: '88%', alignSelf: 'flex-start' },
   entryMessage: { width: '100%', maxWidth: '100%' },
   userMessage: { alignSelf: 'flex-end' },
-  aiMessage: { alignSelf: 'flex-start' },
+  aiMessage: { width: '100%', maxWidth: '100%' },
   messageStack: { alignItems: 'flex-start', gap: 6 },
   entryStack: { width: '100%' },
   userMessageStack: { alignItems: 'flex-end' },
-  messageBubble: { maxWidth: '100%', padding: 0, backgroundColor: 'transparent' },
-  userBubble: { paddingHorizontal: 16, paddingVertical: 14, borderTopLeftRadius: 16, borderTopRightRadius: 16, borderBottomLeftRadius: 16, borderBottomRightRadius: 4, backgroundColor: '#0F4C75', shadowColor: '#0F4C75', shadowOpacity: 0.18, shadowRadius: 7, shadowOffset: { width: 0, height: 4 }, elevation: 2 },
-  messageText: { fontSize: 15, lineHeight: 24, flexShrink: 1 },
-  userText: { color: '#FFFFFF' },
-  aiText: { color: '#17324D' },
-  thinkingText: { color: '#7b8b99', fontSize: 15, lineHeight: 24, fontStyle: 'italic' },
-  retryText: { marginTop: 8, color: '#BBE1FA', fontSize: 13, fontWeight: '600' },
-  timestamp: { color: '#a0adb8', fontSize: 10, fontWeight: '400' },
-  inputContainer: { paddingHorizontal: 16, paddingTop: 16, borderTopWidth: 1, borderColor: '#d9e4ec', backgroundColor: '#f8fbfd' },
-  textInputContainer: { position: 'relative', flexDirection: 'row', alignItems: 'flex-end', gap: 10 },
-  textInput: { flex: 1, minHeight: 50, maxHeight: 130, paddingHorizontal: 16, paddingVertical: 14, borderWidth: 1, borderColor: '#d9e4ec', borderRadius: 10, backgroundColor: '#FFFFFF', color: '#17324D', fontSize: 15, lineHeight: 20, shadowColor: '#0F4C75', shadowOpacity: 0.04, shadowRadius: 4, shadowOffset: { width: 0, height: 2 } },
-  sendButton: { width: 50, height: 50, borderRadius: 10, backgroundColor: '#0F4C75', justifyContent: 'center', alignItems: 'center', shadowColor: '#0F4C75', shadowOpacity: 0.2, shadowRadius: 9, shadowOffset: { width: 0, height: 4 }, elevation: 2 },
-  sendButtonDisabled: { backgroundColor: '#0F4C75', opacity: 0.48, shadowOpacity: 0 },
-  inputStatus: { position: 'absolute', left: 48, right: 58, bottom: -18, color: '#7b8b99', fontSize: 12 },
-  inputError: { position: 'absolute', left: 48, right: 0, bottom: -18, color: '#b3261e', fontSize: 12 },
+  author: { color: farmSurfaceColors.primary, fontSize: 13, fontWeight: '700' },
+  messageBubble: { maxWidth: '100%' },
+  userBubble: { paddingHorizontal: 14, paddingVertical: 11, borderRadius: 16, borderTopRightRadius: 4, backgroundColor: farmSurfaceColors.primary },
+  messageText: { fontSize: 15, lineHeight: 23, flexShrink: 1 },
+  userText: { color: farmSurfaceColors.onPrimary },
+  aiText: { color: farmSurfaceColors.text },
+  thinkingText: { color: farmSurfaceColors.mutedText, fontSize: 15, lineHeight: 23, fontStyle: 'italic' },
+  retryText: { minHeight: 44, paddingVertical: 10, color: farmSurfaceColors.text, fontSize: 13, fontWeight: '600' },
+  timestamp: { color: farmSurfaceColors.mutedText, fontSize: 11 },
+  inputContainer: { paddingHorizontal: 12, backgroundColor: farmSurfaceColors.card, zIndex: 1 },
+  composer: { padding: 6, gap: 4, borderWidth: 1, borderColor: farmSurfaceColors.border, borderRadius: 22, backgroundColor: farmSurfaceColors.inset },
+  textInput: { minHeight: 44, maxHeight: 116, paddingHorizontal: 10, paddingTop: 10, paddingBottom: 4, color: farmSurfaceColors.text, fontSize: 15, lineHeight: 20, textAlignVertical: 'top' },
+  scope: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 6 },
+  scopeLabel: { flexShrink: 1, color: farmSurfaceColors.mutedText, fontSize: 12 },
+  scopeButton: { flexShrink: 1, minWidth: 0, minHeight: 44, paddingHorizontal: 9, paddingVertical: 5, flexDirection: 'row', alignItems: 'center', gap: 5, borderRadius: 10, borderWidth: 1, borderColor: farmSurfaceColors.border, backgroundColor: farmSurfaceColors.card },
+  scopeText: { flexShrink: 1, color: farmSurfaceColors.text, fontSize: 13, fontWeight: '600' },
+  scopeStatus: { paddingHorizontal: 10, paddingBottom: 4, color: farmSurfaceColors.warningText, fontSize: 12 },
+  sendButton: { width: 44, height: 44, borderRadius: 22, backgroundColor: farmSurfaceColors.primary, justifyContent: 'center', alignItems: 'center' },
+  disabled: { opacity: 0.48 },
+  menuOverlay: { ...StyleSheet.absoluteFill, zIndex: 4 },
+  menuPanel: { position: 'absolute', maxWidth: '86%', padding: 4, borderRadius: 12, borderWidth: 1, borderColor: farmSurfaceColors.border, backgroundColor: farmSurfaceColors.card, shadowColor: farmSurfaceColors.primary, shadowOpacity: 0.12, shadowRadius: 8, shadowOffset: { width: 0, height: 4 }, elevation: 4 },
+  menuAction: { minHeight: 44, paddingHorizontal: 10, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  resetText: { flexShrink: 1, color: farmSurfaceColors.danger, fontSize: 14, fontWeight: '600' },
+  contextOverlay: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 20 },
+  contextPanel: { width: '100%', maxWidth: 420, maxHeight: '80%', padding: 12, gap: 8, borderRadius: 20, borderWidth: 1, borderColor: farmSurfaceColors.border, backgroundColor: farmSurfaceColors.card },
+  contextHeader: { flexDirection: 'row', alignItems: 'center', paddingLeft: 44 },
+  contextOptions: { flexGrow: 0 },
+  contextOption: { minHeight: 44, paddingHorizontal: 14, paddingVertical: 9, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, borderRadius: 10 },
+  contextOptionText: { flex: 1, color: farmSurfaceColors.text, fontSize: 15 },
+  selectedContext: { backgroundColor: farmSurfaceColors.selected },
 });

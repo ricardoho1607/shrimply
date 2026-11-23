@@ -51,6 +51,7 @@ interface User {
   uid: string;
   email: string;
   name?: string;
+  nickname?: string;
   phone?: string;
   profileImage?: string;
   role?: UserRole;
@@ -62,6 +63,8 @@ interface User {
   lastActive?: string;
   permissionOverrides?: FarmPermissionOverrides;
 }
+
+type ProfileUpdate = Partial<Pick<User, 'name' | 'nickname' | 'phone' | 'profileImage'>>;
 
 interface Company {
   id: string;
@@ -204,7 +207,7 @@ interface AuthContextType {
   signOut: () => Promise<void>;
   completeRoleSelection: (role: UserRole) => Promise<void>;
   completeCompanySetup: (companyData: CompanySetupData) => Promise<void>;
-  updateUserProfile?: (profileData: { name?: string; phone?: string; profileImage?: string }) => Promise<void>;
+  updateUserProfile?: (profileData: ProfileUpdate) => Promise<void>;
   inviteTeamMember?: (inviteData: { email: string; role: StaffRole; message?: string }) => Promise<CompanyInviteResult>;
   requestToJoinCompany: (request: { companyId: string; requestedRole: StaffRole; message?: string }) => Promise<void>;
   searchCompanies: (query: string) => Promise<CompanySearchResult[]>;
@@ -849,16 +852,17 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }
 };
 
-  const updateUserProfile = useCallback(async (profileData: { name?: string; phone?: string; profileImage?: string }) => {
+  const updateUserProfile = useCallback(async (profileData: ProfileUpdate) => {
     if (!user) throw new Error('User must be authenticated to update profile');
     try {
-      const updateData: any = { lastActive: serverTimestamp() };
+      const updateData: ProfileUpdate = {};
       if (profileData.name !== undefined) updateData.name = profileData.name;
+      if (profileData.nickname !== undefined) updateData.nickname = profileData.nickname.trim();
       if (profileData.phone !== undefined) updateData.phone = profileData.phone;
       if (profileData.profileImage !== undefined) updateData.profileImage = profileData.profileImage;
 
-      await updateDoc(doc(db, 'users', user.uid), updateData);
-      setUser({ ...user, ...updateData });
+      await updateDoc(doc(db, 'users', user.uid), { ...updateData, lastActive: serverTimestamp() });
+      setUser(current => current?.uid === user.uid ? { ...current, ...updateData } : current);
     } catch (error) {
       console.error('Error updating user profile:', error);
       throw error;

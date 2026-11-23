@@ -1,3 +1,6 @@
+import { FARM_HEADER_OVERLAP, farmEdgeStyles } from './components/FarmEdgeGradient';
+import { farmSurfaceColors } from '../constants/Colors';
+import FarmPageHeader from './components/FarmPageHeader';
 import { useShallow } from 'zustand/react/shallow';
 import { AppAlert as Alert } from '../components/alerts/appAlert';
 import { scopeExpenseRecords } from '../shared/financeExpenseAllocation';
@@ -280,25 +283,17 @@ export default function FinancialReportsPage() {
 
   return (
     <View style={styles.container}>
-      <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
-        <View style={styles.header}>
-          <TouchableOpacity
-            onPress={() => router.back()}
-            style={styles.headerButton}
-            accessibilityRole="button"
-            accessibilityLabel="Go back"
-            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-          >
-            <Ionicons name="arrow-back" size={24} color="#2C3E50" />
-          </TouchableOpacity>
-          <Text style={styles.headerTitle}>{t.financialReports?.title || 'Financial Reports'}</Text>
-          <View style={styles.headerButton} />
-        </View>
+      <SafeAreaView style={styles.topSafeArea} edges={['top', 'left', 'right']}>
+        <FarmPageHeader
+          title={t.financialReports?.title || 'Financial Reports'}
+          onBack={() => router.back()}
+          backLabel={t.actions.back}
+        />
       </SafeAreaView>
 
       <ScrollView
-        style={styles.content}
-        contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 24) }}
+        style={[styles.content, farmEdgeStyles.underHeaderScroll]}
+        contentContainerStyle={{ paddingTop: FARM_HEADER_OVERLAP, paddingBottom: Math.max(insets.bottom, 24) }}
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.section}>
@@ -327,7 +322,7 @@ export default function FinancialReportsPage() {
                       <Text style={styles.reportSelectorEyebrow}>{t.financialReports?.reportType || 'Report Type'}</Text>
                       <Text style={styles.reportSelectorTitle}>{t.financialReports?.selectReport || 'Choose a report'}</Text>
                     </View>
-                    <TouchableOpacity style={styles.reportSelectorClose} onPress={() => setReportSelectorOpen(false)} accessibilityLabel={t.actions.cancel}>
+                    <TouchableOpacity style={styles.reportSelectorClose} accessibilityRole="button" onPress={() => setReportSelectorOpen(false)} accessibilityLabel={t.actions.cancel}>
                       <Ionicons name="close" size={21} color="#334B5C" />
                     </TouchableOpacity>
                   </View>
@@ -336,6 +331,8 @@ export default function FinancialReportsPage() {
                     return (
                       <TouchableOpacity
                         key={type.id}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected }}
                         style={[styles.reportSelectorOption, selected && styles.reportSelectorOptionActive]}
                         onPress={() => {
                           setSelectedReportType(type.id);
@@ -358,9 +355,11 @@ export default function FinancialReportsPage() {
 
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>{t.financialReports?.reportPeriod || 'Report Period'}</Text>
-          <View style={styles.periodContainer}>
+          <View style={styles.periodContainer} accessibilityRole="tablist">
             {PERIOD_OPTIONS.map(period => (
               <TouchableOpacity key={period}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: selectedPeriod === period }}
                 style={[styles.periodTab, selectedPeriod === period && styles.periodTabActive]}
                 onPress={() => setSelectedPeriod(period)}>
                 <Text style={[styles.periodTabText, selectedPeriod === period && styles.periodTabTextActive]}>
@@ -673,7 +672,7 @@ export default function FinancialReportsPage() {
           )}
         </View>
 
-        <TouchableOpacity style={[styles.generateButton, (generating || !canExportReports) && styles.generateButtonDisabled]}
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel={t.financialReports?.generateExportPDF || 'Generate & Export PDF'} style={[styles.generateButton, (generating || !canExportReports) && styles.generateButtonDisabled]}
           onPress={handleGenerateReport} disabled={generating || !canExportReports}>
           {generating ? (
             <ActivityIndicator size="small" color="#FFFFFF" />
@@ -691,58 +690,56 @@ export default function FinancialReportsPage() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#F5F7FA' },
-  safeArea: { backgroundColor: '#dce8f2' },
-  loadingContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#F5F7FA' },
-  loadingText: { marginTop: Platform.OS === 'android' ? 14 : 16, fontSize: Platform.OS === 'android' ? 14 : 15, color: '#7F8C8D', fontWeight: '500' },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: Platform.OS === 'android' ? 16 : 20, paddingTop: Platform.OS === 'android' ? 14 : 16, paddingBottom: Platform.OS === 'android' ? 7 : 8, backgroundColor: '#dce8f2', borderBottomWidth: 1, borderBottomColor: '#ECF0F1' },   headerButton: { padding: 8, width: 40 },
-  headerTitle: { fontSize: Platform.OS === 'android' ? 20 : 22, fontWeight: '700', color: '#2C3E50', flex: 1, textAlign: 'center' },
+  container: { flex: 1, backgroundColor: farmSurfaceColors.background },
+  topSafeArea: { zIndex: 1 },
+  loadingContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: farmSurfaceColors.background },
+  loadingText: { marginTop: Platform.OS === 'android' ? 14 : 16, fontSize: Platform.OS === 'android' ? 14 : 15, color: farmSurfaceColors.mutedText, fontWeight: '500' },
   content: { flex: 1 },
   section: { marginHorizontal: Platform.OS === 'android' ? 16 : 20, marginTop: Platform.OS === 'android' ? 16 : 20, marginBottom: 8 },
-  sectionTitle: { fontSize: Platform.OS === 'android' ? 15 : 16, fontWeight: '700', color: '#2C3E50', marginBottom: Platform.OS === 'android' ? 14 : 16 },
-  reportSelectorTrigger: { minHeight: 68, borderRadius: 14, borderWidth: 1, borderColor: '#D8E7F0', backgroundColor: '#FFFFFF', paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 12, shadowColor: '#dce8f2', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.05, shadowRadius: 8, elevation: 2 },
+  sectionTitle: { fontSize: Platform.OS === 'android' ? 15 : 16, fontWeight: '700', color: farmSurfaceColors.text, marginBottom: Platform.OS === 'android' ? 14 : 16 },
+  reportSelectorTrigger: { minHeight: 68, borderRadius: 14, borderWidth: 1, borderColor: farmSurfaceColors.border, backgroundColor: farmSurfaceColors.card, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 12, shadowColor: farmSurfaceColors.primary, shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.05, shadowRadius: 8, elevation: 2 },
   reportSelectorCopy: { flex: 1, minWidth: 0 },
-  reportSelectorValue: { color: '#102F46', fontSize: 14, fontWeight: '800' },
-  reportSelectorDescription: { marginTop: 2, color: '#78909C', fontSize: 11, fontWeight: '600' },
-  reportSelectorBackdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(13, 33, 55, 0.48)' },
-  reportSelectorSheet: { borderTopLeftRadius: 22, borderTopRightRadius: 22, backgroundColor: '#FFFFFF', paddingHorizontal: 18, paddingTop: 18, paddingBottom: 28 },
+  reportSelectorValue: { color: farmSurfaceColors.text, fontSize: 14, fontWeight: '800' },
+  reportSelectorDescription: { marginTop: 2, color: farmSurfaceColors.mutedText, fontSize: 11, fontWeight: '600' },
+  reportSelectorBackdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: farmSurfaceColors.modalBackdrop },
+  reportSelectorSheet: { borderTopLeftRadius: 22, borderTopRightRadius: 22, backgroundColor: farmSurfaceColors.card, paddingHorizontal: 18, paddingTop: 18, paddingBottom: 28 },
   reportSelectorHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 },
-  reportSelectorEyebrow: { color: '#60798A', fontSize: 10, fontWeight: '800', letterSpacing: 0.6, textTransform: 'uppercase' },
-  reportSelectorTitle: { marginTop: 3, color: '#102F46', fontSize: 20, fontWeight: '900' },
-  reportSelectorClose: { width: 40, height: 40, borderRadius: 12, borderWidth: 1, borderColor: '#D8E7F0', backgroundColor: '#F4F8FC', alignItems: 'center', justifyContent: 'center' },
-  reportSelectorOption: { minHeight: 62, marginBottom: 8, borderRadius: 13, borderWidth: 1, borderColor: '#D8E7F0', backgroundColor: '#FFFFFF', paddingHorizontal: 12, paddingVertical: 9, flexDirection: 'row', alignItems: 'center', gap: 10 },
-  reportSelectorOptionActive: { borderColor: '#3282B8', backgroundColor: '#EAF6FD' },
-  periodContainer: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, backgroundColor: '#FFFFFF', borderRadius: 12, padding: 8, shadowColor: '#dce8f2', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.05, shadowRadius: 8, elevation: 2 },
+  reportSelectorEyebrow: { color: farmSurfaceColors.mutedText, fontSize: 10, fontWeight: '800', letterSpacing: 0.6, textTransform: 'uppercase' },
+  reportSelectorTitle: { marginTop: 3, color: farmSurfaceColors.text, fontSize: 20, fontWeight: '900' },
+  reportSelectorClose: { width: 44, height: 44, borderRadius: 12, borderWidth: 1, borderColor: farmSurfaceColors.border, backgroundColor: farmSurfaceColors.background, alignItems: 'center', justifyContent: 'center' },
+  reportSelectorOption: { minHeight: 62, marginBottom: 8, borderRadius: 13, borderWidth: 1, borderColor: farmSurfaceColors.border, backgroundColor: farmSurfaceColors.card, paddingHorizontal: 12, paddingVertical: 9, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  reportSelectorOptionActive: { borderColor: farmSurfaceColors.border, backgroundColor: farmSurfaceColors.selected },
+  periodContainer: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, backgroundColor: farmSurfaceColors.card, borderRadius: 12, padding: 8, shadowColor: farmSurfaceColors.primary, shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.05, shadowRadius: 8, elevation: 2 },
   cycleSelectorContainer: { marginTop: Platform.OS === 'android' ? 8 : 10 },
-  periodTab: { flex: 1, minWidth: '30%', paddingVertical: Platform.OS === 'android' ? 9 : 10, alignItems: 'center', borderRadius: 8, backgroundColor: '#F8FAFB' },
-  periodTabActive: { backgroundColor: '#3498DB' },
-  periodTabText: { fontSize: Platform.OS === 'android' ? 12 : 13, fontWeight: '600', color: '#7F8C8D' },
-  periodTabTextActive: { color: '#FFFFFF' },
+  periodTab: { flex: 1, minWidth: '30%', minHeight: 44, justifyContent: 'center', paddingVertical: Platform.OS === 'android' ? 9 : 10, alignItems: 'center', borderRadius: 8, backgroundColor: farmSurfaceColors.inset },
+  periodTabActive: { backgroundColor: farmSurfaceColors.selected },
+  periodTabText: { fontSize: Platform.OS === 'android' ? 12 : 13, fontWeight: '600', color: farmSurfaceColors.mutedText },
+  periodTabTextActive: { color: farmSurfaceColors.text },
   customDateContainer: { marginTop: Platform.OS === 'android' ? 14 : 16, gap: Platform.OS === 'android' ? 10 : 12 },
   dateInputGroup: { gap: 8 },
-  dateLabel: { fontSize: Platform.OS === 'android' ? 13 : 14, fontWeight: '600', color: '#34495E' },
-  dateInput: { backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#ECF0F1', borderRadius: 10, padding: Platform.OS === 'android' ? 12 : 14, fontSize: Platform.OS === 'android' ? 14 : 15, color: '#2C3E50' },
+  dateLabel: { fontSize: Platform.OS === 'android' ? 13 : 14, fontWeight: '600', color: farmSurfaceColors.secondaryText },
+  dateInput: { backgroundColor: farmSurfaceColors.card, borderWidth: 1, borderColor: farmSurfaceColors.border, borderRadius: 10, padding: Platform.OS === 'android' ? 12 : 14, fontSize: Platform.OS === 'android' ? 14 : 15, color: farmSurfaceColors.text },
   inventoryInputs: { gap: Platform.OS === 'android' ? 10 : 12 },
-  previewCard: { backgroundColor: '#FFFFFF', borderRadius: 16, padding: Platform.OS === 'android' ? 16 : 20, shadowColor: '#dce8f2', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.08, shadowRadius: 12, elevation: 3 },
+  previewCard: { backgroundColor: farmSurfaceColors.card, borderRadius: 16, padding: Platform.OS === 'android' ? 16 : 20, shadowColor: farmSurfaceColors.primary, shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.08, shadowRadius: 12, elevation: 3 },
   previewHeader: { flexDirection: 'row', alignItems: 'center', gap: Platform.OS === 'android' ? 10 : 12 },
   previewHeaderText: { flex: 1 },
-  previewTitle: { fontSize: Platform.OS === 'android' ? 15 : 16, fontWeight: '700', color: '#2C3E50', marginBottom: 4 },
-  previewSubtitle: { fontSize: Platform.OS === 'android' ? 12 : 13, color: '#7F8C8D' },
-  previewDivider: { height: 1, backgroundColor: '#ECF0F1', marginVertical: Platform.OS === 'android' ? 14 : 16 },
+  previewTitle: { fontSize: Platform.OS === 'android' ? 15 : 16, fontWeight: '700', color: farmSurfaceColors.text, marginBottom: 4 },
+  previewSubtitle: { fontSize: Platform.OS === 'android' ? 12 : 13, color: farmSurfaceColors.mutedText },
+  previewDivider: { height: 1, backgroundColor: farmSurfaceColors.border, marginVertical: Platform.OS === 'android' ? 14 : 16 },
   summaryRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: Platform.OS === 'android' ? 7 : 8 },
-  summaryLabel: { fontSize: Platform.OS === 'android' ? 13 : 14, color: '#7F8C8D', fontWeight: '500' },
+  summaryLabel: { fontSize: Platform.OS === 'android' ? 13 : 14, color: farmSurfaceColors.mutedText, fontWeight: '500' },
   summaryValue: { fontSize: Platform.OS === 'android' ? 15 : 16, fontWeight: '600' },
-  summaryLabelBold: { fontSize: Platform.OS === 'android' ? 15 : 16, fontWeight: '700', color: '#2C3E50', textTransform: 'uppercase', letterSpacing: 0.5 },
+  summaryLabelBold: { fontSize: Platform.OS === 'android' ? 15 : 16, fontWeight: '700', color: farmSurfaceColors.text, textTransform: 'uppercase', letterSpacing: 0.5 },
   summaryValueBold: { fontSize: Platform.OS === 'android' ? 17 : 18, fontWeight: '700' },
   revenueColor: { color: '#27AE60' },
   expenseColor: { color: '#E74C3C' },
   breakdownPreview: { marginTop: Platform.OS === 'android' ? 14 : 16, paddingTop: Platform.OS === 'android' ? 14 : 16, borderTopWidth: 1, borderTopColor: '#F8FAFB' },
-  breakdownTitle: { fontSize: Platform.OS === 'android' ? 12 : 13, fontWeight: '700', color: '#34495E', marginBottom: 8, textTransform: 'uppercase', letterSpacing: 0.5 },
+  breakdownTitle: { fontSize: Platform.OS === 'android' ? 12 : 13, fontWeight: '700', color: farmSurfaceColors.secondaryText, marginBottom: 8, textTransform: 'uppercase', letterSpacing: 0.5 },
   breakdownRow: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: Platform.OS === 'android' ? 5 : 6 },
-  breakdownLabel: { fontSize: Platform.OS === 'android' ? 12 : 13, color: '#7F8C8D' },
-  breakdownValue: { fontSize: Platform.OS === 'android' ? 12 : 13, fontWeight: '600', color: '#2C3E50' },
-  transactionPreviewNote: { marginTop: 14, paddingTop: 12, borderTopWidth: 1, borderTopColor: '#ECF0F1', color: '#60798A', fontSize: 12, lineHeight: 18 },
-  generateButton: { flexDirection: 'row', backgroundColor: '#3498DB', marginHorizontal: Platform.OS === 'android' ? 16 : 20, marginTop: Platform.OS === 'android' ? 20 : 24, padding: Platform.OS === 'android' ? 16 : 18, borderRadius: 16, alignItems: 'center', justifyContent: 'center', gap: 10, shadowColor: '#3498DB', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 8, elevation: 4 },
+  breakdownLabel: { fontSize: Platform.OS === 'android' ? 12 : 13, color: farmSurfaceColors.mutedText },
+  breakdownValue: { fontSize: Platform.OS === 'android' ? 12 : 13, fontWeight: '600', color: farmSurfaceColors.text },
+  transactionPreviewNote: { marginTop: 14, paddingTop: 12, borderTopWidth: 1, borderTopColor: farmSurfaceColors.border, color: farmSurfaceColors.mutedText, fontSize: 12, lineHeight: 18 },
+  generateButton: { flexDirection: 'row', backgroundColor: farmSurfaceColors.primary, marginHorizontal: Platform.OS === 'android' ? 16 : 20, marginTop: Platform.OS === 'android' ? 20 : 24, padding: Platform.OS === 'android' ? 16 : 18, borderRadius: 16, alignItems: 'center', justifyContent: 'center', gap: 10, shadowColor: farmSurfaceColors.primary, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 8, elevation: 4 },
   generateButtonDisabled: { opacity: 0.6 },
-  generateButtonText: { color: '#FFFFFF', fontSize: Platform.OS === 'android' ? 15 : 16, fontWeight: '700' },
+  generateButtonText: { color: farmSurfaceColors.onPrimary, fontSize: Platform.OS === 'android' ? 15 : 16, fontWeight: '700' },
 });

@@ -1,3 +1,4 @@
+import { FARM_HEADER_OVERLAP, farmEdgeStyles } from './components/FarmEdgeGradient';
 // app/companybuyer.tsx - Buyer company details screen with edit support
 import React, { useMemo } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, ScrollView, StatusBar, Platform } from 'react-native';
@@ -5,6 +6,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useRouter } from 'expo-router';
 import { useAuth } from '../context/AuthContext';
+import { farmSurfaceColors } from '../constants/Colors';
+import FarmPageHeader, { farmPageStyles } from './components/FarmPageHeader';
 
 export default function CompanyBuyerScreen() {
   const router = useRouter();
@@ -13,21 +16,11 @@ export default function CompanyBuyerScreen() {
   const locationData = getCompanyLocationData();
   const hasCoordinates = locationData && locationData.latitude !== 0 && locationData.longitude !== 0;
 
-  const handleEdit = () => {
-    router.push('/buyersetup?edit=true');
-  };
-
   const CompanyInfoCard = useMemo(() => (
     <View style={styles.card}>
       <View style={styles.cardHeader}>
-        <Ionicons name="business" size={24} color="#27AE60" />
+        <Ionicons name="business" size={24} color={farmSurfaceColors.secondaryText} />
         <Text style={styles.cardTitle}>Company Information</Text>
-        <TouchableOpacity 
-          style={styles.editButton} 
-          onPress={handleEdit}
-        > 
-          <Ionicons name="pencil-outline" size={18} color="#27AE60" />
-        </TouchableOpacity>
       </View>
       
       <View style={styles.infoGrid}>
@@ -65,23 +58,17 @@ export default function CompanyBuyerScreen() {
       {/* Location Status */}
       {hasCoordinates ? (
         <View style={styles.locationStatus}>
-          <Ionicons name="checkmark-circle" size={16} color="#27AE60" />
+          <Ionicons name="checkmark-circle" size={16} color="#176747" />
           <Text style={styles.locationStatusText}>
             Location coordinates verified ({locationData?.latitude.toFixed(4)}, {locationData?.longitude.toFixed(4)})
           </Text>
         </View>
       ) : (
         <View style={[styles.locationStatus, styles.locationStatusWarning]}>
-          <Ionicons name="warning-outline" size={16} color="#f39c12" />
-          <Text style={[styles.locationStatusText, { color: '#f39c12' }]}>
+          <Ionicons name="warning-outline" size={16} color="#87560e" />
+          <Text style={[styles.locationStatusText, { color: '#87560e' }]}>
             Location coordinates not set. Marketplace filtering may be limited.
           </Text>
-          <TouchableOpacity 
-            style={styles.addLocationButton}
-            onPress={() => router.push('/buyersetup?edit=true')}
-          >
-            <Text style={styles.addLocationButtonText}>Add Now</Text>
-          </TouchableOpacity>
         </View>
       )}
       
@@ -92,31 +79,19 @@ export default function CompanyBuyerScreen() {
         </View>
       )}
     </View>
-  ), [company, router, getCompanyLocationString, locationData, hasCoordinates]);
+  ), [company, getCompanyLocationString, locationData, hasCoordinates]);
 
   return (
     <View style={styles.outerContainer}>
       <StatusBar barStyle="dark-content" />
       
       <SafeAreaView style={styles.topSafeArea} edges={['top', 'left', 'right']}>
-        <View style={styles.header}>
-          <TouchableOpacity
-            style={styles.backButton}
-            onPress={() => router.back()}
-            accessibilityRole="button"
-            accessibilityLabel="Go back"
-            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-          >
-            <Ionicons name="arrow-back" size={24} color="#0d2137" />
-          </TouchableOpacity>
-          <Text style={styles.headerTitle}>Company Details</Text>
-          <View style={{ width: 40 }} />
-        </View>
+        <FarmPageHeader title="Company Details" onBack={() => router.back()} backLabel="Go back" />
       </SafeAreaView>
 
       <View style={styles.container}>
         <ScrollView 
-          style={styles.scrollView} 
+          style={[styles.scrollView, farmEdgeStyles.underHeaderScroll]}
           contentContainerStyle={styles.scrollContent} 
           showsVerticalScrollIndicator={false}
         >
@@ -124,12 +99,12 @@ export default function CompanyBuyerScreen() {
         
         <View style={styles.card}>
           <View style={styles.cardHeader}>
-            <Ionicons name="information-circle" size={24} color="#27AE60" />
+            <Ionicons name="information-circle" size={24} color={farmSurfaceColors.secondaryText} />
             <Text style={styles.cardTitle}>Buyer Information</Text>
           </View>
           
           <View style={styles.infoBox}>
-            <Ionicons name="cart" size={32} color="#27AE60" style={styles.infoBoxIcon} />
+            <Ionicons name="cart" size={32} color={farmSurfaceColors.secondaryText} style={styles.infoBoxIcon} />
             <Text style={styles.infoBoxText}>
               As a buyer, you have access to monitor your suppliers and track their aquaculture operations in real-time.
             </Text>
@@ -147,7 +122,7 @@ export default function CompanyBuyerScreen() {
         {/* Marketplace Quick Access */}
         <View style={styles.card}>
           <View style={styles.cardHeader}>
-            <Ionicons name="storefront" size={24} color="#27AE60" />
+            <Ionicons name="storefront" size={24} color={farmSurfaceColors.secondaryText} />
             <Text style={styles.cardTitle}>Marketplace</Text>
           </View>
           
@@ -158,10 +133,10 @@ export default function CompanyBuyerScreen() {
           </Text>
 
           <TouchableOpacity 
-            style={styles.marketplaceButton}
+            style={styles.marketplaceButton} accessibilityRole="button"
             onPress={() => router.push('/marketplace')}
           >
-            <Ionicons name="search" size={20} color="#FFFFFF" />
+            <Ionicons name="search" size={20} color={farmSurfaceColors.onPrimary} />
             <Text style={styles.marketplaceButtonText}>Browse Marketplace</Text>
           </TouchableOpacity>
         </View>
@@ -174,7 +149,7 @@ export default function CompanyBuyerScreen() {
 const InfoItem = React.memo(({ label, value, icon }: { label: string; value: string; icon?: string }) => (
   <View style={styles.infoItem}>
     <View style={styles.infoLabelRow}>
-      {icon && <Ionicons name={icon as any} size={14} color="#315f57" style={{ marginRight: 4 }} />}
+      {icon && <Ionicons name={icon as any} size={14} color={farmSurfaceColors.secondaryText} style={{ marginRight: 4 }} />}
       <Text style={styles.infoLabel}>{label}</Text>
     </View>
     <Text style={styles.infoValue}>{value}</Text>
@@ -184,44 +159,24 @@ InfoItem.displayName = 'InfoItem';
 
 const FeatureItem = React.memo(({ icon, text }: { icon: string; text: string }) => (
   <View style={styles.featureItem}>
-    <Ionicons name={icon as any} size={20} color="#27AE60" />
+    <Ionicons name={icon as any} size={20} color={farmSurfaceColors.secondaryText} />
     <Text style={styles.featureText}>{text}</Text>
   </View>
 ));
 FeatureItem.displayName = 'FeatureItem';
 
 const styles = StyleSheet.create({
-  outerContainer: { flex: 1, backgroundColor: '#f4f8fc' },
-  topSafeArea: { backgroundColor: '#dce8f2' },
-  container: { flex: 1, backgroundColor: '#f4f8fc' },
-  header: { 
-    flexDirection: 'row', 
-    alignItems: 'center', 
-    justifyContent: 'space-between', 
-    paddingHorizontal: Platform.OS === 'android' ? 18 : 20, 
-    paddingVertical: Platform.OS === 'android' ? 7 : 8, 
-    backgroundColor: '#dce8f2', 
-    borderBottomWidth: 1, 
-    borderBottomColor: '#dce8f2' 
-  },
-  backButton: { padding: Platform.OS === 'android' ? 7 : 8 },
-  headerTitle: { fontSize: Platform.OS === 'android' ? 18 : 20, fontWeight: 'bold', color: '#0d2137' },
+  outerContainer: { flex: 1, backgroundColor: farmSurfaceColors.background },
+  topSafeArea: { zIndex: 1 },
+  container: { flex: 1, backgroundColor: farmSurfaceColors.background },
   scrollView: { flex: 1 },
-  scrollContent: { padding: Platform.OS === 'android' ? 18 : 20, paddingBottom: Platform.OS === 'android' ? 36 : 40 },
+  scrollContent: { padding: Platform.OS === 'android' ? 18 : 20, paddingTop: FARM_HEADER_OVERLAP + (Platform.OS === 'android' ? 18 : 20), paddingBottom: Platform.OS === 'android' ? 36 : 40 },
 
   // Cards
   card: { 
-    backgroundColor: '#FFFFFF', 
-    borderRadius: Platform.OS === 'android' ? 14 : 16, 
+    ...farmPageStyles.card,
     padding: Platform.OS === 'android' ? 18 : 20, 
     marginBottom: Platform.OS === 'android' ? 18 : 20, 
-    borderWidth: 1, 
-    borderColor: '#e8f2f9', 
-    shadowColor: '#27AE60', 
-    shadowOffset: { width: 0, height: 2 }, 
-    shadowOpacity: 0.1, 
-    shadowRadius: 4, 
-    elevation: 3 
   },
   cardHeader: { 
     flexDirection: 'row', 
@@ -231,14 +186,9 @@ const styles = StyleSheet.create({
   cardTitle: { 
     fontSize: Platform.OS === 'android' ? 17 : 18, 
     fontWeight: 'bold', 
-    color: '#0d2137', 
+    color: farmSurfaceColors.text,
     marginLeft: Platform.OS === 'android' ? 9 : 10, 
     flex: 1 
-  },
-  editButton: { 
-    padding: Platform.OS === 'android' ? 7 : 8, 
-    backgroundColor: 'rgba(39, 174, 96, 0.1)', 
-    borderRadius: Platform.OS === 'android' ? 7 : 8 
   },
 
   // Company Info
@@ -252,12 +202,12 @@ const styles = StyleSheet.create({
   infoLabel: { 
     fontSize: Platform.OS === 'android' ? 11 : 12, 
     fontWeight: '600', 
-    color: '#315f57', 
+    color: farmSurfaceColors.secondaryText,
     textTransform: 'uppercase' 
   },
   infoValue: { 
     fontSize: Platform.OS === 'android' ? 15 : 16, 
-    color: '#0d2137', 
+    color: farmSurfaceColors.text,
     fontWeight: '500' 
   },
   
@@ -266,11 +216,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     padding: Platform.OS === 'android' ? 10 : 12,
-    backgroundColor: '#F0FFF4',
+    backgroundColor: farmSurfaceColors.inset,
     borderRadius: Platform.OS === 'android' ? 7 : 8,
     marginBottom: Platform.OS === 'android' ? 10 : 12,
     borderWidth: 1,
-    borderColor: '#C6F6D5',
+    borderColor: farmSurfaceColors.border,
   },
   locationStatusWarning: {
     backgroundColor: '#FFF9E6',
@@ -278,45 +228,33 @@ const styles = StyleSheet.create({
   },
   locationStatusText: {
     fontSize: Platform.OS === 'android' ? 11 : 12,
-    color: '#27AE60',
+    color: '#176747',
     marginLeft: Platform.OS === 'android' ? 7 : 8,
     flex: 1,
-  },
-  addLocationButton: {
-    backgroundColor: '#f39c12',
-    paddingHorizontal: Platform.OS === 'android' ? 10 : 12,
-    paddingVertical: Platform.OS === 'android' ? 5 : 6,
-    borderRadius: Platform.OS === 'android' ? 5 : 6,
-    marginLeft: Platform.OS === 'android' ? 7 : 8,
-  },
-  addLocationButtonText: {
-    color: '#FFFFFF',
-    fontSize: Platform.OS === 'android' ? 10 : 11,
-    fontWeight: '600',
   },
 
   descriptionContainer: { 
     marginTop: Platform.OS === 'android' ? 7 : 8, 
     paddingTop: Platform.OS === 'android' ? 14 : 16, 
     borderTopWidth: 1, 
-    borderTopColor: '#dce8f2' 
+    borderTopColor: farmSurfaceColors.border
   },
   description: { 
     fontSize: Platform.OS === 'android' ? 13 : 14, 
-    color: '#0d2137', 
+    color: farmSurfaceColors.text,
     lineHeight: Platform.OS === 'android' ? 18 : 20 
   },
 
   // Info Box
   infoBox: {
-    backgroundColor: '#F0FFF4',
+    backgroundColor: farmSurfaceColors.inset,
     borderRadius: Platform.OS === 'android' ? 10 : 12,
     padding: Platform.OS === 'android' ? 14 : 16,
     flexDirection: 'row',
     alignItems: 'center',
     marginBottom: Platform.OS === 'android' ? 14 : 16,
     borderWidth: 1,
-    borderColor: '#C6F6D5',
+    borderColor: farmSurfaceColors.border,
   },
   infoBoxIcon: {
     marginRight: Platform.OS === 'android' ? 10 : 12,
@@ -324,7 +262,7 @@ const styles = StyleSheet.create({
   infoBoxText: {
     flex: 1,
     fontSize: Platform.OS === 'android' ? 13 : 14,
-    color: '#22543D',
+    color: farmSurfaceColors.secondaryText,
     lineHeight: Platform.OS === 'android' ? 18 : 20,
   },
 
@@ -337,13 +275,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingVertical: Platform.OS === 'android' ? 10 : 12,
     paddingHorizontal: Platform.OS === 'android' ? 14 : 16,
-    backgroundColor: '#f4f8fc',
+    backgroundColor: farmSurfaceColors.background,
     borderRadius: Platform.OS === 'android' ? 7 : 8,
     marginBottom: Platform.OS === 'android' ? 7 : 8,
   },
   featureText: {
     fontSize: Platform.OS === 'android' ? 13 : 14,
-    color: '#0d2137',
+    color: farmSurfaceColors.text,
     marginLeft: Platform.OS === 'android' ? 10 : 12,
     fontWeight: '500',
   },
@@ -351,26 +289,18 @@ const styles = StyleSheet.create({
   // Marketplace Section
   marketplaceDescription: {
     fontSize: Platform.OS === 'android' ? 13 : 14,
-    color: '#315f57',
+    color: farmSurfaceColors.secondaryText,
     marginBottom: Platform.OS === 'android' ? 14 : 16,
     lineHeight: Platform.OS === 'android' ? 18 : 20,
   },
   marketplaceButton: {
+    ...farmPageStyles.primaryButton,
     flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#27AE60',
     paddingVertical: Platform.OS === 'android' ? 12 : 14,
     paddingHorizontal: Platform.OS === 'android' ? 18 : 20,
-    borderRadius: Platform.OS === 'android' ? 10 : 12,
-    shadowColor: '#27AE60',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.2,
-    shadowRadius: 4,
-    elevation: 3,
   },
   marketplaceButtonText: {
-    color: '#FFFFFF',
+    ...farmPageStyles.primaryButtonText,
     fontSize: Platform.OS === 'android' ? 15 : 16,
     fontWeight: '600',
     marginLeft: Platform.OS === 'android' ? 7 : 8,

@@ -1,3 +1,4 @@
+import { farmSurfaceColors } from '../../../constants/Colors';
 import { getUserErrorMessage } from '../../../shared/userError';
 import { AppAlert as Alert } from '../../../components/alerts/appAlert';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -402,7 +403,6 @@ export default function EnterpriseDashboard({
         <ScrollView style={styles.blockScroll} contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
           {displayBlocks.length === 0 ? (
             <View style={styles.emptyState}>
-              <Ionicons name="grid-outline" size={52} color="#3282B8" />
               <Text style={styles.emptyTitle}>{t.enterprise.noBlocks}</Text>
               <Text style={styles.emptyText}>{t.enterprise.noBlocksDescription}</Text>
               <TouchableOpacity style={styles.emptyButton} onPress={() => setCreateModalVisible(true)}>
@@ -463,7 +463,7 @@ export default function EnterpriseDashboard({
                         const colors = status
                           ? STATUS_COLORS[status.risk]
                           : cycleFilter === 'ended'
-                            ? { background: '#64748B', border: '#64748B', text: '#FFFFFF' }
+                            ? { background: farmSurfaceColors.selected, border: farmSurfaceColors.border, text: farmSurfaceColors.text }
                             : { background: '#3282B8', border: '#3282B8', text: '#FFFFFF' };
                         return (
                           <View key={pond.id} style={[styles.tileColumn, { width: `${100 / columnCount}%` as `${number}%` }]}>
@@ -784,7 +784,7 @@ const styles = StyleSheet.create({
   cycleRenameButton: { borderRadius: 12, backgroundColor: '#0D2137', paddingHorizontal: 14, alignItems: 'center', justifyContent: 'center' },
   cycleRenameText: { color: '#FFFFFF', fontSize: 11, fontWeight: '800' },
   cyclePondList: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 14 },
-  cyclePondChip: { borderRadius: 999, backgroundColor: '#E8F2F9', paddingHorizontal: 10, paddingVertical: 6 },
+  cyclePondChip: { borderRadius: 999, backgroundColor: farmSurfaceColors.selected, paddingHorizontal: 10, paddingVertical: 6 },
   cyclePondChipEnded: { opacity: 0.55 },
   cyclePondChipText: { color: '#315F57', fontSize: 10, fontWeight: '800' },
   cycleCloseButton: {
@@ -853,14 +853,14 @@ const styles = StyleSheet.create({
   loadingState: { paddingTop: 80, alignItems: 'center', gap: 10 },
   loadingText: { color: '#607789', fontSize: 13 },
   emptyState: { marginTop: 50, alignItems: 'center', padding: 28, backgroundColor: '#FFFFFF', borderRadius: 20, borderWidth: 1, borderColor: '#DCE7EF' },
-  emptyTitle: { color: '#17364D', fontSize: 19, fontWeight: '800', marginTop: 12 },
+  emptyTitle: { color: '#17364D', fontSize: 19, fontWeight: '800' },
   emptyText: { color: '#687E8F', fontSize: 13, textAlign: 'center', marginTop: 6 },
   emptyButton: { marginTop: 18, backgroundColor: '#0F4C75', paddingHorizontal: 18, paddingVertical: 11, borderRadius: 12 },
   emptyButtonText: { color: '#FFFFFF', fontWeight: '800', fontSize: 13 },
-  modalBackdrop: { flex: 1, backgroundColor: 'rgba(15, 42, 60, 0.42)', justifyContent: 'flex-end' },
+  modalBackdrop: { flex: 1, backgroundColor: farmSurfaceColors.modalBackdrop, justifyContent: 'flex-end' },
   createModalContainer: {
     flex: 1,
-    backgroundColor: 'rgba(15, 76, 117, 0.8)',
+    backgroundColor: farmSurfaceColors.modalBackdrop,
     alignItems: 'center',
     justifyContent: 'center',
     padding: 20,

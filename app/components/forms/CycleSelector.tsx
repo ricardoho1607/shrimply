@@ -1,3 +1,4 @@
+import { farmSurfaceColors } from '../../../constants/Colors';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useMemo, useState } from 'react';
 import {
@@ -148,7 +149,7 @@ const styles = StyleSheet.create({
   triggerValue: { color: '#102F46', fontSize: 14, fontWeight: '800' },
   triggerSubtitle: { marginTop: 2, color: '#78909C', fontSize: 10, fontWeight: '600' },
   placeholder: { color: '#78909C', fontWeight: '600' },
-  backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(13, 33, 55, 0.48)' },
+  backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: farmSurfaceColors.modalBackdrop },
   sheet: { maxHeight: '70%', borderTopLeftRadius: 22, borderTopRightRadius: 22, backgroundColor: '#FFFFFF', paddingHorizontal: 18, paddingTop: 18, paddingBottom: 28 },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 },
   eyebrow: { color: '#60798A', fontSize: 10, fontWeight: '800', letterSpacing: 0.6, textTransform: 'uppercase' },

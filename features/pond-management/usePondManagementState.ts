@@ -3,15 +3,16 @@ import { useRouter } from 'expo-router';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { useEnterpriseBlocks } from "../../app/hooks/useEnterpriseBlocks";
 import { useFarmDateKey } from "../../app/hooks/useFarmDateKey";
-import { getActiveFarmCycle, getPhysicalPondKey, getPondCurrentDoc, getPondCycleStatus, isBaselineSampling, isPondCycleActive, usePondStore, type FarmCycle, type PhysicalPond, type Pond, type Sampling } from "../../app/store/pondStore";
+import { getActiveFarmCycle, getPhysicalPondKey, getPondCycleStatus, isPondCycleActive, usePondStore, type FarmCycle, type PhysicalPond, type Pond } from "../../app/store/pondStore";
 import { useAuth } from "../../context/AuthContext";
 import { useLanguage } from "../../context/LanguageContext";
 import {
   filterEnterpriseRecordsForUser
 } from "../../shared/enterpriseBlocks";
-import { FARM_OPERATIONAL_DAY_ROLLOVER_HOUR } from "../../shared/farmDate";
+import { FARM_OPERATIONAL_DAY_ROLLOVER_HOUR, getFarmDateKey } from "../../shared/farmDate";
+import { withFinalHarvestDates } from "../../shared/harvestCalculations";
 import { hasFarmPermission } from "../../shared/permissions";
-import { calculateAdg } from "../../shared/pondCalculations";
+import { calculatePondMetricsWithHarvest, getPondCurrentDoc } from "../../shared/pondCalculations";
 import { compareByPondName, FormData } from './PondManagementModel';
 
 export function usePondManagementState() {
@@ -53,7 +54,7 @@ export function usePondManagementState() {
     endPondCycle,
     updateFarmCycle,
     closeFarmCycle,
-    calculatePondMetricsWithHarvest,
+    currentTimeZone,
   } = usePondStore(useShallow((state) => ({
     ponds: state.ponds,
     physicalPonds: state.physicalPonds,
@@ -70,7 +71,6 @@ export function usePondManagementState() {
     endPondCycle: state.endPondCycle,
     updateFarmCycle: state.updateFarmCycle,
     closeFarmCycle: state.closeFarmCycle,
-    calculatePondMetricsWithHarvest: state.calculatePondMetricsWithHarvest,
     currentTimeZone: state.currentTimeZone,
   })));
 
@@ -355,46 +355,16 @@ export function usePondManagementState() {
     if (activeFarmCycle && cycleDraftSource.id !== activeFarmCycle.id) setSelectedDashboardCycleId(activeFarmCycle.id);
   }
 
-  const getLatestSampling = useCallback((pondId: string): Sampling | null => {
-    const pond = accessiblePonds.find(p => p.id === pondId);
-    const samples = (pond?.samplings || []).filter((sample) =>
-      !isBaselineSampling(sample) && Number(sample.mbw) > 0
-    );
-    return samples.sort((a, b) =>
-      new Date(b.date).getTime() - new Date(a.date).getTime()
-    )[0] || null;
-  }, [accessiblePonds]);
-
-  const getLastADG = useCallback((pondId: string): number => {
-    const pond = accessiblePonds.find(p => p.id === pondId);
-    return pond ? calculateAdg(pond, company?.timeZone) : 0;
-  }, [accessiblePonds, company?.timeZone]);
-
+  const metricsDate = getFarmDateKey(new Date(), currentTimeZone);
   const calculateMetrics = useCallback((pond: Pond) => {
-    const metrics = calculatePondMetricsWithHarvest(pond);
-    const latestSampling = getLatestSampling(pond.id);
-    const currentMbw = latestSampling ? Number(latestSampling.mbw) : Number(pond.baselineMbw || pond.initialWeight);
-    const size = (currentMbw && currentMbw > 0)
-      ? (1000 / currentMbw).toFixed(0)
-      : '0';
-
+    const pondWithHarvestDates = withFinalHarvestDates(pond, harvestRecords);
     return {
-      doc: getPondCurrentDoc(pond, company?.timeZone, farmToday),
-      totalBiomass: metrics.currentBiomass,
-      sr: metrics.adjustedSR.toFixed(1),
-      size,
-      currentPopulation: metrics.currentPopulation,
-      latestSampling,
-      fcr: metrics.adjustedFCR.toFixed(2),
+      doc: getPondCurrentDoc(pondWithHarvestDates, company?.timeZone, farmToday),
+      currentPopulation: calculatePondMetricsWithHarvest(pondWithHarvestDates, currentTimeZone, {
+        currentDateKey: metricsDate,
+      }).currentPopulation,
     };
-  }, [calculatePondMetricsWithHarvest, company?.timeZone, farmToday, getLatestSampling]);
-
-  const getDOCColor = useCallback((doc: number): string => {
-    if (doc < 30) return '#0d2137';
-    if (doc < 60) return '#315f57';
-    if (doc < 90) return '#dbe7df';
-    return '#0d2137';
-  }, []);
+  }, [company?.timeZone, currentTimeZone, farmToday, harvestRecords, metricsDate]);
 
   const closeModal = useCallback(() => {
     if (submitLockRef.current) return;
@@ -474,9 +444,7 @@ export function usePondManagementState() {
     currentCycleTitle,
     currentCycleStatus,
     visiblePonds,
-    getLastADG,
     calculateMetrics,
-    getDOCColor,
     closeModal,
     currentCompanyId,
   };

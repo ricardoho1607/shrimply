@@ -2,38 +2,59 @@ import {
   Platform,
   StyleSheet
 } from 'react-native';
+import { farmSurfaceColors } from '../../constants/Colors';
+import { FARM_HEADER_OVERLAP } from '../../app/components/FarmEdgeGradient';
+
 export const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f4f8fc'
+    backgroundColor: farmSurfaceColors.background,
   },
 
   scrollContent: {
     padding: Platform.OS === 'android' ? 16 : 20,
-    paddingTop: Platform.OS === 'android' ? 8 : 12,
-    paddingBottom: 100
+    paddingTop: FARM_HEADER_OVERLAP,
   },
 
+  listControls: { marginHorizontal: Platform.OS === 'android' ? -16 : -20, marginBottom: Platform.OS === 'android' ? 8 : 12 },
+
+  cycleControl: {
+    width: '100%',
+    maxWidth: 260,
+    minHeight: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 34,
+    paddingVertical: 5,
+    borderRadius: 24,
+    borderWidth: 1,
+    borderColor: farmSurfaceColors.border,
+    backgroundColor: farmSurfaceColors.control,
+  },
+  cycleControlChevron: {
+    position: 'absolute',
+    right: 12,
+  },
+  cycleControlTitle: {
+    color: '#0d2137',
+    fontSize: 14,
+    fontWeight: '800',
+    maxWidth: '100%',
+  },
+  cycleControlMeta: {
+    color: '#39546c',
+    fontSize: 10,
+    fontWeight: '700',
+    maxWidth: '100%',
+  },
   cycleManagerCard: {
     marginHorizontal: Platform.OS === 'android' ? 16 : 20,
-    marginTop: Platform.OS === 'android' ? 14 : 18,
+    marginTop: 8,
     padding: 14,
-    backgroundColor: '#FFFFFF',
-    borderRadius: 18,
+    backgroundColor: farmSurfaceColors.card,
+    borderRadius: 16,
     borderWidth: 1,
-    borderColor: '#e8f2f9',
-    shadowColor: '#0d2137',
-    shadowOpacity: 0.08,
-    shadowRadius: 12,
-    elevation: 3,
-  },
-  cycleManagerCardCollapsed: {
-    paddingVertical: 8,
-    paddingHorizontal: 12,
-    borderRadius: 14,
-    shadowOpacity: 0.03,
-    shadowRadius: 6,
-    elevation: 1,
+    borderColor: farmSurfaceColors.border,
   },
   dashboardModeSwitch: {
     flexDirection: 'row',
@@ -61,83 +82,10 @@ export const styles = StyleSheet.create({
   dashboardModeTextSelected: {
     color: '#0F4C75',
   },
-  cycleManagerHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    gap: 12,
-    alignItems: 'center',
-  },
-  cycleManagerHeaderCollapsed: {
-    minHeight: 32,
-  },
-  cycleHeaderLeft: {
-    flex: 1,
-    minWidth: 0,
-  },
-  cycleEyebrow: {
-    color: '#6b8aa0',
-    fontSize: 11,
-    fontWeight: '800',
-    textTransform: 'uppercase',
-    letterSpacing: 0.4,
-  },
-  cycleTitle: {
-    color: '#0d2137',
-    fontSize: 18,
-    fontWeight: '900',
-    marginTop: 4,
-  },
   cycleCompactMeta: {
-    color: '#315f57',
+    color: '#39546c',
     fontSize: 12,
     fontWeight: '700',
-    marginTop: 3,
-  },
-  cycleCollapsedContent: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    minWidth: 0,
-  },
-  cycleStatusDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: '#315f57',
-    marginRight: 8,
-  },
-  cycleStatusDotMuted: {
-    backgroundColor: '#6b8aa0',
-  },
-  cycleCollapsedTitle: {
-    color: '#0d2137',
-    fontSize: 14,
-    fontWeight: '900',
-    maxWidth: '45%',
-    marginRight: 8,
-  },
-  cycleCollapsedMeta: {
-    color: '#6b8aa0',
-    fontSize: 12,
-    fontWeight: '800',
-    flex: 1,
-  },
-  cycleHeaderRight: {
-    alignItems: 'flex-end',
-    gap: 8,
-  },
-  cycleStatusBadge: {
-    backgroundColor: '#315f57',
-    borderRadius: 10,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-  },
-  cycleStatusBadgeMuted: {
-    backgroundColor: '#6b8aa0',
-  },
-  cycleStatusText: {
-    color: '#FFFFFF',
-    fontSize: 10,
-    fontWeight: '900',
   },
   cycleSwitcherRow: {
     gap: 8,
@@ -219,15 +167,14 @@ export const styles = StyleSheet.create({
     marginTop: 14,
   },
   cyclePondChip: {
-    backgroundColor: '#dce8f2',
+    backgroundColor: farmSurfaceColors.selected,
     borderRadius: 999,
     paddingHorizontal: 10,
     paddingVertical: 6,
   },
   cyclePondChipEnded: {
-    backgroundColor: '#eef3f7',
     borderWidth: 1,
-    borderColor: '#dce8f2',
+    borderColor: farmSurfaceColors.pondSelected,
   },
   cyclePondChipText: {
     color: '#0d2137',
@@ -257,42 +204,19 @@ export const styles = StyleSheet.create({
   },
 
   cycleFilterContainer: {
-    flexDirection: 'row',
     marginHorizontal: Platform.OS === 'android' ? 16 : 20,
     marginTop: Platform.OS === 'android' ? 12 : 16,
-    padding: 4,
-    backgroundColor: '#FFFFFF',
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: '#e8f2f9',
-  },
-  cycleFilterButton: {
-    flex: 1,
-    paddingVertical: 10,
-    borderRadius: 10,
-    alignItems: 'center',
-  },
-  cycleFilterButtonActive: {
-    backgroundColor: '#0d2137',
-  },
-  cycleFilterText: {
-    color: '#315f57',
-    fontWeight: '700',
-  },
-  cycleFilterTextActive: {
-    color: '#FFFFFF',
   },
 
   emptyState: {
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: Platform.OS === 'android' ? 60 : 80
+    paddingVertical: 40,
   },
   emptyTitle: {
     color: '#0d2137',
-    fontSize: Platform.OS === 'android' ? 22 : 24,
-    fontWeight: 'bold',
-    marginTop: Platform.OS === 'android' ? 16 : 20
+    fontSize: 18,
+    fontWeight: '700',
   },
 
   emptySubtitle: {
@@ -303,11 +227,11 @@ export const styles = StyleSheet.create({
     paddingHorizontal: 20
   },
 
-  floatingButton: { position: 'absolute', bottom: 30, right: 30, backgroundColor: '#0d2137', width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center', shadowColor: '#dce8f2', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 8, elevation: 8 },
+  floatingButton: { position: 'absolute', right: 30, backgroundColor: '#0d2137', width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center', shadowColor: '#dce8f2', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 8, elevation: 8 },
 
   deleteModalContainer: {
     flex: 1,
-    backgroundColor: 'rgba(15, 76, 117, 0.8)',
+    backgroundColor: farmSurfaceColors.modalBackdrop,
     justifyContent: 'center',
     alignItems: 'center',
     padding: 20
@@ -390,178 +314,150 @@ export const styles = StyleSheet.create({
   },
 
   pondCard: {
-    backgroundColor: '#ffffff',
-    padding: Platform.OS === 'android' ? 16 : 20,
-    borderRadius: 16,
-    marginBottom: Platform.OS === 'android' ? 12 : 16,
+    backgroundColor: farmSurfaceColors.card,
+    borderRadius: 15,
+    marginBottom: 10,
     borderWidth: 1,
-    borderColor: '#e8f2f9',
-    shadowColor: '#315f57', // soft shadow
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.08,
-    shadowRadius: 20,
-    elevation: 4
+    borderColor: farmSurfaceColors.border,
+    overflow: 'hidden',
   },
 
   pondHeader: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: Platform.OS === 'android' ? 12 : 16
+    minHeight: 54,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    gap: 9,
+  },
+
+  pondHeaderOneAction: {
+    paddingRight: 52,
+  },
+
+  pondHeaderTwoActions: {
+    paddingRight: 96,
   },
 
   pondName: {
-    fontSize: Platform.OS === 'android' ? 18 : 20,
-    fontWeight: 'bold',
-    color: '#0d2137',
-    flex: 1
+    maxWidth: '50%',
+    paddingHorizontal: 8,
+    paddingVertical: 6,
+    borderRadius: 8,
+    overflow: 'hidden',
+    backgroundColor: farmSurfaceColors.selected,
+    color: farmSurfaceColors.text,
+    fontSize: 14,
+    fontWeight: '800',
   },
 
   pondTitleGroup: {
     flex: 1,
     minWidth: 0,
+    gap: 1,
   },
 
-  idlePondHeader: {
-    alignItems: 'flex-start',
+  pondStatus: {
+    color: '#455e72',
+    fontSize: 11,
+    fontWeight: '700',
   },
 
-  idlePondTitleGroup: {
-    paddingRight: 12,
+  pondStatusActive: {
+    color: '#08665f',
   },
 
-  idlePondName: {
-    flex: 0,
-    flexShrink: 1,
-    lineHeight: Platform.OS === 'android' ? 23 : 25,
+  pondMeta: {
+    color: '#455e72',
+    fontSize: 11,
   },
 
-  midcycleBadgeText: {
-    alignSelf: 'flex-start',
-    marginTop: 4,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 8,
-    overflow: 'hidden',
-    backgroundColor: '#BBE1FA',
-    color: '#0F4C75',
-    fontSize: Platform.OS === 'android' ? 10 : 11,
-    fontWeight: '800',
-  },
-
-  headerRight: {
+  pondActions: {
+    position: 'absolute',
+    top: 5,
+    right: 6,
     flexDirection: 'row',
-    alignItems: 'center'
   },
 
-  docBadge: {
-    paddingHorizontal: Platform.OS === 'android' ? 10 : 12,
-    paddingVertical: Platform.OS === 'android' ? 5 : 6,
-    borderRadius: 12,
-    marginLeft: Platform.OS === 'android' ? 8 : 12
-  },
-
-  docText: {
-    color: '#fff',
-    fontSize: Platform.OS === 'android' ? 11 : 12,
-    fontWeight: 'bold'
-  },
-
-  editButton: {
-    padding: Platform.OS === 'android' ? 6 : 8,
-    marginLeft: 8,
-    backgroundColor: 'rgba(231, 76, 60, 0.1)',
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: 'rgba(231, 76, 60, 0.3)'
-  },
-
-  deletePondButton: {
-    padding: Platform.OS === 'android' ? 6 : 8,
-    marginLeft: 8,
-    backgroundColor: 'rgba(231, 76, 60, 0.1)',
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: 'rgba(231, 76, 60, 0.3)',
-  },
-
-  baselineEditButton: {
-    padding: Platform.OS === 'android' ? 6 : 8,
-    marginLeft: 8,
-    backgroundColor: '#EAF6FD',
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: '#BBE1FA',
+  pondAction: {
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 
   pondDetails: {
-    marginBottom: Platform.OS === 'android' ? 10 : 12
+    paddingHorizontal: 12,
+    paddingTop: 3,
+    paddingBottom: 9,
+    gap: 6,
   },
 
   detailRow: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginBottom: Platform.OS === 'android' ? 10 : 12
+    gap: 12,
   },
 
   detailItem: {
     flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginHorizontal: 4,
     minWidth: 0,
-    flexWrap: 'nowrap',
+    gap: 1,
   },
 
   detailLabel: {
-    color: '#0d2137',
-    fontSize: Platform.OS === 'android' ? 10 : 11,
-    marginLeft: 6,
-    width: Platform.OS === 'android' ? 48 : 52,
-    flexShrink: 0,
+    color: '#455e72',
+    fontSize: 11,
+    fontWeight: '500',
   },
 
   detailValue: {
     color: '#0d2137',
-    fontSize: Platform.OS === 'android' ? 10 : 11,
-    fontWeight: '600',
-    textAlign: 'right',
-    flex: 1,
-    flexShrink: 1,
+    fontSize: 14,
+    fontWeight: '700',
   },
 
-  startDateContainer: {
+  logIndicator: {
+    flex: 1.2,
+    backgroundColor: farmSurfaceColors.inset,
+    borderRadius: 8,
+    paddingHorizontal: 5,
+    paddingVertical: 3,
+  },
+
+  loggedIndicator: { backgroundColor: '#16a34a12' },
+
+  logIndicatorTitle: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 3 },
+
+  logIndicatorLabel: { flexShrink: 1 },
+
+  logIndicatorStatus: { color: farmSurfaceColors.text, fontSize: 11, fontWeight: '700' },
+
+  pondFooter: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingTop: Platform.OS === 'android' ? 10 : 12,
+    justifyContent: 'space-between',
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    gap: 8,
+    backgroundColor: farmSurfaceColors.background,
     borderTopWidth: 1,
-    borderTopColor: '#dce8f2'
+    borderTopColor: farmSurfaceColors.border,
   },
 
-  startDate: {
-    color: '#0d2137',
-    fontSize: Platform.OS === 'android' ? 11 : 12,
-    marginLeft: 6,
-    lineHeight: Platform.OS === 'android' ? 16 : 18,
+  pondFooterText: {
     flex: 1,
-    flexWrap: 'wrap',
-  },
-
-  menuModalContainer: {
-    flex: 1,
-    backgroundColor: 'rgba(15, 76, 117, 0.8)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: 20
+    color: '#455e72',
+    fontSize: 11,
   },
 
   menuModalContent: {
-    backgroundColor: '#FFFFFF',
-    padding: Platform.OS === 'android' ? 20 : 24,
+    backgroundColor: farmSurfaceColors.card,
+    padding: 16,
     borderRadius: 20,
-    width: '80%',
+    width: '100%',
+    maxWidth: 340,
     borderWidth: 1,
-    borderColor: '#e8f2f9'
+    borderColor: farmSurfaceColors.border,
   },
 
   menuTitle: {
@@ -569,18 +465,20 @@ export const styles = StyleSheet.create({
     fontWeight: 'bold',
     color: '#0d2137',
     textAlign: 'center',
-    marginBottom: Platform.OS === 'android' ? 20 : 24
+    marginBottom: 14,
   },
 
   menuOption: {
     flexDirection: 'row',
     alignItems: 'center',
-    padding: Platform.OS === 'android' ? 14 : 16,
-    backgroundColor: '#f4f8fc',
+    minHeight: 44,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    backgroundColor: farmSurfaceColors.inset,
     borderRadius: 12,
-    marginBottom: 12,
+    marginBottom: 8,
     borderWidth: 1,
-    borderColor: '#e8f2f9'
+    borderColor: farmSurfaceColors.border,
   },
 
   menuOptionText: {
@@ -591,9 +489,9 @@ export const styles = StyleSheet.create({
   },
 
   cancelMenuButton: {
-    padding: Platform.OS === 'android' ? 14 : 16,
+    minHeight: 44,
     alignItems: 'center',
-    marginTop: 8
+    justifyContent: 'center',
   },
 
   cancelMenuText: {
@@ -603,19 +501,19 @@ export const styles = StyleSheet.create({
 
   modalContainer: {
     flex: 1,
-    backgroundColor: 'rgba(15, 76, 117, 0.8)',
     justifyContent: 'center',
     alignItems: 'center',
     padding: 20
   },
 
   modalContent: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: farmSurfaceColors.card,
     borderRadius: 20,
     width: '100%',
+    maxWidth: 480,
     maxHeight: '85%',
     borderWidth: 1,
-    borderColor: '#e8f2f9',
+    borderColor: farmSurfaceColors.border,
     overflow: 'hidden'
   },
 
@@ -628,13 +526,11 @@ export const styles = StyleSheet.create({
   },
 
   modalTitle: {
-    fontSize: Platform.OS === 'android' ? 22 : 24,
-    fontWeight: 'bold',
-    color: '#0d2137'
-  },
-
-  closeButton: {
-    padding: 4
+    flex: 1,
+    marginRight: 8,
+    fontSize: 20,
+    fontWeight: '700',
+    color: farmSurfaceColors.text,
   },
 
   modalScrollView: {
@@ -645,7 +541,7 @@ export const styles = StyleSheet.create({
   },
 
   modalScrollContent: {
-    paddingBottom: Platform.OS === 'android' ? 80 : 64,
+    paddingBottom: 24,
   },
 
   inputContainer: {
@@ -670,10 +566,10 @@ export const styles = StyleSheet.create({
 
   input: {
     borderWidth: 1,
-    borderColor: '#e8f2f9',
+    borderColor: farmSurfaceColors.border,
     padding: Platform.OS === 'android' ? 14 : 16,
     borderRadius: 12,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: farmSurfaceColors.inset,
     color: '#0d2137',
     fontSize: Platform.OS === 'android' ? 15 : 16,
     includeFontPadding: false,
@@ -699,14 +595,14 @@ export const styles = StyleSheet.create({
     paddingHorizontal: 10,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: '#e8f2f9',
-    backgroundColor: '#FFFFFF',
+    borderColor: farmSurfaceColors.border,
+    backgroundColor: farmSurfaceColors.inset,
     alignItems: 'center',
   },
 
   segmentOptionSelected: {
-    backgroundColor: '#0F4C75',
-    borderColor: '#0F4C75',
+    backgroundColor: farmSurfaceColors.selected,
+    borderColor: farmSurfaceColors.selected,
   },
 
   segmentOptionText: {
@@ -717,7 +613,7 @@ export const styles = StyleSheet.create({
   },
 
   segmentOptionTextSelected: {
-    color: '#FFFFFF',
+    color: farmSurfaceColors.text,
   },
 
   mortalityOptionList: {
@@ -732,13 +628,13 @@ export const styles = StyleSheet.create({
     paddingHorizontal: 12,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: '#e8f2f9',
-    backgroundColor: '#FFFFFF',
+    borderColor: farmSurfaceColors.border,
+    backgroundColor: farmSurfaceColors.inset,
   },
 
   mortalityOptionSelected: {
-    backgroundColor: '#0F4C75',
-    borderColor: '#0F4C75',
+    backgroundColor: farmSurfaceColors.selected,
+    borderColor: farmSurfaceColors.selected,
   },
 
   mortalityOptionText: {
@@ -749,7 +645,7 @@ export const styles = StyleSheet.create({
   },
 
   mortalityOptionTextSelected: {
-    color: '#FFFFFF',
+    color: farmSurfaceColors.text,
   },
 
   pondSelector: {
@@ -760,15 +656,24 @@ export const styles = StyleSheet.create({
     paddingHorizontal: Platform.OS === 'android' ? 14 : 16,
     paddingVertical: Platform.OS === 'android' ? 7 : 8,
     marginRight: 8,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: farmSurfaceColors.inset,
     borderRadius: 20,
     borderWidth: 1,
-    borderColor: '#e8f2f9'
+    borderColor: farmSurfaceColors.border
   },
 
   pondOptionSelected: {
-    backgroundColor: '#0d2137',
-    borderColor: '#0d2137'
+    backgroundColor: farmSurfaceColors.selected,
+    borderColor: farmSurfaceColors.selected
+  },
+
+  namedPondOption: {
+    backgroundColor: farmSurfaceColors.selected,
+  },
+
+  namedPondOptionSelected: {
+    backgroundColor: farmSurfaceColors.pondSelected,
+    borderColor: farmSurfaceColors.pondSelected,
   },
 
   pondOptionText: {
@@ -778,53 +683,11 @@ export const styles = StyleSheet.create({
   },
 
   pondOptionTextSelected: {
-    color: '#FFFFFF'
+    color: farmSurfaceColors.text
   },
 
   buttonContainer: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    gap: 12,
-    marginTop: Platform.OS === 'android' ? 16 : 20,
-    marginBottom: Platform.OS === 'android' ? 20 : 24
-  },
-
-  addButton: {
-    backgroundColor: '#315f57',
-    paddingVertical: Platform.OS === 'android' ? 14 : 16,
-    paddingHorizontal: Platform.OS === 'android' ? 20 : 24,
-    borderRadius: 12,
-    alignItems: 'center',
-    flex: 1,
-    shadowColor: '#dce8f2',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 6
-  },
-
-  addButtonText: {
-    color: '#fff',
-    fontSize: Platform.OS === 'android' ? 15 : 16,
-    fontWeight: 'bold',
-  },
-
-  cancelButton: {
-    backgroundColor: 'transparent',
-    paddingVertical: Platform.OS === 'android' ? 14 : 16,
-    paddingHorizontal: Platform.OS === 'android' ? 20 : 24,
-    borderRadius: 12,
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: '#e74c3c',
-    flex: 1
-  },
-
-  cancelButtonText: {
-    color: '#e74c3c',
-    fontSize: Platform.OS === 'android' ? 15 : 16,
-    fontWeight: 'bold',
+    marginTop: 14,
   },
 
 });

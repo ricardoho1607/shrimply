@@ -1,12 +1,15 @@
+import { FARM_HEADER_OVERLAP, farmEdgeStyles } from './components/FarmEdgeGradient';
+import { farmSurfaceColors } from '../constants/Colors';
 import { useShallow } from 'zustand/react/shallow';
 import { AppAlert as Alert } from '../components/alerts/appAlert';
+import FarmMessageDialog from '../components/alerts/FarmMessageDialog';
 import { filterPondRecordsForUser } from '../shared/pondAssignments';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, Modal, Platform, ScrollView, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
-import Swipeable from 'react-native-gesture-handler/ReanimatedSwipeable';
+import Swipeable, { type SwipeableMethods } from 'react-native-gesture-handler/ReanimatedSwipeable';
 import { usePondStore, FeedData, Pond, Sampling, type FeedingResponse } from './store/pondStore';
 import { Feed, useFeedAdditiveStore } from './store/feedAdditiveStore';
 import { useLanguage } from '../context/LanguageContext';
@@ -22,6 +25,8 @@ import {
 
 import { useEnterpriseBlocks } from './hooks/useEnterpriseBlocks';
 import { hasFarmPermission } from '../shared/permissions';
+import FarmFormActions from './components/FarmFormActions';
+import FarmModalBackdrop from './components/FarmModalBackdrop';
 
 type FeedHistoryRecord = FeedData & { date: string; id: string };
 type FeedAllocationInput = { inventoryFeedId: string; quantityKg: string };
@@ -39,11 +44,28 @@ export default function FeedHistoryScreen() {
   const [inventoryFeeds, setInventoryFeeds] = useState<Feed[]>([]);
   const [editingRecord, setEditingRecord] = useState<FeedHistoryRecord | null>(null);
   const [deletingRecord, setDeletingRecord] = useState<FeedHistoryRecord | null>(null);
+  const [revealedRecordId, setRevealedRecordId] = useState<string | null>(null);
   const [feedAllocations, setFeedAllocations] = useState<FeedAllocationInput[]>([]);
   const [feedingResponse, setFeedingResponse] = useState<FeedingResponse | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const submitLockRef = useRef(false);
+  const swipeRows = useRef(new Map<string, SwipeableMethods>());
+  const openSwipeRowId = useRef<string | null>(null);
+  const pressedRow = useRef<{ id: string; x: number } | null>(null);
+
+  const revealDelete = (recordId: string) => {
+    const previous = openSwipeRowId.current;
+    openSwipeRowId.current = recordId;
+    if (previous && previous !== recordId) swipeRows.current.get(previous)?.close();
+    setRevealedRecordId(recordId);
+  };
+
+  const hideDelete = (recordId: string) => {
+    if (openSwipeRowId.current !== recordId) return;
+    openSwipeRowId.current = null;
+    setRevealedRecordId(null);
+  };
 
   const resolvedPondId = Array.isArray(pondId) ? pondId[0] : pondId;
   const enterpriseBlocks = useEnterpriseBlocks(
@@ -257,58 +279,93 @@ export default function FeedHistoryScreen() {
       <Stack.Screen options={{
           title: `${displayPondName || ''} ${t.feedHistory.title}`.trim(),
           headerBackTitle: t.feedHistory.backButton,
-          headerStyle: { backgroundColor: '#dce8f2' },
-          headerTintColor: '#0d2137',
-          headerTitleStyle: { fontWeight: 'bold', fontSize: Platform.OS === 'android' ? 17 : 18 },
-          headerShadowVisible: false,
         }} />
-      <StatusBar barStyle="light-content" />
+      <StatusBar barStyle="dark-content" />
       <GestureHandlerRootView style={styles.container}>
-        {canEditFeed && feedHistory.length > 0 && (
-          <View style={styles.editHint}>
-            <Ionicons name="create-outline" size={18} color="#0F4C75" />
-            <Text style={styles.editHintText}>{t.feedHistory.editHint}</Text>
-          </View>
-        )}
-        {feedHistory.length === 0 ? (
-          <View style={styles.emptyState}>
-            <Ionicons name="fish-outline" size={80} color="#315f57" />
-            <Text style={styles.emptyTitle}>{t.feedHistory.noHistory}</Text>
-            <Text style={styles.emptySubtitle}>{t.feedHistory.noHistorySubtitle}</Text>
-          </View>
-        ) : (
-          <View style={styles.historyCard}>
-            <FlatList
-              data={feedHistory}
-              keyExtractor={(item) => item.id || item.date}
-              showsVerticalScrollIndicator={false}
-              ItemSeparatorComponent={() => <View style={styles.separator} />}
-              renderItem={({ item: record }) => canEditFeed ? (
+        <FlatList
+          style={farmEdgeStyles.underHeaderScroll}
+          contentContainerStyle={styles.historyContent}
+          data={feedHistory}
+          keyExtractor={(item) => item.id || item.date}
+          showsVerticalScrollIndicator={false}
+          ListHeaderComponent={canEditFeed && feedHistory.length > 0 ? (
+            <View style={styles.editHint}>
+              <Ionicons name="create-outline" size={18} color={farmSurfaceColors.text} />
+              <Text style={styles.editHintText}>{t.feedHistory.editHint}</Text>
+            </View>
+          ) : undefined}
+          ListEmptyComponent={(
+            <View style={styles.emptyState}>
+              <Text style={styles.emptyTitle}>{t.feedHistory.noHistory}</Text>
+              <Text style={styles.emptySubtitle}>{t.feedHistory.noHistorySubtitle}</Text>
+            </View>
+          )}
+          renderItem={({ item: record, index }) => (
+            <View style={[
+              styles.historyCardRow,
+              index === 0 && styles.firstHistoryCardRow,
+              index === feedHistory.length - 1 ? styles.lastHistoryCardRow : styles.historySeparator,
+            ]}>
+              {canEditFeed ? (
                 <Swipeable
+                  ref={(row) => {
+                    if (row) swipeRows.current.set(record.id, row);
+                    else swipeRows.current.delete(record.id);
+                  }}
                   overshootRight={false}
                   rightThreshold={40}
-                  renderRightActions={() => (
-                    <TouchableOpacity
-                      style={styles.swipeDeleteButton}
-                      onPress={() => setDeletingRecord(record)}
-                      accessibilityRole="button"
-                      accessibilityLabel={`${t.feedHistory.deleteAction}: ${formatDate(record.date)}`}
+                  onSwipeableWillOpen={() => revealDelete(record.id)}
+                  onSwipeableWillClose={() => hideDelete(record.id)}
+                  renderRightActions={(_progress, _translation, swipeable) => (
+                    <View
+                      style={styles.swipeDeleteArea}
+                      accessibilityElementsHidden={revealedRecordId !== record.id}
+                      importantForAccessibility={revealedRecordId === record.id ? 'auto' : 'no-hide-descendants'}
+                      aria-hidden={revealedRecordId !== record.id}
                     >
-                      <Ionicons name="trash-outline" size={21} color="#FFFFFF" />
-                      <Text style={styles.swipeDeleteText}>{t.feedHistory.deleteAction}</Text>
-                    </TouchableOpacity>
+                      <TouchableOpacity
+                        style={styles.swipeDeleteButton}
+                        disabled={revealedRecordId !== record.id}
+                        onPress={() => {
+                          swipeable.close();
+                          setDeletingRecord(record);
+                        }}
+                        accessibilityRole="button"
+                        accessibilityLabel={`${t.feedHistory.deleteAction}: ${formatDate(record.date)}`}
+                      >
+                        <Ionicons name="trash-outline" size={20} color={farmSurfaceColors.danger} />
+                        <Text style={styles.swipeDeleteText}>{t.feedHistory.deleteAction}</Text>
+                      </TouchableOpacity>
+                    </View>
                   )}
                 >
                   <TouchableOpacity
                     style={styles.historyRow}
-                    onPress={() => openEditor(record)}
+                    activeOpacity={1}
+                    onPressIn={({ nativeEvent }) => {
+                      pressedRow.current = { id: record.id, x: nativeEvent.pageX };
+                    }}
+                    onPress={({ nativeEvent }) => {
+                      const start = pressedRow.current;
+                      pressedRow.current = null;
+                      if (start?.id === record.id && Math.abs(nativeEvent.pageX - start.x) > 12) return;
+                      if (openSwipeRowId.current === record.id) {
+                        swipeRows.current.get(record.id)?.close();
+                        return;
+                      }
+                      openEditor(record);
+                    }}
                     accessibilityRole="button"
                     accessibilityLabel={`${formatDate(record.date)}, ${record.totalDailyFeed} kg, ${t.feedHistory.editTitle}`}
+                    accessibilityActions={[{ name: 'delete', label: t.feedHistory.deleteAction }]}
+                    onAccessibilityAction={({ nativeEvent }) => {
+                      if (nativeEvent.actionName === 'delete') setDeletingRecord(record);
+                    }}
                   >
                     <Text style={styles.dateText}>{formatDate(record.date)}</Text>
                     <View style={styles.feedAmountContainer}>
                       <Text style={styles.feedAmount}>{record.totalDailyFeed} kg</Text>
-                      <Ionicons name="chevron-forward" size={18} color="#6B8AA0" />
+                      <Ionicons name="chevron-forward" size={18} color={farmSurfaceColors.mutedText} />
                     </View>
                   </TouchableOpacity>
                 </Swipeable>
@@ -318,20 +375,21 @@ export default function FeedHistoryScreen() {
                   <Text style={styles.feedAmount}>{record.totalDailyFeed} kg</Text>
                 </View>
               )}
-            />
-          </View>
-        )}
+            </View>
+          )}
+        />
 
         <Modal visible={Boolean(editingRecord)} animationType="slide" transparent onRequestClose={closeEditor}>
           <View style={styles.modalContainer}>
+            <FarmModalBackdrop />
             <View style={styles.modalContent}>
               <View style={styles.modalHeader}>
                 <View style={styles.modalHeaderText}>
                   <Text style={styles.modalTitle}>{t.feedHistory.editTitle}</Text>
                   <Text style={styles.modalSubtitle}>{t.feedHistory.editSubtitle}</Text>
                 </View>
-                <TouchableOpacity onPress={closeEditor} style={styles.closeButton} accessibilityRole="button">
-                  <Ionicons name="close" size={24} color="#0F4C75" />
+                <TouchableOpacity onPress={closeEditor} style={styles.closeButton} accessibilityRole="button" accessibilityLabel={t.actions.cancel}>
+                  <Ionicons name="close" size={24} color={farmSurfaceColors.text} />
                 </TouchableOpacity>
               </View>
 
@@ -371,7 +429,7 @@ export default function FeedHistoryScreen() {
                           item.inventoryFeedId === allocation.inventoryFeedId ? { ...item, quantityKg } : item
                         )))}
                         placeholder={t.feed.feedAmountKg}
-                        placeholderTextColor="#6B8AA0"
+                        placeholderTextColor={farmSurfaceColors.mutedText}
                       />
                       <TouchableOpacity
                         style={styles.removeAllocationButton}
@@ -379,7 +437,7 @@ export default function FeedHistoryScreen() {
                         accessibilityRole="button"
                         accessibilityLabel={t.feed.removeFeed}
                       >
-                        <Ionicons name="close" size={18} color="#E74C3C" />
+                        <Ionicons name="close" size={18} color={farmSurfaceColors.danger} />
                       </TouchableOpacity>
                     </View>
                   );
@@ -438,16 +496,7 @@ export default function FeedHistoryScreen() {
                 </View>
 
                 <View style={styles.buttonContainer}>
-                  <TouchableOpacity style={styles.cancelButton} onPress={closeEditor}>
-                    <Text style={styles.cancelButtonText}>{t.actions.cancel}</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    style={[styles.updateButton, isSubmitting && styles.disabledButton]}
-                    onPress={handleUpdate}
-                    disabled={isSubmitting}
-                  >
-                    <Text style={styles.updateButtonText}>{t.feedHistory.updateFeed}</Text>
-                  </TouchableOpacity>
+                  <FarmFormActions onCancel={closeEditor} onSave={handleUpdate} saving={isSubmitting} />
                 </View>
               </ScrollView>
             </View>
@@ -462,41 +511,20 @@ export default function FeedHistoryScreen() {
             if (!isDeleting) setDeletingRecord(null);
           }}
         >
-          <View style={styles.confirmOverlay}>
-            <View style={styles.confirmCard}>
-              <View style={styles.confirmIcon}>
-                <Ionicons name="trash-outline" size={26} color="#E74C3C" />
-              </View>
-              <Text style={styles.confirmTitle}>{t.feedHistory.deleteTitle}</Text>
-              <Text style={styles.confirmMessage}>{deleteMessage}</Text>
-              <View style={styles.inventoryRestoreNote}>
-                <Ionicons name="return-down-back-outline" size={18} color="#0F4C75" />
-                <Text style={styles.inventoryRestoreText}>
-                  {deletionHasMissingInventory
-                    ? t.feedHistory.deleteMissingInventoryNote
-                    : t.feedHistory.deleteInventoryNote}
-                </Text>
-              </View>
-              <View style={styles.confirmActions}>
-                <TouchableOpacity
-                  style={styles.confirmCancelButton}
-                  onPress={() => setDeletingRecord(null)}
-                  disabled={isDeleting}
-                >
-                  <Text style={styles.confirmCancelText}>{t.actions.cancel}</Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={[styles.confirmDeleteButton, isDeleting && styles.disabledButton]}
-                  onPress={handleDelete}
-                  disabled={isDeleting}
-                >
-                  <Text style={styles.confirmDeleteText}>
-                    {isDeleting ? t.feedHistory.deleting : t.feedHistory.confirmDelete}
-                  </Text>
-                </TouchableOpacity>
-              </View>
+          <FarmMessageDialog
+            title={t.feedHistory.deleteTitle}
+            message={deleteMessage}
+            actions={[
+              { label: t.actions.cancel, style: 'cancel', onPress: () => setDeletingRecord(null), disabled: isDeleting },
+              { label: isDeleting ? t.feedHistory.deleting : t.feedHistory.confirmDelete, style: 'destructive', onPress: handleDelete, disabled: isDeleting },
+            ]}
+          >
+            <View style={[styles.inventoryRestoreNote, deletionHasMissingInventory && styles.inventoryRestoreWarning]}>
+              <Text style={[styles.inventoryRestoreText, deletionHasMissingInventory && styles.inventoryRestoreWarningText]}>
+                {deletionHasMissingInventory ? t.feedHistory.deleteMissingInventoryNote : t.feedHistory.deleteInventoryNote}
+              </Text>
             </View>
-          </View>
+          </FarmMessageDialog>
         </Modal>
       </GestureHandlerRootView>
     </>
@@ -504,68 +532,60 @@ export default function FeedHistoryScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#f4f8fc' },
-  editHint: { marginHorizontal: 20, marginTop: 16, paddingHorizontal: 14, paddingVertical: 12, borderRadius: 12, borderWidth: 1, borderColor: '#BBE1FA', backgroundColor: '#EAF4FB', flexDirection: 'row', alignItems: 'center', gap: 9 },
-  editHintText: { flex: 1, color: '#0F4C75', fontSize: 13, fontWeight: '600', lineHeight: 18 },
+  container: { flex: 1, backgroundColor: farmSurfaceColors.background },
+  historyContent: { paddingHorizontal: 20, paddingTop: FARM_HEADER_OVERLAP + 16, paddingBottom: 20 },
+  editHint: { marginBottom: 20, paddingHorizontal: 14, paddingVertical: 12, borderRadius: 12, borderWidth: 1, borderColor: farmSurfaceColors.border, backgroundColor: farmSurfaceColors.inset, flexDirection: 'row', alignItems: 'center', gap: 9 },
+  editHintText: { flex: 1, color: farmSurfaceColors.secondaryText, fontSize: 13, fontWeight: '600', lineHeight: 18 },
   emptyState: { alignItems: 'center', justifyContent: 'center', paddingVertical: Platform.OS === 'android' ? 60 : 80 },
-  emptyTitle: { color: '#0d2137', fontSize: Platform.OS === 'android' ? 22 : 24, fontWeight: 'bold', marginTop: Platform.OS === 'android' ? 16 : 20 },
-  emptySubtitle: { color: '#0d2137', fontSize: Platform.OS === 'android' ? 15 : 16, marginTop: 8, textAlign: 'center', lineHeight: Platform.OS === 'android' ? 20 : 22 },
-  historyCard: { flexShrink: 1, margin: Platform.OS === 'android' ? 16 : 20, backgroundColor: '#FFFFFF', borderRadius: 14, borderWidth: 1, borderColor: '#DCE8F2', overflow: 'hidden' },
-  historyRow: { minHeight: 58, paddingHorizontal: 16, paddingVertical: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 16 },
-  swipeDeleteButton: { width: 96, backgroundColor: '#E74C3C', alignItems: 'center', justifyContent: 'center', gap: 3 },
-  swipeDeleteText: { color: '#FFFFFF', fontSize: 12, fontWeight: '800' },
-  separator: { height: 1, backgroundColor: '#EEF3F6', marginHorizontal: 16 },
-  dateText: { color: '#334E68', fontSize: Platform.OS === 'android' ? 13 : 14, fontWeight: '600', flexShrink: 1 },
-  feedAmount: { color: '#0F4C75', fontSize: Platform.OS === 'android' ? 15 : 16, fontWeight: '800' },
+  emptyTitle: { color: farmSurfaceColors.text, fontSize: Platform.OS === 'android' ? 22 : 24, fontWeight: 'bold' },
+  emptySubtitle: { color: farmSurfaceColors.secondaryText, fontSize: Platform.OS === 'android' ? 15 : 16, marginTop: 8, textAlign: 'center', lineHeight: Platform.OS === 'android' ? 20 : 22 },
+  historyCardRow: { borderLeftWidth: 1, borderRightWidth: 1, borderColor: farmSurfaceColors.border, overflow: 'hidden' },
+  firstHistoryCardRow: { borderTopWidth: 1, borderTopLeftRadius: 14, borderTopRightRadius: 14 },
+  lastHistoryCardRow: { borderBottomWidth: 1, borderBottomLeftRadius: 14, borderBottomRightRadius: 14 },
+  historySeparator: { borderBottomWidth: StyleSheet.hairlineWidth },
+  historyRow: { minHeight: 58, paddingHorizontal: 16, paddingVertical: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 16, backgroundColor: farmSurfaceColors.card },
+  swipeDeleteArea: { width: 96, backgroundColor: '#fdecec' },
+  swipeDeleteButton: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 3 },
+  swipeDeleteText: { color: farmSurfaceColors.danger, fontSize: 12, fontWeight: '800' },
+  dateText: { color: farmSurfaceColors.secondaryText, fontSize: Platform.OS === 'android' ? 13 : 14, fontWeight: '600', flexShrink: 1 },
+  feedAmount: { color: farmSurfaceColors.text, fontSize: Platform.OS === 'android' ? 15 : 16, fontWeight: '800' },
   feedAmountContainer: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  modalContainer: { flex: 1, backgroundColor: 'rgba(15, 76, 117, 0.7)', justifyContent: 'center', alignItems: 'center', padding: 20 },
-  modalContent: { width: '100%', maxHeight: '86%', borderRadius: 20, backgroundColor: '#FFFFFF', overflow: 'hidden' },
-  modalHeader: { padding: 22, borderBottomWidth: 1, borderBottomColor: '#DCE8F2', flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 16 },
+  modalContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 20 },
+  modalContent: { width: '100%', maxWidth: 480, maxHeight: '86%', borderRadius: 20, backgroundColor: farmSurfaceColors.card, overflow: 'hidden' },
+  modalHeader: { padding: 22, borderBottomWidth: 1, borderBottomColor: farmSurfaceColors.border, flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 16 },
   modalHeaderText: { flex: 1 },
-  modalTitle: { color: '#0D2137', fontSize: 22, fontWeight: '800' },
-  modalSubtitle: { color: '#6B8AA0', fontSize: 13, lineHeight: 18, marginTop: 5 },
-  closeButton: { padding: 4 },
+  modalTitle: { color: farmSurfaceColors.text, fontSize: 22, fontWeight: '800' },
+  modalSubtitle: { color: farmSurfaceColors.secondaryText, fontSize: 13, lineHeight: 18, marginTop: 5 },
+  closeButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: farmSurfaceColors.control },
   modalScrollView: { padding: 22 },
   readOnlyField: { marginBottom: 20 },
-  inputLabel: { color: '#0D2137', fontSize: 13, fontWeight: '700', marginBottom: 8 },
-  readOnlyValue: { padding: 14, borderRadius: 12, backgroundColor: '#EDF3F8', color: '#334E68', fontSize: 15, fontWeight: '700' },
-  inputHint: { color: '#6B8AA0', fontSize: 12, lineHeight: 17, marginBottom: 10 },
+  inputLabel: { color: farmSurfaceColors.text, fontSize: 13, fontWeight: '700', marginBottom: 8 },
+  readOnlyValue: { padding: 14, borderRadius: 12, backgroundColor: farmSurfaceColors.inset, color: farmSurfaceColors.secondaryText, fontSize: 15, fontWeight: '700' },
+  inputHint: { color: farmSurfaceColors.secondaryText, fontSize: 12, lineHeight: 17, marginBottom: 10 },
   feedWarning: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, padding: 12, marginBottom: 12, borderRadius: 12, borderWidth: 1, borderColor: '#F6C453', backgroundColor: '#FFF8E6' },
   feedWarningText: { flex: 1, color: '#92400E', fontSize: 12, lineHeight: 17, fontWeight: '600' },
-  allocationRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: '#E8F2F9' },
+  allocationRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: farmSurfaceColors.border },
   allocationNameContainer: { flex: 1, minWidth: 0 },
-  allocationName: { color: '#0D2137', fontSize: 14, fontWeight: '600' },
-  allocationStock: { color: '#6B8AA0', fontSize: 11, marginTop: 2 },
-  allocationInput: { width: 92, borderWidth: 1, borderColor: '#D9E8F2', borderRadius: 10, paddingHorizontal: 10, paddingVertical: 9, color: '#0D2137', backgroundColor: '#F4F8FC', fontSize: 13 },
-  removeAllocationButton: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
-  addFeedLabel: { color: '#315F57', fontSize: 12, fontWeight: '600', marginTop: 12, marginBottom: 8 },
+  allocationName: { color: farmSurfaceColors.text, fontSize: 14, fontWeight: '600' },
+  allocationStock: { color: farmSurfaceColors.secondaryText, fontSize: 11, marginTop: 2 },
+  allocationInput: { width: 92, borderWidth: 1, borderColor: farmSurfaceColors.border, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 9, color: farmSurfaceColors.text, backgroundColor: farmSurfaceColors.inset, fontSize: 13 },
+  removeAllocationButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  addFeedLabel: { color: farmSurfaceColors.secondaryText, fontSize: 12, fontWeight: '600', marginTop: 12, marginBottom: 8 },
   feedSelector: { maxHeight: 50 },
-  feedOption: { paddingHorizontal: 14, paddingVertical: 8, marginRight: 8, backgroundColor: '#FFFFFF', borderRadius: 20, borderWidth: 1, borderColor: '#DCE8F2' },
-  feedOptionText: { color: '#0D2137', fontSize: 13, fontWeight: '600' },
+  feedOption: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 14, paddingVertical: 8, marginRight: 8, backgroundColor: farmSurfaceColors.control, borderRadius: 20, borderWidth: 1, borderColor: farmSurfaceColors.border },
+  feedOptionText: { color: farmSurfaceColors.text, fontSize: 13, fontWeight: '600' },
   totalField: { marginTop: 22 },
-  totalValue: { padding: 14, borderRadius: 12, backgroundColor: '#EDF3F8', color: '#0F4C75', fontSize: 16, fontWeight: '800' },
+  totalValue: { padding: 14, borderRadius: 12, backgroundColor: farmSurfaceColors.inset, color: farmSurfaceColors.text, fontSize: 16, fontWeight: '800' },
   feedingResponseField: { marginTop: 20 },
   feedingResponseOptions: { flexDirection: 'row', gap: 8 },
-  feedingResponseOption: { flex: 1, minHeight: 42, alignItems: 'center', justifyContent: 'center', borderRadius: 12, borderWidth: 1, borderColor: '#D9E8F2', backgroundColor: '#FFFFFF' },
-  feedingResponseOptionSelected: { borderColor: '#0F4C75', backgroundColor: '#0F4C75' },
-  feedingResponseOptionText: { color: '#0F4C75', fontSize: 13, fontWeight: '700' },
-  feedingResponseOptionTextSelected: { color: '#FFFFFF' },
-  buttonContainer: { flexDirection: 'row', gap: 12, marginTop: 24, marginBottom: 24 },
-  cancelButton: { flex: 1, paddingVertical: 14, borderRadius: 12, borderWidth: 1, borderColor: '#E74C3C', alignItems: 'center' },
-  cancelButtonText: { color: '#E74C3C', fontSize: 15, fontWeight: '700' },
-  updateButton: { flex: 1, paddingVertical: 14, borderRadius: 12, backgroundColor: '#0F4C75', alignItems: 'center' },
-  updateButtonText: { color: '#FFFFFF', fontSize: 15, fontWeight: '800' },
+  feedingResponseOption: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 12, borderWidth: 1, borderColor: farmSurfaceColors.border, backgroundColor: farmSurfaceColors.control },
+  feedingResponseOptionSelected: { borderColor: farmSurfaceColors.selected, backgroundColor: farmSurfaceColors.selected },
+  feedingResponseOptionText: { color: farmSurfaceColors.secondaryText, fontSize: 13, fontWeight: '700' },
+  feedingResponseOptionTextSelected: { color: farmSurfaceColors.text },
+  buttonContainer: { marginTop: 24, marginBottom: 24 },
   disabledButton: { opacity: 0.6 },
-  confirmOverlay: { flex: 1, backgroundColor: 'rgba(15, 23, 42, 0.55)', alignItems: 'center', justifyContent: 'center', padding: 24 },
-  confirmCard: { width: '100%', maxWidth: 420, padding: 24, borderRadius: 20, backgroundColor: '#FFFFFF', alignItems: 'center' },
-  confirmIcon: { width: 54, height: 54, borderRadius: 27, alignItems: 'center', justifyContent: 'center', backgroundColor: '#FDECEC', marginBottom: 14 },
-  confirmTitle: { color: '#0D2137', fontSize: 20, fontWeight: '800', textAlign: 'center' },
-  confirmMessage: { color: '#526D82', fontSize: 14, lineHeight: 21, textAlign: 'center', marginTop: 9 },
-  inventoryRestoreNote: { width: '100%', flexDirection: 'row', alignItems: 'center', gap: 9, padding: 12, marginTop: 18, borderRadius: 12, backgroundColor: '#EAF4FB' },
-  inventoryRestoreText: { flex: 1, color: '#0F4C75', fontSize: 13, lineHeight: 18, fontWeight: '700' },
-  confirmActions: { width: '100%', flexDirection: 'row', gap: 10, marginTop: 22 },
-  confirmCancelButton: { flex: 1, minHeight: 48, borderRadius: 12, borderWidth: 1, borderColor: '#DCE8F2', alignItems: 'center', justifyContent: 'center' },
-  confirmCancelText: { color: '#334E68', fontSize: 14, fontWeight: '800' },
-  confirmDeleteButton: { flex: 1.4, minHeight: 48, paddingHorizontal: 10, borderRadius: 12, backgroundColor: '#E74C3C', alignItems: 'center', justifyContent: 'center' },
-  confirmDeleteText: { color: '#FFFFFF', fontSize: 13, fontWeight: '800', textAlign: 'center' },
+  inventoryRestoreNote: { padding: 10, borderRadius: 10, backgroundColor: farmSurfaceColors.inset },
+  inventoryRestoreWarning: { backgroundColor: farmSurfaceColors.warningInset },
+  inventoryRestoreWarningText: { color: farmSurfaceColors.warningText },
+  inventoryRestoreText: { flex: 1, color: farmSurfaceColors.secondaryText, fontSize: 13, lineHeight: 18, fontWeight: '700' },
 });

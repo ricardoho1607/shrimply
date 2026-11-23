@@ -12,6 +12,8 @@ import * as Location from 'expo-location';
 import { useLanguage } from '../context/LanguageContext';
 import OnboardingProgress from './components/onboarding/OnboardingProgress';
 import { getBuyerSetupProgress } from '../shared/onboarding';
+import { farmSurfaceColors } from '../constants/Colors';
+import { FarmHeaderButton, farmPageStyles } from './components/FarmPageHeader';
 
 interface FormData {
   companyName: string;
@@ -297,15 +299,15 @@ export default function BuyerSetupScreen() {
         </Text>
         {key === 'location' && (
           <TouchableOpacity 
-            style={styles.locationButton}
+            style={styles.locationButton} accessibilityRole="button"
             onPress={getCurrentLocation}
             disabled={gettingLocation}
           >
             {gettingLocation ? (
-              <ActivityIndicator size="small" color="#0d2137" />
+              <ActivityIndicator size="small" color={farmSurfaceColors.text} />
             ) : (
               <>
-                <Ionicons name="location" size={16} color="#27AE60" />
+                <Ionicons name="location" size={16} color={farmSurfaceColors.secondaryText} />
                 <Text style={styles.locationButtonText}>{t.buyerSetup.useCurrent}</Text>
               </>
             )}
@@ -315,6 +317,7 @@ export default function BuyerSetupScreen() {
       <TextInput
         style={styles.input}
         placeholder={placeholder}
+        accessibilityLabel={label}
         value={formData[key]}
         onChangeText={value => {
           updateField(key, value);
@@ -323,13 +326,13 @@ export default function BuyerSetupScreen() {
             setLocationCoordinates(null);
           }
         }}
-        placeholderTextColor="#6b8aa0"
+        placeholderTextColor={farmSurfaceColors.mutedText}
         keyboardType={keyboardType}
         autoCapitalize={key === 'contactPhone' ? 'none' : 'words'}
       />
       {key === 'location' && locationCoordinates && (
         <View style={styles.coordinatesInfo}>
-          <Ionicons name="checkmark-circle" size={14} color="#27ae60" />
+          <Ionicons name="checkmark-circle" size={14} color="#176747" />
           <Text style={styles.coordinatesText}>
             {t.buyerSetup.coordinates}: {locationCoordinates.latitude.toFixed(6)}, {locationCoordinates.longitude.toFixed(6)}
           </Text>
@@ -346,24 +349,17 @@ export default function BuyerSetupScreen() {
         keyboardShouldPersistTaps="handled"
       >
         <View style={styles.topActions}>
+          <FarmHeaderButton icon="arrow-back" label={t.buyerSetup.back} onPress={() => router.back()} />
           <TouchableOpacity
-            style={styles.backButton}
-            onPress={() => router.back()}
-            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-          >
-            <Ionicons name="arrow-back" size={24} color="#315f57" />
-            <Text style={styles.backButtonText}>{t.buyerSetup.back}</Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={styles.logoutButton}
+            style={styles.logoutButton} accessibilityRole="button"
             onPress={handleSignOut}
             disabled={signingOut}
             hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
           >
             {signingOut ? (
-              <ActivityIndicator size="small" color="#e74c3c" />
+              <ActivityIndicator size="small" color={farmSurfaceColors.danger} />
             ) : (
-              <Ionicons name="log-out-outline" size={20} color="#e74c3c" />
+              <Ionicons name="log-out-outline" size={20} color={farmSurfaceColors.danger} />
             )}
             <Text style={styles.logoutButtonText}>{t.sidebar.signOut}</Text>
           </TouchableOpacity>
@@ -377,7 +373,7 @@ export default function BuyerSetupScreen() {
 
         <View style={styles.header}>
           <View style={styles.headerIcon}>
-            <Ionicons name="cart-outline" size={32} color="#27AE60" />
+            <Ionicons name="cart-outline" size={32} color={farmSurfaceColors.secondaryText} />
           </View>
           <Text style={styles.title}>{t.buyerSetup.title}</Text>
           <Text style={styles.subtitle}>{t.buyerSetup.subtitle}</Text>
@@ -393,7 +389,7 @@ export default function BuyerSetupScreen() {
         </View>
 
         <View style={styles.infoBox}>
-          <Ionicons name="information-circle-outline" size={24} color="#315f57" />
+          <Ionicons name="information-circle-outline" size={24} color={farmSurfaceColors.secondaryText} />
           <View style={styles.infoTextContainer}>
             <Text style={styles.infoTitle}>{t.buyerSetup.aboutTitle}</Text>
             <Text style={styles.infoText}>{t.buyerSetup.aboutText}</Text>
@@ -403,14 +399,15 @@ export default function BuyerSetupScreen() {
         <TouchableOpacity 
           style={[styles.setupButton, (isLoading || gettingLocation) && styles.setupButtonDisabled]} 
           onPress={validateAndSubmit} 
+          accessibilityRole="button"
           disabled={isLoading || gettingLocation} 
           activeOpacity={0.8}
         >
           {(isLoading || gettingLocation) ? (
-            <ActivityIndicator color="#fff" size="small" />
+            <ActivityIndicator color={farmSurfaceColors.onPrimary} size="small" />
           ) : (
             <>
-              <Ionicons name="checkmark-circle-outline" size={20} color="#fff" />
+              <Ionicons name="checkmark-circle-outline" size={20} color={farmSurfaceColors.onPrimary} />
               <Text style={styles.setupButtonText}>{t.buyerSetup.completeSetup}</Text>
             </>
           )}
@@ -423,35 +420,28 @@ export default function BuyerSetupScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#f4f8fc' },
+  container: { flex: 1, backgroundColor: farmSurfaceColors.background },
   scrollContent: { padding: Platform.OS === 'android' ? 18 : 20, paddingTop: Platform.OS === 'android' ? 18 : 20, paddingBottom: Platform.OS === 'android' ? 36 : 40 },
   topActions: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: Platform.OS === 'android' ? 18 : 20 },
-  backButton: { flexDirection: 'row', alignItems: 'center', paddingVertical: Platform.OS === 'android' ? 7 : 8 },
-  backButtonText: { fontSize: Platform.OS === 'android' ? 15 : 16, color: '#315f57', marginLeft: Platform.OS === 'android' ? 7 : 8, fontWeight: '600' },
   logoutButton: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: Platform.OS === 'android' ? 7 : 8, paddingHorizontal: Platform.OS === 'android' ? 10 : 12, borderRadius: Platform.OS === 'android' ? 10 : 12, borderWidth: 1, borderColor: '#FECDCA', backgroundColor: '#FEF3F2' },
-  logoutButtonText: { color: '#e74c3c', fontSize: Platform.OS === 'android' ? 13 : 14, fontWeight: '700' },
+  logoutButtonText: { color: farmSurfaceColors.danger, fontSize: Platform.OS === 'android' ? 13 : 14, fontWeight: '700' },
   header: { alignItems: 'center', marginBottom: Platform.OS === 'android' ? 36 : 40 },
   headerIcon: { 
     width: Platform.OS === 'android' ? 76 : 80, 
     height: Platform.OS === 'android' ? 76 : 80, 
     borderRadius: Platform.OS === 'android' ? 38 : 40, 
-    backgroundColor: '#FFFFFF', 
+    backgroundColor: farmSurfaceColors.card,
     justifyContent: 'center', 
     alignItems: 'center', 
     marginBottom: Platform.OS === 'android' ? 18 : 20, 
     borderWidth: 2, 
-    borderColor: '#27AE60', 
-    shadowColor: '#27AE60', 
-    shadowOffset: { width: 0, height: 2 }, 
-    shadowOpacity: 0.1, 
-    shadowRadius: 4, 
-    elevation: 3 
+    borderColor: farmSurfaceColors.border,
   },
-  title: { fontSize: Platform.OS === 'android' ? 26 : 28, fontWeight: 'bold', color: '#0d2137', marginBottom: Platform.OS === 'android' ? 7 : 8, textAlign: 'center' },
-  subtitle: { fontSize: Platform.OS === 'android' ? 15 : 16, color: '#315f57', textAlign: 'center', marginHorizontal: Platform.OS === 'android' ? 18 : 20, lineHeight: Platform.OS === 'android' ? 20 : 22 },
-  section: { marginBottom: Platform.OS === 'android' ? 22 : 24 },
-  sectionTitle: { fontSize: Platform.OS === 'android' ? 18 : 20, fontWeight: 'bold', color: '#0d2137', marginBottom: Platform.OS === 'android' ? 7 : 8 },
-  sectionDescription: { fontSize: Platform.OS === 'android' ? 13 : 14, color: '#315f57', marginBottom: Platform.OS === 'android' ? 14 : 16, lineHeight: Platform.OS === 'android' ? 18 : 20 },
+  title: { fontSize: Platform.OS === 'android' ? 26 : 28, fontWeight: 'bold', color: farmSurfaceColors.text, marginBottom: Platform.OS === 'android' ? 7 : 8, textAlign: 'center' },
+  subtitle: { fontSize: Platform.OS === 'android' ? 15 : 16, color: farmSurfaceColors.secondaryText, textAlign: 'center', marginHorizontal: Platform.OS === 'android' ? 18 : 20, lineHeight: Platform.OS === 'android' ? 20 : 22 },
+  section: { ...farmPageStyles.card, padding: 16, marginBottom: Platform.OS === 'android' ? 22 : 24 },
+  sectionTitle: { fontSize: Platform.OS === 'android' ? 18 : 20, fontWeight: 'bold', color: farmSurfaceColors.text, marginBottom: Platform.OS === 'android' ? 7 : 8 },
+  sectionDescription: { fontSize: Platform.OS === 'android' ? 13 : 14, color: farmSurfaceColors.secondaryText, marginBottom: Platform.OS === 'android' ? 14 : 16, lineHeight: Platform.OS === 'android' ? 18 : 20 },
   inputContainer: { marginBottom: Platform.OS === 'android' ? 18 : 20 },
   inputLabelRow: {
     flexDirection: 'row',
@@ -459,29 +449,28 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: Platform.OS === 'android' ? 7 : 8,
   },
-  inputLabel: { fontSize: Platform.OS === 'android' ? 13 : 14, fontWeight: '600', color: '#0d2137' },
-  required: { color: '#e74c3c', fontWeight: 'bold' },
+  inputLabel: { fontSize: Platform.OS === 'android' ? 13 : 14, fontWeight: '600', color: farmSurfaceColors.text },
+  required: { color: farmSurfaceColors.danger, fontWeight: 'bold' },
   locationButton: {
+    ...farmPageStyles.secondaryButton,
     flexDirection: 'row',
-    alignItems: 'center',
     gap: 4,
     paddingHorizontal: Platform.OS === 'android' ? 7 : 8,
     paddingVertical: 4,
-    backgroundColor: '#E8F5E9',
-    borderRadius: Platform.OS === 'android' ? 7 : 8,
+    backgroundColor: farmSurfaceColors.inset,
   },
   locationButtonText: {
     fontSize: Platform.OS === 'android' ? 11 : 12,
-    color: '#27AE60',
+    color: farmSurfaceColors.secondaryText,
     fontWeight: '600',
   },
   input: { 
     borderWidth: 1, 
-    borderColor: '#e8f2f9', 
+    borderColor: farmSurfaceColors.border,
     padding: Platform.OS === 'android' ? 14 : 16, 
     borderRadius: Platform.OS === 'android' ? 10 : 12, 
-    backgroundColor: '#FFFFFF', 
-    color: '#0d2137', 
+    backgroundColor: farmSurfaceColors.card,
+    color: farmSurfaceColors.text,
     fontSize: Platform.OS === 'android' ? 15 : 16 
   },
   coordinatesInfo: {
@@ -492,38 +481,30 @@ const styles = StyleSheet.create({
   },
   coordinatesText: {
     fontSize: Platform.OS === 'android' ? 10 : 11,
-    color: '#27ae60',
+    color: '#176747',
     marginLeft: 4,
     fontWeight: '600',
   },
   infoBox: { 
     flexDirection: 'row', 
     padding: Platform.OS === 'android' ? 14 : 16, 
-    backgroundColor: '#E3F2FD', 
+    backgroundColor: farmSurfaceColors.inset,
     borderRadius: Platform.OS === 'android' ? 10 : 12, 
     marginBottom: Platform.OS === 'android' ? 22 : 24, 
     borderWidth: 1, 
-    borderColor: '#e8f2f9' 
+    borderColor: farmSurfaceColors.border
   },
   infoTextContainer: { flex: 1, marginLeft: Platform.OS === 'android' ? 10 : 12 },
-  infoTitle: { fontSize: Platform.OS === 'android' ? 13 : 14, fontWeight: '600', color: '#0d2137', marginBottom: 4 },
-  infoText: { fontSize: Platform.OS === 'android' ? 12 : 13, color: '#315f57', lineHeight: Platform.OS === 'android' ? 16 : 18 },
+  infoTitle: { fontSize: Platform.OS === 'android' ? 13 : 14, fontWeight: '600', color: farmSurfaceColors.text, marginBottom: 4 },
+  infoText: { fontSize: Platform.OS === 'android' ? 12 : 13, color: farmSurfaceColors.secondaryText, lineHeight: Platform.OS === 'android' ? 16 : 18 },
   setupButton: { 
-    backgroundColor: '#27AE60', 
+    ...farmPageStyles.primaryButton,
     paddingVertical: Platform.OS === 'android' ? 16 : 18, 
     paddingHorizontal: Platform.OS === 'android' ? 28 : 32, 
-    borderRadius: Platform.OS === 'android' ? 12 : 14, 
-    alignItems: 'center', 
     flexDirection: 'row', 
-    justifyContent: 'center', 
     marginBottom: Platform.OS === 'android' ? 14 : 16, 
-    shadowColor: '#27AE60', 
-    shadowOffset: { width: 0, height: 4 }, 
-    shadowOpacity: 0.3, 
-    shadowRadius: 8, 
-    elevation: 4 
   },
-  setupButtonDisabled: { opacity: 0.6, shadowOpacity: 0, elevation: 0 },
-  setupButtonText: { color: '#FFFFFF', fontSize: Platform.OS === 'android' ? 15 : 16, fontWeight: '600', marginLeft: Platform.OS === 'android' ? 7 : 8 },
-  disclaimer: { fontSize: Platform.OS === 'android' ? 11 : 12, color: '#315f57', textAlign: 'center', marginTop: Platform.OS === 'android' ? 10 : 12, fontStyle: 'italic' },
+  setupButtonDisabled: { opacity: 0.6},
+  setupButtonText: { ...farmPageStyles.primaryButtonText, fontSize: Platform.OS === 'android' ? 15 : 16, fontWeight: '600', marginLeft: Platform.OS === 'android' ? 7 : 8 },
+  disclaimer: { fontSize: Platform.OS === 'android' ? 11 : 12, color: farmSurfaceColors.secondaryText, textAlign: 'center', marginTop: Platform.OS === 'android' ? 10 : 12, fontStyle: 'italic' },
 });

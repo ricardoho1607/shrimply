@@ -4,50 +4,56 @@ import { Animated, StyleSheet, Text, TouchableOpacity } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useDataBackup } from '../hooks/useDataBackup';
 
-export const SyncStatusIndicator = () => {
+export const SyncStatusIndicator = ({ compact = false, animate = true }: { compact?: boolean; animate?: boolean }) => {
   const { syncStatus, triggerSync, hasPendingChanges } = useDataBackup();
   const [pulseAnim] = useState(() => new Animated.Value(1));
   const [rotateAnim] = useState(() => new Animated.Value(0));
 
   // Animation for syncing state
   useEffect(() => {
-    if (syncStatus?.isSyncing) {
-      // Rotation animation for syncing
-      Animated.loop(
+    if (animate && syncStatus?.isSyncing) {
+      const animation = Animated.loop(
         Animated.timing(rotateAnim, {
           toValue: 1,
           duration: 2000,
           useNativeDriver: true,
+          isInteraction: false,
         })
-      ).start();
-    } else {
-      // Stop rotation
-      rotateAnim.setValue(0);
+      );
+      animation.start();
+      return () => {
+        animation.stop();
+        rotateAnim.setValue(0);
+      };
     }
-  }, [syncStatus?.isSyncing, rotateAnim]);
+  }, [animate, syncStatus?.isSyncing, rotateAnim]);
 
   // Pulse animation for pending changes
   useEffect(() => {
-    if (hasPendingChanges && !syncStatus?.isSyncing) {
-      Animated.loop(
+    if (animate && hasPendingChanges && !syncStatus?.isSyncing) {
+      const animation = Animated.loop(
         Animated.sequence([
           Animated.timing(pulseAnim, {
             toValue: 1.2,
             duration: 800,
             useNativeDriver: true,
+            isInteraction: false,
           }),
           Animated.timing(pulseAnim, {
             toValue: 1,
             duration: 800,
             useNativeDriver: true,
+            isInteraction: false,
           }),
         ])
-      ).start();
-    } else {
-      // Stop pulse and reset
-      pulseAnim.setValue(1);
+      );
+      animation.start();
+      return () => {
+        animation.stop();
+        pulseAnim.setValue(1);
+      };
     }
-  }, [hasPendingChanges, syncStatus?.isSyncing, pulseAnim]);
+  }, [animate, hasPendingChanges, syncStatus?.isSyncing, pulseAnim]);
 
   const getStatusColor = () => {
     if (syncStatus?.error || !syncStatus?.isOnline) return '#e74c3c'; // Red for offline
@@ -67,13 +73,13 @@ export const SyncStatusIndicator = () => {
   if (!syncStatus) {
     return (
       <TouchableOpacity
-        style={styles.container}
+        style={[styles.container, compact && styles.compact]}
         onPress={() => Alert.alert('Offline', 'Internet connection is unavailable. Changes will sync when you are back online.')}
         accessibilityRole="button"
         accessibilityLabel="Offline"
       >
         <Ionicons name="cloud-offline-outline" size={20} color="#e74c3c" />
-        <Text style={styles.offlineText}>Offline</Text>
+        {!compact && <Text style={styles.offlineText}>Offline</Text>}
       </TouchableOpacity>
     );
   }
@@ -86,7 +92,7 @@ export const SyncStatusIndicator = () => {
 
   return (
     <TouchableOpacity 
-      style={[styles.container, !syncStatus.isOnline && styles.offlineContainer]}
+      style={[styles.container, !syncStatus.isOnline && styles.offlineContainer, compact && styles.compact]}
       onPress={() => {
         if (!syncStatus.isOnline) {
           Alert.alert('Offline', 'Internet connection is unavailable. Changes will sync when you are back online.');
@@ -100,7 +106,7 @@ export const SyncStatusIndicator = () => {
       }}
       disabled={syncStatus.isSyncing}
       accessibilityRole="button"
-      accessibilityLabel={syncStatus.isOnline ? 'Sync status' : 'Offline'}
+      accessibilityLabel={!syncStatus.isOnline ? 'Offline' : syncStatus.error ? 'Sync needs attention' : 'Sync status'}
     >
       <Animated.View
         style={{
@@ -116,8 +122,8 @@ export const SyncStatusIndicator = () => {
           color={getStatusColor()} 
         />
       </Animated.View>
-      {syncStatus.error && <Text style={styles.offlineText}>Sync needs attention</Text>}
-      {!syncStatus.isOnline && <Text style={styles.offlineText}>Offline</Text>}
+      {!compact && syncStatus.error && <Text style={styles.offlineText}>Sync needs attention</Text>}
+      {!compact && !syncStatus.isOnline && <Text style={styles.offlineText}>Offline</Text>}
     </TouchableOpacity>
   );
 };
@@ -135,6 +141,12 @@ const styles = StyleSheet.create({
   offlineContainer: {
     backgroundColor: 'rgba(231, 76, 60, 0.08)',
     paddingHorizontal: 10,
+  },
+  compact: {
+    width: 44,
+    minHeight: 44,
+    marginHorizontal: 0,
+    paddingHorizontal: 0,
   },
   offlineText: {
     color: '#e74c3c',

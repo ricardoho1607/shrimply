@@ -4,10 +4,10 @@ import { filterPondRecordsForUser } from '../../shared/pondAssignments';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useFocusEffect, useNavigation, useRouter } from 'expo-router';
 import React, { useMemo, useRef, useState } from "react";
-import { FlatList, Modal, ScrollView, StatusBar, StyleSheet, Platform, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { FlatList, ScrollView, StatusBar, StyleSheet, Platform, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
-import { usePondStore, isPondCycleActive, type FeedingResponse } from "../store/pondStore";
+import { usePondStore, isPondCycleActive, type FeedData, type FeedingResponse, type Pond } from "../store/pondStore";
 import { useFeedAdditiveStore } from "../store/feedAdditiveStore";
 import {
   DAILY_FEED_ERROR_CODES,
@@ -20,7 +20,13 @@ import EnterprisePondGrid from '../components/enterprise/EnterprisePondGrid';
 import { useEnterpriseBlocks } from '../hooks/useEnterpriseBlocks';
 import AppDatePicker from '../components/forms/AppDatePicker';
 import { hasFarmPermission } from '../../shared/permissions';
-import DashboardIcon from '../components/icons/DashboardIcon';
+import { farmSurfaceColors } from '../../constants/Colors';
+import { FarmHeaderButton } from '../components/FarmPageHeader';
+import FarmFormActions from '../components/FarmFormActions';
+import FarmModal from '../components/FarmModal';
+import FarmModalBackdrop from '../components/FarmModalBackdrop';
+import { FARM_HEADER_OVERLAP, farmEdgeStyles } from '../components/FarmEdgeGradient';
+import { useFarmTabBarSpace } from '../hooks/useFarmTabBarSpace';
 import { recordFeedDayForPlayReview } from '../services/playReview';
 
 interface FeedAllocationInput {
@@ -49,6 +55,8 @@ Input.displayName = 'Input';
 export default function FeedManagementScreen() {
   const router = useRouter();
   const navigation = useNavigation();
+  const bottomTabSpace = useFarmTabBarSpace();
+  const addButtonBottom = Math.max(bottomTabSpace + 12, 30);
   const { t } = useLanguage();
   const { user, company } = useAuth();
   const cycles = usePondStore((state) => state.cycles);
@@ -56,7 +64,11 @@ export default function FeedManagementScreen() {
     ponds: state.ponds,
     addFeedData: state.addFeedData,
   })));
-  const { feeds: inventoryFeeds, initializeForCompany, reconcileDailyFeedAllocations } = useFeedAdditiveStore();
+  const { inventoryFeeds, initializeForCompany, reconcileDailyFeedAllocations } = useFeedAdditiveStore(useShallow((state) => ({
+    inventoryFeeds: state.feeds,
+    initializeForCompany: state.initializeForCompany,
+    reconcileDailyFeedAllocations: state.reconcileDailyFeedAllocations,
+  })));
   const canEditPonds = hasFarmPermission(user, 'manageFeedInventory', company?.ownerId);
   const enterpriseOwnerView = isEnterpriseOwner(company?.businessSize, user?.role);
   const enterpriseBlocks = useEnterpriseBlocks(
@@ -73,7 +85,7 @@ export default function FeedManagementScreen() {
   const activePonds = useMemo(() => accessiblePonds.filter(isPondCycleActive), [accessiblePonds]);
 
   const [isModalVisible, setIsModalVisible] = useState(false);
-  const [selectedPond, setSelectedPond] = useState<string | null>(null);
+  const [selectedPondId, setSelectedPondId] = useState<string | null>(null);
   const [feedAllocations, setFeedAllocations] = useState<FeedAllocationInput[]>([]);
   const [feedingResponse, setFeedingResponse] = useState<FeedingResponse | null>(null);
   const farmToday = getFarmDateKey(new Date(), company?.timeZone);
@@ -87,23 +99,19 @@ export default function FeedManagementScreen() {
   }, []));
 
   React.useEffect(() => {
-    if (!user?.companyId) return undefined;
+    if (!canEditPonds || !user?.companyId) return undefined;
     return initializeForCompany(user.companyId, company?.timeZone);
-  }, [company?.timeZone, initializeForCompany, user?.companyId]);
+  }, [canEditPonds, company?.timeZone, initializeForCompany, user?.companyId]);
 
-  const getFeedRecordForDate = React.useCallback((pond: any, date: string) => (
+  const getFeedRecordForDate = React.useCallback((pond: Pond, date: string) => (
     Array.isArray(pond?.samplings)
-      ? pond.samplings.find((sampling: any) => sampling.feedData && sampling.date === date)
+      ? pond.samplings.find((sampling) => sampling.feedData && sampling.date === date)
       : undefined
   ), []);
 
-  const getTodayFeedRecord = React.useCallback((pond: any) => (
-    getFeedRecordForDate(pond, farmToday)
-  ), [farmToday, getFeedRecordForDate]);
-
   const selectedPondRecord = useMemo(
-    () => activePonds.find((pond) => pond.pondName === selectedPond),
-    [activePonds, selectedPond],
+    () => activePonds.find((pond) => pond.id === selectedPondId),
+    [activePonds, selectedPondId],
   );
   const selectedPondStartDate = normalizeFarmDateKey(
     selectedPondRecord?.cycleStartedAt || selectedPondRecord?.docStart,
@@ -113,8 +121,8 @@ export default function FeedManagementScreen() {
     ? selectedPondStartDate
     : farmToday;
 
-  const loadFeedAllocations = React.useCallback((pondName: string | null, date: string) => {
-    const pond = activePonds.find((item) => item.pondName === pondName);
+  const loadFeedAllocations = React.useCallback((pondId: string | null, date: string) => {
+    const pond = activePonds.find((item) => item.id === pondId);
     const feedRecord = pond ? getFeedRecordForDate(pond, date) : undefined;
     setFeedAllocations(feedRecord?.feedData
       ? normalizeFeedAllocations(feedRecord.feedData).map((allocation) => ({
@@ -136,32 +144,22 @@ export default function FeedManagementScreen() {
       : null
   );
 
-  const allFeedRecords = useMemo(() => {
-    const today = getFarmDateKey(new Date(), company?.timeZone);
-    return activePonds.map(pond => {
-      const todayRecord = getTodayFeedRecord(pond);
-      return todayRecord?.feedData 
-        ? { ...todayRecord.feedData, pondId: pond.id, pondName: pond.pondName, date: today }
-        : { pondId: pond.id, pondName: pond.pondName, date: today };
-    });
-  }, [activePonds, company?.timeZone, getTodayFeedRecord]);
-
-  const todayFeedSummary = useMemo(() => {
+  const { allFeedRecords, feedByPondId, totalKg } = useMemo(() => {
     let totalKg = 0;
-    let hasLoggedFeed = false;
+    const feedByPondId = new Map<string, FeedData>();
+    const allFeedRecords = [];
+    for (const pond of activePonds) {
+      const feedData = getFeedRecordForDate(pond, farmToday)?.feedData;
+      if (feedData) feedByPondId.set(pond.id, feedData);
+      const amount = Number(feedData?.totalDailyFeed);
+      if (Number.isFinite(amount) && amount > 0) totalKg += amount;
+      allFeedRecords.push({ ...feedData, pondId: pond.id, pondName: pond.pondName, date: farmToday });
+    }
+    return { allFeedRecords, feedByPondId, totalKg };
+  }, [activePonds, farmToday, getFeedRecordForDate]);
 
-    activePonds.forEach((pond) => {
-      const amount = Number(getTodayFeedRecord(pond)?.feedData?.totalDailyFeed);
-      if (!Number.isFinite(amount) || amount <= 0) return;
-      totalKg += amount;
-      hasLoggedFeed = true;
-    });
-
-    return { totalKg, hasLoggedFeed };
-  }, [activePonds, getTodayFeedRecord]);
-
-  const todayFeedSummaryValue = todayFeedSummary.hasLoggedFeed
-    ? `${new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 }).format(todayFeedSummary.totalKg)} kg`
+  const todayFeedSummaryValue = totalKg > 0
+    ? `${totalKg.toLocaleString(undefined, { maximumFractionDigits: 2 })} kg`
     : t.feed.notLoggedYet;
 
   const handleSave = async () => {
@@ -175,13 +173,13 @@ export default function FeedManagementScreen() {
       setIsSubmitting(false);
       return;
     }
-    if (!selectedPond) {
+    if (!selectedPondId) {
       submitLockRef.current = false;
       setIsSubmitting(false);
       return;
     }
     
-    const pond = activePonds.find((p) => p.pondName === selectedPond);
+    const pond = selectedPondRecord;
     if (!pond) {
       submitLockRef.current = false;
       setIsSubmitting(false);
@@ -239,7 +237,7 @@ export default function FeedManagementScreen() {
       );
 
       addFeedData(pond.id, feedData, feedDate, true);
-      setSelectedPond(null);
+      setSelectedPondId(null);
       setFeedAllocations([]);
       setFeedingResponse(null);
       setFeedDate(farmToday);
@@ -268,19 +266,19 @@ export default function FeedManagementScreen() {
     }
   };
 
-  const handlePondSelection = (pondName: string) => {
-    setSelectedPond(pondName);
-    const pond = activePonds.find((item) => item.pondName === pondName);
+  const handlePondSelection = (pondId: string) => {
+    setSelectedPondId(pondId);
+    const pond = activePonds.find((item) => item.id === pondId);
     const startDate = normalizeFarmDateKey(pond?.cycleStartedAt || pond?.docStart, company?.timeZone);
     const nextDate = startDate && feedDate < startDate ? farmToday : feedDate;
     setFeedDate(nextDate);
-    loadFeedAllocations(pondName, nextDate);
+    loadFeedAllocations(pondId, nextDate);
   };
 
   const applyFeedDate = (date: Date) => {
     const nextDate = localDateToDateKey(date);
     setFeedDate(nextDate);
-    loadFeedAllocations(selectedPond, nextDate);
+    loadFeedAllocations(selectedPondId, nextDate);
   };
 
   const openModal = () => {
@@ -293,7 +291,7 @@ export default function FeedManagementScreen() {
   };
 
   const closeModal = () => {
-    setSelectedPond(null);
+    setSelectedPondId(null);
     setFeedAllocations([]);
     setFeedingResponse(null);
     setFeedDate(farmToday);
@@ -302,33 +300,32 @@ export default function FeedManagementScreen() {
     setIsModalVisible(false);
   };
 
+  const feedSummary = (
+    <View
+      style={styles.dailyFeedSummary}
+      accessible
+      accessibilityLabel={`${t.feed.dailyFeedUsed}: ${todayFeedSummaryValue}`}
+    >
+      <Text style={styles.dailyFeedSummaryLabel}>{t.feed.dailyFeedUsed}</Text>
+      <Text style={styles.dailyFeedSummaryValue}>{todayFeedSummaryValue}</Text>
+    </View>
+  );
+
   return (
     <>
-      <StatusBar barStyle="light-content" />
+      <StatusBar barStyle="dark-content" />
       <View style={styles.container}>
-        <View style={styles.header}>
-          <DashboardIcon name="feed" size={28} color="#315f57" />
-          <Text style={styles.headerTitle}>{t.feed.title}</Text>
-        </View>
-
-        <View
-          style={styles.dailyFeedSummary}
-          accessible
-          accessibilityLabel={`${t.feed.dailyFeedUsed}: ${todayFeedSummaryValue}`}
-        >
-          <Text style={styles.dailyFeedSummaryLabel}>{t.feed.dailyFeedUsed}</Text>
-          <Text style={styles.dailyFeedSummaryValue}>{todayFeedSummaryValue}</Text>
-        </View>
-
         {enterpriseOwnerView ? (
           <EnterprisePondGrid
             blocks={enterpriseBlocks.blocks}
             technicians={enterpriseBlocks.technicians}
             ponds={activePonds}
+            header={feedSummary}
             emptyMessage={t.feed.noData}
-            getTone={(pond) => getTodayFeedRecord(pond)?.feedData ? 'stable' : 'neutral'}
+            contentBottomPadding={canEditPonds ? addButtonBottom + 70 : bottomTabSpace + 16}
+            getTone={(pond) => feedByPondId.has(pond.id) ? 'stable' : 'neutral'}
             getSubtitle={(pond) => {
-              const feedData = getTodayFeedRecord(pond)?.feedData;
+              const feedData = feedByPondId.get(pond.id);
               if (!feedData?.totalDailyFeed) return undefined;
               const response = getFeedingResponseLabel(feedData.feedingResponse);
               return `${feedData.totalDailyFeed} kg${response ? ` · ${response}` : ''}`;
@@ -337,13 +334,15 @@ export default function FeedManagementScreen() {
           />
         ) : (
         <FlatList
+          style={farmEdgeStyles.underHeaderScroll}
+          ListHeaderComponent={feedSummary}
+          ListHeaderComponentStyle={styles.listHeader}
           data={allFeedRecords}
-          keyExtractor={(item, index) => `${item.pondName}-${item.date || index}`}
-          contentContainerStyle={styles.scrollContent}
+          keyExtractor={(item) => item.pondId}
+          contentContainerStyle={[styles.scrollContent, { paddingBottom: canEditPonds ? addButtonBottom + 70 : bottomTabSpace + 16 }]}
           showsVerticalScrollIndicator={false}
           ListEmptyComponent={
             <View style={styles.emptyState}>
-              <Ionicons name="file-tray-outline" size={80} color="#315f57" />
               <Text style={styles.emptyTitle}>{t.feed.noData}</Text>
               <Text style={styles.emptySubtitle}>
                 {canEditPonds ? t.feed.addFirst : t.feed.noDataAvailable}
@@ -351,9 +350,9 @@ export default function FeedManagementScreen() {
             </View>
           }
           renderItem={({ item: rec }) => (
-              <TouchableOpacity style={styles.recordCard}
+              <TouchableOpacity style={styles.recordCard} accessibilityRole="link"
                 onPress={() => {
-                  router.push({ pathname: '/feed-history',
+                  router.navigate({ pathname: '/feed-history',
                     params: { pondId: rec.pondId, pondName: rec.pondName }});
                 }}>
                 <View style={styles.cardHeader}>
@@ -382,25 +381,23 @@ export default function FeedManagementScreen() {
         )}
 
         {canEditPonds && (
-          <TouchableOpacity style={styles.floatingButton} onPress={openModal}>
+          <TouchableOpacity
+            style={[styles.floatingButton, { bottom: addButtonBottom }]}
+            onPress={openModal}
+            accessibilityRole="button"
+            accessibilityLabel={t.feed.addFeedData}
+          >
             <Ionicons name="add" size={28} color="#fff" />
           </TouchableOpacity>
         )}
 
-        <Modal visible={isModalVisible} animationType="slide" transparent>
+        <FarmModal visible={isModalVisible} animationType="slide" transparent onRequestClose={closeModal}>{() => (
           <View style={styles.modalContainer}>
+            <FarmModalBackdrop />
             <View style={styles.modalContent}>
               <View style={styles.modalHeader}>
                 <Text style={styles.modalTitle}>{t.feed.addFeedData}</Text>
-                <TouchableOpacity
-                  onPress={closeModal}
-                  style={styles.closeButton}
-                  accessibilityRole="button"
-                  accessibilityLabel={t.actions.cancel}
-                  hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-                >
-                  <Ionicons name="close" size={24} color="#dce8f2" />
-                </TouchableOpacity>
+                <FarmHeaderButton icon="close" label={t.actions.cancel} onPress={closeModal} />
               </View>
 
               <ScrollView showsVerticalScrollIndicator={false} style={styles.modalScrollView} keyboardShouldPersistTaps="handled">
@@ -409,10 +406,13 @@ export default function FeedManagementScreen() {
                   <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.pondSelector}>
                     {activePonds.map((p: any) => (
                       <TouchableOpacity key={p.id}
-                        style={[styles.pondOption, selectedPond === p.pondName && styles.pondOptionSelected]}
-                        onPress={() => handlePondSelection(p.pondName)}>
+                        style={[styles.pondOption, styles.namedPondOption, selectedPondId === p.id && styles.pondOptionSelected]}
+                        accessibilityRole="radio"
+                        accessibilityState={{ checked: selectedPondId === p.id }}
+                        aria-checked={selectedPondId === p.id}
+                        onPress={() => handlePondSelection(p.id)}>
                         <Text style={[styles.pondOptionText, 
-                          selectedPond === p.pondName && styles.pondOptionTextSelected]}>
+                          selectedPondId === p.id && styles.pondOptionTextSelected]}>
                           {p.pondName}
                         </Text>
                       </TouchableOpacity>
@@ -426,7 +426,7 @@ export default function FeedManagementScreen() {
                     value={feedDate}
                     minimumDate={dateKeyToLocalDate(minimumFeedDate)}
                     maximumDate={dateKeyToLocalDate(farmToday)}
-                    disabled={!selectedPond}
+                    disabled={!selectedPondId}
                     onChange={applyFeedDate}
                     cancelLabel={t.actions.cancel}
                     confirmLabel={t.actions.confirm}
@@ -529,27 +529,20 @@ export default function FeedManagementScreen() {
                 </View>
 
                 <View style={styles.buttonContainer}>
-                  <TouchableOpacity style={styles.cancelButton} onPress={closeModal}>
-                    <Text style={styles.cancelButtonText}>{t.actions.cancel}</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity style={[styles.addButton, isSubmitting && { opacity: 0.6 }]} onPress={handleSave} disabled={isSubmitting}>
-                    <Text style={styles.addButtonText}>{t.feed.saveFeedData}</Text>
-                  </TouchableOpacity>
+                  <FarmFormActions onCancel={closeModal} onSave={handleSave} saving={isSubmitting} />
                 </View>
               </ScrollView>
 
             </View>
           </View>
-        </Modal>
+        )}</FarmModal>
       </View>
     </>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#f4f8fc" },
-  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: Platform.OS === 'android' ? 16 : 20, paddingTop: Platform.OS === 'android' ? 16 : 20, paddingBottom: Platform.OS === 'android' ? 16 : 20 },
-  headerTitle: { fontSize: Platform.OS === 'android' ? 22 : 24, fontWeight: 'bold', color: '#0d2137', marginLeft: Platform.OS === 'android' ? 10 : 12 },
+  container: { flex: 1, backgroundColor: farmSurfaceColors.background },
   dailyFeedSummary: {
     minHeight: 48,
     marginHorizontal: Platform.OS === 'android' ? 16 : 20,
@@ -559,7 +552,7 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     borderWidth: 1,
     borderColor: '#dce8f2',
-    backgroundColor: '#FFFFFF',
+    backgroundColor: farmSurfaceColors.card,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -567,13 +560,14 @@ const styles = StyleSheet.create({
   },
   dailyFeedSummaryLabel: { flex: 1, color: '#315f57', fontSize: Platform.OS === 'android' ? 13 : 14, fontWeight: '600' },
   dailyFeedSummaryValue: { color: '#0d2137', fontSize: Platform.OS === 'android' ? 16 : 17, fontWeight: '800', textAlign: 'right' },
-  scrollContent: { padding: Platform.OS === 'android' ? 16 : 20, paddingTop: 0, paddingBottom: 100 },
+  scrollContent: { padding: Platform.OS === 'android' ? 16 : 20, paddingTop: FARM_HEADER_OVERLAP },
+  listHeader: { marginHorizontal: Platform.OS === 'android' ? -16 : -20 },
   emptyState: { alignItems: 'center', justifyContent: 'center', paddingVertical: Platform.OS === 'android' ? 60 : 80 },
-  emptyTitle: { color: '#0d2137', fontSize: Platform.OS === 'android' ? 22 : 24, fontWeight: 'bold', marginTop: Platform.OS === 'android' ? 16 : 20 },
+  emptyTitle: { color: '#0d2137', fontSize: Platform.OS === 'android' ? 22 : 24, fontWeight: 'bold' },
   emptySubtitle: { color: '#0d2137', fontSize: Platform.OS === 'android' ? 15 : 16, marginTop: 8, textAlign: 'center', lineHeight: Platform.OS === 'android' ? 20 : 22 },
-  recordCard: { backgroundColor: '#FFFFFF', padding: Platform.OS === 'android' ? 16 : 20, borderRadius: 16, marginBottom: Platform.OS === 'android' ? 12 : 16, borderWidth: 1, borderColor: '#e8f2f9', shadowColor: '#315f57', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.1, shadowRadius: 4, elevation: 3 },
-  cardHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: Platform.OS === 'android' ? 12 : 16 },
-  pondName: { fontSize: Platform.OS === 'android' ? 18 : 20, fontWeight: 'bold', color: '#0d2137' },
+  recordCard: { backgroundColor: farmSurfaceColors.card, padding: 12, borderRadius: 15, marginBottom: 10, borderWidth: 1, borderColor: farmSurfaceColors.border },
+  cardHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 },
+  pondName: { paddingHorizontal: 8, paddingVertical: 5, borderRadius: 8, overflow: 'hidden', backgroundColor: farmSurfaceColors.selected, fontSize: 14, fontWeight: '800', color: farmSurfaceColors.text },
   dateText: { color: '#0d2137', fontSize: Platform.OS === 'android' ? 11 : 12 },
   parametersContainer: { gap: Platform.OS === 'android' ? 10 : 12 },
   cardMetricsRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', gap: 16 },
@@ -581,23 +575,22 @@ const styles = StyleSheet.create({
   cardMetricRight: { alignItems: 'flex-end' },
   cardMetricLabel: { color: '#6B8AA0', fontSize: Platform.OS === 'android' ? 10 : 11, fontWeight: '600', textTransform: 'uppercase' },
   cardMetricValue: { color: '#0D2137', fontSize: Platform.OS === 'android' ? 15 : 16, fontWeight: '800', marginTop: 4 },
-  floatingButton: { position: 'absolute', bottom: 30, right: 30, backgroundColor: '#0d2137', width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center', shadowColor: '#315f57', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 8, elevation: 8 },
-  modalContainer: { flex: 1, backgroundColor: 'rgba(15, 76, 117, 0.7)', justifyContent: 'center', alignItems: 'center', padding: 20 },
-  modalContent: { backgroundColor: '#FFFFFF', borderRadius: 20, width: '100%', maxHeight: '85%', borderWidth: 1, borderColor: '#e8f2f9', overflow: 'hidden' },
+  floatingButton: { position: 'absolute', right: 30, backgroundColor: '#0d2137', width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center', shadowColor: '#315f57', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 8, elevation: 8 },
+  modalContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 20 },
+  modalContent: { backgroundColor: farmSurfaceColors.card, borderRadius: 20, width: '100%', maxWidth: 480, maxHeight: '85%', borderWidth: 1, borderColor: farmSurfaceColors.border, overflow: 'hidden' },
   modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: Platform.OS === 'android' ? 20 : 24, paddingBottom: 0 },
   modalTitle: { fontSize: Platform.OS === 'android' ? 22 : 24, fontWeight: 'bold', color: '#0d2137' },
-  closeButton: { padding: 4 },
   modalScrollView: { padding: Platform.OS === 'android' ? 20 : 24, paddingTop: 0 },
   inputContainer: { marginBottom: Platform.OS === 'android' ? 16 : 20 },
   inputLabel: { color: '#0d2137', fontSize: Platform.OS === 'android' ? 13 : 14, fontWeight: '600', marginBottom: 8 },
-  input: { borderWidth: 1, borderColor: '#e8f2f9', padding: Platform.OS === 'android' ? 14 : 16, borderRadius: 12, backgroundColor: '#f4f8fc', color: '#0d2137', fontSize: Platform.OS === 'android' ? 15 : 16, includeFontPadding: false, textAlignVertical: 'center' },
+  input: { borderWidth: 1, borderColor: farmSurfaceColors.border, padding: Platform.OS === 'android' ? 14 : 16, borderRadius: 12, backgroundColor: farmSurfaceColors.inset, color: '#0d2137', fontSize: Platform.OS === 'android' ? 15 : 16, includeFontPadding: false, textAlignVertical: 'center' },
   inputDisabled: { backgroundColor: '#edf3f8', color: '#315f57' },
   inputHint: { color: '#6b8aa0', fontSize: 12, lineHeight: 17, marginBottom: 10 },
   feedingResponseOptions: { flexDirection: 'row', gap: 8 },
-  feedingResponseOption: { flex: 1, minHeight: 42, alignItems: 'center', justifyContent: 'center', borderRadius: 12, borderWidth: 1, borderColor: '#d9e8f2', backgroundColor: '#FFFFFF' },
-  feedingResponseOptionSelected: { borderColor: '#0F4C75', backgroundColor: '#0F4C75' },
+  feedingResponseOption: { flex: 1, minHeight: 42, alignItems: 'center', justifyContent: 'center', borderRadius: 12, borderWidth: 1, borderColor: '#d9e8f2', backgroundColor: farmSurfaceColors.card },
+  feedingResponseOptionSelected: { borderColor: farmSurfaceColors.border, backgroundColor: farmSurfaceColors.selected },
   feedingResponseOptionText: { color: '#0F4C75', fontSize: 13, fontWeight: '700' },
-  feedingResponseOptionTextSelected: { color: '#FFFFFF' },
+  feedingResponseOptionTextSelected: { color: '#0d2137' },
   feedWarning: { flexDirection: 'row', gap: 10, padding: 12, marginBottom: 12, borderRadius: 12, borderWidth: 1, borderColor: '#f6c453', backgroundColor: '#fff8e6' },
   feedWarningTextContainer: { flex: 1 },
   feedWarningTitle: { color: '#92400e', fontSize: 13, fontWeight: '700', marginBottom: 2 },
@@ -606,17 +599,14 @@ const styles = StyleSheet.create({
   allocationNameContainer: { flex: 1, minWidth: 0 },
   allocationName: { color: '#0d2137', fontSize: 14, fontWeight: '600' },
   allocationStock: { color: '#6b8aa0', fontSize: 11, marginTop: 2 },
-  allocationInput: { width: 92, borderWidth: 1, borderColor: '#d9e8f2', borderRadius: 10, paddingHorizontal: 10, paddingVertical: 9, color: '#0d2137', backgroundColor: '#f4f8fc', fontSize: 13 },
+  allocationInput: { width: 92, borderWidth: 1, borderColor: '#d9e8f2', borderRadius: 10, paddingHorizontal: 10, paddingVertical: 9, color: '#0d2137', backgroundColor: farmSurfaceColors.inset, fontSize: 13 },
   removeAllocationButton: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
   addFeedLabel: { color: '#315f57', fontSize: 12, fontWeight: '600', marginTop: 12, marginBottom: 8 },
   pondSelector: { maxHeight: 50 },
-  pondOption: { paddingHorizontal: Platform.OS === 'android' ? 14 : 16, paddingVertical: Platform.OS === 'android' ? 7 : 8, marginRight: 8, backgroundColor: '#FFFFFF', borderRadius: 20, borderWidth: 1, borderColor: '#e8f2f9' },
-  pondOptionSelected: { backgroundColor: '#0d2137', borderColor: '#0d2137' },
+  pondOption: { paddingHorizontal: Platform.OS === 'android' ? 14 : 16, paddingVertical: Platform.OS === 'android' ? 7 : 8, marginRight: 8, backgroundColor: farmSurfaceColors.card, borderRadius: 20, borderWidth: 1, borderColor: farmSurfaceColors.border },
+  namedPondOption: { backgroundColor: farmSurfaceColors.selected },
+  pondOptionSelected: { backgroundColor: farmSurfaceColors.pondSelected, borderColor: farmSurfaceColors.pondSelected },
   pondOptionText: { color: '#0d2137', fontSize: Platform.OS === 'android' ? 13 : 14, fontWeight: '600' },
-  pondOptionTextSelected: { color: '#FFFFFF' },
-  buttonContainer: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12, marginTop: Platform.OS === 'android' ? 16 : 20, marginBottom: Platform.OS === 'android' ? 20 : 24 },
-  addButton: { backgroundColor: '#315f57', paddingVertical: Platform.OS === 'android' ? 14 : 16, paddingHorizontal: Platform.OS === 'android' ? 20 : 24, borderRadius: 12, alignItems: 'center', flex: 1, marginLeft: 6, shadowColor: '#315f57', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 8, elevation: 6 },
-  addButtonText: { color: '#FFFFFF', fontSize: Platform.OS === 'android' ? 15 : 16, fontWeight: 'bold' },
-  cancelButton: { backgroundColor: 'transparent', paddingVertical: Platform.OS === 'android' ? 14 : 16, paddingHorizontal: Platform.OS === 'android' ? 20 : 24, borderRadius: 12, alignItems: 'center', borderWidth: 1, borderColor: '#e74c3c', flex: 1, marginRight: 6 },
-  cancelButtonText: { color: '#e74c3c', fontSize: Platform.OS === 'android' ? 15 : 16, fontWeight: 'bold' },
+  pondOptionTextSelected: { color: '#0d2137' },
+  buttonContainer: { marginTop: 14, marginBottom: 20 },
 });

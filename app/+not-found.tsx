@@ -1,32 +1,26 @@
 import { Link, Stack } from 'expo-router';
-import { StyleSheet } from 'react-native';
-
-import { ThemedText } from '@/components/ThemedText';
-import { ThemedView } from '@/components/ThemedView';
+import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { farmSurfaceColors } from '../constants/Colors';
+import { farmPageStyles } from './components/FarmPageHeader';
 
 export default function NotFoundScreen() {
   return (
-    <>
-      <Stack.Screen options={{ title: 'Oops!' }} />
-      <ThemedView style={styles.container}>
-        <ThemedText type="title">This screen does not exist.</ThemedText>
-        <Link href="/" style={styles.link}>
-          <ThemedText type="link">Go to home screen!</ThemedText>
+    <SafeAreaView style={styles.container}>
+      <Stack.Screen options={{ headerShown: false, title: 'Page not found' }} />
+      <View style={styles.card}>
+        <Text accessibilityRole="header" style={farmPageStyles.title}>Page not found</Text>
+        <Link href="/" asChild>
+          <TouchableOpacity accessibilityRole="link" style={farmPageStyles.primaryButton}>
+            <Text style={farmPageStyles.primaryButtonText}>Go to home screen</Text>
+          </TouchableOpacity>
         </Link>
-      </ThemedView>
-    </>
+      </View>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: 20,
-  },
-  link: {
-    marginTop: 15,
-    paddingVertical: 15,
-  },
+  container: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 20, backgroundColor: farmSurfaceColors.background },
+  card: { ...farmPageStyles.card, width: '100%', maxWidth: 400, padding: 24, gap: 20 },
 });

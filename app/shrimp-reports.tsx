@@ -1,3 +1,6 @@
+import { FARM_HEADER_OVERLAP, farmEdgeStyles } from './components/FarmEdgeGradient';
+import { farmSurfaceColors } from '../constants/Colors';
+import FarmPageHeader from './components/FarmPageHeader';
 import { useShallow } from 'zustand/react/shallow';
 import { getUserErrorMessage } from '../shared/userError';
 import { AppAlert as Alert } from '../components/alerts/appAlert';
@@ -11,7 +14,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, TouchableOpacity, View, Platform, StatusBar } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { usePondStore, type Pond, getPondCurrentDoc, getPondPlSupplier, isBaselineSampling, isPondCycleActive } from './store/pondStore';
@@ -32,6 +35,7 @@ const SummaryRow = ({ label, value }: { label: string; value: string }) => (
 
 export default function ShrimpReportsScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const { user, company } = useAuth();
   const farmToday = useFarmDateKey(company?.timeZone, FARM_OPERATIONAL_DAY_ROLLOVER_HOUR);
   const { t, currentLanguage } = useLanguage();
@@ -154,7 +158,7 @@ export default function ShrimpReportsScreen() {
     const stats = getPondStats(pond);
     const isSelected = selectedPonds.has(pond.id);
     return (
-      <TouchableOpacity key={pond.id} style={[s.card, isSelected && s.cardSelected]} 
+      <TouchableOpacity key={pond.id} accessibilityRole="checkbox" accessibilityState={{ checked: isSelected }} style={[s.card, isSelected && s.cardSelected]}
         onPress={() => togglePondSelection(pond.id)}>
         <View style={s.cardHeader}>
           <View style={s.cardInfo}>
@@ -176,7 +180,7 @@ export default function ShrimpReportsScreen() {
             </Text>
           </View>
           <Ionicons name={isSelected ? 'checkbox' : 'square-outline'} size={32} 
-            color={isSelected ? '#0d2137' : '#dbe7df'} />
+            color={isSelected ? farmSurfaceColors.primary : farmSurfaceColors.mutedText} />
         </View>
       </TouchableOpacity>
     );
@@ -184,7 +188,7 @@ export default function ShrimpReportsScreen() {
 
   const renderEmptyState = () => (
     <View style={s.empty}>
-      <Ionicons name="water-outline" size={64} color="#dce8f2" />
+      <Ionicons name="water-outline" size={64} color={farmSurfaceColors.mutedText} />
       <Text style={s.emptyTitle}>{t.shrimpReports?.noPonds || 'No ponds found'}</Text>
       <Text style={s.emptySubtitle}>{t.shrimpReports?.addPonds || 'Add ponds to start generating reports'}</Text>
     </View>
@@ -193,29 +197,28 @@ export default function ShrimpReportsScreen() {
 
 
   if (!canViewReports) return (
-    <SafeAreaView style={s.container}><View style={s.empty}><Text style={s.emptyTitle}>You do not have permission to view reports.</Text></View></SafeAreaView>
+    <SafeAreaView style={s.container}>
+      <FarmPageHeader
+        title={t.shrimpReports?.title || 'Sampling Reports'}
+        onBack={() => router.back()}
+        backLabel={t.actions.back}
+      />
+      <View style={s.empty}><Text style={s.emptyTitle}>You do not have permission to view reports.</Text></View>
+    </SafeAreaView>
   );
 
   return (
     <View style={s.container}>
       <StatusBar barStyle="dark-content" />
       <SafeAreaView style={s.topSafeArea} edges={['top', 'left', 'right']}>
-        <View style={s.header}>
-          <TouchableOpacity
-            onPress={() => router.back()}
-            style={s.backButton}
-            accessibilityRole="button"
-            accessibilityLabel="Go back"
-            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-          >
-            <Ionicons name="arrow-back" size={24} color="#0d2137" />
-          </TouchableOpacity>
-          <Text style={s.headerTitle}>{t.shrimpReports?.title || 'Sampling Reports'}</Text>
-          <View style={s.placeholder} />
-        </View>
+        <FarmPageHeader
+          title={t.shrimpReports?.title || 'Sampling Reports'}
+          onBack={() => router.back()}
+          backLabel={t.actions.back}
+        />
       </SafeAreaView>
 
-      <ScrollView style={s.content}>
+      <ScrollView style={[s.content, farmEdgeStyles.underHeaderScroll]} contentContainerStyle={s.headerInset}>
         <View style={s.section}>
           <Text style={s.sectionTitle}>{t.shrimpReports?.selectPonds || 'Select Ponds'}</Text>
           <Text style={s.sectionSubtitle}>
@@ -256,8 +259,8 @@ export default function ShrimpReportsScreen() {
         </View>
       </ScrollView>
 
-      <View style={s.footer}>
-        <TouchableOpacity style={[s.button, (loading || selectedPonds.size === 0) && s.buttonDisabled]}
+      <View style={[s.footer, { paddingBottom: Math.max(insets.bottom, isAndroid ? 14 : 16) }]}>
+        <TouchableOpacity accessibilityRole="button" style={[s.button, (loading || !canExportReports || selectedPonds.size === 0) && s.buttonDisabled]}
           onPress={handleGenerateReport} disabled={loading || !canExportReports || selectedPonds.size === 0}>
           {loading ? (
             <>
@@ -277,42 +280,37 @@ export default function ShrimpReportsScreen() {
 }
 
 const s = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#f4f8fc' },
-  topSafeArea: { backgroundColor: '#dce8f2' },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: isAndroid ? 14 : 16, 
-    paddingBottom: isAndroid ? 7 : 8, backgroundColor: '#dce8f2', borderBottomWidth: 1, borderBottomColor: '#dce8f2' },
-  backButton: { padding: 8, marginLeft: -4 },
-  headerTitle: { fontSize: isAndroid ? 19 : 20, fontWeight: 'bold', color: '#0d2137' },
-  placeholder: { width: 40 },
+  container: { flex: 1, backgroundColor: farmSurfaceColors.background },
+  topSafeArea: { zIndex: 1 },
   content: { flex: 1 },
+  headerInset: { paddingTop: FARM_HEADER_OVERLAP },
   section: { padding: isAndroid ? 14 : 16 },
-  sectionTitle: { fontSize: isAndroid ? 17 : 18, fontWeight: '700', color: '#0d2137', marginBottom: 4 },
-  sectionSubtitle: { fontSize: isAndroid ? 13 : 14, color: '#7F8C8D', marginBottom: isAndroid ? 14 : 16 },
+  sectionTitle: { fontSize: isAndroid ? 17 : 18, fontWeight: '700', color: farmSurfaceColors.text, marginBottom: 4 },
+  sectionSubtitle: { fontSize: isAndroid ? 13 : 14, color: farmSurfaceColors.mutedText, marginBottom: isAndroid ? 14 : 16 },
   pondList: { gap: isAndroid ? 10 : 12 },
-  card: { backgroundColor: '#FFFFFF', borderRadius: 12, padding: isAndroid ? 14 : 16, borderWidth: 2, borderColor: '#e8f2f9', 
-    shadowColor: '#315f57', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.1, shadowRadius: 4, elevation: 3 },
-  cardSelected: { borderColor: '#0d2137', backgroundColor: '#F0F8FF' },
+  card: { backgroundColor: farmSurfaceColors.card, borderRadius: 12, padding: isAndroid ? 14 : 16, borderWidth: 1, borderColor: farmSurfaceColors.border },
+  cardSelected: { borderColor: '#0d2137', backgroundColor: farmSurfaceColors.selected },
   cardHeader: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between' },
   cardInfo: { flex: 1, marginRight: isAndroid ? 10 : 12 },
   row: { flexDirection: 'row', alignItems: 'center', marginBottom: isAndroid ? 7 : 8 },
-  cardTitle: { fontSize: isAndroid ? 15 : 16, fontWeight: '700', color: '#0d2137', marginRight: 8 },
-  badge: { backgroundColor: '#0d2137', paddingHorizontal: isAndroid ? 7 : 8, paddingVertical: 4, borderRadius: 8 },
-  badgeText: { color: '#FFFFFF', fontSize: isAndroid ? 10 : 11, fontWeight: '600' },
-  cardText: { fontSize: isAndroid ? 12 : 13, color: '#7F8C8D', marginBottom: 4 },
+  cardTitle: { fontSize: isAndroid ? 15 : 16, fontWeight: '700', color: farmSurfaceColors.text, marginRight: 8 },
+  badge: { backgroundColor: farmSurfaceColors.primary, paddingHorizontal: isAndroid ? 7 : 8, paddingVertical: 4, borderRadius: 8 },
+  badgeText: { color: farmSurfaceColors.onPrimary, fontSize: isAndroid ? 10 : 11, fontWeight: '600' },
+  cardText: { fontSize: isAndroid ? 12 : 13, color: farmSurfaceColors.mutedText, marginBottom: 4 },
   empty: { alignItems: 'center', justifyContent: 'center', paddingVertical: isAndroid ? 42 : 48 },
-  emptyTitle: { fontSize: isAndroid ? 15 : 16, color: '#0d2137', marginTop: isAndroid ? 14 : 16, fontWeight: '600' },
-  emptySubtitle: { fontSize: isAndroid ? 13 : 14, color: '#dce8f2', marginTop: 8 },
+  emptyTitle: { fontSize: isAndroid ? 15 : 16, color: farmSurfaceColors.text, marginTop: isAndroid ? 14 : 16, fontWeight: '600' },
+  emptySubtitle: { fontSize: isAndroid ? 13 : 14, color: farmSurfaceColors.mutedText, marginTop: 8 },
   summaryRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: isAndroid ? 10 : 12 },
-  summaryLabel: { fontSize: isAndroid ? 13 : 14, color: '#7F8C8D', fontWeight: '500' },
-  summaryValue: { fontSize: isAndroid ? 13 : 14, color: '#0d2137', fontWeight: '700' },
+  summaryLabel: { fontSize: isAndroid ? 13 : 14, color: farmSurfaceColors.mutedText, fontWeight: '500' },
+  summaryValue: { fontSize: isAndroid ? 13 : 14, color: farmSurfaceColors.text, fontWeight: '700' },
   contentCard: { flexDirection: 'row', alignItems: 'flex-start', gap: isAndroid ? 14 : 16, borderWidth: 1 },
   contentInfo: { flex: 1 },
-  contentTitle: { fontSize: isAndroid ? 15 : 16, fontWeight: '700', color: '#0d2137', marginBottom: isAndroid ? 7 : 8 },
-  contentText: { fontSize: isAndroid ? 12 : 13, color: '#7F8C8D', lineHeight: isAndroid ? 18 : 20 },
-  footer: { padding: isAndroid ? 14 : 16, backgroundColor: '#FFFFFF', borderTopWidth: 1, borderTopColor: '#dce8f2' },
-  button: { backgroundColor: '#0d2137', borderRadius: 12, paddingVertical: isAndroid ? 14 : 16, paddingHorizontal: isAndroid ? 20 : 24, 
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: isAndroid ? 10 : 12, shadowColor: '#315f57', 
+  contentTitle: { fontSize: isAndroid ? 15 : 16, fontWeight: '700', color: farmSurfaceColors.text, marginBottom: isAndroid ? 7 : 8 },
+  contentText: { fontSize: isAndroid ? 12 : 13, color: farmSurfaceColors.mutedText, lineHeight: isAndroid ? 18 : 20 },
+  footer: { padding: isAndroid ? 14 : 16, backgroundColor: farmSurfaceColors.card, borderTopWidth: 1, borderTopColor: farmSurfaceColors.border },
+  button: { backgroundColor: farmSurfaceColors.primary, borderRadius: 12, paddingVertical: isAndroid ? 14 : 16, paddingHorizontal: isAndroid ? 20 : 24,
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: isAndroid ? 10 : 12, shadowColor: farmSurfaceColors.primary,
     shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 8, elevation: 5 },
-  buttonDisabled: { backgroundColor: '#dce8f2', opacity: 0.6 },
-  buttonText: { fontSize: isAndroid ? 15 : 16, fontWeight: '700', color: '#FFFFFF' },
+  buttonDisabled: { opacity: 0.5 },
+  buttonText: { fontSize: isAndroid ? 15 : 16, fontWeight: '700', color: farmSurfaceColors.onPrimary },
 });

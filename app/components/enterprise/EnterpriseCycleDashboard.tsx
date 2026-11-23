@@ -1,3 +1,5 @@
+import { FARM_HEADER_OVERLAP, farmEdgeStyles } from '../FarmEdgeGradient';
+import { farmSurfaceColors } from '../../../constants/Colors';
 import { getUserErrorMessage } from '../../../shared/userError';
 import { AppAlert as Alert } from '../../../components/alerts/appAlert';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -51,6 +53,7 @@ interface EnterpriseCycleDashboardProps {
   timeZone?: string;
   loading: boolean;
   error?: string | null;
+  bottomTabSpace?: number;
   dashboardModeSwitch?: ReactNode;
   onSaveProductionCycle: (input: {
     cycle?: FarmCycle;
@@ -97,6 +100,7 @@ export default function EnterpriseCycleDashboard({
   timeZone,
   loading,
   error,
+  bottomTabSpace = 0,
   dashboardModeSwitch,
   onSaveProductionCycle,
   onCreatePond,
@@ -450,110 +454,117 @@ export default function EnterpriseCycleDashboard({
 
   return (
     <View style={styles.container}>
-      <View style={styles.enterpriseHeader}>
-        <View style={styles.enterpriseHeaderCopy}>
-          <Text style={styles.enterpriseHeaderTitle}>{copy.dashboardTitle}</Text>
-          <Text style={styles.enterpriseCompanyName} numberOfLines={1}>{company?.companyName || copy.companyFallback}</Text>
+      <ScrollView
+        style={[styles.scroll, farmEdgeStyles.underHeaderScroll]}
+        contentContainerStyle={[styles.scrollContent, { paddingTop: FARM_HEADER_OVERLAP, paddingBottom: 120 + bottomTabSpace }]}
+        showsVerticalScrollIndicator={false}
+      >
+        <View style={styles.listControls}>
+          <View style={styles.enterpriseHeader}>
+            <View style={styles.enterpriseHeaderCopy}>
+              <Text style={styles.enterpriseHeaderTitle}>{copy.dashboardTitle}</Text>
+              <Text style={styles.enterpriseCompanyName} numberOfLines={1}>{company?.companyName || copy.companyFallback}</Text>
+            </View>
+            <TouchableOpacity style={styles.addBlockButton} onPress={() => setAddMenuVisible(true)}><Ionicons name="add" size={22} color="#FFFFFF" /></TouchableOpacity>
+          </View>
+          <ProfileCompletionCard
+            company={company}
+            onPress={() => router.push('/company-setup2?edit=true' as never)}
+          />
+          <View style={styles.dashboardModeSwitchContainer}>{dashboardModeSwitch}</View>
+          <View style={styles.cycleFilterContainer}>
+            {(['active', 'inactive', 'ended'] as PondFilter[]).map((filter) => (
+              <TouchableOpacity key={filter} style={[styles.cycleFilterButton, pondFilter === filter && styles.cycleFilterButtonActive]} onPress={() => setPondFilter(filter)}>
+                <Text style={[styles.cycleFilterText, pondFilter === filter && styles.cycleFilterTextActive]}>{filter === 'active' ? t.farmCycle.filterActive : filter === 'inactive' ? t.farmCycle.filterInactive : t.farmCycle.filterEnded}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+
+          {error ? <Text style={styles.errorText}>{error}</Text> : null}
         </View>
-        <TouchableOpacity style={styles.addBlockButton} onPress={() => setAddMenuVisible(true)}><Ionicons name="add" size={22} color="#FFFFFF" /></TouchableOpacity>
-      </View>
-      <ProfileCompletionCard
-        company={company}
-        onPress={() => router.push('/company-setup2?edit=true' as never)}
-      />
-      <View style={styles.dashboardModeSwitchContainer}>{dashboardModeSwitch}</View>
-      <View style={styles.cycleFilterContainer}>
-        {(['active', 'inactive', 'ended'] as PondFilter[]).map((filter) => (
-          <TouchableOpacity key={filter} style={[styles.cycleFilterButton, pondFilter === filter && styles.cycleFilterButtonActive]} onPress={() => setPondFilter(filter)}>
-            <Text style={[styles.cycleFilterText, pondFilter === filter && styles.cycleFilterTextActive]}>{filter === 'active' ? t.farmCycle.filterActive : filter === 'inactive' ? t.farmCycle.filterInactive : t.farmCycle.filterEnded}</Text>
-          </TouchableOpacity>
-        ))}
-      </View>
+        {loading ? (
+          <View style={styles.loadingState}><ActivityIndicator color="#0F4C75" /><Text style={styles.loadingText}>{copy.loading}</Text></View>
+        ) : (
+          <>
+            {(pondFilter === 'inactive' ? inactiveBlockRows.length === 0 : filteredCycleRows.length === 0) ? (
+              <TouchableOpacity style={styles.emptyCycle} onPress={openCycleForm}>
+                <Text style={styles.emptyCycleText}>{sortedCycles.length === 0 ? copy.createFirstCycle : copy.noPonds.replace('{{status}}', pondFilter === 'active' ? t.farmCycle.filterActive.toLocaleLowerCase() : pondFilter === 'inactive' ? t.farmCycle.filterInactive.toLocaleLowerCase() : t.farmCycle.filterEnded.toLocaleLowerCase())}</Text>
+              </TouchableOpacity>
+            ) : null}
+            {pondFilter === 'inactive' ? inactiveBlockRows.map(({ block, inactivePonds }) => {
+              const openCycle = openCycleByBlockId.get(block.id);
+              const blockTechnician = technicians.find((candidate) => candidate.uid === block.assignedTechnicianId);
+              const technicianLabel = getEnterpriseTechnicianLabel(blockTechnician?.name, blockTechnician?.email, t.enterprise.unassigned);
 
-      {error ? <Text style={styles.errorText}>{error}</Text> : null}
-      {loading ? (
-        <View style={styles.loadingState}><ActivityIndicator color="#0F4C75" /><Text style={styles.loadingText}>{copy.loading}</Text></View>
-      ) : (
-        <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-          {(pondFilter === 'inactive' ? inactiveBlockRows.length === 0 : filteredCycleRows.length === 0) ? (
-            <TouchableOpacity style={styles.emptyCycle} onPress={openCycleForm}>
-              {sortedCycles.length === 0 ? <Ionicons name="add" size={21} color="#0F4C75" /> : null}
-              <Text style={styles.emptyCycleText}>{sortedCycles.length === 0 ? copy.createFirstCycle : copy.noPonds.replace('{{status}}', pondFilter === 'active' ? t.farmCycle.filterActive.toLocaleLowerCase() : pondFilter === 'inactive' ? t.farmCycle.filterInactive.toLocaleLowerCase() : t.farmCycle.filterEnded.toLocaleLowerCase())}</Text>
-            </TouchableOpacity>
-          ) : null}
-          {pondFilter === 'inactive' ? inactiveBlockRows.map(({ block, inactivePonds }) => {
-            const openCycle = openCycleByBlockId.get(block.id);
-            const blockTechnician = technicians.find((candidate) => candidate.uid === block.assignedTechnicianId);
-            const technicianLabel = getEnterpriseTechnicianLabel(blockTechnician?.name, blockTechnician?.email, t.enterprise.unassigned);
-
-            return (
-              <View key={block.id} style={styles.cycleCard}>
-                <View style={styles.cycleHeader}>
-                  <View style={styles.cycleToggle}>
-                    <View style={styles.cycleIcon}><Ionicons name="layers-outline" size={19} color="#0F4C75" /></View>
-                    <View style={styles.cycleCopy}>
-                      <Text style={styles.cycleName}>{block.name}</Text>
-                      <Text style={styles.cycleDate}>{copy.inactivePonds.replace('{{count}}', String(inactivePonds.length))} • {technicianLabel}</Text>
+              return (
+                <View key={block.id} style={styles.cycleCard}>
+                  <View style={styles.cycleHeader}>
+                    <View style={styles.cycleToggle}>
+                      <View style={styles.cycleIcon}><Ionicons name="layers-outline" size={19} color="#0F4C75" /></View>
+                      <View style={styles.cycleCopy}>
+                        <Text style={styles.cycleName}>{block.name}</Text>
+                        <Text style={styles.cycleDate}>{copy.inactivePonds.replace('{{count}}', String(inactivePonds.length))} • {technicianLabel}</Text>
+                      </View>
                     </View>
-                  </View>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                    <TouchableOpacity style={styles.editCycleButton} onPress={() => openEditBlock(block)}>
-                      <Ionicons name="pencil-outline" size={14} color="#0F4C75" />
-                      <Text style={styles.editCycleText}>{t.actions.edit || 'Edit'}</Text>
-                    </TouchableOpacity>
-                    {inactivePonds.length > 0 && (
-                      <TouchableOpacity style={styles.editCycleButton} onPress={() => openCycleFormForBlock(block.id)}>
-                        <Ionicons name={openCycle ? 'play' : 'add'} size={14} color="#0F4C75" />
-                        <Text style={styles.editCycleText}>{openCycle ? copy.continue : copy.createCycle}</Text>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                      <TouchableOpacity style={styles.editCycleButton} onPress={() => openEditBlock(block)}>
+                        <Ionicons name="pencil-outline" size={14} color="#0F4C75" />
+                        <Text style={styles.editCycleText}>{t.actions.edit || 'Edit'}</Text>
                       </TouchableOpacity>
-                    )}
-                  </View>
-                </View>
-                {inactivePonds.length > 0 ? (
-                  <View style={styles.cycleBody}>
-                    <View style={styles.pondGrid}>
-                      {inactivePonds.map((pond) => <View key={pond.id} style={[styles.pondTile, styles.waitingPond, { width: pondTileWidth }]}><Text style={styles.waitingPondName} numberOfLines={2}>{pond.pondName}</Text><Text style={styles.waitingPondMeta}>{copy.inactive}</Text></View>)}
+                      {inactivePonds.length > 0 && (
+                        <TouchableOpacity style={styles.editCycleButton} onPress={() => openCycleFormForBlock(block.id)}>
+                          <Ionicons name={openCycle ? 'play' : 'add'} size={14} color="#0F4C75" />
+                          <Text style={styles.editCycleText}>{openCycle ? copy.continue : copy.createCycle}</Text>
+                        </TouchableOpacity>
+                      )}
                     </View>
                   </View>
-                ) : null}
-              </View>
-            );
-          }) : null}
-          {filteredCycleRows.map(({ cycle, visiblePonds }) => {
-            const summary = summarizeEnterpriseCycle(cycle, ponds, physicalPonds);
-            const cycleExpanded = Boolean(expandedCycles[cycle.id]);
-            const cycleBlockId = getEnterpriseCycleBlockIds(cycle, ponds)[0];
-            const cycleBlock = sortedBlocks.find((block) => block.id === cycleBlockId);
-            const cycleTechnician = technicians.find((technician) => technician.uid === cycleBlock?.assignedTechnicianId);
-            const technicianLabel = getEnterpriseTechnicianLabel(cycleTechnician?.name, cycleTechnician?.email, t.enterprise.unassigned);
-
-            return (
-              <View key={cycle.id} style={styles.cycleCard}>
-                <View style={styles.cycleHeader}>
-                  <TouchableOpacity style={styles.cycleToggle} onPress={() => setExpandedCycles((current) => ({ ...current, [cycle.id]: !cycleExpanded }))} accessibilityRole="button" accessibilityState={{ expanded: cycleExpanded }}>
-                    <View style={styles.cycleIcon}><Ionicons name="calendar-outline" size={19} color="#0F4C75" /></View>
-                    <View style={styles.cycleCopy}><Text style={styles.cycleName} numberOfLines={1}>{cycle.cycleName}</Text><Text style={styles.cycleDate} numberOfLines={1}>{copy.started.replace('{{date}}', summary.stockingStartDate || copy.notStarted).replace('{{technician}}', technicianLabel)}</Text></View>
-                    <Ionicons name={cycleExpanded ? 'chevron-up' : 'chevron-down'} size={18} color="#5E7485" />
-                  </TouchableOpacity>
-                  <TouchableOpacity style={styles.editCycleButton} onPress={() => openEditCycleForm(cycle)}><Ionicons name="pencil-outline" size={15} color="#0F4C75" /><Text style={styles.editCycleText}>{t.actions.edit}</Text></TouchableOpacity>
-                </View>
-
-                {cycleExpanded ? (
-                  <View style={styles.cycleBody}>
-                    <View style={styles.pondGrid}>
-                      {pondFilter !== 'inactive' ? visiblePonds.map((pond) => {
-                        const pondStatus = statusByPond.get(pond.id);
-                        const colors = pond.cycleStatus === 'ended' ? { background: '#64748B', text: '#FFFFFF' } : RISK_COLORS[pondStatus?.risk || 'stable'];
-                        return <TouchableOpacity key={pond.id} style={[styles.pondTile, { width: pondTileWidth, backgroundColor: colors.background }]} onPress={() => setSelectedPond(pond)}><Text style={[styles.pondName, { color: colors.text }]} numberOfLines={2}>{pond.pondName}</Text><Text style={[styles.pondMeta, { color: colors.text }]}>{pond.cycleStatus === 'ended' ? copy.ended : `DOC ${pondStatus?.doc ?? 0}`}</Text></TouchableOpacity>;
-                      }) : null}
+                  {inactivePonds.length > 0 ? (
+                    <View style={styles.cycleBody}>
+                      <View style={styles.pondGrid}>
+                        {inactivePonds.map((pond) => <View key={pond.id} style={[styles.pondTile, styles.waitingPond, { width: pondTileWidth }]}><Text style={styles.waitingPondName} numberOfLines={2}>{pond.pondName}</Text><Text style={styles.waitingPondMeta}>{copy.inactive}</Text></View>)}
+                      </View>
                     </View>
+                  ) : null}
+                </View>
+              );
+            }) : null}
+            {filteredCycleRows.map(({ cycle, visiblePonds }) => {
+              const summary = summarizeEnterpriseCycle(cycle, ponds, physicalPonds);
+              const cycleExpanded = Boolean(expandedCycles[cycle.id]);
+              const cycleBlockId = getEnterpriseCycleBlockIds(cycle, ponds)[0];
+              const cycleBlock = sortedBlocks.find((block) => block.id === cycleBlockId);
+              const cycleTechnician = technicians.find((technician) => technician.uid === cycleBlock?.assignedTechnicianId);
+              const technicianLabel = getEnterpriseTechnicianLabel(cycleTechnician?.name, cycleTechnician?.email, t.enterprise.unassigned);
+
+              return (
+                <View key={cycle.id} style={styles.cycleCard}>
+                  <View style={styles.cycleHeader}>
+                    <TouchableOpacity style={styles.cycleToggle} onPress={() => setExpandedCycles((current) => ({ ...current, [cycle.id]: !cycleExpanded }))} accessibilityRole="button" accessibilityState={{ expanded: cycleExpanded }}>
+                      <View style={styles.cycleIcon}><Ionicons name="calendar-outline" size={19} color="#0F4C75" /></View>
+                      <View style={styles.cycleCopy}><Text style={styles.cycleName} numberOfLines={1}>{cycle.cycleName}</Text><Text style={styles.cycleDate} numberOfLines={1}>{copy.started.replace('{{date}}', summary.stockingStartDate || copy.notStarted).replace('{{technician}}', technicianLabel)}</Text></View>
+                      <Ionicons name={cycleExpanded ? 'chevron-up' : 'chevron-down'} size={18} color="#5E7485" />
+                    </TouchableOpacity>
+                    <TouchableOpacity style={styles.editCycleButton} onPress={() => openEditCycleForm(cycle)}><Ionicons name="pencil-outline" size={15} color="#0F4C75" /><Text style={styles.editCycleText}>{t.actions.edit}</Text></TouchableOpacity>
                   </View>
-                ) : null}
-              </View>
-            );
-          })}
-        </ScrollView>
-      )}
+
+                  {cycleExpanded ? (
+                    <View style={styles.cycleBody}>
+                      <View style={styles.pondGrid}>
+                        {pondFilter !== 'inactive' ? visiblePonds.map((pond) => {
+                          const pondStatus = statusByPond.get(pond.id);
+                          const colors = pond.cycleStatus === 'ended' ? { background: farmSurfaceColors.selected, text: farmSurfaceColors.text } : RISK_COLORS[pondStatus?.risk || 'stable'];
+                          return <TouchableOpacity key={pond.id} style={[styles.pondTile, { width: pondTileWidth, backgroundColor: colors.background }]} onPress={() => setSelectedPond(pond)}><Text style={[styles.pondName, { color: colors.text }]} numberOfLines={2}>{pond.pondName}</Text><Text style={[styles.pondMeta, { color: colors.text }]}>{pond.cycleStatus === 'ended' ? copy.ended : `DOC ${pondStatus?.doc ?? 0}`}</Text></TouchableOpacity>;
+                        }) : null}
+                      </View>
+                    </View>
+                  ) : null}
+                </View>
+              );
+            })}
+          </>
+        )}
+      </ScrollView>
 
       <Modal visible={cycleFormOpen} transparent animationType="slide" onRequestClose={resetCycleForm}>
         <TouchableWithoutFeedback onPress={Keyboard.dismiss} accessible={false}>
@@ -785,7 +796,8 @@ const styles = StyleSheet.create({
   legendDot: { width: 9, height: 9, borderRadius: 999 },
   legendText: { color: '#61798A', fontSize: 11, fontWeight: '700', textTransform: 'capitalize' },
   scroll: { flex: 1 },
-  scrollContent: { gap: 12, paddingBottom: 120 },
+  scrollContent: { gap: 12 },
+  listControls: { gap: 12 },
   loadingState: { minHeight: 180, alignItems: 'center', justifyContent: 'center', gap: 10 },
   loadingText: { color: '#6A8191', fontSize: 12 },
   errorText: { color: '#B42318', fontSize: 12 },
@@ -845,8 +857,8 @@ const styles = StyleSheet.create({
   closeAction: { marginLeft: 'auto', minHeight: 34, borderRadius: 9, borderWidth: 1, borderColor: '#F0C8C3', paddingHorizontal: 10, justifyContent: 'center' },
   closeActionText: { color: '#B42318', fontSize: 10, fontWeight: '800' },
   disabledAction: { opacity: 0.45 },
-  modalBackdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(15,42,60,0.46)' },
-  centeredBackdrop: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 20, backgroundColor: 'rgba(15,42,60,0.46)' },
+  modalBackdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: farmSurfaceColors.modalBackdrop },
+  centeredBackdrop: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 20, backgroundColor: farmSurfaceColors.modalBackdrop },
   modalSheet: { maxHeight: '92%', borderTopLeftRadius: 24, borderTopRightRadius: 24, backgroundColor: '#FFFFFF', paddingHorizontal: 20, paddingTop: 18, paddingBottom: 22, gap: 16 },
   dialogCard: { width: '100%', maxWidth: 460, borderRadius: 22, backgroundColor: '#FFFFFF', paddingHorizontal: 20, paddingTop: 18, paddingBottom: 20, gap: 14 },
   addMenuOption: { minHeight: 54, borderRadius: 13, borderWidth: 1, borderColor: '#D8E7F0', backgroundColor: '#F8FBFD', paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 11 },

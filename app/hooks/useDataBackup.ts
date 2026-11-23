@@ -1,25 +1,12 @@
-// hooks/useDataBackup.ts - Fixed version without infinite loops
-import { useEffect, useCallback } from 'react';
+import { useCallback } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { usePondStore } from '../store/pondStore';
 import { useFirebaseSync } from './useFirebaseSync';
 
 export const useDataBackup = () => {
   const { user, company } = useAuth();
-  const pondStore = usePondStore();
+  const hasLocalData = usePondStore((state) => state.ponds.length > 0 || state.harvestRecords.length > 0);
   const firebaseSync = useFirebaseSync();
-
-  // Auto-restore when user logs in (now handled by real-time listeners) - FIXED: removed store lengths from dependencies
-  useEffect(() => {
-    if (user?.uid && !firebaseSync.syncStatus.isSyncing) {
-      // Check if local data is empty, then wait for real-time sync to populate
-      if (pondStore.ponds.length === 0 && pondStore.harvestRecords.length === 0) {
-        console.log('User logged in with no local data, real-time sync will populate data...');
-      } else {
-        console.log('User logged in with existing local data, real-time sync will keep it updated');
-      }
-    }
-  }, [user?.uid, firebaseSync.syncStatus.isSyncing]);
 
   // Legacy backup methods (for migration or manual backup)
   const legacyBackup = useCallback(async () => {
@@ -29,7 +16,7 @@ export const useDataBackup = () => {
 
     try {
       // Get current state
-      const { ponds, harvestRecords } = pondStore;
+      const { ponds, harvestRecords } = usePondStore.getState();
       
       // This could be used for manual full backup if needed
       console.log('Legacy backup triggered for company:', company.id);
@@ -41,7 +28,7 @@ export const useDataBackup = () => {
       console.error('Legacy backup failed:', error);
       throw error;
     }
-  }, [user?.uid, pondStore, company]);
+  }, [user?.uid, company]);
 
   // Legacy restore method
   const legacyRestore = useCallback(async () => {
@@ -88,7 +75,7 @@ export const useDataBackup = () => {
     isLoggedIn: !!user,
     isOnline: firebaseSync.syncStatus.isOnline,
     isSyncing: firebaseSync.syncStatus.isSyncing,
-    hasLocalData: pondStore.ponds.length > 0 || pondStore.harvestRecords.length > 0,
+    hasLocalData,
     
     // Display helpers
     lastSyncDisplay: getLastSyncDisplay(),

@@ -1,11 +1,13 @@
+import { FARM_HEADER_OVERLAP, farmEdgeStyles } from './components/FarmEdgeGradient';
+import { farmSurfaceColors } from '../constants/Colors';
+import FarmModal from './components/FarmModal';
+import FarmModalBackdrop from './components/FarmModalBackdrop';
+import FarmPageHeader, { FarmHeaderButton, farmPageStyles } from './components/FarmPageHeader';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppAlert as Alert } from '../components/alerts/appAlert';
 import { dedupeOrsonNotifications, getOrsonAlertCaption } from '../shared/orsonNotification';
-// app/notifications.tsx - Updated with Clear All Button
-// app/notifications.tsx - Updated with Clear All Button
 import { useCallback, useState, useEffect, useMemo, useRef } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, StatusBar, ActivityIndicator, FlatList, RefreshControl } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import Ionicons from '@expo/vector-icons/Ionicons';
+import { View, Text, Pressable, TouchableOpacity, StyleSheet, StatusBar, ActivityIndicator, FlatList, RefreshControl, ScrollView } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
@@ -36,25 +38,34 @@ interface Notification {
   type: 'disease_alert' | 'system' | 'team' | 'buyer' | 'feed_low_stock' | 'asset_overdue' | 'orson_risk' | 'orson_daily_brief' | 'inventory_forecast' | 'orson_biosecurity';
   title: string;
   message: string;
-  timestamp: any;
+  timestamp?: Date | string | number | { toDate?: () => Date; seconds?: number } | null;
   read: boolean;
   priority: 'high' | 'medium' | 'low';
   data?: any;
-  icon: string;
-  color: string;
 }
 
 const NOTIFICATION_PAGE_SIZE = 50;
 
+const formatTimestamp = (timestamp: Notification['timestamp']) => {
+  if (timestamp == null) return '';
+  const date = typeof timestamp !== 'object' || timestamp instanceof Date
+    ? new Date(timestamp)
+    : timestamp.toDate?.() ?? new Date((timestamp.seconds ?? NaN) * 1000);
+  return Number.isFinite(date.getTime()) ? date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
+};
+
 export default function NotificationsScreen() {
   const router = useRouter();
   const { company, user } = useAuth();
+  const companyId = company?.id;
+  const userId = user?.uid;
   const { t } = useLanguage();
   
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [loading, setLoading] = useState(Boolean(company?.id && user?.uid));
   const [refreshing, setRefreshing] = useState(false);
   const [filter, setFilter] = useState<'all' | 'unread'>('all');
+  const [selectedNotificationId, setSelectedNotificationId] = useState<string | null>(null);
   const [hasMore, setHasMore] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const cursorRef = useRef<QueryDocumentSnapshot<DocumentData> | null>(null);
@@ -65,32 +76,11 @@ export default function NotificationsScreen() {
   if (previousNotificationScope !== notificationScope) {
     setPreviousNotificationScope(notificationScope);
     setNotifications([]);
+    setSelectedNotificationId(null);
     setLoading(Boolean(company?.id && user?.uid));
     setHasMore(false);
     setLoadingMore(false);
     setRefreshing(false);
-  }
-
-  function getIconForType(type: string, data?: any) {
-    if (data?.isOrson) return 'brain'; // Support for Orson AI icon
-    switch (type) {
-      case 'disease_alert': return 'warning';
-      case 'feed_low_stock': return 'nutrition';
-      case 'asset_overdue': return 'time';
-      case 'team': return 'people';
-      case 'buyer': return 'cart';
-      default: return 'notifications';
-    }
-  }
-
-  function getColorForType(type: string, priority?: string, data?: any) {
-    if (data?.isOrson) return '#315f57'; // Orson's signature Navy
-    if (type === 'disease_alert' || type === 'feed_low_stock' || type === 'asset_overdue') {
-      return priority === 'high' ? '#e74c3c' : '#f39c12';
-    }
-    if (type === 'team') return '#315f57';
-    if (type === 'buyer') return '#27AE60';
-    return '#0d2137';
   }
 
   useEffect(() => {
@@ -135,8 +125,6 @@ export default function NotificationsScreen() {
           read: data.read || false,
           priority: data.priority || 'medium',
           data: data.data || {},
-          icon: getIconForType(data.type, data),
-          color: getColorForType(data.type, data.priority, data),
         });
       });
       if (snapshot.metadata.fromCache && notificationsData.length === 0) return;
@@ -171,12 +159,12 @@ export default function NotificationsScreen() {
   }, [company?.id, user?.uid]);
 
   const loadMore = useCallback(async () => {
-    if (!company?.id || !user?.uid || !cursorRef.current || !hasMore || loadingMore) return;
+    if (!companyId || !userId || !cursorRef.current || !hasMore || loadingMore) return;
     setLoadingMore(true);
     try {
       const pageQuery = query(
         collection(db, 'notifications'),
-        where('companyId', '==', company.id),
+        where('companyId', '==', companyId),
         orderBy('timestamp', 'desc'),
         startAfter(cursorRef.current),
         limit(NOTIFICATION_PAGE_SIZE),
@@ -193,11 +181,9 @@ export default function NotificationsScreen() {
           read: data.read || false,
           priority: data.priority || 'medium',
           data: data.data || {},
-          icon: getIconForType(data.type, data),
-          color: getColorForType(data.type, data.priority, data),
         } as Notification;
       });
-      const nextPage = await overlayOfflineMutations(page, user.uid, company.id, ['notifications']);
+      const nextPage = await overlayOfflineMutations(page, userId, companyId, ['notifications']);
       const existingIds = new Set(notifications.map((item) => item.id));
       const uniquePage = nextPage.filter((item) => !existingIds.has(item.id));
       olderNotificationsRef.current = [...olderNotificationsRef.current, ...uniquePage];
@@ -205,17 +191,13 @@ export default function NotificationsScreen() {
       setNotifications(next);
       cursorRef.current = snapshot.docs.at(-1) || cursorRef.current;
       setHasMore(snapshot.size === NOTIFICATION_PAGE_SIZE);
-      await persistOfflineCollection(user.uid, company.id, 'notifications', next);
+      await persistOfflineCollection(userId, companyId, 'notifications', next);
     } catch (error) {
       console.error('Error loading older notifications:', error);
     } finally {
       setLoadingMore(false);
     }
-  }, [company?.id, hasMore, loadingMore, notifications, user?.uid]);
-
-  ;
-
-  ;
+  }, [companyId, hasMore, loadingMore, notifications, userId]);
 
   const markAllAsRead = async () => {
     if (!company?.id || !user?.uid) return;
@@ -327,185 +309,178 @@ export default function NotificationsScreen() {
     }
   };
 
-  const formatTimestamp = (timestamp: any) => {
-    if (!timestamp) return '';
-    const date = timestamp.toDate ? timestamp.toDate() : new Date(timestamp);
-    return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-  };
-
   const visibleNotifications = useMemo(() => dedupeOrsonNotifications(notifications), [notifications]);
   const filteredNotifications = filter === 'all'
     ? visibleNotifications
     : visibleNotifications.filter(n => !n.read);
 
   const unreadCount = visibleNotifications.filter(n => !n.read).length;
+  const selectedNotification = selectedNotificationId
+    ? notifications.find(notification => notification.id === selectedNotificationId)
+    : undefined;
+  const selectedTime = selectedNotification ? formatTimestamp(selectedNotification.timestamp) : '';
+  const selectedCaption = selectedNotification ? getOrsonAlertCaption(selectedNotification, selectedTime) ?? selectedTime : '';
+  const closeNotification = () => setSelectedNotificationId(null);
 
   return (
     <View style={styles.container}>
       <StatusBar barStyle="dark-content" />
       
       <SafeAreaView style={styles.topSafeArea} edges={['top', 'left', 'right']}>
-        <View style={styles.header}>
-          <TouchableOpacity
-            style={styles.backButton}
-            onPress={() => router.back()}
-            accessibilityRole="button"
-            accessibilityLabel="Go back"
-            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-          >
-            <Ionicons name="arrow-back" size={24} color="#0d2137" />
-          </TouchableOpacity>
-
-          <Text style={styles.headerTitle} numberOfLines={1}>
-            {t.notifications?.title || 'Notifications'}
-          </Text>
-
-          <View style={styles.headerRightActions}>
-            {unreadCount > 0 && (
-              <TouchableOpacity
-                style={styles.headerActionButton}
-                onPress={markAllAsRead}
-                accessibilityRole="button"
-                accessibilityLabel={t.notifications?.markAllRead || 'Mark all as read'}
-                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-              >
-                <Ionicons name="checkmark-done-outline" size={22} color="#0F4C75" />
-              </TouchableOpacity>
-            )}
-            {notifications.length > 0 && (
-              <TouchableOpacity
-                style={styles.headerActionButton}
-                onPress={confirmClearAll}
-                accessibilityRole="button"
-                accessibilityLabel="Clear all notifications"
-                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-              >
-                <Ionicons name="trash-outline" size={22} color="#e74c3c" />
-              </TouchableOpacity>
-            )}
-          </View>
-        </View>
+        <FarmPageHeader
+          title={t.notifications?.title || 'Notifications'}
+          onBack={() => router.back()}
+          backLabel={t.actions.back}
+          right={(
+            <View style={styles.headerRightActions}>
+              {unreadCount > 0 && (
+                <FarmHeaderButton
+                  icon="checkmark-done-outline"
+                  label={t.notifications?.markAllRead || 'Mark all as read'}
+                  onPress={markAllAsRead}
+                />
+              )}
+              {notifications.length > 0 && (
+                <FarmHeaderButton
+                  icon="trash-outline"
+                  label={t.notifications?.clearAllTitle || 'Clear all notifications'}
+                  onPress={confirmClearAll}
+                  color={farmSurfaceColors.danger}
+                />
+              )}
+            </View>
+          )}
+        />
       </SafeAreaView>
 
-      <View style={styles.filterContainer}>
-        <TouchableOpacity
-          style={[styles.filterTab, filter === 'all' && styles.filterTabActive]}
-          onPress={() => setFilter('all')}
-        >
-          <Text style={[styles.filterText, filter === 'all' && styles.filterTextActive]}>
-            {t.notifications?.all || 'All'} ({notifications.length})
-          </Text>
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={[styles.filterTab, filter === 'unread' && styles.filterTabActive]}
-          onPress={() => setFilter('unread')}
-        >
-          <Text style={[styles.filterText, filter === 'unread' && styles.filterTextActive]}>
-            {t.notifications?.unread || 'Unread'} ({unreadCount})
-          </Text>
-        </TouchableOpacity>
+      <View style={[styles.scrollView, farmEdgeStyles.underHeaderScroll]}>
+        <FlatList
+          style={styles.scrollView}
+          data={loading ? [] : filteredNotifications}
+          keyExtractor={(item) => item.id}
+          renderItem={({ item: notification }) => (
+            <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel={notification.title || t.notifications.title}
+              style={[styles.notificationCard, !notification.read && styles.unreadCard]}
+              onPress={() => {
+                setSelectedNotificationId(notification.id);
+                void markNotificationAsRead(notification);
+              }}
+            >
+              <Text style={styles.notificationTitle} numberOfLines={1}>{notification.title || t.notifications.title}</Text>
+              <Text style={styles.notificationMessage} numberOfLines={1}>{notification.message}</Text>
+            </TouchableOpacity>
+          )}
+          contentContainerStyle={styles.scrollContent}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => setRefreshing(true)} />}
+          onEndReached={() => void loadMore()}
+          onEndReachedThreshold={0.4}
+          ListFooterComponent={loadingMore ? (
+            <ActivityIndicator size="small" color="#0d2137" style={{ marginVertical: 20 }} />
+          ) : undefined}
+          ListHeaderComponent={(
+            <>
+              <View style={styles.filterContainer} accessibilityRole="tablist">
+                <TouchableOpacity
+                  accessibilityRole="tab"
+                  accessibilityState={{ selected: filter === 'all' }}
+                  style={[styles.filterTab, filter === 'all' && styles.filterTabActive]}
+                  onPress={() => setFilter('all')}
+                >
+                  <Text style={[styles.filterText, filter === 'all' && styles.filterTextActive]}>
+                    {t.notifications?.all || 'All'} ({notifications.length})
+                  </Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  accessibilityRole="tab"
+                  accessibilityState={{ selected: filter === 'unread' }}
+                  style={[styles.filterTab, filter === 'unread' && styles.filterTabActive]}
+                  onPress={() => setFilter('unread')}
+                >
+                  <Text style={[styles.filterText, filter === 'unread' && styles.filterTextActive]}>
+                    {t.notifications?.unread || 'Unread'} ({unreadCount})
+                  </Text>
+                </TouchableOpacity>
+              </View>
+              {loading && <ActivityIndicator size="large" color="#0d2137" style={{ marginTop: 50 }} />}
+            </>
+          )}
+          ListEmptyComponent={!loading ? (
+            <View style={styles.emptyContainer}>
+              <Text style={styles.emptyTitle}>{t.notifications?.noNotifications || 'Clear skies!'}</Text>
+            </View>
+          ) : undefined}
+        />
       </View>
-
-      <FlatList
-        style={styles.scrollView}
-        data={loading ? [] : filteredNotifications}
-        keyExtractor={(item) => item.id}
-        renderItem={({ item: notification }) => (
-          <TouchableOpacity
-            style={[styles.notificationCard, !notification.read && styles.unreadCard]}
-            onPress={() => markNotificationAsRead(notification)}
-          >
-             <View style={[styles.iconContainer, { backgroundColor: `${notification.color}20` }]}>
-              <Ionicons name={notification.icon as any} size={22} color={notification.color} />
-            </View>
-            <View style={styles.notificationContent}>
-              <Text style={styles.notificationTitle}>{notification.title}</Text>
-              <Text style={styles.notificationMessage}>{notification.message}</Text>
-              <Text style={styles.timestamp}>{getOrsonAlertCaption(notification, formatTimestamp(notification.timestamp)) || formatTimestamp(notification.timestamp)}</Text>
-            </View>
-          </TouchableOpacity>
-        )}
-        contentContainerStyle={styles.scrollContent}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => setRefreshing(true)} />}
-        onEndReached={() => void loadMore()}
-        onEndReachedThreshold={0.4}
-        ListFooterComponent={loadingMore ? (
-          <ActivityIndicator size="small" color="#0d2137" style={{ marginVertical: 20 }} />
-        ) : undefined}
-        ListHeaderComponent={loading ? (
-           <ActivityIndicator size="large" color="#0d2137" style={{ marginTop: 50 }} />
-        ) : undefined}
-        ListEmptyComponent={!loading ? (
-          <View style={styles.emptyContainer}>
-            <Ionicons name="notifications-off-outline" size={64} color="#dce8f2" />
-            <Text style={styles.emptyTitle}>{t.notifications?.noNotifications || 'Clear skies!'}</Text>
+      <FarmModal visible={Boolean(selectedNotification)} transparent animationType="fade" onRequestClose={closeNotification} accessibilityLabel={selectedNotification?.title || t.notifications.title}>{() => selectedNotification ? (
+        <SafeAreaView style={styles.detailOverlay}>
+          <FarmModalBackdrop />
+          <Pressable accessible={false} importantForAccessibility="no" style={StyleSheet.absoluteFill} onPress={closeNotification} />
+          <View style={[farmPageStyles.card, styles.detailCard]} accessibilityViewIsModal>
+            <ScrollView style={styles.detailScroll} contentContainerStyle={styles.detailContent}>
+              <Text accessibilityRole="header" style={styles.detailTitle}>{selectedNotification.title || t.notifications.title}</Text>
+              {selectedCaption ? <Text style={styles.timestamp}>{selectedCaption}</Text> : null}
+              <Text selectable style={styles.detailMessage}>{selectedNotification.message}</Text>
+            </ScrollView>
+            <TouchableOpacity accessibilityRole="button" onPress={closeNotification} style={farmPageStyles.secondaryButton}>
+              <Text style={farmPageStyles.secondaryButtonText}>{t.harvest.close}</Text>
+            </TouchableOpacity>
           </View>
-        ) : undefined}
-      />
+        </SafeAreaView>
+      ) : null}</FarmModal>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#F5F5F5' },
-  topSafeArea: { backgroundColor: '#dce8f2' },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingBottom: 8,
-    backgroundColor: '#dce8f2',
-  },
-  backButton: { padding: 8, marginLeft: -4 },
-  headerTitle: {
-    flex: 1,
-    fontSize: 20,
-    fontWeight: 'bold',
-    color: '#0d2137',
-    marginLeft: 8,
-  },
+  container: { flex: 1, backgroundColor: farmSurfaceColors.background },
+  topSafeArea: { zIndex: 1 },
   headerRightActions: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
   },
-  headerActionButton: { padding: 8 },
   filterContainer: {
     flexDirection: 'row',
-    paddingHorizontal: 16,
     paddingBottom: 12,
-    backgroundColor: '#dce8f2',
+    backgroundColor: farmSurfaceColors.background,
     gap: 12,
   },
   filterTab: {
     flex: 1,
     paddingVertical: 10,
     borderRadius: 8,
-    backgroundColor: 'rgba(255, 255, 255, 0.5)',
+    minHeight: 44,
+    backgroundColor: farmSurfaceColors.control,
+    justifyContent: 'center',
     alignItems: 'center',
   },
-  filterTabActive: { backgroundColor: '#FFFFFF' },
-  filterText: { fontSize: 13, fontWeight: '600', color: '#7F8C8D' },
-  filterTextActive: { color: '#0d2137' },
+  filterTabActive: { backgroundColor: farmSurfaceColors.selected },
+  filterText: { fontSize: 13, fontWeight: '600', color: farmSurfaceColors.mutedText },
+  filterTextActive: { color: farmSurfaceColors.text },
   scrollView: { flex: 1 },
-  scrollContent: { padding: 16 },
+  scrollContent: { padding: 16, paddingTop: FARM_HEADER_OVERLAP + 16 },
   notificationCard: {
-    backgroundColor: '#FFFFFF',
-    borderWidth: 2,
-    borderColor: 'transparent',
+    backgroundColor: farmSurfaceColors.card,
+    borderWidth: 1,
+    borderColor: farmSurfaceColors.border,
     borderRadius: 12,
-    padding: 16,
-    marginBottom: 12,
-    flexDirection: 'row',
-    elevation: 2,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    marginBottom: 8,
+    gap: 3,
   },
-  unreadCard: { borderColor: '#BBE1FA' },
-  iconContainer: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', marginRight: 12 },
-  notificationContent: { flex: 1 },
-  notificationTitle: { fontSize: 15, fontWeight: '600', color: '#0d2137', marginBottom: 2 },
-  notificationMessage: { fontSize: 13, color: '#7F8C8D', lineHeight: 18 },
-  timestamp: { fontSize: 11, color: '#95A5A6', marginTop: 4 },
+  unreadCard: { backgroundColor: farmSurfaceColors.selected },
+  notificationTitle: { fontSize: 15, fontWeight: '600', color: farmSurfaceColors.text },
+  notificationMessage: { fontSize: 13, color: farmSurfaceColors.mutedText, lineHeight: 18 },
   emptyContainer: { alignItems: 'center', marginTop: 60 },
-  emptyTitle: { fontSize: 16, color: '#7F8C8D', marginTop: 12 },
+  emptyTitle: { fontSize: 16, color: farmSurfaceColors.mutedText, textAlign: 'center' },
+  detailOverlay: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 18 },
+  detailCard: { width: '100%', maxWidth: 440, maxHeight: '85%', padding: 16, gap: 12 },
+  detailScroll: { flexGrow: 0, flexShrink: 1 },
+  detailContent: { gap: 8 },
+  detailTitle: { fontSize: 19, fontWeight: '700', color: farmSurfaceColors.text },
+  timestamp: { fontSize: 12, color: farmSurfaceColors.mutedText },
+  detailMessage: { fontSize: 15, lineHeight: 23, color: farmSurfaceColors.text },
 });

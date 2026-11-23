@@ -13,6 +13,8 @@ import { useMarketplaceStore } from '../store/marketplaceStore';
 import * as Location from 'expo-location';
 import AppDatePicker from '../components/forms/AppDatePicker';
 import { hasFarmPermission } from '../../shared/permissions';
+import { farmSurfaceColors } from '../../constants/Colors';
+import FarmPageHeader, { farmPageStyles } from '../components/FarmPageHeader';
 
 const { width } = Dimensions.get('window');
 
@@ -262,19 +264,7 @@ const CreateBuyerListingScreen = () => {
       <StatusBar barStyle="dark-content" />
       
       <SafeAreaView style={styles.topSafeArea} edges={['top', 'left', 'right']}>
-        <View style={styles.header}>
-          <TouchableOpacity
-            style={styles.backButton}
-            onPress={() => router.back()}
-            accessibilityRole="button"
-            accessibilityLabel="Go back"
-            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-          >
-            <Ionicons name="arrow-back" size={Platform.OS === 'android' ? 22 : 24} color="#0d2137" />
-          </TouchableOpacity>
-          <Text style={styles.headerTitle}>{t.CreateBuyerListingScreen.createBuyingRequest}</Text>
-          <View style={styles.placeholder} />
-        </View>
+        <FarmPageHeader title={t.CreateBuyerListingScreen.createBuyingRequest} onBack={() => router.back()} backLabel="Go back" />
       </SafeAreaView>
 
       <ScrollView 
@@ -332,7 +322,7 @@ const CreateBuyerListingScreen = () => {
               onPress={useCompanyLocation}
               activeOpacity={0.7}
             >
-              <Ionicons name="business" size={16} color="#0d2137" />
+              <Ionicons name="business" size={16} color={farmSurfaceColors.text} />
               <Text style={styles.locationActionText}>{t.companySetup.useCurrent}</Text>
             </TouchableOpacity>
             <TouchableOpacity 
@@ -342,10 +332,10 @@ const CreateBuyerListingScreen = () => {
               activeOpacity={0.7}
             >
               {gettingLocation ? (
-                <ActivityIndicator size="small" color="#0d2137" />
+                <ActivityIndicator size="small" color={farmSurfaceColors.text} />
               ) : (
                 <>
-                  <Ionicons name="location" size={16} color="#0d2137" />
+                  <Ionicons name="location" size={16} color={farmSurfaceColors.text} />
                   <Text style={styles.locationActionText}>Detect</Text>
                 </>
               )}
@@ -362,7 +352,7 @@ const CreateBuyerListingScreen = () => {
               Country <Text style={styles.required}>*</Text>
             </Text>
             <View style={styles.countryDisplay}>
-              <Ionicons name="flag-outline" size={Platform.OS === 'android' ? 14 : 16} color="#315f57" />
+              <Ionicons name="flag-outline" size={Platform.OS === 'android' ? 14 : 16} color={farmSurfaceColors.secondaryText} />
               <Text style={styles.countryText}>
                 {company?.country || 
                  (typeof company?.primaryLocation === 'object' ? company.primaryLocation.country : 'Not set')}
@@ -387,10 +377,11 @@ const CreateBuyerListingScreen = () => {
                     <Text style={styles.currencySymbol}>{currencyConfig.symbol}</Text>
                     <TextInput
                       style={styles.priceInput}
+                      accessibilityLabel={SHRIMP_SIZES[rowIndex * 2].label}
                       value={formData.priceList[SHRIMP_SIZES[rowIndex * 2].key as keyof PriceList]}
                       onChangeText={(v) => updatePriceList(SHRIMP_SIZES[rowIndex * 2].key as keyof PriceList, v)}
                       placeholder="0.00"
-                      placeholderTextColor="#6b8aa0"
+                      placeholderTextColor={farmSurfaceColors.mutedText}
                       keyboardType="decimal-pad"
                     />
                   </View>
@@ -402,10 +393,11 @@ const CreateBuyerListingScreen = () => {
                     <Text style={styles.currencySymbol}>{currencyConfig.symbol}</Text>
                     <TextInput
                       style={styles.priceInput}
+                      accessibilityLabel={SHRIMP_SIZES[rowIndex * 2 + 1].label}
                       value={formData.priceList[SHRIMP_SIZES[rowIndex * 2 + 1].key as keyof PriceList]}
                       onChangeText={(v) => updatePriceList(SHRIMP_SIZES[rowIndex * 2 + 1].key as keyof PriceList, v)}
                       placeholder="0.00"
-                      placeholderTextColor="#6b8aa0"
+                      placeholderTextColor={farmSurfaceColors.mutedText}
                       keyboardType="decimal-pad"
                     />
                   </View>
@@ -426,8 +418,10 @@ const CreateBuyerListingScreen = () => {
               <TouchableOpacity
                 style={[styles.paymentButton, formData.paymentMethod === 'cash' && styles.paymentButtonActive]}
                 onPress={() => updateForm('paymentMethod', 'cash')}
+                accessibilityRole="radio"
+                accessibilityState={{ checked: formData.paymentMethod === 'cash' }}
               >
-                <Ionicons name="cash-outline" size={Platform.OS === 'android' ? 18 : 20} color={formData.paymentMethod === 'cash' ? '#FFFFFF' : '#0d2137'} />
+                <Ionicons name="cash-outline" size={Platform.OS === 'android' ? 18 : 20} color={farmSurfaceColors.text} />
                 <Text style={[styles.paymentText, formData.paymentMethod === 'cash' && styles.paymentTextActive]}>
                   {t.CreateBuyerListingScreen.cashOnDelivery}
                 </Text>
@@ -436,8 +430,10 @@ const CreateBuyerListingScreen = () => {
               <TouchableOpacity
                 style={[styles.paymentButton, formData.paymentMethod === 'top' && styles.paymentButtonActive]}
                 onPress={() => updateForm('paymentMethod', 'top')}
+                accessibilityRole="radio"
+                accessibilityState={{ checked: formData.paymentMethod === 'top' }}
               >
-                <Ionicons name="calendar-outline" size={Platform.OS === 'android' ? 18 : 20} color={formData.paymentMethod === 'top' ? '#FFFFFF' : '#0d2137'} />
+                <Ionicons name="calendar-outline" size={Platform.OS === 'android' ? 18 : 20} color={farmSurfaceColors.text} />
                 <Text style={[styles.paymentText, formData.paymentMethod === 'top' && styles.paymentTextActive]}>
                   {t.CreateBuyerListingScreen.termsOfPayment}
                 </Text>
@@ -454,6 +450,8 @@ const CreateBuyerListingScreen = () => {
                     key={days}
                     style={[styles.topDayButton, formData.topDays === days && styles.topDayButtonActive]}
                     onPress={() => updateForm('topDays', days)}
+                    accessibilityRole="radio"
+                    accessibilityState={{ checked: formData.topDays === days }}
                   >
                     <Text style={[styles.topDayText, formData.topDays === days && styles.topDayTextActive]}>
                       {days} {t.CreateBuyerListingScreen.days}
@@ -491,13 +489,14 @@ const CreateBuyerListingScreen = () => {
         </View>
 
         <View style={styles.buttonContainer}>
-          <TouchableOpacity style={styles.cancelButton} onPress={() => router.back()}>
+          <TouchableOpacity style={styles.cancelButton} accessibilityRole="button" onPress={() => router.back()}>
             <Text style={styles.cancelButtonText}>{t.CreateBuyerListingScreen.cancel}</Text>
           </TouchableOpacity>
           <TouchableOpacity 
             style={[styles.submitButton, (isSubmitting || !canManageMarketplace) && styles.submitButtonDisabled]}
             onPress={handleSubmit} 
             disabled={isSubmitting || !canManageMarketplace}
+            accessibilityRole="button"
           >
             <Text style={styles.submitButtonText}>
               {isSubmitting ? t.CreateBuyerListingScreen.posting : t.CreateBuyerListingScreen.postListing}
@@ -522,8 +521,9 @@ const Input = ({ label, value, onChangeText, placeholder, keyboardType = 'defaul
       style={[styles.input, multiline && styles.multilineInput]} 
       value={value} 
       onChangeText={onChangeText}
+      accessibilityLabel={label}
       placeholder={placeholder} 
-      placeholderTextColor="#6b8aa0" 
+      placeholderTextColor={farmSurfaceColors.mutedText}
       keyboardType={keyboardType} 
       multiline={multiline} 
       numberOfLines={multiline ? 3 : 1}
@@ -534,49 +534,26 @@ const Input = ({ label, value, onChangeText, placeholder, keyboardType = 'defaul
 );
 
 const styles = StyleSheet.create({
-  outerContainer: { flex: 1, backgroundColor: '#f4f8fc' },
-  topSafeArea: { backgroundColor: '#FFFFFF' },
-  header: { 
-    flexDirection: 'row', 
-    alignItems: 'center', 
-    justifyContent: 'space-between', 
-    paddingHorizontal: Platform.OS === 'android' ? 14 : 16, 
-    paddingBottom: Platform.OS === 'android' ? 7 : 8, 
-    backgroundColor: '#FFFFFF', 
-    borderBottomWidth: 1, 
-    borderBottomColor: '#dce8f2' 
-  },
-  backButton: { padding: Platform.OS === 'android' ? 6 : 8 },
-  headerTitle: { 
-    fontSize: Platform.OS === 'android' ? 18 : 20, 
-    fontWeight: 'bold', 
-    color: '#0d2137',
-    flex: 1,
-    textAlign: 'center',
-    marginHorizontal: 8
-  },
-  placeholder: { width: Platform.OS === 'android' ? 36 : 40 },
+  outerContainer: { flex: 1, backgroundColor: farmSurfaceColors.background },
+  topSafeArea: { backgroundColor: farmSurfaceColors.background, zIndex: 1 },
   formContainer: { 
     flex: 1, 
     paddingHorizontal: Platform.OS === 'android' ? 16 : 20 
   },
   section: { 
-    backgroundColor: '#FFFFFF', 
-    borderRadius: Platform.OS === 'android' ? 14 : 16, 
+    ...farmPageStyles.card,
     padding: Platform.OS === 'android' ? 16 : 20, 
     marginTop: Platform.OS === 'android' ? 16 : 20, 
-    borderWidth: 1, 
-    borderColor: '#e8f2f9' 
   },
   sectionTitle: { 
     fontSize: Platform.OS === 'android' ? 16 : 18, 
     fontWeight: 'bold', 
-    color: '#0d2137', 
+    color: farmSurfaceColors.text,
     marginBottom: Platform.OS === 'android' ? 6 : 8 
   },
   sectionDescription: { 
     fontSize: Platform.OS === 'android' ? 12 : 14, 
-    color: '#315f57', 
+    color: farmSurfaceColors.secondaryText,
     marginBottom: Platform.OS === 'android' ? 14 : 16 
   },
   inputContainer: { 
@@ -585,18 +562,18 @@ const styles = StyleSheet.create({
   inputLabel: { 
     fontSize: Platform.OS === 'android' ? 13 : 14, 
     fontWeight: '600', 
-    color: '#0d2137', 
+    color: farmSurfaceColors.text,
     marginBottom: Platform.OS === 'android' ? 6 : 8 
   },
-  required: { color: '#e74c3c' },
+  required: { color: farmSurfaceColors.danger },
   input: { 
     borderWidth: 1, 
-    borderColor: '#e8f2f9', 
+    borderColor: farmSurfaceColors.border,
     borderRadius: Platform.OS === 'android' ? 10 : 12, 
     padding: Platform.OS === 'android' ? 14 : 16, 
     fontSize: Platform.OS === 'android' ? 14 : 16, 
-    color: '#0d2137', 
-    backgroundColor: '#FFFFFF',
+    color: farmSurfaceColors.text,
+    backgroundColor: farmSurfaceColors.card,
     includeFontPadding: false 
   },
   multilineInput: { 
@@ -606,7 +583,7 @@ const styles = StyleSheet.create({
   },
   inputHint: { 
     fontSize: Platform.OS === 'android' ? 11 : 12, 
-    color: '#315f57', 
+    color: farmSurfaceColors.secondaryText,
     marginTop: 4, 
     fontStyle: 'italic' 
   },
@@ -614,15 +591,15 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Platform.OS === 'android' ? 6 : 8,
-    backgroundColor: '#f4f8fc',
+    backgroundColor: farmSurfaceColors.background,
     padding: Platform.OS === 'android' ? 12 : 14,
     borderRadius: Platform.OS === 'android' ? 10 : 12,
     borderWidth: 1,
-    borderColor: '#e8f2f9',
+    borderColor: farmSurfaceColors.border,
   },
   countryText: {
     fontSize: Platform.OS === 'android' ? 13 : 15,
-    color: '#0d2137',
+    color: farmSurfaceColors.text,
     fontWeight: '600',
   },
   priceTable: { marginTop: Platform.OS === 'android' ? 6 : 8 },
@@ -635,29 +612,29 @@ const styles = StyleSheet.create({
     flex: 1, 
     flexDirection: 'row', 
     alignItems: 'center', 
-    backgroundColor: '#f4f8fc', 
+    backgroundColor: farmSurfaceColors.background,
     borderRadius: Platform.OS === 'android' ? 10 : 12, 
     padding: Platform.OS === 'android' ? 10 : 12, 
     borderWidth: 1, 
-    borderColor: '#e8f2f9' 
+    borderColor: farmSurfaceColors.border
   },
   sizeLabel: { 
     fontSize: Platform.OS === 'android' ? 14 : 16, 
     fontWeight: 'bold', 
-    color: '#0d2137', 
+    color: farmSurfaceColors.text,
     width: Platform.OS === 'android' ? 40 : 45 
   },
   priceInputContainer: { flex: 1, flexDirection: 'row', alignItems: 'center' },
   currencySymbol: { 
     fontSize: Platform.OS === 'android' ? 14 : 16, 
     fontWeight: '600', 
-    color: '#315f57', 
+    color: farmSurfaceColors.secondaryText,
     marginRight: 4 
   },
   priceInput: { 
     flex: 1, 
     fontSize: Platform.OS === 'android' ? 14 : 16, 
-    color: '#0d2137', 
+    color: farmSurfaceColors.text,
     padding: 0,
     includeFontPadding: false 
   },
@@ -667,45 +644,42 @@ const styles = StyleSheet.create({
     gap: Platform.OS === 'android' ? 10 : 12 
   },
   paymentButton: { 
+    ...farmPageStyles.secondaryButton,
     flex: 1, 
     flexDirection: 'row', 
-    alignItems: 'center', 
-    justifyContent: 'center', 
     padding: Platform.OS === 'android' ? 12 : 14, 
-    backgroundColor: '#f4f8fc', 
-    borderRadius: Platform.OS === 'android' ? 10 : 12, 
+    backgroundColor: farmSurfaceColors.background,
     borderWidth: 2, 
-    borderColor: '#e8f2f9', 
+    borderColor: farmSurfaceColors.border,
     gap: Platform.OS === 'android' ? 6 : 8 
   },
-  paymentButtonActive: { backgroundColor: '#0d2137', borderColor: '#0d2137' },
+  paymentButtonActive: { backgroundColor: farmSurfaceColors.selected, borderColor: farmSurfaceColors.primary },
   paymentText: { 
     fontSize: Platform.OS === 'android' ? 12 : 14, 
     fontWeight: '600', 
-    color: '#0d2137' 
+    color: farmSurfaceColors.text
   },
-  paymentTextActive: { color: '#FFFFFF' },
+  paymentTextActive: { color: farmSurfaceColors.text },
   
   topDaysOptions: { 
     flexDirection: 'row', 
     gap: Platform.OS === 'android' ? 6 : 8 
   },
   topDayButton: { 
+    ...farmPageStyles.secondaryButton,
     flex: 1, 
     paddingVertical: Platform.OS === 'android' ? 10 : 12, 
-    backgroundColor: '#f4f8fc', 
-    borderRadius: Platform.OS === 'android' ? 10 : 12, 
+    backgroundColor: farmSurfaceColors.background,
     borderWidth: 1, 
-    borderColor: '#e8f2f9', 
-    alignItems: 'center' 
+    borderColor: farmSurfaceColors.border,
   },
-  topDayButtonActive: { backgroundColor: '#315f57', borderColor: '#315f57' },
+  topDayButtonActive: { backgroundColor: farmSurfaceColors.selected, borderColor: farmSurfaceColors.primary },
   topDayText: { 
     fontSize: Platform.OS === 'android' ? 12 : 14, 
     fontWeight: '600', 
-    color: '#315f57' 
+    color: farmSurfaceColors.secondaryText
   },
-  topDayTextActive: { color: '#FFFFFF' },
+  topDayTextActive: { color: farmSurfaceColors.text },
   
   buttonContainer: { 
     flexDirection: 'row', 
@@ -714,38 +688,27 @@ const styles = StyleSheet.create({
     paddingBottom: Platform.OS === 'android' ? 32 : 40 
   },
   cancelButton: { 
+    ...farmPageStyles.secondaryButton,
     flex: 1, 
     paddingVertical: Platform.OS === 'android' ? 14 : 16, 
-    borderRadius: Platform.OS === 'android' ? 10 : 12, 
-    borderWidth: 2, 
-    borderColor: '#e74c3c', 
-    alignItems: 'center' 
   },
   cancelButtonText: { 
     fontSize: Platform.OS === 'android' ? 14 : 16, 
     fontWeight: '600', 
-    color: '#e74c3c' 
+    color: farmSurfaceColors.text
   },
   submitButton: { 
+    ...farmPageStyles.primaryButton,
     flex: 1, 
     paddingVertical: Platform.OS === 'android' ? 14 : 16, 
-    borderRadius: Platform.OS === 'android' ? 10 : 12, 
-    backgroundColor: '#315f57', 
-    alignItems: 'center', 
-    shadowOffset: { width: 0, height: 4 }, 
-    shadowOpacity: 0.3, 
-    shadowRadius: 8, 
-    elevation: 6 
   },
   submitButtonDisabled: { 
-    backgroundColor: '#dce8f2', 
-    shadowOpacity: 0, 
-    elevation: 0 
+    opacity: 0.55,
   },
   submitButtonText: { 
     fontSize: Platform.OS === 'android' ? 14 : 16, 
     fontWeight: 'bold', 
-    color: '#FFFFFF' 
+    color: farmSurfaceColors.onPrimary
   },
   locationActionButtons: {
     flexDirection: 'row',
@@ -753,20 +716,19 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   locationActionBtn: {
+    ...farmPageStyles.secondaryButton,
     flexDirection: 'row',
-    alignItems: 'center',
     gap: 6,
-    backgroundColor: '#F0F7FF',
+    backgroundColor: farmSurfaceColors.inset,
     paddingHorizontal: 12,
     paddingVertical: 8,
-    borderRadius: 8,
     borderWidth: 1,
-    borderColor: '#e8f2f9',
+    borderColor: farmSurfaceColors.border,
   },
   locationActionText: {
     fontSize: 12,
     fontWeight: '600',
-    color: '#0d2137',
+    color: farmSurfaceColors.text,
   },
   cityBadge: {
     flexDirection: 'row',

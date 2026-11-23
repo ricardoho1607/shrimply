@@ -20,6 +20,8 @@ function renderAuth(fontsLoaded, fontError) {
     if(name==='react-native-safe-area-context') return {useSafeAreaInsets:()=>({bottom:0})};
     if(name==='expo-web-browser') return {maybeCompleteAuthSession(){}};
     if(name.includes('AuthContext')) return {useAuth:()=>({loading:false})};
+    if(name==='../constants/Colors') return {farmSurfaceColors:{}};
+    if(name==='./components/FarmPageHeader') return {farmPageStyles:{}};
     if(name.endsWith('.png')) return 1;
     return {};
   };

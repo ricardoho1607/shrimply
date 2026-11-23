@@ -1,3 +1,9 @@
+import FarmActionMenu from '../components/FarmActionMenu';
+import FarmCompactFilter from '../components/FarmCompactFilter';
+import FarmFormActions from '../components/FarmFormActions';
+import FarmModalBackdrop from '../components/FarmModalBackdrop';
+import FarmPageHeader, { FarmHeaderButton, farmPageStyles } from '../components/FarmPageHeader';
+import { farmSurfaceColors } from '../../constants/Colors';
 import { isInventoryTransfer } from '../../shared/financeIntegrity';
 import { getUserErrorMessage } from '../../shared/userError';
 import { AppAlert as Alert } from '../../components/alerts/appAlert';
@@ -8,8 +14,8 @@ import { getFunctions, httpsCallable } from 'firebase/functions';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useRouter } from 'expo-router';
 import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, FlatList, Modal, Platform, ScrollView, StatusBar, StyleSheet, Switch, Text, TextInput, TouchableOpacity, View } from 'react-native';
-import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ActivityIndicator, FlatList, Modal, Platform, Pressable, ScrollView, StatusBar, StyleSheet, Switch, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import app, { auth } from '../../config/firebase';
 import { useAuth } from '../../context/AuthContext';
 import { useCurrency } from '../../context/CurrencyContext';
@@ -81,7 +87,6 @@ export default function FeedAdditivesScreen() {
 
 function FeedAdditivesScreenContent() {
   const router = useRouter();
-  const insets = useSafeAreaInsets();
   const { user, company } = useAuth();
   const store = useFeedAdditiveStore();
   const { ponds } = usePondStore();
@@ -121,6 +126,7 @@ function FeedAdditivesScreenContent() {
   const bulkReturn = useBulkSupplierReturn(app, save, company, currentLanguage);
   const [modalVisible, setModalVisible] = useState(false);
   const [menuModalVisible, setMenuModalVisible] = useState(false);
+  const [headerHeight, setHeaderHeight] = useState(0);
   const [lowStockExpanded, setLowStockExpanded] = useState(false);
   const [categoryModalVisible, setCategoryModalVisible] = useState(false);
   const [modalType, setModalType] = useState<ModalType>('add');
@@ -454,7 +460,11 @@ function FeedAdditivesScreenContent() {
   const openModal = useCallback((type: ModalType, item?: Feed | Additive, iType?: ItemType) => {
     if (!save.reset()) return;
     setModalType(type);
-    if (item && iType) {
+    if (type === 'add' && iType) {
+      setSelectedItem(null);
+      setItemType(iType);
+      setFormData(getEmptyFormData(iType, getFarmDateKey(new Date(), company?.timeZone)));
+    } else if (item && iType) {
       setSelectedItem(item);
       setItemType(iType);
       const productLabel = iType === 'additive' ? (item as Additive).productLabel : undefined;
@@ -487,10 +497,8 @@ function FeedAdditivesScreenContent() {
     const avgPrice = totalStockInQty > 0 ? totalStockInCost / totalStockInQty : lastPrice;
     const returnedQuantity = (item as Feed).supplierReturnHistory?.reduce((total, row) => total + row.quantity, 0) || 0;
     const totalOut = (item.usageHistory?.reduce((s, h) => s + (h.quantity || 0), 0) || 0) + returnedQuantity;
-    const isLow = (item.reorderLevel ?? 0) > 0 && item.totalStock <= (item.reorderLevel ?? 0);
-
     return (
-      <View style={[styles.card, isLow && { borderLeftWidth: 6, borderLeftColor: '#e74c3c' }]}>
+      <View style={styles.card}>
         <TouchableOpacity onPress={() => openModal('history', item as any, type)} style={styles.cardHeader}>
           <View style={styles.cardTitle}>
             <View style={styles.cardInfo}>
@@ -499,8 +507,13 @@ function FeedAdditivesScreenContent() {
               <Text style={styles.cardSubMeta}>{getUnitLabel(item.unit || 'kg')} · {t.inventory.reorder}: {(item.reorderLevel || 0)}</Text>
             </View>
           </View>
-          <TouchableOpacity onPress={() => handleDelete(item.id, type)} style={styles.deleteBtn}>
-            <Ionicons name="trash-outline" size={20} color="#e74c3c" />
+          <TouchableOpacity
+            onPress={(event) => { event.stopPropagation(); handleDelete(item.id, type); }}
+            style={styles.iconButton}
+            accessibilityRole="button"
+            accessibilityLabel={t.actions.delete}
+          >
+            <Ionicons name="trash-outline" size={20} color={farmSurfaceColors.danger} />
           </TouchableOpacity>
         </TouchableOpacity>
 
@@ -536,10 +549,10 @@ function FeedAdditivesScreenContent() {
           <TouchableOpacity style={[styles.actionBtn, styles.actionBtnSec]} onPress={() => openModal('usage', item as any, type)}>
             <Text style={[styles.actionText, styles.actionTextSec]}>{t.inventory.use}</Text>
           </TouchableOpacity>
-          <TouchableOpacity style={[styles.actionBtn, { backgroundColor: '#fff', borderWidth: 1, borderColor: '#E8F4F8' }]} onPress={() => { 
+          <TouchableOpacity style={[styles.actionBtn, styles.actionBtnSec]} onPress={() => {
             openModal('editReorder', item as any, type);
           }}>
-            <Text style={[styles.actionTextSec, { color: '#f39c12', fontWeight: '700' }]}>{type === 'additive' ? 'Product' : t.inventory.reorder}</Text>
+            <Text style={[styles.actionText, styles.actionTextSec]}>{type === 'additive' ? 'Product' : t.inventory.reorder}</Text>
           </TouchableOpacity>
         </View>
       </View>
@@ -597,7 +610,7 @@ function FeedAdditivesScreenContent() {
                 accessibilityLabel={`${t.actions.edit} ${formatDate(h.date)}`}
                 hitSlop={8}
               >
-                <Ionicons name="pencil-outline" size={18} color="#315f57" />
+                <Ionicons name="pencil-outline" size={18} color={farmSurfaceColors.secondaryText} />
               </TouchableOpacity>
             )}
             {type === 'stock' && canEditInventory && canUseOrson && h.id && h.date &&
@@ -610,9 +623,9 @@ function FeedAdditivesScreenContent() {
                 accessibilityLabel={`Void purchase on ${formatDate(h.date)}`}
               >
                 {preparingRecordId === h.id ? (
-                  <ActivityIndicator size="small" color="#e74c3c" />
+                  <ActivityIndicator size="small" color={farmSurfaceColors.danger} />
                 ) : (
-                  <Ionicons name="trash-outline" size={16} color="#e74c3c" />
+                  <Ionicons name="trash-outline" size={16} color={farmSurfaceColors.danger} />
                 )}
                 <Text style={styles.voidRecordText}>Void</Text>
               </TouchableOpacity>
@@ -625,7 +638,7 @@ function FeedAdditivesScreenContent() {
                 accessibilityRole="button"
                 accessibilityLabel={`Remove ${h.quantity} ${currentItem.unit || 'kg'} usage on ${formatDate(h.date)}`}
               >
-                {removingUsageId === h.id ? <ActivityIndicator size="small" color="#e74c3c" /> : <Ionicons name="trash-outline" size={16} color="#e74c3c" />}
+                {removingUsageId === h.id ? <ActivityIndicator size="small" color={farmSurfaceColors.danger} /> : <Ionicons name="trash-outline" size={16} color={farmSurfaceColors.danger} />}
                 <Text style={styles.voidRecordText}>{t.companyDetails.remove}</Text>
               </TouchableOpacity>
             )}
@@ -738,7 +751,7 @@ function FeedAdditivesScreenContent() {
         value={value} 
         onChangeText={onChange} 
         style={[styles.textInput, options?.multiline && styles.textArea]} 
-        placeholderTextColor="#6b8aa0" 
+        placeholderTextColor={farmSurfaceColors.mutedText}
         keyboardType={options?.keyboardType}
         multiline={options?.multiline}
         numberOfLines={options?.multiline ? 3 : 1}
@@ -764,7 +777,7 @@ function FeedAdditivesScreenContent() {
       <Text style={styles.label}>Apply to pond / cycle</Text>
       <ScrollView horizontal showsHorizontalScrollIndicator={false}>
         <TouchableOpacity
-          style={[styles.chip, formData.pondId === '' && styles.chipActive]}
+          style={[styles.chip, formData.pondId === '' && styles.pondChipActive]}
           onPress={() => setFormData(prev => ({ ...prev, pondId: '' }))}
         >
           <Text style={[styles.chipText, formData.pondId === '' && styles.chipTextActive]}>General</Text>
@@ -772,7 +785,7 @@ function FeedAdditivesScreenContent() {
         {activePonds.map((pond) => (
           <TouchableOpacity
             key={pond.id}
-            style={[styles.chip, formData.pondId === pond.id && styles.chipActive]}
+            style={[styles.chip, styles.pondChip, formData.pondId === pond.id && styles.pondChipActive]}
             onPress={() => setFormData(prev => ({ ...prev, pondId: pond.id }))}
           >
             <Text style={[styles.chipText, formData.pondId === pond.id && styles.chipTextActive]}>
@@ -791,46 +804,27 @@ function FeedAdditivesScreenContent() {
     <View style={styles.outerContainer}>
       <StatusBar barStyle="dark-content" />
       
-      <SafeAreaView style={styles.topSafeArea} edges={['top', 'left', 'right']}>
-        <View style={styles.header}>
-          <TouchableOpacity
-            style={styles.backButton}
-            onPress={() => router.back()}
-            accessibilityRole="button"
-            accessibilityLabel="Go back"
-            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-          >
-            <Ionicons name="arrow-back" size={24} color="#0d2137" />
-          </TouchableOpacity>
-          <Text style={styles.headerTitle}>{t.inventory.title}</Text>
-          <TouchableOpacity
-            style={styles.addButton}
-            onPress={() => setMenuModalVisible(true)}
-            accessibilityRole="button"
-            accessibilityLabel="Open feed additives actions"
-            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-          >
-            <Ionicons name="add" size={24} color="#0d2137" />
-          </TouchableOpacity>
-        </View>
+      <SafeAreaView style={styles.topSafeArea} edges={['top', 'left', 'right']} onLayout={event => setHeaderHeight(event.nativeEvent.layout.height)}>
+        <FarmPageHeader
+          title={t.inventory.title}
+          onBack={() => router.back()}
+          backLabel={t.actions.back}
+          right={canEditInventory && <FarmHeaderButton icon="add" label={t.actions.add} expanded={menuModalVisible} onPress={() => setMenuModalVisible(true)} />}
+        />
       </SafeAreaView>
 
       <View style={styles.container}>
         <View style={styles.tabs}>
-          {(['dashboard', 'feed', 'additive', 'mix'] as const).map((tab) => (
-            <TouchableOpacity
-              key={tab}
-              style={[styles.tab, activeTab === tab && styles.tabActive]}
-              onPress={() => {
-                setActiveTab(tab);
-                setCategoryFilter(null);
-              }}
-            >
-              <Text style={[styles.tabText, activeTab === tab && styles.tabTextActive]}>
-                {tab === 'dashboard' ? t.inventory.dashboard : tab === 'feed' ? t.inventory.feeds : tab === 'additive' ? t.inventory.additives : t.inventory.treatmentMix.tabLabel}
-              </Text>
-            </TouchableOpacity>
-          ))}
+          <FarmCompactFilter
+            value={activeTab}
+            onChange={tab => { setActiveTab(tab); setCategoryFilter(null); }}
+            options={[
+              { value: 'dashboard', label: t.inventory.dashboard },
+              { value: 'feed', label: t.inventory.feeds },
+              { value: 'additive', label: t.inventory.additives },
+              { value: 'mix', label: t.inventory.treatmentMix.tabLabel },
+            ]}
+          />
         </View>
 
         {(activeTab === 'feed' || activeTab === 'additive') && (
@@ -838,10 +832,10 @@ function FeedAdditivesScreenContent() {
             <View style={styles.searchRow}>
               <TextInput
                 placeholder={t.inventory.searchPlaceholder}
-                placeholderTextColor="#6B7F91"
+                placeholderTextColor={farmSurfaceColors.mutedText}
                 value={searchQuery}
                 onChangeText={setSearchQuery}
-                style={[styles.textInput, styles.searchInput, { flex: 1 }]}
+                style={[styles.textInput, styles.searchInput]}
               />
               <TouchableOpacity
                 style={styles.categorySelector}
@@ -858,20 +852,20 @@ function FeedAdditivesScreenContent() {
 
             <View style={styles.statusRow}>
               <View style={styles.statusControls}>
-                {(['all', 'inStock', 'outOfStock'] as const).map((status) => (
-                  <TouchableOpacity
-                    key={status}
-                    style={[styles.statusBtn, stockStatusFilter === status && styles.statusBtnActive]}
-                    onPress={() => setStockStatusFilter(status)}
-                  >
-                    <Text style={[styles.statusBtnText, stockStatusFilter === status && styles.statusBtnTextActive]}>
-                      {status === 'all' ? t.inventory.all : status === 'inStock' ? t.inventory.inStock : t.inventory.outOfStock}
-                    </Text>
-                  </TouchableOpacity>
-                ))}
+                <FarmCompactFilter
+                  value={stockStatusFilter}
+                  onChange={setStockStatusFilter}
+                  options={[
+                    { value: 'all', label: t.inventory.all },
+                    { value: 'inStock', label: t.inventory.inStock },
+                    { value: 'outOfStock', label: t.inventory.outOfStock },
+                  ]}
+                />
               </View>
               <TouchableOpacity
                 style={[styles.archiveBtn, showArchived && styles.archiveBtnActive]}
+                accessibilityRole="button"
+                accessibilityState={{ selected: showArchived }}
                 onPress={() => setShowArchived((v) => !v)}
               >
                 <Text style={[styles.archiveBtnText, showArchived && styles.archiveBtnTextActive]}>
@@ -924,7 +918,7 @@ function FeedAdditivesScreenContent() {
                       <Text style={styles.lowStockToggleText}>
                         {lowStockExpanded ? t.inventory.showLess : t.inventory.showAllLowStock}
                       </Text>
-                      <Ionicons name={lowStockExpanded ? 'chevron-up' : 'chevron-down'} size={16} color="#0F4C75" />
+                      <Ionicons name={lowStockExpanded ? 'chevron-up' : 'chevron-down'} size={16} color={farmSurfaceColors.text} />
                     </TouchableOpacity>
                   )}
                 </View>
@@ -1000,7 +994,6 @@ function FeedAdditivesScreenContent() {
               )}
               {filteredFeeds.length === 0 ? (
                 <View style={styles.empty}>
-                  <Ionicons name="nutrition-outline" size={64} color="#dce8f2" />
                   <Text style={styles.emptyTitle}>{t.inventory.noFeedItems}</Text>
                   <Text style={styles.emptySub}>{t.inventory.addFeedToStart}</Text>
                 </View>
@@ -1028,7 +1021,6 @@ function FeedAdditivesScreenContent() {
               )}
               {filteredAdditives.length === 0 ? (
                 <View style={styles.empty}>
-                  <Ionicons name="flask-outline" size={64} color="#dce8f2" />
                   <Text style={styles.emptyTitle}>{t.inventory.noAdditives}</Text>
                   <Text style={styles.emptySub}>{t.inventory.addAdditivesToStart}</Text>
                 </View>
@@ -1046,16 +1038,26 @@ function FeedAdditivesScreenContent() {
         )}
       </View>
 
-      <Modal visible={menuModalVisible || bulkReturn.rows !== null} animationType="fade" transparent
-        onRequestClose={() => bulkReturn.rows ? bulkReturn.close() : setMenuModalVisible(false)}>
-        {bulkReturn.rows ? (
+      <FarmActionMenu
+        visible={menuModalVisible && canEditInventory}
+        top={headerHeight - 4}
+        closeLabel={t.actions.cancel}
+        onClose={() => setMenuModalVisible(false)}
+        actions={[
+          { label: t.inventory.addFeed, onPress: () => openModal('add', undefined, 'feed') },
+          { label: t.inventory.addAdditive, onPress: () => openModal('add', undefined, 'additive') },
+          { label: bulkReturn.copy.action, onPress: () => { setMenuModalVisible(false); bulkReturn.open(store.feeds); } },
+        ]}
+      />
+
+      <Modal visible={bulkReturn.rows !== null} animationType="fade" transparent onRequestClose={bulkReturn.close}>
+        {bulkReturn.rows && (
           <SafeAreaView style={styles.modalContainer}>
+            <FarmModalBackdrop />
             <View style={styles.bulkReturnSheet} accessibilityViewIsModal>
               <View style={styles.modalHeader}>
                 <Text style={styles.modalTitle}>{bulkReturn.copy.action}</Text>
-                <TouchableOpacity onPress={bulkReturn.close} disabled={savePending} accessibilityRole="button" accessibilityLabel={t.actions.cancel}>
-                  <Ionicons name="close-circle" size={28} color="#dce8f2" />
-                </TouchableOpacity>
+                <FarmHeaderButton icon="close" label={t.actions.cancel} disabled={savePending} onPress={bulkReturn.close} />
               </View>
               {bulkReturn.rows.length > 0 ? <>
                 <View style={styles.bulkReturnIntro}>
@@ -1072,7 +1074,7 @@ function FeedAdditivesScreenContent() {
                     return (
                       <TouchableOpacity key={row.id} style={styles.bulkReturnRow} onPress={() => bulkReturn.toggle(row.id)}
                         accessibilityRole="checkbox" accessibilityState={{ checked, disabled: savePending }} disabled={savePending}>
-                        <Ionicons name={checked ? 'checkbox' : 'square-outline'} size={22} color="#0F4C75" />
+                        <Ionicons name={checked ? 'checkbox' : 'square-outline'} size={22} color={farmSurfaceColors.text} />
                         <View style={styles.historyContent}>
                           <Text style={styles.historyQty}>{row.name}</Text>
                           <Text style={styles.historyDate}>{formatReturnQuantity(row.quantity)} {getUnitLabel(row.unit)} · {bulkReturn.formatCurrency(row.amount)}</Text>
@@ -1101,28 +1103,15 @@ function FeedAdditivesScreenContent() {
               </> : <Text style={styles.bulkReturnIntro}>{bulkReturn.copy.empty}</Text>}
             </View>
           </SafeAreaView>
-        ) : <TouchableOpacity style={styles.modalOverlay} activeOpacity={1} onPress={() => setMenuModalVisible(false)}>
-          <View style={styles.menuModal}>
-            <Text style={styles.menuTitle}>{bulkReturn.copy.menu}</Text>
-            {(['feed', 'additive'] as const).map((type) => (
-              <TouchableOpacity key={type} style={styles.menuOption} onPress={() => { setItemType(type); openModal('add'); }}>
-                <Text style={styles.menuText}>{type === 'feed' ? t.inventory.addFeed : t.inventory.addAdditive}</Text>
-              </TouchableOpacity>
-            ))}
-            {canEditInventory && <TouchableOpacity style={styles.menuOption} accessibilityRole="button" onPress={() => {
-              setMenuModalVisible(false);
-              bulkReturn.open(store.feeds);
-            }}>
-              <Text style={styles.menuText}>{bulkReturn.copy.action}</Text>
-            </TouchableOpacity>}
-          </View>
-        </TouchableOpacity>}
+        )}
       </Modal>
 
-      <Modal visible={categoryModalVisible} animationType="fade" transparent>
-        <TouchableOpacity style={styles.modalOverlay} activeOpacity={1} onPress={() => setCategoryModalVisible(false)}>
-          <View style={styles.menuModal}>
-            <Text style={styles.menuTitle}>{t.inventory.category}</Text>
+      <Modal visible={categoryModalVisible} animationType="fade" transparent onRequestClose={() => setCategoryModalVisible(false)}>
+        <View style={styles.modalOverlay}>
+          <FarmModalBackdrop />
+          <Pressable style={StyleSheet.absoluteFill} accessible={false} onPress={() => setCategoryModalVisible(false)} />
+          <View style={[farmPageStyles.card, styles.menuModal]} accessibilityViewIsModal>
+            <Text accessibilityRole="header" style={styles.menuTitle}>{t.inventory.category}</Text>
             <TouchableOpacity
               style={[styles.categoryOption, categoryFilter === null && styles.categoryOptionActive]}
               onPress={() => {
@@ -1133,7 +1122,7 @@ function FeedAdditivesScreenContent() {
               <Text style={[styles.categoryOptionText, categoryFilter === null && styles.categoryOptionTextActive]}>
                 {t.inventory.allCategories}
               </Text>
-              {categoryFilter === null && <Ionicons name="checkmark" size={18} color="#315f57" />}
+              {categoryFilter === null && <Ionicons name="checkmark" size={18} color={farmSurfaceColors.secondaryText} />}
             </TouchableOpacity>
             {(activeTab === 'feed' ? FEED_CATEGORIES : ADDITIVE_CATEGORIES).map((cat) => (
               <TouchableOpacity
@@ -1147,18 +1136,19 @@ function FeedAdditivesScreenContent() {
                 <Text style={[styles.categoryOptionText, categoryFilter === cat && styles.categoryOptionTextActive]}>
                   {getCategoryLabel(cat)}
                 </Text>
-                {categoryFilter === cat && <Ionicons name="checkmark" size={18} color="#315f57" />}
+                {categoryFilter === cat && <Ionicons name="checkmark" size={18} color={farmSurfaceColors.secondaryText} />}
               </TouchableOpacity>
             ))}
-            <TouchableOpacity style={styles.menuCancel} onPress={() => setCategoryModalVisible(false)}>
-              <Text style={styles.menuCancelText}>{t.actions.cancel}</Text>
+            <TouchableOpacity accessibilityRole="button" style={farmPageStyles.secondaryButton} onPress={() => setCategoryModalVisible(false)}>
+              <Text style={farmPageStyles.secondaryButtonText}>{t.actions.cancel}</Text>
             </TouchableOpacity>
           </View>
-        </TouchableOpacity>
+        </View>
       </Modal>
 
       <Modal visible={modalVisible} animationType="slide" transparent onRequestClose={closeModal}>
         <SafeAreaView style={styles.modalContainer}>
+          <FarmModalBackdrop />
           <View style={styles.modalContent} pointerEvents={savePending ? 'none' : 'auto'}>
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>
@@ -1168,9 +1158,7 @@ function FeedAdditivesScreenContent() {
                     modalType === 'usage' ? t.inventory.recordUsage :
                       modalType === 'history' ? t.inventory.transactionHistory : itemType === 'additive' ? 'Product label and reorder level' : t.inventory.editReorderLevel}
               </Text>
-              <TouchableOpacity disabled={savePending} onPress={closeModal}>
-                <Ionicons name="close-circle" size={28} color="#dce8f2" />
-              </TouchableOpacity>
+              <FarmHeaderButton icon="close" label={t.actions.cancel} disabled={savePending} onPress={closeModal} />
             </View>
 
             {returnDraft && selectedItem ? (
@@ -1288,7 +1276,7 @@ function FeedAdditivesScreenContent() {
                 {(modalType === 'stockIn' || modalType === 'usage' || modalType === 'editReorder') && selectedItem && (
                   <>
                     <View style={styles.banner}>
-                      <Ionicons name={itemType === 'feed' ? 'nutrition' : 'flask'} size={20} color="#315f57" />
+                      <Ionicons name={itemType === 'feed' ? 'nutrition' : 'flask'} size={20} color={farmSurfaceColors.secondaryText} />
                       <Text style={styles.bannerText}>{itemType === 'feed' ? (selectedItem as Feed).feedName : (selectedItem as Additive).additiveName}</Text>
                     </View>
 
@@ -1381,17 +1369,12 @@ function FeedAdditivesScreenContent() {
                 )}
 
                 {modalType !== 'editReorder' && (
-                  <View style={styles.buttons}>
-                    <TouchableOpacity style={styles.btnCancel} disabled={savePending} onPress={closeModal}>
-                      <Text style={styles.btnCancelText}>Cancel</Text>
-                    </TouchableOpacity>
-                    <TouchableOpacity style={styles.btnSubmit} disabled={savePending} onPress={modalType === 'add' ? handleAddItem : modalType === 'stockIn' ? handleStockIn : handleUsage}>
-                      <Text style={styles.btnSubmitText}>
-                        {modalType === 'add' ? (itemType === 'feed' ? t.inventory.addFeed : t.inventory.addAdditive) : 
-                         modalType === 'stockIn' ? t.inventory.stockIn : 
-                         t.inventory.recordUsage}
-                      </Text>
-                    </TouchableOpacity>
+                  <View style={styles.formFooter}>
+                    <FarmFormActions
+                      onCancel={closeModal}
+                      onSave={modalType === 'add' ? handleAddItem : modalType === 'stockIn' ? handleStockIn : handleUsage}
+                      saving={savePending}
+                    />
                   </View>
                 )}
               </ScrollView>
@@ -1404,49 +1387,42 @@ function FeedAdditivesScreenContent() {
 }
 
 const styles = StyleSheet.create({
-  bulkReturnSheet: { maxHeight: '85%', backgroundColor: '#fff', borderTopLeftRadius: 20, borderTopRightRadius: 20, overflow: 'hidden' },
+  bulkReturnSheet: { maxHeight: '85%', backgroundColor: farmSurfaceColors.card, borderTopLeftRadius: 20, borderTopRightRadius: 20, overflow: 'hidden' },
   bulkReturnIntro: { padding: 16, gap: 4 },
-  bulkReturnSelectAll: { alignSelf: 'flex-start', paddingVertical: 10, paddingRight: 12 },
+  bulkReturnSelectAll: { minHeight: 44, alignSelf: 'flex-start', paddingVertical: 10, paddingRight: 12 },
   bulkReturnList: { flexShrink: 1, paddingHorizontal: 16 },
-  bulkReturnRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, paddingVertical: 12, borderTopWidth: 1, borderTopColor: '#E8F0F5' },
-  bulkReturnFooter: { padding: 16, gap: 8, borderTopWidth: 1, borderTopColor: '#E8F0F5' },
+  bulkReturnRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, paddingVertical: 12, borderTopWidth: 1, borderTopColor: farmSurfaceColors.border },
+  bulkReturnFooter: { padding: 16, gap: 8, borderTopWidth: 1, borderTopColor: farmSurfaceColors.border },
   bulkReturnSubmit: { flex: 0 },
   bulkReturnDisabled: { opacity: 0.5 },
-  supplierReturnAction: { alignSelf: 'flex-start', paddingHorizontal: 12, paddingVertical: 9, marginBottom: 12, borderRadius: 8, backgroundColor: '#E8F4F8' },
+  supplierReturnAction: { minHeight: 44, alignSelf: 'flex-start', paddingHorizontal: 12, paddingVertical: 9, marginBottom: 12, borderRadius: 8, backgroundColor: farmSurfaceColors.control },
   supplierRefundOption: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginVertical: 12, gap: 12 },
   supplierRefundLabel: { flexShrink: 1 },
-  outerContainer: { flex: 1, backgroundColor: '#f4f8fc' },
-  topSafeArea: { backgroundColor: '#dce8f2' },
-  container: { flex: 1, backgroundColor: '#f4f8fc' },
+  outerContainer: { flex: 1, backgroundColor: farmSurfaceColors.background },
+  topSafeArea: { backgroundColor: farmSurfaceColors.background, zIndex: 1 },
+  container: { flex: 1, backgroundColor: farmSurfaceColors.background },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
-  loadingText: { fontSize: 16, color: '#0d2137', fontWeight: '500' },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: Platform.OS === 'android' ? 14 : 16, paddingTop: Platform.OS === 'android' ? 8 : 10, paddingBottom: Platform.OS === 'android' ? 8 : 10, backgroundColor: '#dce8f2' },
-  backButton: { padding: 8, marginLeft: -4 },
-  headerTitle: { fontSize: Platform.OS === 'android' ? 19 : 20, fontWeight: 'bold', color: '#0d2137' },
-  addButton: { padding: 8, marginRight: -4 },
-  tabs: { flexDirection: 'row', backgroundColor: '#FFF', borderBottomWidth: 1, borderBottomColor: '#E8F0F5' },
-  tab: { flex: 1, paddingVertical: Platform.OS === 'android' ? 12 : 14, alignItems: 'center', borderBottomWidth: 2, borderBottomColor: 'transparent' },
-  tabActive: { borderBottomColor: '#0F4C75' },
-  tabText: { fontSize: Platform.OS === 'android' ? 13 : 14, fontWeight: '600', color: '#60798A' },
-  tabTextActive: { color: '#0F4C75' },
-  searchContainer: { padding: Platform.OS === 'android' ? 10 : 12, backgroundColor: '#FFF', borderBottomColor: '#E8F4F8', borderBottomWidth: 1 },
+  loadingText: { fontSize: 16, color: farmSurfaceColors.text, fontWeight: '500' },
+  tabs: { paddingTop: 16, marginHorizontal: 16, marginBottom: 4 },
+  searchContainer: { paddingHorizontal: 16, paddingTop: 8, paddingBottom: 8 },
   searchRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 },
-  searchInput: { backgroundColor: '#F4F8FC', borderColor: '#B8CBD9' },
+  searchInput: { flex: 1, minWidth: 0, minHeight: 44, backgroundColor: farmSurfaceColors.inset, borderColor: farmSurfaceColors.border },
   categorySelector: {
+    minHeight: 44,
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#F4F8FC',
+    backgroundColor: farmSurfaceColors.inset,
     borderWidth: 1,
-    borderColor: '#B8CBD9',
+    borderColor: farmSurfaceColors.border,
     borderRadius: 12,
     paddingHorizontal: 12,
     paddingVertical: Platform.OS === 'android' ? 10 : 12,
     gap: 6,
-    maxWidth: 150,
+    maxWidth: '48%',
   },
   categorySelectorText: {
     fontSize: Platform.OS === 'android' ? 13 : 14,
-    color: '#0d2137',
+    color: farmSurfaceColors.text,
     fontWeight: '500',
     flexShrink: 1,
   },
@@ -1457,51 +1433,25 @@ const styles = StyleSheet.create({
     gap: 8,
     flexWrap: 'wrap',
   },
-  statusControls: {
-    flexDirection: 'row',
-    backgroundColor: '#F4F8FC',
-    borderRadius: 8,
-    padding: 3,
-    gap: 2,
-  },
-  statusBtn: {
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 6,
-  },
-  statusBtnActive: {
-    backgroundColor: '#FFF',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.08,
-    shadowRadius: 2,
-    elevation: 1,
-  },
-  statusBtnText: {
-    fontSize: 12,
-    color: '#6B7F91',
-    fontWeight: '500',
-  },
-  statusBtnTextActive: {
-    color: '#0d2137',
-    fontWeight: '600',
-  },
+  statusControls: { flex: 1, minWidth: 180 },
   archiveBtn: {
+    minHeight: 44,
+    justifyContent: 'center',
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: 8,
-    backgroundColor: '#F4F8FC',
+    backgroundColor: farmSurfaceColors.control,
   },
   archiveBtnActive: {
-    backgroundColor: '#E8F4F8',
+    backgroundColor: farmSurfaceColors.selected,
   },
   archiveBtnText: {
     fontSize: 12,
-    color: '#6B7F91',
+    color: farmSurfaceColors.secondaryText,
     fontWeight: '500',
   },
   archiveBtnTextActive: {
-    color: '#315f57',
+    color: farmSurfaceColors.text,
     fontWeight: '600',
   },
   categoryOption: {
@@ -1511,75 +1461,75 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
     paddingHorizontal: 16,
     borderRadius: 12,
-    backgroundColor: '#f4f8fc',
+    backgroundColor: farmSurfaceColors.control,
     marginBottom: 8,
   },
   categoryOptionActive: {
-    backgroundColor: '#E8F4F8',
+    backgroundColor: farmSurfaceColors.selected,
   },
   categoryOptionText: {
     fontSize: 15,
-    color: '#0d2137',
+    color: farmSurfaceColors.text,
     fontWeight: '500',
   },
   categoryOptionTextActive: {
-    color: '#315f57',
+    color: farmSurfaceColors.text,
     fontWeight: '700',
   },
-  scroll: { padding: Platform.OS === 'android' ? 14 : 16, paddingBottom: 140 },
+  scroll: { padding: Platform.OS === 'android' ? 14 : 16, paddingBottom: 32 },
   metricsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: Platform.OS === 'android' ? 10 : 12, marginBottom: Platform.OS === 'android' ? 18 : 20 },
   metricCard: { 
-    backgroundColor: '#FFF', 
+    backgroundColor: farmSurfaceColors.card,
     padding: Platform.OS === 'android' ? 14 : 16, 
     borderRadius: 12, 
     flex: 1, 
     minWidth: '47%', 
     borderWidth: 1,
-    borderColor: '#E8F4F8',
+    borderColor: farmSurfaceColors.border,
   },
-  metricLabel: { fontSize: 12, color: '#6B7F91', marginBottom: 4, fontWeight: '500' },
-  metricValue: { fontSize: Platform.OS === 'android' ? 14 : 15, fontWeight: 'bold', color: '#0d2137' },
+  metricLabel: { fontSize: 12, color: farmSurfaceColors.secondaryText, marginBottom: 4, fontWeight: '500' },
+  metricValue: { fontSize: Platform.OS === 'android' ? 14 : 15, fontWeight: 'bold', color: farmSurfaceColors.text },
   section: { marginBottom: Platform.OS === 'android' ? 20 : 24 },
   sectionHeader: { flexDirection: 'row', alignItems: 'center', marginBottom: Platform.OS === 'android' ? 10 : 12 },
-  sectionTitle: { fontSize: Platform.OS === 'android' ? 15 : 16, fontWeight: 'bold', color: '#0d2137', flex: 1 },
+  sectionTitle: { fontSize: Platform.OS === 'android' ? 15 : 16, fontWeight: 'bold', color: farmSurfaceColors.text, flex: 1 },
   alertCard: { 
     flexDirection: 'row', 
     alignItems: 'center', 
-    backgroundColor: '#FFF', 
+    backgroundColor: farmSurfaceColors.card,
     padding: Platform.OS === 'android' ? 12 : 14, 
     borderRadius: 12, 
     marginBottom: 8, 
     borderWidth: 1,
-    borderColor: '#E8F4F8',
+    borderColor: farmSurfaceColors.border,
   },
   alertContent: { flex: 1 },
-  alertText: { fontSize: Platform.OS === 'android' ? 14 : 15, fontWeight: '600', color: '#0d2137' },
-  alertSub: { fontSize: Platform.OS === 'android' ? 12 : 13, color: '#6B7F91', marginTop: 2 },
-  lowStockToggle: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 10 },
-  lowStockToggleText: { color: '#0F4C75', fontSize: 13, fontWeight: '600' },
+  alertText: { fontSize: Platform.OS === 'android' ? 14 : 15, fontWeight: '600', color: farmSurfaceColors.text },
+  alertSub: { fontSize: Platform.OS === 'android' ? 12 : 13, color: farmSurfaceColors.secondaryText, marginTop: 2 },
+  lowStockToggle: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 10 },
+  lowStockToggleText: { color: farmSurfaceColors.secondaryText, fontSize: 13, fontWeight: '600' },
   txCard: { 
     flexDirection: 'row', 
     alignItems: 'center', 
     justifyContent: 'space-between',
-    backgroundColor: '#FFF', 
+    backgroundColor: farmSurfaceColors.card,
     padding: Platform.OS === 'android' ? 12 : 14, 
     borderRadius: 12, 
     marginBottom: 8, 
     borderWidth: 1,
-    borderColor: '#E8F4F8',
+    borderColor: farmSurfaceColors.border,
   },
   txContent: { flex: 1, marginRight: 12 },
-  txName: { fontSize: Platform.OS === 'android' ? 14 : 15, fontWeight: '600', color: '#0d2137' },
-  txMeta: { fontSize: 12, color: '#6B7F91', marginTop: 2 },
-  txQty: { fontSize: Platform.OS === 'android' ? 12 : 13, fontWeight: 'bold', color: '#0d2137' },
-  empty: { alignItems: 'center', justifyContent: 'center', paddingVertical: Platform.OS === 'android' ? 70 : 80 },
-  emptyTitle: { color: '#0d2137', fontSize: Platform.OS === 'android' ? 19 : 20, fontWeight: 'bold', marginTop: Platform.OS === 'android' ? 14 : 16, marginBottom: 8 },
-  emptySub: { color: '#315f57', fontSize: Platform.OS === 'android' ? 13 : 14 },
+  txName: { fontSize: Platform.OS === 'android' ? 14 : 15, fontWeight: '600', color: farmSurfaceColors.text },
+  txMeta: { fontSize: 12, color: farmSurfaceColors.secondaryText, marginTop: 2 },
+  txQty: { fontSize: Platform.OS === 'android' ? 12 : 13, fontWeight: 'bold', color: farmSurfaceColors.text },
+  empty: { alignItems: 'center', justifyContent: 'center', paddingVertical: 42 },
+  emptyTitle: { color: farmSurfaceColors.text, fontSize: Platform.OS === 'android' ? 19 : 20, fontWeight: 'bold', marginTop: Platform.OS === 'android' ? 14 : 16, marginBottom: 8 },
+  emptySub: { color: farmSurfaceColors.secondaryText, fontSize: Platform.OS === 'android' ? 13 : 14 },
   card: { 
-    backgroundColor: '#FFF', 
+    backgroundColor: farmSurfaceColors.card,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: '#D8E7F0',
+    borderColor: farmSurfaceColors.border,
     marginBottom: Platform.OS === 'android' ? 10 : 12,
     overflow: 'hidden',
   },
@@ -1589,78 +1539,54 @@ const styles = StyleSheet.create({
     alignItems: 'center', 
     padding: Platform.OS === 'android' ? 14 : 16,
     borderBottomWidth: 1,
-    borderBottomColor: '#EDF3F7',
+    borderBottomColor: farmSurfaceColors.border,
   },
   cardTitle: { flexDirection: 'row', alignItems: 'center', flex: 1 },
   cardInfo: { flex: 1 },
-  cardName: { fontSize: Platform.OS === 'android' ? 16 : 17, fontWeight: '700', color: '#102F46', marginBottom: 2 },
-  cardMeta: { fontSize: 12, color: '#0F4C75', fontWeight: '600' },
-  cardSubMeta: { fontSize: 11, color: '#718797', marginTop: 3 },
-  deleteBtn: { padding: 8, borderRadius: 8 },
+  cardName: { fontSize: Platform.OS === 'android' ? 16 : 17, fontWeight: '700', color: farmSurfaceColors.text, marginBottom: 2 },
+  cardMeta: { fontSize: 12, color: farmSurfaceColors.text, fontWeight: '600' },
+  cardSubMeta: { fontSize: 11, color: farmSurfaceColors.secondaryText, marginTop: 3 },
+  iconButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', backgroundColor: farmSurfaceColors.control, borderRadius: 12 },
   statsGrid: { 
     flexDirection: 'row', 
     paddingVertical: Platform.OS === 'android' ? 12 : 14,
     paddingHorizontal: Platform.OS === 'android' ? 12 : 14,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: farmSurfaceColors.card,
   },
   stat: { flex: 1, alignItems: 'flex-start', minWidth: 0 },
-  statDivider: { width: 1, backgroundColor: '#E8F0F5', marginHorizontal: 8 },
-  statLabel: { fontSize: 10, color: '#718797', marginBottom: 4, fontWeight: '600' },
-  statValue: { fontSize: Platform.OS === 'android' ? 12 : 13, fontWeight: '700', color: '#102F46' },
+  statDivider: { width: 1, backgroundColor: farmSurfaceColors.inset, marginHorizontal: 8 },
+  statLabel: { fontSize: 10, color: farmSurfaceColors.secondaryText, marginBottom: 4, fontWeight: '600' },
+  statValue: { fontSize: Platform.OS === 'android' ? 12 : 13, fontWeight: '700', color: farmSurfaceColors.text },
   flowStats: { 
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: 9,
     paddingHorizontal: 10,
-    backgroundColor: '#F6F9FB',
+    backgroundColor: farmSurfaceColors.inset,
   },
-  flowText: { flexShrink: 1, fontSize: 10, color: '#60798A', fontWeight: '500', textAlign: 'center' },
-  flowSeparator: { color: '#A4B5C1', fontSize: 12, marginHorizontal: 6 },
+  flowText: { flexShrink: 1, fontSize: 10, color: farmSurfaceColors.secondaryText, fontWeight: '500', textAlign: 'center' },
+  flowSeparator: { color: farmSurfaceColors.secondaryText, fontSize: 12, marginHorizontal: 6 },
   actions: { flexDirection: 'row', padding: Platform.OS === 'android' ? 10 : 12, gap: 8 },
   actionBtn: { 
     flex: 1, 
     flexDirection: 'row', 
     alignItems: 'center', 
     justifyContent: 'center', 
-    backgroundColor: '#0F4C75',
+    backgroundColor: farmSurfaceColors.primary,
     paddingVertical: Platform.OS === 'android' ? 9 : 10,
     borderRadius: 9,
     gap: 6 
   },
-  actionBtnSec: { backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#D8E7F0' },
-  actionText: { color: '#FFFFFF', fontSize: 12, fontWeight: '700' },
-  actionTextSec: { color: '#0F4C75' },
-  modalOverlay: { flex: 1, backgroundColor: 'rgba(27, 38, 44, 0.7)', justifyContent: 'center', alignItems: 'center', padding: 20 },
-  menuModal: { 
-    backgroundColor: '#FFF', 
-    padding: Platform.OS === 'android' ? 20 : 24, 
-    borderRadius: 20, 
-    width: '90%', 
-    maxWidth: 400, 
-    shadowColor: '#dce8f2', 
-    shadowOffset: { width: 0, height: 4 }, 
-    shadowOpacity: 0.3, 
-    shadowRadius: 12, 
-    elevation: 8 
-  },
-  menuTitle: { fontSize: 16, fontWeight: '700', color: '#60798A', marginBottom: 12 },
-  menuOption: { 
-    flexDirection: 'row', 
-    alignItems: 'center', 
-    padding: Platform.OS === 'android' ? 14 : 16, 
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#E8F0F5',
-    borderRadius: 10,
-    marginBottom: 8,
-  },
-  menuText: { color: '#0d2137', fontSize: 15, fontWeight: '600', flex: 1 },
-  menuCancel: { padding: Platform.OS === 'android' ? 14 : 16, alignItems: 'center', marginTop: 8 },
-  menuCancelText: { color: '#315f57', fontSize: Platform.OS === 'android' ? 15 : 16, fontWeight: '600' },
-  modalContainer: { flex: 1, backgroundColor: 'rgba(27, 38, 44, 0.7)', justifyContent: 'flex-end' },
+  actionBtnSec: { backgroundColor: farmSurfaceColors.control, borderWidth: 1, borderColor: farmSurfaceColors.border },
+  actionText: { color: farmSurfaceColors.onPrimary, fontSize: 12, fontWeight: '700' },
+  actionTextSec: { color: farmSurfaceColors.text },
+  modalOverlay: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 20 },
+  menuModal: { width: '100%', maxWidth: 400, padding: 16, gap: 6 },
+  menuTitle: { fontSize: 19, fontWeight: '700', color: farmSurfaceColors.text, marginBottom: 6 },
+  modalContainer: { flex: 1, justifyContent: 'flex-end' },
   modalContent: { 
-    backgroundColor: '#FFF', 
+    backgroundColor: farmSurfaceColors.card,
     borderTopLeftRadius: 24, 
     borderTopRightRadius: 24, 
     maxHeight: '90%', 
@@ -1676,40 +1602,40 @@ const styles = StyleSheet.create({
     alignItems: 'center', 
     padding: Platform.OS === 'android' ? 18 : 20, 
     borderBottomWidth: 1, 
-    borderBottomColor: '#f4f8fc' 
+    borderBottomColor: farmSurfaceColors.border
   },
-  modalTitle: { fontSize: Platform.OS === 'android' ? 20 : 22, fontWeight: 'bold', color: '#0d2137' },
+  modalTitle: { flex: 1, minWidth: 0, fontSize: 19, fontWeight: '700', color: farmSurfaceColors.text },
   form: { padding: Platform.OS === 'android' ? 18 : 20 },
   banner: { 
     flexDirection: 'row', 
     alignItems: 'center', 
-    backgroundColor: '#E8F4F8', 
+    backgroundColor: farmSurfaceColors.inset,
     padding: Platform.OS === 'android' ? 12 : 14, 
     borderRadius: 12, 
     marginBottom: Platform.OS === 'android' ? 18 : 20 
   },
-  bannerText: { fontSize: Platform.OS === 'android' ? 15 : 16, fontWeight: '600', color: '#0d2137', marginLeft: 12 },
+  bannerText: { fontSize: Platform.OS === 'android' ? 15 : 16, fontWeight: '600', color: farmSurfaceColors.text, marginLeft: 12 },
   stockBanner: { 
     flexDirection: 'row', 
     justifyContent: 'space-between', 
     alignItems: 'center', 
-    backgroundColor: '#f4f8fc', 
+    backgroundColor: farmSurfaceColors.inset,
     padding: Platform.OS === 'android' ? 12 : 14, 
     borderRadius: 12, 
     marginBottom: Platform.OS === 'android' ? 18 : 20 
   },
-  stockLabel: { fontSize: Platform.OS === 'android' ? 14 : 15, color: '#0d2137', fontWeight: '500' },
-  stockValue: { fontSize: Platform.OS === 'android' ? 17 : 18, fontWeight: 'bold', color: '#0d2137' },
+  stockLabel: { fontSize: Platform.OS === 'android' ? 14 : 15, color: farmSurfaceColors.text, fontWeight: '500' },
+  stockValue: { fontSize: Platform.OS === 'android' ? 17 : 18, fontWeight: 'bold', color: farmSurfaceColors.text },
   input: { marginBottom: Platform.OS === 'android' ? 16 : 18 },
-  label: { color: '#0d2137', fontSize: Platform.OS === 'android' ? 13 : 14, fontWeight: '600', marginBottom: 8 },
-  helperText: { color: '#6b8aa0', fontSize: 12, fontWeight: '500', marginTop: 8, lineHeight: 17 },
+  label: { color: farmSurfaceColors.text, fontSize: Platform.OS === 'android' ? 13 : 14, fontWeight: '600', marginBottom: 8 },
+  helperText: { color: farmSurfaceColors.secondaryText, fontSize: 12, fontWeight: '500', marginTop: 8, lineHeight: 17 },
   textInput: { 
     borderWidth: 1, 
-    borderColor: '#E8F4F8', 
+    borderColor: farmSurfaceColors.border,
     padding: Platform.OS === 'android' ? 12 : 14, 
     borderRadius: 12, 
-    backgroundColor: '#FFF', 
-    color: '#0d2137', 
+    backgroundColor: farmSurfaceColors.card,
+    color: farmSurfaceColors.text,
     fontSize: Platform.OS === 'android' ? 14 : 15 
   },
   textArea: { minHeight: Platform.OS === 'android' ? 80 : 90, textAlignVertical: 'top', paddingTop: Platform.OS === 'android' ? 12 : 14 },
@@ -1717,28 +1643,31 @@ const styles = StyleSheet.create({
     paddingHorizontal: Platform.OS === 'android' ? 16 : 18, 
     paddingVertical: Platform.OS === 'android' ? 8 : 10, 
     marginRight: 8, 
-    backgroundColor: '#f4f8fc', 
+    backgroundColor: farmSurfaceColors.control,
     borderRadius: 20, 
     borderWidth: 1, 
-    borderColor: '#E8F4F8' 
+    borderColor: farmSurfaceColors.border
   },
-  chipActive: { backgroundColor: '#315f57', borderColor: '#315f57' },
-  chipText: { color: '#0d2137', fontSize: Platform.OS === 'android' ? 13 : 14, fontWeight: '600' },
-  chipTextActive: { color: '#FFF' },
+  chipActive: { backgroundColor: farmSurfaceColors.selected, borderColor: farmSurfaceColors.selected },
+  pondChip: { backgroundColor: farmSurfaceColors.selected },
+  pondChipActive: { backgroundColor: farmSurfaceColors.pondSelected, borderColor: farmSurfaceColors.pondSelected },
+  chipText: { color: farmSurfaceColors.text, fontSize: Platform.OS === 'android' ? 13 : 14, fontWeight: '600' },
+  chipTextActive: { color: farmSurfaceColors.text },
   buttons: { flexDirection: 'row', gap: 12, marginTop: Platform.OS === 'android' ? 20 : 24, marginBottom: Platform.OS === 'android' ? 18 : 20 },
+  formFooter: { marginTop: 16, marginBottom: 12 },
   btnCancel: { 
     flex: 1, 
-    backgroundColor: '#f4f8fc', 
+    backgroundColor: farmSurfaceColors.control,
     paddingVertical: Platform.OS === 'android' ? 14 : 16, 
     borderRadius: 12, 
     alignItems: 'center', 
     borderWidth: 1, 
-    borderColor: '#E8F4F8' 
+    borderColor: farmSurfaceColors.border
   },
-  btnCancelText: { color: '#0d2137', fontSize: Platform.OS === 'android' ? 15 : 16, fontWeight: '600' },
+  btnCancelText: { color: farmSurfaceColors.text, fontSize: Platform.OS === 'android' ? 15 : 16, fontWeight: '600' },
   btnSubmit: { 
     flex: 1, 
-    backgroundColor: '#315f57', 
+    backgroundColor: farmSurfaceColors.primary,
     paddingVertical: Platform.OS === 'android' ? 14 : 16, 
     borderRadius: 12, 
     alignItems: 'center', 
@@ -1748,34 +1677,35 @@ const styles = StyleSheet.create({
     shadowRadius: 8, 
     elevation: 6 
   },
-  btnSubmitText: { color: '#FFF', fontSize: Platform.OS === 'android' ? 15 : 16, fontWeight: '600' },
+  btnSubmitText: { color: farmSurfaceColors.onPrimary, fontSize: Platform.OS === 'android' ? 15 : 16, fontWeight: '600' },
   activityToggle: { flexDirection: 'row', gap: 6, marginLeft: 'auto' },
   toggleBtn: { 
     paddingHorizontal: Platform.OS === 'android' ? 8 : 10, 
     paddingVertical: Platform.OS === 'android' ? 5 : 6, 
     borderRadius: 16, 
-    backgroundColor: '#f4f8fc', 
+    backgroundColor: farmSurfaceColors.control,
     borderWidth: 1, 
-    borderColor: '#E8F4F8' 
+    borderColor: farmSurfaceColors.border
   },
-  toggleBtnActive: { backgroundColor: '#315f57', borderColor: '#315f57' },
-  toggleText: { fontSize: 12, fontWeight: '600', color: '#0d2137' },
-  toggleTextActive: { color: '#FFF' },
+  toggleBtnActive: { backgroundColor: farmSurfaceColors.selected, borderColor: farmSurfaceColors.selected },
+  toggleText: { fontSize: 12, fontWeight: '600', color: farmSurfaceColors.text },
+  toggleTextActive: { color: farmSurfaceColors.text },
   historyScroll: { padding: Platform.OS === 'android' ? 18 : 20 },
-  historyTitle: { fontSize: Platform.OS === 'android' ? 15 : 16, fontWeight: 'bold', color: '#0d2137', marginBottom: Platform.OS === 'android' ? 10 : 12 },
+  historyTitle: { fontSize: Platform.OS === 'android' ? 15 : 16, fontWeight: 'bold', color: farmSurfaceColors.text, marginBottom: Platform.OS === 'android' ? 10 : 12 },
   historyItem: { 
     flexDirection: 'row', 
-    backgroundColor: '#f4f8fc', 
+    backgroundColor: farmSurfaceColors.inset,
     padding: Platform.OS === 'android' ? 10 : 12, 
     borderRadius: 12, 
     marginBottom: 8 
   },
   historyIcon: { width: Platform.OS === 'android' ? 32 : 36, height: Platform.OS === 'android' ? 32 : 36, borderRadius: Platform.OS === 'android' ? 16 : 18, alignItems: 'center', justifyContent: 'center', marginRight: Platform.OS === 'android' ? 10 : 12 },
   historyContent: { flex: 1 },
-  historyQty: { fontSize: Platform.OS === 'android' ? 14 : 15, fontWeight: '600', color: '#0d2137', marginBottom: 2 },
-  historyDate: { fontSize: 12, color: '#315f57' },
-  historyNotes: { fontSize: Platform.OS === 'android' ? 12 : 13, color: '#0d2137', marginTop: 4, fontStyle: 'italic' },
+  historyQty: { fontSize: Platform.OS === 'android' ? 14 : 15, fontWeight: '600', color: farmSurfaceColors.text, marginBottom: 2 },
+  historyDate: { fontSize: 12, color: farmSurfaceColors.secondaryText },
+  historyNotes: { fontSize: Platform.OS === 'android' ? 12 : 13, color: farmSurfaceColors.text, marginTop: 4, fontStyle: 'italic' },
   voidRecordBtn: {
+    minHeight: 44,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
@@ -1785,7 +1715,7 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     borderWidth: 1,
     borderColor: '#f2c7c7',
-    backgroundColor: '#fff',
+    backgroundColor: farmSurfaceColors.card,
     marginLeft: 8,
   },
   voidRecordText: {
@@ -1794,7 +1724,7 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   editRecordBtn: {
-    borderColor: '#dce8f2',
+    borderColor: farmSurfaceColors.border,
   },
   voidErrorBox: {
     flexDirection: 'row',

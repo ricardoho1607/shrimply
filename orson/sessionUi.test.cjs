@@ -6,7 +6,7 @@ const { createRequire } = require('node:module');
 const path = require('node:path');
 
 // Render the real component with disposable identities and controllable snapshots/requests.
-const setup = (kind = 'web') => {
+const setup = (kind = 'web', farm = {}) => {
   let authState;
   let current;
   let instance;
@@ -63,19 +63,26 @@ const setup = (kind = 'web') => {
     if (name.endsWith('/alerts/appAlert')) return { AppAlert: { alert: (_, __, actions) => actions?.find(action => action.text === 'Clear')?.onPress() } };
     if (name === 'react-native') return new Proxy({
       StyleSheet: { create: value => value }, Platform: { OS: 'ios' },
+      Keyboard: { dismiss() {} },
+      BackHandler: { addEventListener: () => ({ remove() {} }) },
       Alert: { alert: (_, __, actions) => actions.find(action => action.text === 'Clear')?.onPress() },
     }, { get: (object, key) => object[key] || String(key) });
     if (name === '@expo/vector-icons/Ionicons') return { __esModule: true, default: 'Icon' };
     if (name === 'expo-router') return { useRouter: () => ({ back() {} }) };
     if (name === 'react-native-safe-area-context') return { SafeAreaView: 'SafeAreaView', useSafeAreaInsets: () => ({ bottom: 0 }) };
     if (name === '@react-native-async-storage/async-storage' || name === '@react-native-community/netinfo') return { __esModule: true, default: {} };
-    if (name === './store/pondStore') return { isPondCycleActive: () => true, usePondStore: () => ({
+    if (name === './store/pondStore') return { isPondCycleActive: () => true, isFarmCycleOpen: cycle => cycle.status === 'active', usePondStore: select => select({
       currentCompanyId: authState.company?.id, farmCacheUserId: authState.user?.uid,
-      ponds: [{ id: 'pond-1', pondName: 'A1' }],
+      ponds: [{ id: 'pond-1', pondName: 'A1' }], cycles: [], ...farm,
     }) };
     if (name === '../shared/permissions') return { hasFarmPermission: () => true };
     if (name === '../config/firebase') return { __esModule: true, default: {}, auth };
     if (name === '../context/AuthContext') return { useAuth: () => authState };
+    if (name === '../context/LanguageContext') return { useLanguage: () => ({ currentLanguage: 'en' }) };
+    if (name === './components/FarmPageHeader') return { FarmHeaderButton: 'HeaderButton' };
+    if (['./components/FarmEdgeGradient', './components/FarmModal', './components/FarmModalBackdrop'].includes(name)) return {
+      __esModule: true, default: 'FarmComponent', FARM_HEADER_OVERLAP: 36, farmEdgeStyles: {},
+    };
     if (name === './components/OrsonAgentCards' || name === './components/OrsonAgentInput') return { __esModule: true, default: 'AgentTools' };
     if (name.startsWith('@/components/orson/')) return { __esModule: true, default: name };
     if (name.endsWith('/orson/useAgentOperations')) return { useAgentOperations: () => ({ busy: false, operations: [], activity: null, elapsed: 0, onActivity() {}, receive() {}, clearActivity() {} }) };
@@ -131,7 +138,8 @@ const setup = (kind = 'web') => {
     return view;
   };
   const children = node => {
-    const result = memoizedComponents.has(node.type) ? node.type(node.props) : node.props?.children;
+    const rendered = memoizedComponents.has(node.type) ? node.type(node.props) : node.props?.children;
+    const result = node.props?.visible && Array.isArray(rendered) && typeof rendered[0] === 'function' ? rendered[0]() : rendered;
     return [result].flat(Infinity).filter(child => child !== undefined);
   };
   const elements = (node = view) => !node || typeof node !== 'object' ? [] : [node, ...children(node).flatMap(elements)];
@@ -343,6 +351,7 @@ test('real mobile screen replaces preview on text and rejects callbacks after re
   const second = ui.requests[1];
   assert.ok(!JSON.stringify(second.options.conversationHistory).includes('PRIVATE PREVIEW'));
   second.options.onPreview(savedPreview); ui.render();
+  ui.elements().find(node => node.props.accessibilityLabel === 'Chat options').props.onPress(); ui.render();
   ui.elements().find(node => node.props.accessibilityLabel === 'Reset conversation').props.onPress(); ui.render();
   second.options.onPreview(savedPreview); second.resolve('Old answer after reset'); await Promise.resolve(); ui.render();
   assert.ok(!ui.text().includes(savedPreview.text));
@@ -353,4 +362,37 @@ test('real mobile screen replaces preview on text and rejects callbacks after re
   await Promise.resolve(); ui.render();
   assert.ok(!ui.text().includes(savedPreview.text));
   assert.ok(!ui.text().includes('Old company reply'));
+});
+
+test('mobile starters draft a question and retry keeps the original cycle', async () => {
+  const ui = setup('mobile', {
+    cycles: [{ id: 'one', cycleName: 'Cycle 1', status: 'active' }, { id: 'two', cycleName: 'Cycle 2', status: 'active' }],
+    ponds: [{ id: 'pond-1', pondName: 'A1', cycleId: 'one' }, { id: 'pond-2', pondName: 'B1', cycleId: 'two' }],
+  });
+  const button = label => ui.elements().find(node => node.props.accessibilityLabel === label);
+  const cycleOption = label => ui.elements().find(node => node.props.accessibilityRole === 'radio' && ui.text(node).includes(label));
+  ui.signIn('A', 'company-A');
+  assert.ok(ui.text().includes('What would you like to check?'));
+  ui.elements().find(node => node.props.onPress && ui.text(node).includes('Feed trends')).props.onPress(); ui.render();
+  assert.match(ui.elements().find(node => node.type === 'TextInput').props.value, /feed totals over the last 7 days/);
+  assert.equal(ui.requests.length, 0);
+  button('Context · All').props.onPress(); ui.render();
+  cycleOption('Cycle 1').props.onPress(); ui.render();
+  button('Send message').props.onPress(); ui.render();
+  assert.equal(ui.text().includes('What would you like to check?'), false);
+  assert.deepEqual(ui.requests[0].ponds.map(pond => pond.id), ['pond-1']);
+  assert.match(ui.requests[0].options.scopeInstruction, /Cycle 1.*A1/);
+  ui.requests[0].reject(new ui.OrsonIncompleteResponseError('', 'TIMEOUT'));
+  await Promise.resolve(); ui.render();
+  button('Context · Cycle 1').props.onPress(); ui.render();
+  cycleOption('Cycle 2').props.onPress(); ui.render();
+  ui.elements().find(node => node.props.onPress && ui.text(node).includes('Response interrupted. Retry')).props.onPress();
+  assert.deepEqual(ui.requests[1].ponds.map(pond => pond.id), ['pond-1']);
+  ui.requests[1].resolve('Recovered reply');
+  await Promise.resolve(); ui.render();
+  await ui.send('Check this cycle');
+  assert.deepEqual(ui.requests[2].ponds.map(pond => pond.id), ['pond-2']);
+  assert.deepEqual(ui.requests[2].options.conversationHistory, []);
+  ui.requests[2].resolve('Second cycle reply');
+  await Promise.resolve(); ui.render();
 });

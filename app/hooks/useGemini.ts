@@ -42,6 +42,7 @@ type OrsonAnalysis = ReturnType<typeof buildOrsonAnalysis>;
 
 type SendMessageOptions = {
   companyId?: string;
+  scopeInstruction?: string;
   timeZone?: string;
   aiFunction?: OrsonAiFunction;
   calibration?: OrsonCalibrationProfile | null;
@@ -238,7 +239,7 @@ export const useGemini = () => {
       if (options.onPreview && !farmAction) {
         const preview = buildOrsonResponsePreview(analysis);
         if (preview) {
-          const key = analysis.promptPackage.cacheKey;
+          const key = options.scopeInstruction ? null : analysis.promptPackage.cacheKey;
           const text = await getCachedResponse(key ? session.storageKey('cache', key) : null);
           previewCache = { key, text };
           assertCurrent();
@@ -290,7 +291,7 @@ export const useGemini = () => {
         return exactText;
       }
 
-      const cacheKey = analysis.promptPackage.cacheKey;
+      const cacheKey = options.scopeInstruction ? null : analysis.promptPackage.cacheKey;
       const cachedText = previewCache && previewCache.key === cacheKey ? previewCache.text
         : await getCachedResponse(cacheKey ? session.storageKey('cache', cacheKey) : null);
       assertCurrent();
@@ -340,8 +341,10 @@ export const useGemini = () => {
           // Retained until older deployed Functions no longer require this field.
           // The hardened Function ignores it and builds its own server instruction.
           systemInstruction: analysis.promptPackage.systemInstruction,
-          prompt: buildOrsonRequestPrompt(analysis.promptPackage.context, analysis.promptPackage.userMessage),
-          userMessage: analysis.promptPackage.userMessage,
+        prompt: buildOrsonRequestPrompt(analysis.promptPackage.context, analysis.promptPackage.userMessage, options.scopeInstruction),
+        userMessage: explicitAction && options.scopeInstruction
+          ? `${analysis.promptPackage.userMessage}\n\n${options.scopeInstruction}`
+          : analysis.promptPackage.userMessage,
           questionRoute: analysis.promptPackage.questionFocus.route,
           mode: analysis.promptPackage.questionFocus.analysisMode,
           aiFunction: options.aiFunction ?? 'chat',
@@ -374,7 +377,7 @@ export const useGemini = () => {
       assertCurrent();
       resultData.operations?.forEach(operation => options.onOperation?.(operation));
       const text = cleanOrsonResponse(requireCompleteOrsonResponse(resultData));
-      if (resultData.safeToCache === true) void saveCachedResponse(analysis.promptPackage.cacheKey ? session.storageKey('cache', analysis.promptPackage.cacheKey) : null, text);
+      if (resultData.safeToCache === true && cacheKey) void saveCachedResponse(session.storageKey('cache', cacheKey), text);
       console.info('orson_client_latency', {
         route: analysis.promptPackage.questionFocus.route,
         promptChars: requestPayload.prompt.length,

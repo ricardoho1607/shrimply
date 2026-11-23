@@ -1,8 +1,13 @@
+import FarmCompactFilter from '../components/FarmCompactFilter';
+import FarmFormActions from '../components/FarmFormActions';
+import FarmModalBackdrop from '../components/FarmModalBackdrop';
+import FarmPageHeader, { FarmHeaderButton, farmPageStyles } from '../components/FarmPageHeader';
+import { farmSurfaceColors } from '../../constants/Colors';
 import { AppAlert as Alert } from '../../components/alerts/appAlert';
 import { useSaveOperation } from '../../shared/useSaveOperation';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useEffect, useMemo, useState } from 'react';
-import { FlatList, Modal, ScrollView, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View, Image, Platform } from 'react-native';
+import { FlatList, Image, Modal, Platform, Pressable, ScrollView, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { CameraView, Camera } from 'expo-camera';
 import * as ImagePicker from 'expo-image-picker';
@@ -21,7 +26,6 @@ const CATEGORIES = ['Equipment', 'Infrastructure', 'Vehicles', 'Tools', 'Technol
 const CONDITIONS = ['Excellent', 'Good', 'Fair', 'Poor', 'Needs Repair'];
 const SEVERITIES = ['Low', 'Medium', 'High'];
 const MAINTENANCE_TYPES: MaintenanceType[] = ['Preventive', 'Corrective', 'Inspection', 'Repair', 'Upgrade'];
-const PLACEHOLDER_TEXT_COLOR = '#526B7D';
 
 const MAINTENANCE_TYPE_COLORS: Record<MaintenanceType, string> = {
   Preventive: '#27ae60', Corrective: '#f39c12', Inspection: '#315f57', Repair: '#e74c3c', Upgrade: '#9b59b6'
@@ -337,12 +341,22 @@ export default function AssetInventoryScreen() {
             </View>
           </View>
           <View style={styles.cardActions}>
-            <TouchableOpacity onPress={() => openModal('qr-view', asset)} style={styles.qrBtn}>
-              <Ionicons name="qr-code-outline" size={20} color="#315f57" />
+            <TouchableOpacity
+              onPress={(event) => { event.stopPropagation(); openModal('qr-view', asset); }}
+              style={styles.iconButton}
+              accessibilityRole="button"
+              accessibilityLabel={t.asset?.assetQRCode || 'Asset QR code'}
+            >
+              <Ionicons name="qr-code-outline" size={20} color={farmSurfaceColors.secondaryText} />
             </TouchableOpacity>
             {canManageAssets && (
-              <TouchableOpacity onPress={() => handleDelete(asset.id)} style={styles.deleteBtn}>
-                <Ionicons name="trash-outline" size={20} color="#e74c3c" />
+              <TouchableOpacity
+                onPress={(event) => { event.stopPropagation(); handleDelete(asset.id); }}
+                style={styles.iconButton}
+                accessibilityRole="button"
+                accessibilityLabel={t.asset?.deleteAsset || t.actions.delete}
+              >
+                <Ionicons name="trash-outline" size={20} color={farmSurfaceColors.danger} />
               </TouchableOpacity>
             )}
           </View>
@@ -412,7 +426,7 @@ export default function AssetInventoryScreen() {
     if (hasPermission === false) {
       return (
         <View style={styles.cameraPlaceholder}>
-          <Ionicons name="camera-outline" size={48} color="#e74c3c" />
+          <Ionicons name="camera-outline" size={48} color={farmSurfaceColors.danger} />
           <Text style={[styles.cameraText, { color: '#FFF', marginTop: 16 }]}>{t.asset?.permissionDenied || 'Camera permission denied'}</Text>
           <Text style={[styles.cameraText, { fontSize: Platform.OS === 'android' ? 13 : 14, color: '#dce8f2', marginTop: 8 }]}>
             {t.asset?.enableCameraAccess || 'Please enable camera access in your device settings'}
@@ -559,7 +573,7 @@ export default function AssetInventoryScreen() {
       <Text style={styles.label}>{label}</Text>
       <TextInput placeholder={placeholder} value={value} onChangeText={onChange} 
         style={[styles.textInput, props?.multiline && styles.textArea]} {...props}
-        placeholderTextColor={PLACEHOLDER_TEXT_COLOR} />
+        placeholderTextColor={farmSurfaceColors.mutedText} />
     </View>
   );
 
@@ -568,10 +582,15 @@ export default function AssetInventoryScreen() {
       <View style={styles.outerContainer}>
         <StatusBar barStyle="dark-content" />
         <SafeAreaView style={styles.topSafeArea} edges={['top', 'left', 'right']}>
-          <View style={styles.loadingContainer}>
-            <Text style={styles.loadingText}>{t.asset?.loadingAssets || 'Loading assets...'}</Text>
-          </View>
+          <FarmPageHeader
+            title={t.asset?.title || 'Asset Management'}
+            onBack={() => router.back()}
+            backLabel={t.actions.back}
+          />
         </SafeAreaView>
+        <View style={styles.loadingContainer}>
+          <Text style={styles.loadingText}>{t.asset?.loadingAssets || 'Loading assets...'}</Text>
+        </View>
       </View>
     );
   }
@@ -580,54 +599,43 @@ export default function AssetInventoryScreen() {
     <View style={styles.outerContainer}>
       <StatusBar barStyle="dark-content" />
       <SafeAreaView style={styles.topSafeArea} edges={['top', 'left', 'right']}>
-        <View style={styles.header}>
-          <TouchableOpacity
-            style={styles.backButton}
-            onPress={() => router.back()}
-            accessibilityRole="button"
-            accessibilityLabel="Go back"
-            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-          >
-            <Ionicons name="arrow-back" size={24} color="#0d2137" />
-          </TouchableOpacity>
-          <Text style={styles.headerTitle}>{t.asset?.title || 'Asset Management'}</Text>
-          <View style={styles.headerActions}>
-            <TouchableOpacity style={styles.scanButton} onPress={() => openModal('qr-scan')}>
-              <Ionicons name="qr-code" size={24} color="#0d2137" />
-            </TouchableOpacity>
-            {canManageAssets && (
-              <TouchableOpacity
-                style={styles.addButton}
-                onPress={() => { resetForm(); openModal('add'); }}
-                accessibilityRole="button"
-                accessibilityLabel="Add asset"
-                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-              >
-                <Ionicons name="add" size={24} color="#0d2137" />
-              </TouchableOpacity>
-            )}
-          </View>
-        </View>
+        <FarmPageHeader
+          title={t.asset?.title || 'Asset Management'}
+          onBack={() => router.back()}
+          backLabel={t.actions.back}
+          right={(
+            <View style={styles.headerActions}>
+              <FarmHeaderButton icon="qr-code" label={t.asset?.scanToView || 'Scan asset QR code'} onPress={() => openModal('qr-scan')} />
+              {canManageAssets && (
+                <FarmHeaderButton
+                  icon="add"
+                  label={t.asset?.addAsset || 'Add asset'}
+                  onPress={() => { resetForm(); openModal('add'); }}
+                />
+              )}
+            </View>
+          )}
+        />
       </SafeAreaView>
 
       <View style={styles.container}>
         <View style={styles.tabs}>
-          {(['dashboard', 'all'] as const).map(tab => (
-            <TouchableOpacity key={tab} style={[styles.tab, activeTab === tab && styles.tabActive]} 
-              onPress={() => setActiveTab(tab)}>
-              <Text style={[styles.tabText, activeTab === tab && styles.tabTextActive]}>
-                {tab === 'dashboard' ? t.asset?.dashboard || 'Dashboard' : t.asset?.allAssets || 'All Assets'}
-              </Text>
-            </TouchableOpacity>
-          ))}
+          <FarmCompactFilter
+            value={activeTab}
+            onChange={setActiveTab}
+            options={[
+              { value: 'dashboard', label: t.asset?.dashboard || 'Dashboard' },
+              { value: 'all', label: t.asset?.allAssets || 'All Assets' },
+            ]}
+          />
         </View>
 
         {activeTab === 'all' && (
           <View style={styles.searchContainer}>
             <View style={styles.searchRow}>
               <TextInput placeholder={t.asset?.searchPlaceholder || "Search assets or serial numbers..."}
-                value={searchQuery} onChangeText={setSearchQuery} style={[styles.textInput, { flex: 1 }]}
-                placeholderTextColor={PLACEHOLDER_TEXT_COLOR} />
+                value={searchQuery} onChangeText={setSearchQuery} style={[styles.textInput, styles.searchInput]}
+                placeholderTextColor={farmSurfaceColors.mutedText} />
               <TouchableOpacity
                 style={styles.categorySelector}
                 onPress={() => setCategoryModalVisible(true)}
@@ -680,7 +688,7 @@ export default function AssetInventoryScreen() {
                       <Text style={styles.maintenanceListToggleText}>
                         {maintenanceListExpanded ? t.inventory.showLess : t.inventory.showAllLowStock}
                       </Text>
-                      <Ionicons name={maintenanceListExpanded ? 'chevron-up' : 'chevron-down'} size={16} color="#0F4C75" />
+                      <Ionicons name={maintenanceListExpanded ? 'chevron-up' : 'chevron-down'} size={16} color={farmSurfaceColors.text} />
                     </TouchableOpacity>
                   )}
                 </View>
@@ -705,7 +713,6 @@ export default function AssetInventoryScreen() {
           {activeTab === 'all' && (
             filteredAssets.length === 0 ? (
               <View style={styles.empty}>
-                <Ionicons name="cube-outline" size={64} color="#dce8f2" />
                 <Text style={styles.emptyTitle}>{t.asset?.noAssets || 'No Assets'}</Text>
                 <Text style={styles.emptySub}>
                   {searchQuery || categoryFilter ? t.asset?.noMatchingAssets || 'No assets match your filters' : t.asset?.addAssetsToStart || 'Add assets to start tracking'}
@@ -723,10 +730,12 @@ export default function AssetInventoryScreen() {
         </ScrollView>
       </View>
 
-      <Modal visible={categoryModalVisible} animationType="fade" transparent>
-        <TouchableOpacity style={styles.categoryOverlay} activeOpacity={1} onPress={() => setCategoryModalVisible(false)}>
-          <View style={styles.categoryModal}>
-            <Text style={styles.categoryModalTitle}>{t.asset?.category || 'Category'}</Text>
+      <Modal visible={categoryModalVisible} animationType="fade" transparent onRequestClose={() => setCategoryModalVisible(false)}>
+        <View style={styles.categoryOverlay}>
+          <FarmModalBackdrop />
+          <Pressable style={StyleSheet.absoluteFill} accessible={false} onPress={() => setCategoryModalVisible(false)} />
+          <View style={[farmPageStyles.card, styles.categoryModal]} accessibilityViewIsModal>
+            <Text accessibilityRole="header" style={styles.categoryModalTitle}>{t.asset?.category || 'Category'}</Text>
             <TouchableOpacity
               style={[styles.categoryOption, categoryFilter === null && styles.categoryOptionActive]}
               onPress={() => {
@@ -735,7 +744,7 @@ export default function AssetInventoryScreen() {
               }}
             >
               <Text style={[styles.categoryOptionText, categoryFilter === null && styles.categoryOptionTextActive]}>{t.inventory.allCategories}</Text>
-              {categoryFilter === null && <Ionicons name="checkmark" size={18} color="#0F4C75" />}
+              {categoryFilter === null && <Ionicons name="checkmark" size={18} color={farmSurfaceColors.text} />}
             </TouchableOpacity>
             {CATEGORIES.map((category) => (
               <TouchableOpacity
@@ -747,21 +756,20 @@ export default function AssetInventoryScreen() {
                 }}
               >
                 <Text style={[styles.categoryOptionText, categoryFilter === category && styles.categoryOptionTextActive]}>{category}</Text>
-                {categoryFilter === category && <Ionicons name="checkmark" size={18} color="#0F4C75" />}
+                {categoryFilter === category && <Ionicons name="checkmark" size={18} color={farmSurfaceColors.text} />}
               </TouchableOpacity>
             ))}
           </View>
-        </TouchableOpacity>
+        </View>
       </Modal>
 
-      <Modal visible={modalVisible && modalType !== 'qr-scan'} animationType="slide" transparent>
+      <Modal visible={modalVisible && modalType !== 'qr-scan'} animationType="slide" transparent onRequestClose={closeModal}>
         <View style={styles.modalContainer}>
+          <FarmModalBackdrop />
           <View style={styles.modalContent} pointerEvents={savePending ? 'none' : 'auto'}>
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>{getModalTitle()}</Text>
-              <TouchableOpacity disabled={savePending} onPress={closeModal}>
-                <Ionicons name="close-circle" size={28} color="#dce8f2" />
-              </TouchableOpacity>
+              <FarmHeaderButton icon="close" label={t.actions.cancel} disabled={savePending} onPress={closeModal} />
             </View>
 
             {modalType === 'history' ? renderHistoryModal() : modalType === 'qr-view' ? renderQRViewModal() : (
@@ -820,7 +828,7 @@ export default function AssetInventoryScreen() {
                     {renderDateField(t.asset?.purchaseDate || 'Purchase Date', formData.purchaseDate, 'purchaseDate')}
                     {renderDateField(t.asset?.nextMaintenanceDue || 'Next Maintenance Due', formData.nextMaintenance, 'nextMaintenance')}
                     <TouchableOpacity style={styles.photoBtn} onPress={pickImage}>
-                      <Ionicons name="camera" size={20} color="#315f57" />
+                      <Ionicons name="camera" size={20} color={farmSurfaceColors.secondaryText} />
                       <Text style={styles.photoBtnText}>{t.asset?.addPhotos || 'Add Photos'} ({photos.length})</Text>
                     </TouchableOpacity>
                     {photos.length > 0 && (
@@ -836,7 +844,7 @@ export default function AssetInventoryScreen() {
                 {modalType === 'transfer' && selectedAsset && (
                   <>
                     <View style={styles.banner}>
-                      <Ionicons name="cube" size={20} color="#315f57" />
+                      <Ionicons name="cube" size={20} color={farmSurfaceColors.secondaryText} />
                       <Text style={styles.bannerText}>{selectedAsset.name}</Text>
                     </View>
                     {renderFormField(t.asset?.transferTo || 'Transfer To (Person Name)' + ' *', t.asset?.transferToPlaceholder || "e.g., John Doe", 
@@ -852,7 +860,7 @@ export default function AssetInventoryScreen() {
                 {modalType === 'maintenance' && selectedAsset && (
                   <>
                     <View style={styles.banner}>
-                      <Ionicons name="cube" size={20} color="#315f57" />
+                      <Ionicons name="cube" size={20} color={farmSurfaceColors.secondaryText} />
                       <Text style={styles.bannerText}>{selectedAsset.name}</Text>
                     </View>
                     <View style={styles.input}>
@@ -923,7 +931,7 @@ export default function AssetInventoryScreen() {
                     {renderFormField(t.asset?.additionalNotes || 'Additional Notes', t.asset?.additionalNotesPlaceholder || "Any other details...", 
                       formData.notes, v => setFormData(p => ({ ...p, notes: v })), { multiline: true, numberOfLines: 2 })}
                     <TouchableOpacity style={styles.photoBtn} onPress={pickImage}>
-                      <Ionicons name="camera" size={20} color="#315f57" />
+                      <Ionicons name="camera" size={20} color={farmSurfaceColors.secondaryText} />
                       <Text style={styles.photoBtnText}>{t.asset?.addPhotos || 'Add Photos'} ({photos.length})</Text>
                     </TouchableOpacity>
                     {photos.length > 0 && (
@@ -943,19 +951,15 @@ export default function AssetInventoryScreen() {
                   </View>
                 )}
 
-                <View style={styles.buttons}>
-                  <TouchableOpacity style={styles.btnCancel} disabled={savePending} onPress={closeModal}>
-                    <Text style={styles.btnCancelText}>{t.asset?.cancel || 'Cancel'}</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity style={styles.btnSubmit}
-                    disabled={savePending} onPress={modalType === 'add' ? handleAddAsset : modalType === 'transfer' ? handleTransfer :
-                      modalType === 'maintenance' ? handleMaintenance : handleReturn}>
-                    <Text style={styles.btnSubmitText}>
-                      {modalType === 'add' ? t.asset?.addAsset || 'Add Asset' :
-                       modalType === 'transfer' ? t.asset?.transfer || 'Transfer' :
-                       modalType === 'maintenance' ? t.asset?.saveRecord || 'Save Record' : t.asset?.confirmReturn || 'Confirm Return'}
-                    </Text>
-                  </TouchableOpacity>
+                <View style={styles.formFooter}>
+                  <FarmFormActions
+                    onCancel={closeModal}
+                    saving={savePending}
+                    onSave={modalType === 'add' ? handleAddAsset : modalType === 'transfer' ? handleTransfer :
+                      modalType === 'maintenance' ? handleMaintenance : handleReturn}
+                    saveLabel={modalType === 'transfer' ? (t.asset?.transfer || 'Transfer') :
+                      modalType === 'return' ? (t.asset?.confirmReturn || 'Confirm Return') : undefined}
+                  />
                 </View>
               </ScrollView>
             )}
@@ -963,10 +967,10 @@ export default function AssetInventoryScreen() {
         </View>
       </Modal>
 
-      <Modal visible={modalVisible && modalType === 'qr-scan'} animationType="fade">
+      <Modal visible={modalVisible && modalType === 'qr-scan'} animationType="fade" onRequestClose={closeModal}>
         <View style={{ flex: 1, backgroundColor: 'black' }}>
           {renderQRScanModal()}
-          <TouchableOpacity disabled={savePending} onPress={closeModal}
+          <TouchableOpacity disabled={savePending} onPress={closeModal} accessibilityRole="button" accessibilityLabel={t.actions.cancel}
             style={{ position: 'absolute', top: 40, right: 20, backgroundColor: 'rgba(0,0,0,0.6)', 
               padding: 12, borderRadius: 50, zIndex: 10 }}>
             <Ionicons name="close" size={30} color="white" />
@@ -978,129 +982,117 @@ export default function AssetInventoryScreen() {
 }
 
 const styles = StyleSheet.create({
-  outerContainer: { flex: 1, backgroundColor: '#f4f8fc' },
-  topSafeArea: { backgroundColor: '#dce8f2' },
-  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: Platform.OS === 'android' ? 14 : 16, paddingTop: Platform.OS === 'android' ? 8 : 10, paddingBottom: Platform.OS === 'android' ? 8 : 10, backgroundColor: '#dce8f2' },  backButton: { padding: Platform.OS === 'android' ? 7 : 8 },
-  headerTitle: { flex: 1, fontSize: Platform.OS === 'android' ? 18 : 20, fontWeight: 'bold', color: '#0d2137', marginLeft: Platform.OS === 'android' ? 7 : 8 },
-  headerActions: { flexDirection: 'row', gap: Platform.OS === 'android' ? 10 : 12 },
-  scanButton: { padding: Platform.OS === 'android' ? 7 : 8 },
-  addButton: { padding: Platform.OS === 'android' ? 7 : 8 },
-  container: { flex: 1, backgroundColor: '#f4f8fc' },
-  tabs: { flexDirection: 'row', paddingHorizontal: Platform.OS === 'android' ? 14 : 16, paddingTop: Platform.OS === 'android' ? 14 : 16, gap: Platform.OS === 'android' ? 7 : 8, backgroundColor: '#f4f8fc' },
-  tab: { flex: 1, paddingVertical: Platform.OS === 'android' ? 10 : 12, borderRadius: Platform.OS === 'android' ? 10 : 12, backgroundColor: '#FFF', alignItems: 'center', borderWidth: 1, borderColor: '#E8F4F8' },
-  tabActive: { backgroundColor: '#315f57', borderColor: '#315f57' },
-  tabText: { fontSize: Platform.OS === 'android' ? 13 : 14, fontWeight: '600', color: '#0d2137' },
-  tabTextActive: { color: '#FFF' },
-  searchContainer: { padding: Platform.OS === 'android' ? 14 : 16 },
+  outerContainer: { flex: 1, backgroundColor: farmSurfaceColors.background },
+  topSafeArea: { backgroundColor: farmSurfaceColors.background, zIndex: 1 },
+  headerActions: { flexDirection: 'row', gap: 8 },
+  container: { flex: 1, backgroundColor: farmSurfaceColors.background },
+  tabs: { marginHorizontal: 16, paddingTop: 16, marginBottom: 4 },
+  searchContainer: { paddingHorizontal: 16, paddingTop: 8, paddingBottom: 8 },
   searchRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  categorySelector: { flexDirection: 'row', alignItems: 'center', gap: 6, maxWidth: 150, backgroundColor: '#FFF', borderWidth: 1, borderColor: '#D8E7F0', borderRadius: 10, paddingHorizontal: 10, paddingVertical: Platform.OS === 'android' ? 11 : 13 },
-  categorySelectorText: { flexShrink: 1, fontSize: 13, fontWeight: '500', color: '#102F46' },
-  textInput: { backgroundColor: '#FFF', borderRadius: Platform.OS === 'android' ? 10 : 12, padding: Platform.OS === 'android' ? 12 : 14, color: '#0d2137', fontSize: Platform.OS === 'android' ? 14 : 15, borderWidth: 1, borderColor: '#E8F4F8' },
-  chip: { paddingHorizontal: Platform.OS === 'android' ? 14 : 16, paddingVertical: Platform.OS === 'android' ? 7 : 8, borderRadius: Platform.OS === 'android' ? 18 : 20, backgroundColor: '#f4f8fc', marginRight: Platform.OS === 'android' ? 7 : 8, borderWidth: 1, borderColor: '#E8F4F8' },
-  chipActive: { backgroundColor: '#315f57', borderColor: '#315f57' },
-  chipText: { fontSize: Platform.OS === 'android' ? 12 : 13, fontWeight: '600', color: '#0d2137' },
-  chipTextActive: { color: '#FFF' },
-  chipSmall: { paddingHorizontal: Platform.OS === 'android' ? 10 : 12, paddingVertical: Platform.OS === 'android' ? 5 : 6, borderRadius: Platform.OS === 'android' ? 14 : 16, backgroundColor: '#f4f8fc', marginRight: Platform.OS === 'android' ? 5 : 6, borderWidth: 1, borderColor: '#E8F4F8' },
-  chipTextSmall: { fontSize: Platform.OS === 'android' ? 10 : 11, fontWeight: '600', color: '#0d2137' },
+  searchInput: { flex: 1, minWidth: 0, minHeight: 44, paddingHorizontal: 12, paddingVertical: 8 },
+  categorySelector: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 6, maxWidth: '48%', backgroundColor: farmSurfaceColors.card, borderWidth: 1, borderColor: farmSurfaceColors.border, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 8 },
+  categorySelectorText: { flexShrink: 1, fontSize: 13, fontWeight: '500', color: farmSurfaceColors.text },
+  textInput: { backgroundColor: farmSurfaceColors.card, borderRadius: Platform.OS === 'android' ? 10 : 12, padding: Platform.OS === 'android' ? 12 : 14, color: farmSurfaceColors.text, fontSize: Platform.OS === 'android' ? 14 : 15, borderWidth: 1, borderColor: farmSurfaceColors.border },
+  chip: { minHeight: 44, justifyContent: 'center', paddingHorizontal: Platform.OS === 'android' ? 14 : 16, paddingVertical: Platform.OS === 'android' ? 7 : 8, borderRadius: Platform.OS === 'android' ? 18 : 20, backgroundColor: farmSurfaceColors.control, marginRight: Platform.OS === 'android' ? 7 : 8, borderWidth: 1, borderColor: farmSurfaceColors.border },
+  chipActive: { backgroundColor: farmSurfaceColors.selected, borderColor: farmSurfaceColors.selected },
+  chipText: { fontSize: Platform.OS === 'android' ? 12 : 13, fontWeight: '600', color: farmSurfaceColors.text },
+  chipTextActive: { color: farmSurfaceColors.text },
+  chipSmall: { minHeight: 44, justifyContent: 'center', paddingHorizontal: Platform.OS === 'android' ? 10 : 12, paddingVertical: Platform.OS === 'android' ? 5 : 6, borderRadius: Platform.OS === 'android' ? 14 : 16, backgroundColor: farmSurfaceColors.control, marginRight: Platform.OS === 'android' ? 5 : 6, borderWidth: 1, borderColor: farmSurfaceColors.border },
+  chipTextSmall: { fontSize: Platform.OS === 'android' ? 10 : 11, fontWeight: '600', color: farmSurfaceColors.text },
   scroll: { padding: Platform.OS === 'android' ? 14 : 16 },
   metricsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: Platform.OS === 'android' ? 10 : 12, marginBottom: Platform.OS === 'android' ? 18 : 20 },
-  metricCard: { flex: 1, minWidth: '47%', backgroundColor: '#FFF', borderRadius: 12, padding: Platform.OS === 'android' ? 14 : 16, borderWidth: 1, borderColor: '#E8F0F5' },
-  metricLabel: { fontSize: 12, color: '#6B7F91', marginBottom: 4, fontWeight: '500' },
-  metricValue: { fontSize: Platform.OS === 'android' ? 16 : 18, fontWeight: '700', color: '#102F46' },
+  metricCard: { flex: 1, minWidth: '47%', backgroundColor: farmSurfaceColors.card, borderRadius: 12, padding: Platform.OS === 'android' ? 14 : 16, borderWidth: 1, borderColor: farmSurfaceColors.border },
+  metricLabel: { fontSize: 12, color: farmSurfaceColors.secondaryText, marginBottom: 4, fontWeight: '500' },
+  metricValue: { fontSize: Platform.OS === 'android' ? 16 : 18, fontWeight: '700', color: farmSurfaceColors.text },
   section: { marginBottom: Platform.OS === 'android' ? 18 : 20 },
   sectionHeader: { flexDirection: 'row', alignItems: 'center', gap: Platform.OS === 'android' ? 7 : 8, marginBottom: Platform.OS === 'android' ? 10 : 12 },
-  sectionTitle: { flex: 1, fontSize: Platform.OS === 'android' ? 15 : 16, fontWeight: 'bold', color: '#0d2137' },
-  maintenanceListToggle: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 10 },
-  maintenanceListToggleText: { color: '#0F4C75', fontSize: 13, fontWeight: '600' },
-  card: { backgroundColor: '#FFF', borderRadius: 12, padding: Platform.OS === 'android' ? 14 : 16, marginBottom: Platform.OS === 'android' ? 10 : 12, borderWidth: 1, borderColor: '#D8E7F0' },
+  sectionTitle: { flex: 1, fontSize: Platform.OS === 'android' ? 15 : 16, fontWeight: 'bold', color: farmSurfaceColors.text },
+  maintenanceListToggle: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 10 },
+  maintenanceListToggleText: { color: farmSurfaceColors.secondaryText, fontSize: 13, fontWeight: '600' },
+  card: { backgroundColor: farmSurfaceColors.card, borderRadius: 12, padding: Platform.OS === 'android' ? 14 : 16, marginBottom: Platform.OS === 'android' ? 10 : 12, borderWidth: 1, borderColor: farmSurfaceColors.border },
   cardHeader: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: Platform.OS === 'android' ? 10 : 12 },
   cardTitle: { flex: 1, flexDirection: 'row', alignItems: 'flex-start', gap: Platform.OS === 'android' ? 10 : 12 },
   assetImage: { width: Platform.OS === 'android' ? 44 : 48, height: Platform.OS === 'android' ? 44 : 48, borderRadius: Platform.OS === 'android' ? 10 : 12 },
   cardInfo: { flex: 1 },
-  cardName: { fontSize: Platform.OS === 'android' ? 15 : 16, fontWeight: 'bold', color: '#0d2137', marginBottom: 4 },
-  cardMeta: { fontSize: Platform.OS === 'android' ? 12 : 13, color: '#0F4C75', fontWeight: '600', marginBottom: 4 },
-  conditionText: { fontSize: Platform.OS === 'android' ? 11 : 12, color: '#6B7F91', fontWeight: '600', marginBottom: 2 },
-  costText: { fontSize: Platform.OS === 'android' ? 11 : 12, color: '#0d2137' },
+  cardName: { fontSize: Platform.OS === 'android' ? 15 : 16, fontWeight: 'bold', color: farmSurfaceColors.text, marginBottom: 4 },
+  cardMeta: { fontSize: Platform.OS === 'android' ? 12 : 13, color: farmSurfaceColors.text, fontWeight: '600', marginBottom: 4 },
+  conditionText: { fontSize: Platform.OS === 'android' ? 11 : 12, color: farmSurfaceColors.secondaryText, fontWeight: '600', marginBottom: 2 },
+  costText: { fontSize: Platform.OS === 'android' ? 11 : 12, color: farmSurfaceColors.text },
   cardActions: { flexDirection: 'row', gap: Platform.OS === 'android' ? 7 : 8 },
-  qrBtn: { padding: Platform.OS === 'android' ? 7 : 8, backgroundColor: '#f4f8fc', borderRadius: Platform.OS === 'android' ? 7 : 8 },
-  deleteBtn: { padding: Platform.OS === 'android' ? 7 : 8, backgroundColor: '#f4f8fc', borderRadius: Platform.OS === 'android' ? 7 : 8 },
-  holderSection: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Platform.OS === 'android' ? 7 : 8, paddingVertical: Platform.OS === 'android' ? 9 : 10, borderTopWidth: 1, borderTopColor: '#EDF3F7', marginBottom: Platform.OS === 'android' ? 7 : 8 },
-  holderText: { flex: 1, minWidth: 0, fontSize: Platform.OS === 'android' ? 12 : 13, color: '#0d2137' },
-  overdueTag: { backgroundColor: '#60798A', paddingHorizontal: Platform.OS === 'android' ? 7 : 8, paddingVertical: 4, borderRadius: Platform.OS === 'android' ? 7 : 8 },
-  overdueText: { fontSize: Platform.OS === 'android' ? 9 : 10, fontWeight: '700', color: '#FFF' },
-  utilizationTag: { flexShrink: 0, backgroundColor: '#0F4C75', paddingHorizontal: Platform.OS === 'android' ? 7 : 8, paddingVertical: 4, borderRadius: Platform.OS === 'android' ? 7 : 8 },
-  utilizationText: { flexShrink: 1, fontSize: Platform.OS === 'android' ? 9 : 10, fontWeight: '700', color: '#FFF' },
+  iconButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', backgroundColor: farmSurfaceColors.control, borderRadius: 12 },
+  holderSection: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Platform.OS === 'android' ? 7 : 8, paddingVertical: Platform.OS === 'android' ? 9 : 10, borderTopWidth: 1, borderTopColor: farmSurfaceColors.border, marginBottom: Platform.OS === 'android' ? 7 : 8 },
+  holderText: { flex: 1, minWidth: 0, fontSize: Platform.OS === 'android' ? 12 : 13, color: farmSurfaceColors.text },
+  overdueTag: { backgroundColor: farmSurfaceColors.warningInset, paddingHorizontal: Platform.OS === 'android' ? 7 : 8, paddingVertical: 4, borderRadius: Platform.OS === 'android' ? 7 : 8 },
+  overdueText: { fontSize: Platform.OS === 'android' ? 9 : 10, fontWeight: '700', color: farmSurfaceColors.warningText },
+  utilizationTag: { flexShrink: 0, backgroundColor: farmSurfaceColors.inset, paddingHorizontal: Platform.OS === 'android' ? 7 : 8, paddingVertical: 4, borderRadius: Platform.OS === 'android' ? 7 : 8 },
+  utilizationText: { flexShrink: 1, fontSize: Platform.OS === 'android' ? 9 : 10, fontWeight: '700', color: farmSurfaceColors.secondaryText },
   actions: { flexDirection: 'row', gap: Platform.OS === 'android' ? 7 : 8 },
-  actionBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingVertical: Platform.OS === 'android' ? 9 : 10, borderRadius: 9, backgroundColor: '#0F4C75' },
-  actionBtnSec: { backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#D8E7F0' },
-  actionText: { fontSize: 12, fontWeight: '700', color: '#FFF' },
-  actionTextSec: { color: '#0F4C75' },
+  actionBtn: { minHeight: 44, flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingVertical: Platform.OS === 'android' ? 9 : 10, borderRadius: 9, backgroundColor: farmSurfaceColors.primary },
+  actionBtnSec: { backgroundColor: farmSurfaceColors.control, borderWidth: 1, borderColor: farmSurfaceColors.border },
+  actionText: { fontSize: 12, fontWeight: '700', color: farmSurfaceColors.onPrimary },
+  actionTextSec: { color: farmSurfaceColors.text },
   empty: { alignItems: 'center', justifyContent: 'center', paddingVertical: Platform.OS === 'android' ? 50 : 60 },
-  emptyTitle: { fontSize: Platform.OS === 'android' ? 18 : 20, fontWeight: 'bold', color: '#0d2137', marginTop: Platform.OS === 'android' ? 14 : 16 },
-  emptySub: { fontSize: Platform.OS === 'android' ? 13 : 14, color: '#315f57', marginTop: Platform.OS === 'android' ? 7 : 8, textAlign: 'center', paddingHorizontal: Platform.OS === 'android' ? 28 : 32 },
-  categoryOverlay: { flex: 1, backgroundColor: 'rgba(27, 38, 44, 0.55)', justifyContent: 'center', alignItems: 'center', padding: 20 },
-  categoryModal: { width: '90%', maxWidth: 400, backgroundColor: '#FFF', borderRadius: 16, padding: 18 },
-  categoryModalTitle: { fontSize: 16, fontWeight: '700', color: '#60798A', marginBottom: 12 },
-  categoryOption: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 13, paddingHorizontal: 14, borderRadius: 10, backgroundColor: '#FFF', borderWidth: 1, borderColor: '#E8F0F5', marginBottom: 8 },
-  categoryOptionActive: { backgroundColor: '#F4F8FC', borderColor: '#B8CBD9' },
-  categoryOptionText: { fontSize: 14, color: '#102F46', fontWeight: '500' },
-  categoryOptionTextActive: { color: '#0F4C75', fontWeight: '700' },
-  modalContainer: { flex: 1, backgroundColor: 'rgba(27, 38, 44, 0.7)', justifyContent: 'flex-end' },
-  modalContent: { backgroundColor: '#FFF', borderTopLeftRadius: Platform.OS === 'android' ? 20 : 24, borderTopRightRadius: Platform.OS === 'android' ? 20 : 24, maxHeight: '90%', shadowColor: '#dce8f2', shadowOffset: { width: 0, height: -4 }, shadowOpacity: 0.2, shadowRadius: 12, elevation: 8 },
-  modalHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Platform.OS === 'android' ? 10 : 12, padding: Platform.OS === 'android' ? 18 : 20, borderBottomWidth: 1, borderBottomColor: '#f4f8fc' },
-  modalTitle: { flex: 1, minWidth: 0, fontSize: Platform.OS === 'android' ? 16 : 18, fontWeight: 'bold', color: '#0d2137' },
+  emptyTitle: { fontSize: Platform.OS === 'android' ? 18 : 20, fontWeight: 'bold', color: farmSurfaceColors.text, marginTop: Platform.OS === 'android' ? 14 : 16 },
+  emptySub: { fontSize: Platform.OS === 'android' ? 13 : 14, color: farmSurfaceColors.secondaryText, marginTop: Platform.OS === 'android' ? 7 : 8, textAlign: 'center', paddingHorizontal: Platform.OS === 'android' ? 28 : 32 },
+  categoryOverlay: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 20 },
+  categoryModal: { width: '100%', maxWidth: 400, padding: 16, gap: 6 },
+  categoryModalTitle: { fontSize: 19, fontWeight: '700', color: farmSurfaceColors.text, marginBottom: 6 },
+  categoryOption: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 13, paddingHorizontal: 14, borderRadius: 10, backgroundColor: farmSurfaceColors.control, borderWidth: 1, borderColor: farmSurfaceColors.border, marginBottom: 8 },
+  categoryOptionActive: { backgroundColor: farmSurfaceColors.selected, borderColor: farmSurfaceColors.selected },
+  categoryOptionText: { fontSize: 14, color: farmSurfaceColors.text, fontWeight: '500' },
+  categoryOptionTextActive: { color: farmSurfaceColors.text, fontWeight: '700' },
+  formFooter: { marginTop: 16, marginBottom: 12 },
+  modalContainer: { flex: 1, justifyContent: 'flex-end' },
+  modalContent: { backgroundColor: farmSurfaceColors.card, borderTopLeftRadius: Platform.OS === 'android' ? 20 : 24, borderTopRightRadius: Platform.OS === 'android' ? 20 : 24, maxHeight: '90%', shadowColor: '#dce8f2', shadowOffset: { width: 0, height: -4 }, shadowOpacity: 0.2, shadowRadius: 12, elevation: 8 },
+  modalHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Platform.OS === 'android' ? 10 : 12, padding: Platform.OS === 'android' ? 18 : 20, borderBottomWidth: 1, borderBottomColor: farmSurfaceColors.border },
+  modalTitle: { flex: 1, minWidth: 0, fontSize: Platform.OS === 'android' ? 16 : 18, fontWeight: 'bold', color: farmSurfaceColors.text },
   form: { maxHeight: Platform.OS === 'android' ? 450 : 500 },
   formContent: { padding: Platform.OS === 'android' ? 18 : 20 },
   input: { marginBottom: Platform.OS === 'android' ? 14 : 16 },
-  label: { flexShrink: 1, fontSize: Platform.OS === 'android' ? 13 : 14, fontWeight: '600', color: '#0d2137', marginBottom: Platform.OS === 'android' ? 7 : 8 },
+  label: { flexShrink: 1, fontSize: Platform.OS === 'android' ? 13 : 14, fontWeight: '600', color: farmSurfaceColors.text, marginBottom: Platform.OS === 'android' ? 7 : 8 },
   textArea: { height: Platform.OS === 'android' ? 72 : 80, textAlignVertical: 'top' },
   row: { flexDirection: 'row', width: '100%' },
   rowField: { flex: 1, minWidth: 0 },
-  helperNote: { color: '#526B7D', fontSize: 12, lineHeight: 17, marginBottom: 12, flexShrink: 1 },
-  photoBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: Platform.OS === 'android' ? 7 : 8, paddingVertical: Platform.OS === 'android' ? 10 : 12, borderRadius: Platform.OS === 'android' ? 10 : 12, backgroundColor: '#f4f8fc', borderWidth: 1, borderColor: '#315f57', borderStyle: 'dashed' },
-  photoBtnText: { fontSize: Platform.OS === 'android' ? 13 : 14, fontWeight: '600', color: '#315f57' },
-  banner: { flexDirection: 'row', alignItems: 'center', gap: Platform.OS === 'android' ? 10 : 12, padding: Platform.OS === 'android' ? 14 : 16, borderRadius: Platform.OS === 'android' ? 10 : 12, backgroundColor: '#E8F4F8', marginBottom: Platform.OS === 'android' ? 14 : 16 },
-  bannerText: { flex: 1, fontSize: Platform.OS === 'android' ? 14 : 15, fontWeight: '600', color: '#0d2137' },
-  buttons: { flexDirection: 'row', gap: Platform.OS === 'android' ? 10 : 12, marginTop: Platform.OS === 'android' ? 18 : 20 },
-  btnCancel: { flex: 1, paddingVertical: Platform.OS === 'android' ? 12 : 14, borderRadius: Platform.OS === 'android' ? 10 : 12, backgroundColor: '#f4f8fc', alignItems: 'center', borderWidth: 1, borderColor: '#E8F4F8' },
-  btnCancelText: { fontSize: Platform.OS === 'android' ? 14 : 15, fontWeight: '600', color: '#0d2137' },
-  btnSubmit: { flex: 1, paddingVertical: Platform.OS === 'android' ? 12 : 14, borderRadius: Platform.OS === 'android' ? 10 : 12, backgroundColor: '#315f57', alignItems: 'center', shadowColor: '#315f57', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 8, elevation: 6 },
-  btnSubmitText: { fontSize: Platform.OS === 'android' ? 14 : 15, fontWeight: '600', color: '#FFF' },
+  helperNote: { color: farmSurfaceColors.secondaryText, fontSize: 12, lineHeight: 17, marginBottom: 12, flexShrink: 1 },
+  photoBtn: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: Platform.OS === 'android' ? 7 : 8, paddingVertical: Platform.OS === 'android' ? 10 : 12, borderRadius: Platform.OS === 'android' ? 10 : 12, backgroundColor: farmSurfaceColors.control, borderWidth: 1, borderColor: farmSurfaceColors.border, borderStyle: 'dashed' },
+  photoBtnText: { fontSize: Platform.OS === 'android' ? 13 : 14, fontWeight: '600', color: farmSurfaceColors.secondaryText },
+  banner: { flexDirection: 'row', alignItems: 'center', gap: Platform.OS === 'android' ? 10 : 12, padding: Platform.OS === 'android' ? 14 : 16, borderRadius: Platform.OS === 'android' ? 10 : 12, backgroundColor: farmSurfaceColors.inset, marginBottom: Platform.OS === 'android' ? 14 : 16 },
+  bannerText: { flex: 1, fontSize: Platform.OS === 'android' ? 14 : 15, fontWeight: '600', color: farmSurfaceColors.text },
   qrViewContainer: { padding: Platform.OS === 'android' ? 18 : 20, alignItems: 'center' },
-  qrTitle: { fontSize: Platform.OS === 'android' ? 18 : 20, fontWeight: 'bold', color: '#0d2137', marginBottom: Platform.OS === 'android' ? 7 : 8 },
-  qrSubtitle: { fontSize: Platform.OS === 'android' ? 13 : 14, color: '#315f57', marginBottom: Platform.OS === 'android' ? 20 : 24 },
-  qrCodeWrapper: { backgroundColor: '#FFF', padding: Platform.OS === 'android' ? 18 : 20, borderRadius: Platform.OS === 'android' ? 14 : 16, marginBottom: Platform.OS === 'android' ? 20 : 24 },
-  qrInfo: { width: '100%', backgroundColor: '#f4f8fc', padding: Platform.OS === 'android' ? 14 : 16, borderRadius: Platform.OS === 'android' ? 10 : 12, marginBottom: Platform.OS === 'android' ? 10 : 12 },
-  qrInfoLabel: { fontSize: Platform.OS === 'android' ? 11 : 12, color: '#0d2137', marginBottom: 4 },
-  qrInfoValue: { fontSize: Platform.OS === 'android' ? 15 : 16, fontWeight: '600', color: '#0d2137' },
+  qrTitle: { fontSize: Platform.OS === 'android' ? 18 : 20, fontWeight: 'bold', color: farmSurfaceColors.text, marginBottom: Platform.OS === 'android' ? 7 : 8 },
+  qrSubtitle: { fontSize: Platform.OS === 'android' ? 13 : 14, color: farmSurfaceColors.secondaryText, marginBottom: Platform.OS === 'android' ? 20 : 24 },
+  qrCodeWrapper: { backgroundColor: farmSurfaceColors.card, padding: Platform.OS === 'android' ? 18 : 20, borderRadius: Platform.OS === 'android' ? 14 : 16, marginBottom: Platform.OS === 'android' ? 20 : 24 },
+  qrInfo: { width: '100%', backgroundColor: farmSurfaceColors.inset, padding: Platform.OS === 'android' ? 14 : 16, borderRadius: Platform.OS === 'android' ? 10 : 12, marginBottom: Platform.OS === 'android' ? 10 : 12 },
+  qrInfoLabel: { fontSize: Platform.OS === 'android' ? 11 : 12, color: farmSurfaceColors.text, marginBottom: 4 },
+  qrInfoValue: { fontSize: Platform.OS === 'android' ? 15 : 16, fontWeight: '600', color: farmSurfaceColors.text },
   cameraContainer: { flex: 1, position: 'relative' },
   camera: { flex: 1 },
   cameraPlaceholder: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: '#000', padding: Platform.OS === 'android' ? 18 : 20 },
-  cameraText: { fontSize: Platform.OS === 'android' ? 15 : 16, color: '#dce8f2', textAlign: 'center' },
+  cameraText: { fontSize: Platform.OS === 'android' ? 15 : 16, color: farmSurfaceColors.secondaryText, textAlign: 'center' },
   scanOverlay: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' },
   scanFrame: { width: Platform.OS === 'android' ? 230 : 250, height: Platform.OS === 'android' ? 230 : 250, borderWidth: 3, borderColor: '#315f57', borderRadius: Platform.OS === 'android' ? 18 : 20, backgroundColor: 'transparent' },
-  scanText: { fontSize: Platform.OS === 'android' ? 15 : 16, fontWeight: '600', color: '#FFF', marginTop: Platform.OS === 'android' ? 20 : 24, textAlign: 'center', paddingHorizontal: Platform.OS === 'android' ? 36 : 40 },
-  rescanBtn: { marginTop: Platform.OS === 'android' ? 18 : 20, paddingHorizontal: Platform.OS === 'android' ? 20 : 24, paddingVertical: Platform.OS === 'android' ? 10 : 12, borderRadius: Platform.OS === 'android' ? 10 : 12, backgroundColor: '#315f57' },
-  rescanText: { fontSize: Platform.OS === 'android' ? 13 : 14, fontWeight: '600', color: '#FFF' },
+  scanText: { fontSize: Platform.OS === 'android' ? 15 : 16, fontWeight: '600', color: farmSurfaceColors.onPrimary, marginTop: Platform.OS === 'android' ? 20 : 24, textAlign: 'center', paddingHorizontal: Platform.OS === 'android' ? 36 : 40 },
+  rescanBtn: { minHeight: 44, justifyContent: 'center', marginTop: Platform.OS === 'android' ? 18 : 20, paddingHorizontal: Platform.OS === 'android' ? 20 : 24, paddingVertical: Platform.OS === 'android' ? 10 : 12, borderRadius: Platform.OS === 'android' ? 10 : 12, backgroundColor: farmSurfaceColors.primary },
+  rescanText: { fontSize: Platform.OS === 'android' ? 13 : 14, fontWeight: '600', color: farmSurfaceColors.onPrimary },
   historyScroll: { maxHeight: Platform.OS === 'android' ? 450 : 500 },
   historyScrollContent: { paddingHorizontal: Platform.OS === 'android' ? 18 : 20, paddingTop: Platform.OS === 'android' ? 16 : 18, paddingBottom: 60 },
   historyImage: { width: Platform.OS === 'android' ? 110 : 120, height: Platform.OS === 'android' ? 110 : 120, borderRadius: Platform.OS === 'android' ? 10 : 12, marginRight: Platform.OS === 'android' ? 7 : 8 },
   statsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: Platform.OS === 'android' ? 10 : 12, marginBottom: Platform.OS === 'android' ? 18 : 20 },
-  statCard: { flexGrow: 1, flexBasis: '28%', minWidth: 84, backgroundColor: '#f4f8fc', borderRadius: Platform.OS === 'android' ? 10 : 12, padding: Platform.OS === 'android' ? 10 : 12, alignItems: 'center' },
-  statLabel: { flexShrink: 1, fontSize: Platform.OS === 'android' ? 10 : 11, color: '#0d2137', marginBottom: 4, textAlign: 'center', fontWeight: '500' },
-  statValue: { flexShrink: 1, fontSize: Platform.OS === 'android' ? 16 : 18, fontWeight: 'bold', color: '#0d2137', textAlign: 'center' },
-  historyTitle: { flexShrink: 1, fontSize: Platform.OS === 'android' ? 15 : 16, fontWeight: 'bold', color: '#0d2137', marginBottom: Platform.OS === 'android' ? 10 : 12 },
-  emptyHistory: { fontSize: Platform.OS === 'android' ? 13 : 14, color: '#315f57', fontStyle: 'italic', textAlign: 'center', paddingVertical: Platform.OS === 'android' ? 18 : 20 },
-  historyItem: { width: '100%', flexDirection: 'row', alignItems: 'flex-start', gap: Platform.OS === 'android' ? 10 : 12, marginBottom: Platform.OS === 'android' ? 14 : 16, backgroundColor: '#f4f8fc', padding: Platform.OS === 'android' ? 10 : 12, borderRadius: Platform.OS === 'android' ? 10 : 12 },
+  statCard: { flexGrow: 1, flexBasis: '28%', minWidth: 84, backgroundColor: farmSurfaceColors.inset, borderRadius: Platform.OS === 'android' ? 10 : 12, padding: Platform.OS === 'android' ? 10 : 12, alignItems: 'center' },
+  statLabel: { flexShrink: 1, fontSize: Platform.OS === 'android' ? 10 : 11, color: farmSurfaceColors.text, marginBottom: 4, textAlign: 'center', fontWeight: '500' },
+  statValue: { flexShrink: 1, fontSize: Platform.OS === 'android' ? 16 : 18, fontWeight: 'bold', color: farmSurfaceColors.text, textAlign: 'center' },
+  historyTitle: { flexShrink: 1, fontSize: Platform.OS === 'android' ? 15 : 16, fontWeight: 'bold', color: farmSurfaceColors.text, marginBottom: Platform.OS === 'android' ? 10 : 12 },
+  emptyHistory: { fontSize: Platform.OS === 'android' ? 13 : 14, color: farmSurfaceColors.secondaryText, fontStyle: 'italic', textAlign: 'center', paddingVertical: Platform.OS === 'android' ? 18 : 20 },
+  historyItem: { width: '100%', flexDirection: 'row', alignItems: 'flex-start', gap: Platform.OS === 'android' ? 10 : 12, marginBottom: Platform.OS === 'android' ? 14 : 16, backgroundColor: farmSurfaceColors.inset, padding: Platform.OS === 'android' ? 10 : 12, borderRadius: Platform.OS === 'android' ? 10 : 12 },
   historyIcon: { width: Platform.OS === 'android' ? 34 : 36, height: Platform.OS === 'android' ? 34 : 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
   historyContent: { flex: 1, minWidth: 0 },
-  historyQty: { flexShrink: 1, fontSize: Platform.OS === 'android' ? 14 : 15, fontWeight: '600', color: '#0d2137', marginBottom: 4 },
-  historyDate: { flexShrink: 1, fontSize: Platform.OS === 'android' ? 11 : 12, color: '#315f57', marginBottom: Platform.OS === 'android' ? 5 : 6 },
-  historyNotes: { flexShrink: 1, fontSize: Platform.OS === 'android' ? 12 : 13, color: '#0d2137', marginTop: 2 },
+  historyQty: { flexShrink: 1, fontSize: Platform.OS === 'android' ? 14 : 15, fontWeight: '600', color: farmSurfaceColors.text, marginBottom: 4 },
+  historyDate: { flexShrink: 1, fontSize: Platform.OS === 'android' ? 11 : 12, color: farmSurfaceColors.secondaryText, marginBottom: Platform.OS === 'android' ? 5 : 6 },
+  historyNotes: { flexShrink: 1, fontSize: Platform.OS === 'android' ? 12 : 13, color: farmSurfaceColors.text, marginTop: 2 },
   maintenanceHeader: { flexDirection: 'row', alignItems: 'flex-start', gap: Platform.OS === 'android' ? 7 : 8, marginBottom: 4 },
   maintenanceDescription: { flex: 1, minWidth: 0, marginBottom: 0 },
   typeTag: { flexShrink: 0, paddingHorizontal: Platform.OS === 'android' ? 9 : 10, paddingVertical: 4, borderRadius: Platform.OS === 'android' ? 7 : 8 },
-  typeText: { flexShrink: 1, fontSize: Platform.OS === 'android' ? 10 : 11, fontWeight: '700', color: '#0d2137' },
+  typeText: { flexShrink: 1, fontSize: Platform.OS === 'android' ? 10 : 11, fontWeight: '700', color: farmSurfaceColors.text },
   loadingContainer: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  loadingText: { fontSize: Platform.OS === 'android' ? 15 : 16, color: '#0d2137', fontWeight: '500' },
+  loadingText: { fontSize: Platform.OS === 'android' ? 15 : 16, color: farmSurfaceColors.text, fontWeight: '500' },
 });

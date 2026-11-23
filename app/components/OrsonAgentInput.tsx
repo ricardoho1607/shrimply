@@ -1,6 +1,7 @@
 import { getUserErrorMessage } from '../../shared/userError';
-import { useEffect, useRef, useState } from "react";
-import { Text, TouchableOpacity, StyleSheet } from "react-native";
+import { farmSurfaceColors } from '../../constants/Colors';
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { View, Text, TouchableOpacity, StyleSheet } from "react-native";
 import * as DocumentPicker from "expo-document-picker";
 import * as ImagePicker from "expo-image-picker";
 import { randomUUID } from "expo-crypto";
@@ -41,14 +42,18 @@ export default function OrsonAgentInput({
   agent,
   disabled,
   language,
+  addFilesLabel,
   onTranscript,
+  children,
 }: {
   companyId: string;
   uid: string;
   agent: AgentController;
   disabled: boolean;
   language: string;
+  addFilesLabel: string;
   onTranscript: (text: string) => void;
+  children: ReactNode;
 }) {
   const [uploading, setUploading] = useState(false),
     [listening, setListening] = useState(false),
@@ -212,12 +217,18 @@ export default function OrsonAgentInput({
   void futureInputActions;
   return (
     <>
-      <InputButton
-        title="Add files"
-        icon="add"
-        onPress={() => void attach()}
-        disabled={disabled || uploading || listening}
-      />
+      <View style={styles.actions}>
+        <TouchableOpacity
+          accessibilityRole="button"
+          accessibilityLabel={addFilesLabel}
+          disabled={disabled || uploading || listening}
+          onPress={() => void attach()}
+          style={[styles.addButton, (disabled || uploading || listening) && styles.disabled]}
+        >
+          <Ionicons name="add" size={21} color={farmSurfaceColors.primary} />
+        </TouchableOpacity>
+        {children}
+      </View>
       {uploading && !agent.activityFinished && (
         <Text style={styles.inputStatus} accessibilityLiveRegion="polite">
           {agent.activity
@@ -229,65 +240,20 @@ export default function OrsonAgentInput({
       {listening && (
         <Text style={styles.inputStatus}>Listening. Review the transcript before sending.</Text>
       )}
-      {!!error && <Text style={styles.inputError}>{error}</Text>}
+      {!!error && <Text style={[styles.inputStatus, styles.inputError]} accessibilityLiveRegion="polite">{error}</Text>}
     </>
   );
 }
 
-function InputButton({
-  title,
-  icon,
-  onPress,
-  disabled,
-}: {
-  title: string;
-  icon?: keyof typeof Ionicons.glyphMap;
-  onPress: () => void;
-  disabled: boolean;
-}) {
-  return (
-    <TouchableOpacity
-      accessibilityRole="button"
-      accessibilityLabel={title}
-      disabled={disabled}
-      onPress={onPress}
-      style={[
-        { padding: 10, opacity: disabled ? 0.5 : 1 },
-        icon && {
-          width: 30,
-          height: 38,
-          padding: 0,
-          borderRadius: 8,
-          backgroundColor: "transparent",
-          alignItems: "center",
-          justifyContent: "center",
-        },
-      ]}
-    >
-      {icon ? (
-        <Ionicons name={icon} size={21} color="#0f4c75" />
-      ) : (
-        <Text style={{ color: "#0f4c75", fontSize: 14 }}>{title}</Text>
-      )}
-    </TouchableOpacity>
-  );
-}
-
 const styles = StyleSheet.create({
+  actions: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  addButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  disabled: { opacity: 0.48 },
   inputStatus: {
-    position: "absolute",
-    left: 48,
-    right: 58,
-    bottom: -18,
-    color: "#7b8b99",
+    paddingHorizontal: 10,
+    paddingBottom: 4,
+    color: farmSurfaceColors.mutedText,
     fontSize: 12,
   },
-  inputError: {
-    position: "absolute",
-    left: 48,
-    right: 0,
-    bottom: -18,
-    color: "#b3261e",
-    fontSize: 12,
-  },
+  inputError: { color: farmSurfaceColors.danger },
 });

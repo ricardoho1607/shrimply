@@ -6,10 +6,9 @@ import { SopObservationTimes } from '../components/SopObservationTimes';
 import { parseObservationTimes } from '../../shared/sop/observationTimes';
 import { labMeasurementLabel, validateLabRow } from '../../functions/shared/labMeasurementContract';
 import React, { useState, useMemo, useCallback, useRef } from "react";
-import { FlatList, StyleSheet, Text, View, TouchableOpacity, Modal, TextInput, ScrollView, StatusBar, Platform, KeyboardAvoidingView, ActivityIndicator, Linking } from 'react-native';
+import { FlatList, StyleSheet, Text, View, TouchableOpacity, TextInput, ScrollView, StatusBar, Platform, KeyboardAvoidingView, ActivityIndicator, Linking } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useRouter, useLocalSearchParams } from 'expo-router';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { collection, doc, onSnapshot, orderBy, query, Timestamp } from 'firebase/firestore';
 import { hasWaterQualityData, usePondStore, isPondCycleActive, type Pond } from "../store/pondStore";
 import { useAuth } from '../../context/AuthContext';
@@ -20,7 +19,13 @@ import { getEnterprisePondStatus, isEnterpriseOwner } from '../../shared/enterpr
 import EnterprisePondGrid from '../components/enterprise/EnterprisePondGrid';
 import { useEnterpriseBlocks } from '../hooks/useEnterpriseBlocks';
 import { hasFarmPermission } from '../../shared/permissions';
-import DashboardIcon from '../components/icons/DashboardIcon';
+import { farmSurfaceColors } from '../../constants/Colors';
+import { FarmHeaderButton } from '../components/FarmPageHeader';
+import FarmFormActions from '../components/FarmFormActions';
+import FarmModal from '../components/FarmModal';
+import FarmModalBackdrop from '../components/FarmModalBackdrop';
+import { FARM_HEADER_OVERLAP, farmEdgeStyles } from '../components/FarmEdgeGradient';
+import { useFarmTabBarSpace } from '../hooks/useFarmTabBarSpace';
 import {
   createOfflineOperationId,
   loadOfflineCollectionWithMutations,
@@ -146,12 +151,12 @@ const Input = React.memo(function Input({ label, value, onChange, placeholder = 
   );
 });
 
-const Parameter = React.memo(function Parameter({ icon, label, value, color }: any) {
+const Parameter = React.memo(function Parameter({ icon, label, value, color, unit }: any) {
   return (
   <View style={styles.parameterItem}>
-    <Ionicons name={icon} size={16} color="#315f57" />
+    {value ? <Ionicons name={icon} size={16} color="#315f57" /> : null}
     <Text style={styles.parameterLabel}>{label}</Text>
-    <Text style={[styles.parameterValue, { color }]}>{value || "N/A"}</Text>
+    <Text style={[styles.parameterValue, { color }]}>{value || "N/A"}{value && unit ? ` ${unit}` : null}</Text>
   </View>
   );
 });
@@ -159,7 +164,8 @@ const Parameter = React.memo(function Parameter({ icon, label, value, color }: a
 export default function WaterQualityScreen() {
   const router = useRouter();
   const { pondId: requestedPondId } = useLocalSearchParams<{ pondId?: string }>();
-  const insets = useSafeAreaInsets();
+  const bottomTabSpace = useFarmTabBarSpace();
+  const addButtonBottom = Math.max(bottomTabSpace + 12, 30);
   const { user, company } = useAuth();
   const { t } = useLanguage();
   const cycles = usePondStore((state) => state.cycles);
@@ -184,9 +190,10 @@ export default function WaterQualityScreen() {
   }), [cycles, company?.ownerId, company?.businessSize, enterpriseBlocks.blocks, ponds, user?.role, user?.uid]);
   const activePonds = useMemo(() => accessiblePonds.filter(isPondCycleActive), [accessiblePonds]);
   const [activeView, setActiveView] = useState<'daily' | 'lab'>('daily');
+  const [hasOpenedLabReports, setHasOpenedLabReports] = useState(false);
   
   const [isModalVisible, setIsModalVisible] = useState(false);
-  const [selectedPond, setSelectedPond] = useState<string | null>(null);
+  const [selectedPondId, setSelectedPondId] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isOptionalConditionsExpanded, setIsOptionalConditionsExpanded] = useState(false);
   const [isLabUploading, setIsLabUploading] = useState(false);
@@ -211,7 +218,7 @@ export default function WaterQualityScreen() {
 
 
   React.useEffect(() => {
-    if (!company?.id || !user?.uid) {
+    if (!hasOpenedLabReports || !company?.id || !user?.uid) {
       return undefined;
     }
 
@@ -250,10 +257,10 @@ export default function WaterQualityScreen() {
       active = false;
       unsubscribe();
     };
-  }, [company?.id, user?.uid]);
+  }, [company?.id, hasOpenedLabReports, user?.uid]);
 
   React.useEffect(() => {
-    if (!company?.id) {
+    if (!hasOpenedLabReports || !company?.id) {
       return undefined;
     }
 
@@ -262,12 +269,13 @@ export default function WaterQualityScreen() {
     }, (error) => {
       console.error('Error loading lab PDF usage:', error);
     });
-  }, [company?.id]);
+  }, [company?.id, hasOpenedLabReports]);
 
   React.useEffect(() => {
+    if (!isLabActionModalVisible) return;
     const interval = setInterval(() => setLabUsageNowMs(Date.now()), 60 * 1000);
     return () => clearInterval(interval);
-  }, []);
+  }, [isLabActionModalVisible]);
 
   const [reviewReportId, setReviewReportId] = useState(selectedLabReport?.id);
   if (reviewReportId !== selectedLabReport?.id) {
@@ -362,10 +370,14 @@ export default function WaterQualityScreen() {
     const today = getFarmDateKey(new Date(), company?.timeZone);
     return activePonds.map((p) => {
       const todayWQRecord = p.samplings.find(s => s.date === today && hasWaterQualityData(s));
-      return todayWQRecord ? { ...todayWQRecord, pondName: p.pondName } : {
-        id: `temp-${p.id}`, date: today, mbw: 0, mortality: 0, feed: 0,
-        phMorning: undefined, phEvening: undefined, doMorning: undefined, 
-        doEvening: undefined, transparency: undefined, salinity: undefined, pondName: p.pondName,
+      return {
+        ...(todayWQRecord ?? {
+          id: `temp-${p.id}`, date: today, mbw: 0, mortality: 0, feed: 0,
+          phMorning: undefined, phEvening: undefined, doMorning: undefined,
+          doEvening: undefined, transparency: undefined, salinity: undefined,
+        }),
+        pondId: p.id,
+        pondName: p.pondName,
       };
     });
   }, [activePonds, company?.timeZone]);
@@ -381,12 +393,12 @@ export default function WaterQualityScreen() {
       setIsSubmitting(false);
       return;
     }
-    if (!selectedPond) {
+    if (!selectedPondId) {
       submitLockRef.current = false;
       setIsSubmitting(false);
       return;
     }
-    const pond = activePonds.find((p) => p.pondName === selectedPond);
+    const pond = activePonds.find((p) => p.id === selectedPondId);
     if (!pond) {
       submitLockRef.current = false;
       setIsSubmitting(false);
@@ -409,14 +421,14 @@ export default function WaterQualityScreen() {
       surfaceScum: values.surfaceScum, shrimpBehaviour: values.shrimpBehaviour,
     });
     setValues(createEmptyWaterQualityValues());
-    setSelectedPond(null);
+    setSelectedPondId(null);
     setIsModalVisible(false);
-  }, [canEditPonds, selectedPond, activePonds, values, sopTimes, addWaterQuality, t, user?.email, user?.name]);
+  }, [canEditPonds, selectedPondId, activePonds, values, sopTimes, addWaterQuality, t, user?.email, user?.name]);
 
-  const handlePondSelection = useCallback((pondName: string) => {
-    setSelectedPond(pondName);
+  const handlePondSelection = useCallback((pondId: string) => {
+    setSelectedPondId(pondId);
     const today = getFarmDateKey(new Date(), company?.timeZone);
-    const pond = ponds.find(p => p.pondName === pondName);
+    const pond = activePonds.find(p => p.id === pondId);
     const todayWQRecord = pond?.samplings.find(s => s.date === today && hasWaterQualityData(s));
     setSopTimes(todayWQRecord?.observedAtByField || {});
     setValues(todayWQRecord ? {
@@ -430,11 +442,11 @@ export default function WaterQualityScreen() {
       waterExchangePercent: todayWQRecord.waterExchangePercent || '', sludgeLoad: todayWQRecord.sludgeLoad || null,
       surfaceScum: todayWQRecord.surfaceScum ?? null, shrimpBehaviour: todayWQRecord.shrimpBehaviour || null,
     } : createEmptyWaterQualityValues());
-  }, [company?.timeZone, ponds]);
+  }, [company?.timeZone, activePonds]);
 
   const closeModal = useCallback(() => {
     setValues(createEmptyWaterQualityValues());
-    setSelectedPond(null);
+    setSelectedPondId(null);
     submitLockRef.current = false;
     setIsSubmitting(false);
     setIsModalVisible(false);
@@ -817,59 +829,63 @@ export default function WaterQualityScreen() {
     }
   }, [user, selectedLabReport, canManageLabReports, isConfirmingLab, labReports, t, company]);
 
-  const mineralPdfActionState = getPdfActionState('water_quality');
-  const planktonPdfActionState = getPdfActionState('plankton');
+  const waterQualityControls = (
+    <View style={styles.segmentedControl}>
+      {[
+        { key: 'daily' as const, label: t.waterQuality.dailyLog, icon: 'water-outline' as const },
+        { key: 'lab' as const, label: t.waterQuality.labReports, icon: 'flask-outline' as const },
+      ].map(item => {
+        const active = activeView === item.key;
+        return (
+          <TouchableOpacity
+            key={item.key}
+            style={[styles.segmentButton, active && styles.segmentButtonActive]}
+            accessibilityRole="button"
+            accessibilityLabel={item.label}
+            aria-pressed={active}
+            onPress={() => {
+              if (item.key === 'lab') setHasOpenedLabReports(true);
+              setActiveView(item.key);
+            }}
+          >
+            <Ionicons name={item.icon} size={16} color={active ? '#0d2137' : '#39546c'} />
+            <Text style={[styles.segmentButtonText, active && styles.segmentButtonTextActive]}>{item.label}</Text>
+          </TouchableOpacity>
+        );
+      })}
+    </View>
+  );
 
   return (
     <>
       <StatusBar barStyle="dark-content" />
       <View style={styles.container}>
-        <View style={styles.header}>
-          <DashboardIcon name="water-quality" size={28} color="#315f57" />
-          <Text style={styles.headerTitle}>{t.waterQuality.title}</Text>
-        </View>
-
-        <View style={styles.segmentedControl}>
-          {[
-            { key: 'daily' as const, label: t.waterQuality.dailyLog, icon: 'water-outline' as const },
-            { key: 'lab' as const, label: t.waterQuality.labReports, icon: 'flask-outline' as const },
-          ].map(item => {
-            const active = activeView === item.key;
-            return (
-              <TouchableOpacity
-                key={item.key}
-                style={[styles.segmentButton, active && styles.segmentButtonActive]}
-                onPress={() => setActiveView(item.key)}
-              >
-                <Ionicons name={item.icon} size={16} color={active ? '#FFFFFF' : '#315f57'} />
-                <Text style={[styles.segmentButtonText, active && styles.segmentButtonTextActive]}>{item.label}</Text>
-              </TouchableOpacity>
-            );
-          })}
-        </View>
-
         {activeView === 'daily' ? (
         enterpriseOwnerView ? (
           <EnterprisePondGrid
             blocks={enterpriseBlocks.blocks}
             technicians={enterpriseBlocks.technicians}
             ponds={activePonds}
+            header={waterQualityControls}
             emptyMessage={t.waterQuality.noData}
+            contentBottomPadding={canEditPonds ? addButtonBottom + 70 : bottomTabSpace + 16}
             getTone={(pond) => getEnterprisePondStatus(pond, company?.timeZone).risk}
             onPress={(pond) => router.push({ pathname: '/water-quality-history', params: { pondId: pond.id, pondName: pond.pondName } })}
           />
         ) : (
         <FlatList
+          style={farmEdgeStyles.underHeaderScroll}
+          ListHeaderComponent={waterQualityControls}
+          ListHeaderComponentStyle={styles.listHeader}
           data={allWaterRecords}
-          keyExtractor={(item, index) => `${item.pondName}-${item.date || index}`}
+          keyExtractor={(item) => item.pondId}
           contentContainerStyle={[
             styles.scrollContent,
-            { paddingBottom: Platform.OS === 'android' ? Math.max(insets.bottom, 20) + 80 : 100 }
+            { paddingBottom: canEditPonds ? addButtonBottom + 70 : bottomTabSpace + 16 }
           ]} 
           showsVerticalScrollIndicator={false}
           ListEmptyComponent={
             <View style={styles.emptyState}>
-              <Ionicons name="flask-outline" size={80} color="#315f57" />
               <Text style={styles.emptyTitle}>{t.waterQuality.noData}</Text>
               <Text style={styles.emptySubtitle}>
                 {canEditPonds ? t.waterQuality.addFirst : t.waterQuality.noDataAvailable}
@@ -877,11 +893,8 @@ export default function WaterQualityScreen() {
             </View>
           }
           renderItem={({ item: rec }) => (
-              <TouchableOpacity style={styles.recordCard}
-                onPress={() => {
-                  const pond = ponds.find(p => p.pondName === rec.pondName);
-                  if (pond) router.push({ pathname: '/water-quality-history', params: { pondId: pond.id, pondName: rec.pondName }});
-                }}>
+              <TouchableOpacity style={styles.recordCard} accessibilityRole="link"
+                onPress={() => router.navigate({ pathname: '/water-quality-history', params: { pondId: rec.pondId, pondName: rec.pondName }})}>
                 <View style={styles.cardHeader}>
                   <Text style={styles.pondName}>{rec.pondName}</Text>
                   <Text style={styles.dateText}>{rec.date ? new Date(rec.date).toLocaleDateString() : "N/A"}</Text>
@@ -896,8 +909,8 @@ export default function WaterQualityScreen() {
                     <Parameter icon="moon-outline" label={t.waterQuality.doEvening} value={rec.doEvening ?? ""} color={getColor("do", rec.doEvening ?? "")} />
                   </View>
                   <View style={styles.parameterRow}>
-                    <Parameter icon="eye-outline" label={t.waterQuality.transparency} value={`${rec.transparency || "N/A"} cm`} color={getColor("transparency", rec.transparency ?? "")} />
-                    <Parameter icon="water-outline" label={t.waterQuality.salinity} value={`${rec.salinity || "N/A"} ppt`} color="#0d2137" />
+                    <Parameter icon="eye-outline" label={t.waterQuality.transparency} value={rec.transparency} unit="cm" color={getColor("transparency", rec.transparency ?? "")} />
+                    <Parameter icon="water-outline" label={t.waterQuality.salinity} value={rec.salinity} unit="ppt" color="#0d2137" />
                   </View>
                 </View>
               </TouchableOpacity>
@@ -906,75 +919,83 @@ export default function WaterQualityScreen() {
         )
         ) : (
           <FlatList
+            style={farmEdgeStyles.underHeaderScroll}
             data={activePonds}
             keyExtractor={(item) => item.id}
-            ListHeaderComponent={canManageLabReports ? (
-              <View>
-                <View style={styles.labUploadCard}>
-                  <View style={styles.labUploadTextBlock}>
-                    <Text style={styles.labUploadTitle}>{t.waterQuality.addLabReport}</Text>
-                    <Text style={styles.labUploadSubtitle}>{t.waterQuality.uploadLabPdfSubtitle}</Text>
-                  </View>
-                  <TouchableOpacity
-                    style={[styles.labUploadButton, isLabUploading && { opacity: 0.65 }]}
-                    onPress={() => setIsLabActionModalVisible(true)}
-                    disabled={isLabUploading}
-                  >
-                    {isLabUploading ? (
-                      <ActivityIndicator color="#FFFFFF" size="small" />
-                    ) : (
-                      <Ionicons name="add-circle-outline" size={19} color="#FFFFFF" />
-                    )}
-                    <Text style={styles.labUploadButtonText}>
-                      {isLabUploading ? t.waterQuality.extractingLabPdf : t.waterQuality.addLabReport}
-                    </Text>
-                  </TouchableOpacity>
-                </View>
+            ListHeaderComponent={(
+              <>
+                <View style={styles.listHeader}>{waterQualityControls}</View>
+                {canManageLabReports && (
+                  <View>
+                    <View style={styles.labUploadCard}>
+                      <View style={styles.labUploadTextBlock}>
+                        <Text style={styles.labUploadTitle}>{t.waterQuality.addLabReport}</Text>
+                        <Text style={styles.labUploadSubtitle}>{t.waterQuality.uploadLabPdfSubtitle}</Text>
+                      </View>
+                      <TouchableOpacity
+                        style={[styles.labUploadButton, isLabUploading && { opacity: 0.65 }]}
+                        onPress={() => {
+                          setLabUsageNowMs(Date.now());
+                          setIsLabActionModalVisible(true);
+                        }}
+                        disabled={isLabUploading}
+                      >
+                        {isLabUploading ? (
+                          <ActivityIndicator color="#FFFFFF" size="small" />
+                        ) : (
+                          <Ionicons name="add-circle-outline" size={19} color="#FFFFFF" />
+                        )}
+                        <Text style={styles.labUploadButtonText}>
+                          {isLabUploading ? t.waterQuality.extractingLabPdf : t.waterQuality.addLabReport}
+                        </Text>
+                      </TouchableOpacity>
+                    </View>
 
-                {reviewableLabReports.length > 0 && (
-                  <View style={styles.reviewSection}>
-                    <Text style={styles.reviewSectionTitle}>{t.waterQuality.extractedDrafts}</Text>
-                    {reviewableLabReports.map((report) => {
-                      const isReady = report.status === 'extracted';
-                      const isFailed = report.status === 'failed';
-                      return (
-                        <TouchableOpacity
-                          key={report.id}
-                          style={styles.reviewCard}
-                          onPress={() => setSelectedLabReport(report)}
-                          disabled={!isReady && !isFailed}
-                        >
-                          <View style={styles.reviewCardHeader}>
-                            <View style={{ flex: 1 }}>
-                              <Text style={styles.reviewCardTitle}>{report.labName || report.originalFileName || t.waterQuality.labReports}</Text>
-                              <Text style={styles.reviewCardMeta}>
-                                {getLabReportTypeLabel(report.reportType)} • {report.sampleDate ? new Date(report.sampleDate).toLocaleDateString() : t.waterQuality.lastLab} • {report.pondResults?.length || 0} {t.waterQuality.pondRows}
+                    {reviewableLabReports.length > 0 && (
+                      <View style={styles.reviewSection}>
+                        <Text style={styles.reviewSectionTitle}>{t.waterQuality.extractedDrafts}</Text>
+                        {reviewableLabReports.map((report) => {
+                          const isReady = report.status === 'extracted';
+                          const isFailed = report.status === 'failed';
+                          return (
+                            <TouchableOpacity
+                              key={report.id}
+                              style={styles.reviewCard}
+                              onPress={() => setSelectedLabReport(report)}
+                              disabled={!isReady && !isFailed}
+                            >
+                              <View style={styles.reviewCardHeader}>
+                                <View style={{ flex: 1 }}>
+                                  <Text style={styles.reviewCardTitle}>{report.labName || report.originalFileName || t.waterQuality.labReports}</Text>
+                                  <Text style={styles.reviewCardMeta}>
+                                    {getLabReportTypeLabel(report.reportType)} • {report.sampleDate ? new Date(report.sampleDate).toLocaleDateString() : t.waterQuality.lastLab} • {report.pondResults?.length || 0} {t.waterQuality.pondRows}
+                                  </Text>
+                                </View>
+                                <View style={[styles.reviewStatusBadge, isFailed ? styles.reviewStatusFailed : isReady ? styles.reviewStatusReady : styles.reviewStatusPending]}>
+                                  <Text style={styles.reviewStatusText}>
+                                    {isFailed ? t.waterQuality.failed : isReady ? t.waterQuality.ready : t.waterQuality.extractingLabPdf}
+                                  </Text>
+                                </View>
+                              </View>
+                              <Text style={styles.reviewCardHint}>
+                                {isFailed ? (report.extraction?.error || t.waterQuality.labUploadFailedMessage) : isReady ? t.waterQuality.tapToReviewExtraction : t.waterQuality.extractionInProgress}
                               </Text>
-                            </View>
-                            <View style={[styles.reviewStatusBadge, isFailed ? styles.reviewStatusFailed : isReady ? styles.reviewStatusReady : styles.reviewStatusPending]}>
-                              <Text style={styles.reviewStatusText}>
-                                {isFailed ? t.waterQuality.failed : isReady ? t.waterQuality.ready : t.waterQuality.extractingLabPdf}
-                              </Text>
-                            </View>
-                          </View>
-                          <Text style={styles.reviewCardHint}>
-                            {isFailed ? (report.extraction?.error || t.waterQuality.labUploadFailedMessage) : isReady ? t.waterQuality.tapToReviewExtraction : t.waterQuality.extractionInProgress}
-                          </Text>
-                        </TouchableOpacity>
-                      );
-                    })}
+                            </TouchableOpacity>
+                          );
+                        })}
+                      </View>
+                    )}
                   </View>
                 )}
-              </View>
-            ) : undefined}
+              </>
+            )}
             contentContainerStyle={[
               styles.scrollContent,
-              { paddingBottom: Platform.OS === 'android' ? Math.max(insets.bottom, 20) + 80 : 100 }
+              { paddingBottom: bottomTabSpace + 16 }
             ]}
             showsVerticalScrollIndicator={false}
             ListEmptyComponent={
               <View style={styles.emptyState}>
-                <Ionicons name="flask-outline" size={80} color="#315f57" />
                 <Text style={styles.emptyTitle}>{t.waterQuality.noLabReports}</Text>
                 <Text style={styles.emptySubtitle}>{t.waterQuality.labReportsWillAppear}</Text>
               </View>
@@ -1028,82 +1049,79 @@ export default function WaterQualityScreen() {
           />
         )}
 
-        <Modal visible={isLabActionModalVisible} animationType="slide" transparent>
-          <View style={styles.actionSheetOverlay}>
-            <TouchableOpacity style={styles.actionSheetBackdrop} onPress={() => setIsLabActionModalVisible(false)} />
-            <View style={styles.actionSheet}>
-              <View style={styles.actionSheetHandle} />
-              <View style={styles.actionSheetHeader}>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.actionSheetTitle}>{t.waterQuality.addLabReport}</Text>
-                  <Text style={styles.actionSheetSubtitle}>{t.waterQuality.uploadLabPdfSubtitle}</Text>
+        <FarmModal visible={isLabActionModalVisible} animationType="slide" transparent onRequestClose={() => setIsLabActionModalVisible(false)}>{() => {
+          const mineralPdfActionState = getPdfActionState('water_quality');
+          const planktonPdfActionState = getPdfActionState('plankton');
+          return (
+            <View style={styles.actionSheetOverlay}>
+              <FarmModalBackdrop />
+              <TouchableOpacity style={styles.actionSheetBackdrop} onPress={() => setIsLabActionModalVisible(false)} />
+              <View style={styles.actionSheet}>
+                <View style={styles.actionSheetHandle} />
+                <View style={styles.actionSheetHeader}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.actionSheetTitle}>{t.waterQuality.addLabReport}</Text>
+                    <Text style={styles.actionSheetSubtitle}>{t.waterQuality.uploadLabPdfSubtitle}</Text>
+                  </View>
+                  <FarmHeaderButton icon="close" label={t.actions.cancel} onPress={() => setIsLabActionModalVisible(false)} />
                 </View>
-                <TouchableOpacity onPress={() => setIsLabActionModalVisible(false)} style={styles.closeButton}>
-                  <Ionicons name="close" size={22} color="#315f57" />
-                </TouchableOpacity>
-              </View>
-              <Text style={styles.actionGroupTitle}>{t.waterQuality.uploadPdf}</Text>
-              <View style={styles.actionOptionGrid}>
-                <TouchableOpacity
-                  style={[styles.actionOption, mineralPdfActionState.disabled && styles.actionOptionDisabled]}
-                  onPress={() => startLabPdfUpload('water_quality')}
-                  disabled={isLabUploading || mineralPdfActionState.disabled}
-                >
-                  <Ionicons name="cloud-upload-outline" size={20} color="#0F4C75" />
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.actionOptionTitle}>{t.waterQuality.uploadMineralPdf}</Text>
-                    <Text style={styles.actionOptionSubtitle}>{mineralPdfActionState.message}</Text>
-                  </View>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={[styles.actionOption, planktonPdfActionState.disabled && styles.actionOptionDisabled]}
-                  onPress={() => startLabPdfUpload('plankton')}
-                  disabled={isLabUploading || planktonPdfActionState.disabled}
-                >
-                  <Ionicons name="leaf-outline" size={20} color="#0F4C75" />
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.actionOptionTitle}>{t.waterQuality.uploadPlanktonPdf}</Text>
-                    <Text style={styles.actionOptionSubtitle}>{planktonPdfActionState.message}</Text>
-                  </View>
-                </TouchableOpacity>
-              </View>
-              <Text style={styles.actionGroupTitle}>{t.waterQuality.manualEntry}</Text>
-              <View style={styles.actionOptionGrid}>
-                <TouchableOpacity style={styles.actionOption} onPress={() => handleManualLabEntryRequest('water_quality')}>
-                  <Ionicons name="create-outline" size={20} color="#0F4C75" />
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.actionOptionTitle}>{t.waterQuality.manualMineralEntry}</Text>
-                    <Text style={styles.actionOptionSubtitle}>{t.waterQuality.mineralQuality}</Text>
-                  </View>
-                </TouchableOpacity>
-                <TouchableOpacity style={styles.actionOption} onPress={() => handleManualLabEntryRequest('plankton')}>
-                  <Ionicons name="create-outline" size={20} color="#0F4C75" />
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.actionOptionTitle}>{t.waterQuality.manualPlanktonEntry}</Text>
-                    <Text style={styles.actionOptionSubtitle}>{t.waterQuality.planktonQuality}</Text>
-                  </View>
-                </TouchableOpacity>
+                <Text style={styles.actionGroupTitle}>{t.waterQuality.uploadPdf}</Text>
+                <View style={styles.actionOptionGrid}>
+                  <TouchableOpacity
+                    style={[styles.actionOption, mineralPdfActionState.disabled && styles.actionOptionDisabled]}
+                    onPress={() => startLabPdfUpload('water_quality')}
+                    disabled={isLabUploading || mineralPdfActionState.disabled}
+                  >
+                    <Ionicons name="cloud-upload-outline" size={20} color="#0F4C75" />
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.actionOptionTitle}>{t.waterQuality.uploadMineralPdf}</Text>
+                      <Text style={styles.actionOptionSubtitle}>{mineralPdfActionState.message}</Text>
+                    </View>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={[styles.actionOption, planktonPdfActionState.disabled && styles.actionOptionDisabled]}
+                    onPress={() => startLabPdfUpload('plankton')}
+                    disabled={isLabUploading || planktonPdfActionState.disabled}
+                  >
+                    <Ionicons name="leaf-outline" size={20} color="#0F4C75" />
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.actionOptionTitle}>{t.waterQuality.uploadPlanktonPdf}</Text>
+                      <Text style={styles.actionOptionSubtitle}>{planktonPdfActionState.message}</Text>
+                    </View>
+                  </TouchableOpacity>
+                </View>
+                <Text style={styles.actionGroupTitle}>{t.waterQuality.manualEntry}</Text>
+                <View style={styles.actionOptionGrid}>
+                  <TouchableOpacity style={styles.actionOption} onPress={() => handleManualLabEntryRequest('water_quality')}>
+                    <Ionicons name="create-outline" size={20} color="#0F4C75" />
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.actionOptionTitle}>{t.waterQuality.manualMineralEntry}</Text>
+                      <Text style={styles.actionOptionSubtitle}>{t.waterQuality.mineralQuality}</Text>
+                    </View>
+                  </TouchableOpacity>
+                  <TouchableOpacity style={styles.actionOption} onPress={() => handleManualLabEntryRequest('plankton')}>
+                    <Ionicons name="create-outline" size={20} color="#0F4C75" />
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.actionOptionTitle}>{t.waterQuality.manualPlanktonEntry}</Text>
+                      <Text style={styles.actionOptionSubtitle}>{t.waterQuality.planktonQuality}</Text>
+                    </View>
+                  </TouchableOpacity>
+                </View>
               </View>
             </View>
-          </View>
-        </Modal>
+          );
+        }}</FarmModal>
 
-        <Modal visible={!!selectedLabPond} animationType="slide" transparent>
+        <FarmModal visible={!!selectedLabPond} animationType="slide" transparent onRequestClose={() => setSelectedLabPond(null)}>{() => (
           <View style={styles.modalContainer}>
+            <FarmModalBackdrop />
             <View style={styles.labReviewModalContent}>
               <View style={styles.modalHeader}>
                 <View style={{ flex: 1 }}>
                   <Text style={styles.modalTitle}>{selectedLabPond?.pondName || t.waterQuality.labReports}</Text>
                   <Text style={styles.labDate}>{t.waterQuality.labReportHistory}</Text>
                 </View>
-                <TouchableOpacity
-                  onPress={() => setSelectedLabPond(null)}
-                  style={styles.closeButton}
-                  accessibilityRole="button"
-                  accessibilityLabel="Close"
-                >
-                  <Ionicons name="close" size={24} color="#315f57" />
-                </TouchableOpacity>
+                <FarmHeaderButton icon="close" label={t.actions.cancel} onPress={() => setSelectedLabPond(null)} />
               </View>
 
               <ScrollView style={styles.modalScrollView} contentContainerStyle={{ paddingBottom: 28 }}>
@@ -1146,32 +1164,36 @@ export default function WaterQualityScreen() {
               </ScrollView>
             </View>
           </View>
-        </Modal>
+        )}</FarmModal>
 
         {canEditPonds && activeView === 'daily' && (
-          // UPDATED BUTTON TO MATCH YOUR OTHER PAGE
-          <TouchableOpacity style={styles.floatingButton} onPress={() => { submitLockRef.current = false; setIsSubmitting(false); setIsOptionalConditionsExpanded(false); const requested = activePonds.find(pond => pond.id === requestedPondId); if (requested) handlePondSelection(requested.pondName); setIsModalVisible(true); }}>
+          <TouchableOpacity
+            style={[styles.floatingButton, { bottom: addButtonBottom }]}
+            accessibilityRole="button"
+            accessibilityLabel={t.waterQuality.addWaterQuality}
+            onPress={() => {
+              submitLockRef.current = false;
+              setIsSubmitting(false);
+              setIsOptionalConditionsExpanded(false);
+              const requested = activePonds.find(pond => pond.id === requestedPondId);
+              if (requested) handlePondSelection(requested.id);
+              setIsModalVisible(true);
+            }}
+          >
             <Ionicons name="add" size={28} color="#fff" />
           </TouchableOpacity>
         )}
 
-        <Modal visible={isModalVisible} animationType="slide" transparent>
+        <FarmModal visible={isModalVisible} animationType="slide" transparent onRequestClose={closeModal}>{() => (
           <KeyboardAvoidingView 
             behavior={Platform.OS === "ios" ? "padding" : "height"}
             style={styles.modalContainer}
           >
+            <FarmModalBackdrop />
             <View style={styles.modalContent}>
               <View style={styles.modalHeader}>
                 <Text style={styles.modalTitle}>{t.waterQuality.addWaterQuality}</Text>
-                <TouchableOpacity
-                  onPress={closeModal}
-                  style={styles.closeButton}
-                  accessibilityRole="button"
-                  accessibilityLabel="Close"
-                  hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-                >
-                  <Ionicons name="close" size={24} color="#315f57" />
-                </TouchableOpacity>
+                <FarmHeaderButton icon="close" label={t.actions.cancel} onPress={closeModal} />
               </View>
 
               <ScrollView 
@@ -1187,9 +1209,12 @@ export default function WaterQualityScreen() {
                   <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.pondSelector}>
                     {activePonds.map((p) => (
                       <TouchableOpacity key={p.id}
-                        style={[styles.pondOption, selectedPond === p.pondName && styles.pondOptionSelected]}
-                        onPress={() => handlePondSelection(p.pondName)}>
-                        <Text style={[styles.pondOptionText, selectedPond === p.pondName && styles.pondOptionTextSelected]}>
+                        style={[styles.pondOption, selectedPondId === p.id && styles.pondOptionSelected]}
+                        accessibilityRole="radio"
+                        accessibilityState={{ checked: selectedPondId === p.id }}
+                        aria-checked={selectedPondId === p.id}
+                        onPress={() => handlePondSelection(p.id)}>
+                        <Text style={[styles.pondOptionText, selectedPondId === p.id && styles.pondOptionTextSelected]}>
                           {p.pondName}
                         </Text>
                       </TouchableOpacity>
@@ -1352,20 +1377,16 @@ export default function WaterQualityScreen() {
                 </View>
 
                 <View style={styles.buttonContainer}>
-                  <TouchableOpacity style={styles.cancelButton} onPress={closeModal}>
-                    <Text style={styles.cancelButtonText}>{t.actions.cancel}</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity style={[styles.addButton, isSubmitting && { opacity: 0.6 }]} onPress={handleSave} disabled={isSubmitting}>
-                    <Text style={styles.addButtonText}>{t.waterQuality.saveRecord}</Text>
-                  </TouchableOpacity>
+                  <FarmFormActions onCancel={closeModal} onSave={handleSave} saving={isSubmitting} />
                 </View>
               </ScrollView>
             </View>
           </KeyboardAvoidingView>
-        </Modal>
+        )}</FarmModal>
 
-        <Modal visible={Boolean(selectedLabReport)} animationType="slide" transparent>
+        <FarmModal visible={Boolean(selectedLabReport)} animationType="slide" transparent onRequestClose={() => setSelectedLabReport(null)}>{() => (
           <View style={styles.modalContainer}>
+            <FarmModalBackdrop />
             <View style={styles.labReviewModalContent}>
               <View style={styles.modalHeader}>
                 <View style={{ flex: 1 }}>
@@ -1374,14 +1395,7 @@ export default function WaterQualityScreen() {
                     {selectedLabReport?.sampleDate ? new Date(selectedLabReport.sampleDate).toLocaleDateString() : t.waterQuality.lastLab}
                   </Text>
                 </View>
-                <TouchableOpacity
-                  onPress={() => setSelectedLabReport(null)}
-                  style={styles.closeButton}
-                  accessibilityRole="button"
-                  accessibilityLabel="Close"
-                >
-                  <Ionicons name="close" size={24} color="#315f57" />
-                </TouchableOpacity>
+                <FarmHeaderButton icon="close" label={t.actions.cancel} onPress={() => setSelectedLabReport(null)} />
               </View>
 
               <ScrollView style={styles.modalScrollView} contentContainerStyle={{ paddingBottom: 28 }}>
@@ -1551,44 +1565,38 @@ export default function WaterQualityScreen() {
                 })}
 
                 <View style={styles.buttonContainer}>
-                  <TouchableOpacity style={styles.cancelButton} onPress={() => setSelectedLabReport(null)}>
-                    <Text style={styles.cancelButtonText}>{t.actions.cancel}</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    style={[styles.addButton, (isConfirmingLab || selectedLabReport?.status !== 'extracted') && { opacity: 0.6 }]}
-                    onPress={handleConfirmLabReport}
-                    disabled={isConfirmingLab || selectedLabReport?.status !== 'extracted'}
-                  >
-                    <Text style={styles.addButtonText}>
-                      {isConfirmingLab ? t.waterQuality.confirmingReport : t.waterQuality.confirmReport}
-                    </Text>
-                  </TouchableOpacity>
+                  <FarmFormActions
+                    onCancel={() => setSelectedLabReport(null)}
+                    onSave={handleConfirmLabReport}
+                    saving={isConfirmingLab}
+                    disabled={selectedLabReport?.status !== 'extracted'}
+                    saveLabel={t.waterQuality.confirmReport}
+                  />
                 </View>
               </ScrollView>
             </View>
           </View>
-        </Modal>
+        )}</FarmModal>
       </View>
     </>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#f4f8fc" },
-  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: Platform.OS === 'android' ? 16 : 20, paddingTop: Platform.OS === 'android' ? 16 : 20, paddingBottom: Platform.OS === 'android' ? 16 : 20 },
-  headerTitle: { fontSize: Platform.OS === 'android' ? 22 : 24, fontWeight: 'bold', color: '#0d2137', marginLeft: Platform.OS === 'android' ? 10 : 12 },
-  segmentedControl: { flexDirection: 'row', marginHorizontal: Platform.OS === 'android' ? 16 : 20, marginBottom: 16, backgroundColor: '#FFFFFF', borderRadius: 14, padding: 4, borderWidth: 1, borderColor: '#e8f2f9' },
-  segmentButton: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 11, borderRadius: 11 },
-  segmentButtonActive: { backgroundColor: '#0d2137' },
+  container: { flex: 1, backgroundColor: farmSurfaceColors.background },
+  segmentedControl: { flexDirection: 'row', marginHorizontal: Platform.OS === 'android' ? 16 : 20, marginBottom: 16, backgroundColor: farmSurfaceColors.control, borderRadius: 14, padding: 4, borderWidth: 1, borderColor: farmSurfaceColors.border },
+  segmentButton: { flex: 1, minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 10, borderRadius: 11 },
+  segmentButtonActive: { backgroundColor: farmSurfaceColors.selected },
   segmentButtonText: { color: '#315f57', fontSize: Platform.OS === 'android' ? 13 : 14, fontWeight: '800' },
-  segmentButtonTextActive: { color: '#FFFFFF' },
-  scrollContent: { padding: Platform.OS === 'android' ? 16 : 20, paddingTop: 0 },
+  segmentButtonTextActive: { color: '#0d2137' },
+  scrollContent: { padding: Platform.OS === 'android' ? 16 : 20, paddingTop: FARM_HEADER_OVERLAP },
+  listHeader: { marginHorizontal: Platform.OS === 'android' ? -16 : -20 },
   emptyState: { alignItems: 'center', justifyContent: 'center', paddingVertical: Platform.OS === 'android' ? 60 : 80 },
-  emptyTitle: { color: '#0d2137', fontSize: Platform.OS === 'android' ? 22 : 24, fontWeight: 'bold', marginTop: Platform.OS === 'android' ? 16 : 20 },
+  emptyTitle: { color: '#0d2137', fontSize: Platform.OS === 'android' ? 22 : 24, fontWeight: 'bold' },
   emptySubtitle: { color: '#315f57', fontSize: Platform.OS === 'android' ? 15 : 16, marginTop: 8, textAlign: 'center', lineHeight: Platform.OS === 'android' ? 20 : 22 },
-  recordCard: { backgroundColor: '#FFFFFF', padding: Platform.OS === 'android' ? 16 : 20, borderRadius: 16, marginBottom: Platform.OS === 'android' ? 12 : 16, borderWidth: 1, borderColor: '#e8f2f9', shadowColor: '#315f57', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.1, shadowRadius: 4, elevation: 3 },
-  cardHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: Platform.OS === 'android' ? 12 : 16 },
-  pondName: { fontSize: Platform.OS === 'android' ? 18 : 20, fontWeight: 'bold', color: '#0d2137' },
+  recordCard: { backgroundColor: farmSurfaceColors.card, padding: 12, borderRadius: 15, marginBottom: 10, borderWidth: 1, borderColor: farmSurfaceColors.border },
+  cardHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 },
+  pondName: { paddingHorizontal: 8, paddingVertical: 5, borderRadius: 8, overflow: 'hidden', backgroundColor: farmSurfaceColors.selected, fontSize: 14, fontWeight: '800', color: farmSurfaceColors.text },
   dateText: { color: '#315f57', fontSize: Platform.OS === 'android' ? 11 : 12 },
   parametersContainer: { gap: Platform.OS === 'android' ? 10 : 12 },
   parameterRow: { flexDirection: 'row', justifyContent: 'space-between' },
@@ -1598,7 +1606,7 @@ const styles = StyleSheet.create({
   labBadge: { flexDirection: 'row', alignItems: 'center', gap: 5, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 6 },
   labBadgeText: { fontSize: 11, fontWeight: '900' },
   labTypeStatusGrid: { gap: 10 },
-  labTypeStatusCard: { backgroundColor: '#f8fbfd', borderRadius: 14, padding: 12, borderWidth: 1, borderColor: '#e8f2f9' },
+  labTypeStatusCard: { backgroundColor: '#f8fbfd', borderRadius: 14, padding: 12, borderWidth: 1, borderColor: farmSurfaceColors.border },
   labTypeStatusHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 8 },
   labTypeTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 7, flex: 1 },
   labTypeTitle: { color: '#0d2137', fontSize: 13, fontWeight: '900' },
@@ -1608,31 +1616,31 @@ const styles = StyleSheet.create({
   labDate: { color: '#6b8aa0', fontSize: 12, fontWeight: '700', marginTop: 6 },
   labList: { marginTop: 12, gap: 4 },
   labListItem: { color: '#315f57', fontSize: 13, fontWeight: '700', lineHeight: 19 },
-  labRecommendationBox: { marginTop: 14, backgroundColor: '#f4f8fc', borderRadius: 12, padding: 12, borderWidth: 1, borderColor: '#e8f2f9' },
+  labRecommendationBox: { marginTop: 14, backgroundColor: farmSurfaceColors.inset, borderRadius: 12, padding: 12, borderWidth: 1, borderColor: farmSurfaceColors.border },
   labRecommendationTitle: { color: '#0d2137', fontSize: 12, fontWeight: '900', marginBottom: 4, textTransform: 'uppercase' },
   labRecommendationText: { color: '#315f57', fontSize: 13, fontWeight: '700', lineHeight: 19 },
-  labUploadCard: { backgroundColor: '#0d2137', borderRadius: 18, padding: 18, marginBottom: 16, borderWidth: 1, borderColor: '#0d2137', shadowColor: '#315f57', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.18, shadowRadius: 8, elevation: 4 },
+  labUploadCard: { backgroundColor: farmSurfaceColors.card, borderRadius: 15, padding: 14, marginBottom: 12, borderWidth: 1, borderColor: farmSurfaceColors.border },
   labUploadTextBlock: { marginBottom: 14 },
-  labUploadTitle: { color: '#FFFFFF', fontSize: 18, fontWeight: '900', marginBottom: 5 },
-  labUploadSubtitle: { color: '#c9dbe7', fontSize: 13, fontWeight: '700', lineHeight: 19 },
+  labUploadTitle: { color: '#0d2137', fontSize: 18, fontWeight: '900', marginBottom: 5 },
+  labUploadSubtitle: { color: '#39546c', fontSize: 13, fontWeight: '700', lineHeight: 19 },
   labUploadButton: { backgroundColor: '#315f57', borderRadius: 14, paddingVertical: 13, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
   labUploadButtonText: { color: '#FFFFFF', fontSize: 14, fontWeight: '900' },
   actionSheetOverlay: { flex: 1, justifyContent: 'flex-end' },
-  actionSheetBackdrop: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(15, 76, 117, 0.45)' },
-  actionSheet: { backgroundColor: '#FFFFFF', borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20, paddingBottom: 28, borderWidth: 1, borderColor: '#e8f2f9' },
+  actionSheetBackdrop: { ...StyleSheet.absoluteFill },
+  actionSheet: { backgroundColor: farmSurfaceColors.card, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20, paddingBottom: 28, borderWidth: 1, borderColor: farmSurfaceColors.border },
   actionSheetHandle: { width: 44, height: 5, borderRadius: 999, backgroundColor: '#dbe9f2', alignSelf: 'center', marginBottom: 14 },
   actionSheetHeader: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12, marginBottom: 16 },
   actionSheetTitle: { color: '#0d2137', fontSize: 20, fontWeight: '900', marginBottom: 5 },
   actionSheetSubtitle: { color: '#315f57', fontSize: 13, fontWeight: '700', lineHeight: 19 },
   actionGroupTitle: { color: '#6b8aa0', fontSize: 11, fontWeight: '900', textTransform: 'uppercase', marginBottom: 8, marginTop: 8 },
   actionOptionGrid: { gap: 9, marginBottom: 8 },
-  actionOption: { backgroundColor: '#f4f8fc', borderRadius: 14, borderWidth: 1, borderColor: '#e8f2f9', padding: 13, flexDirection: 'row', alignItems: 'center', gap: 11 },
+  actionOption: { backgroundColor: farmSurfaceColors.inset, borderRadius: 14, borderWidth: 1, borderColor: farmSurfaceColors.border, padding: 13, flexDirection: 'row', alignItems: 'center', gap: 11 },
   actionOptionDisabled: { opacity: 0.48 },
   actionOptionTitle: { color: '#0d2137', fontSize: 14, fontWeight: '900' },
   actionOptionSubtitle: { color: '#6b8aa0', fontSize: 12, fontWeight: '700', marginTop: 2 },
   reviewSection: { marginBottom: 16 },
   reviewSectionTitle: { color: '#0d2137', fontSize: 15, fontWeight: '900', marginBottom: 10 },
-  reviewCard: { backgroundColor: '#FFFFFF', borderRadius: 14, padding: 14, marginBottom: 10, borderWidth: 1, borderColor: '#dbe9f2' },
+  reviewCard: { backgroundColor: farmSurfaceColors.card, borderRadius: 14, padding: 14, marginBottom: 10, borderWidth: 1, borderColor: '#dbe9f2' },
   reviewCardHeader: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   reviewCardTitle: { color: '#0d2137', fontSize: 15, fontWeight: '900' },
   reviewCardMeta: { color: '#6b8aa0', fontSize: 12, fontWeight: '700', marginTop: 3 },
@@ -1643,17 +1651,16 @@ const styles = StyleSheet.create({
   reviewStatusText: { color: '#0d2137', fontSize: 10, fontWeight: '900', textTransform: 'uppercase' },
   reviewCardHint: { color: '#315f57', fontSize: 12, fontWeight: '700', marginTop: 8, lineHeight: 17 },
   // UPDATED STYLE: Added fixed bottom/right position
-  floatingButton: { position: 'absolute', bottom: 30, right: 30, backgroundColor: '#0d2137', width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center', shadowColor: '#315f57', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 8, elevation: 8 },
-  modalContainer: { flex: 1, backgroundColor: 'rgba(15, 76, 117, 0.7)', justifyContent: 'center', alignItems: 'center', padding: 20 },
-  modalContent: { backgroundColor: '#FFFFFF', borderRadius: 20, width: '100%', maxHeight: '85%', borderWidth: 1, borderColor: '#e8f2f9', overflow: 'hidden' },
-  labReviewModalContent: { backgroundColor: '#FFFFFF', borderRadius: 20, width: '100%', maxHeight: '88%', borderWidth: 1, borderColor: '#e8f2f9', overflow: 'hidden' },
+  floatingButton: { position: 'absolute', right: 30, backgroundColor: '#0d2137', width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center', shadowColor: '#315f57', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 8, elevation: 8 },
+  modalContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 20 },
+  modalContent: { backgroundColor: farmSurfaceColors.card, borderRadius: 20, width: '100%', maxWidth: 480, maxHeight: '85%', borderWidth: 1, borderColor: farmSurfaceColors.border, overflow: 'hidden' },
+  labReviewModalContent: { backgroundColor: farmSurfaceColors.card, borderRadius: 20, width: '100%', maxHeight: '88%', borderWidth: 1, borderColor: farmSurfaceColors.border, overflow: 'hidden' },
   modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: Platform.OS === 'android' ? 20 : 24, paddingBottom: 0 },
   modalTitle: { fontSize: Platform.OS === 'android' ? 22 : 24, fontWeight: 'bold', color: '#0d2137' },
-  closeButton: { padding: 4 },
   modalScrollView: { padding: Platform.OS === 'android' ? 20 : 24, paddingTop: 0 },
   inputContainer: { marginBottom: Platform.OS === 'android' ? 16 : 20 },
   inputLabel: { color: '#0d2137', fontSize: Platform.OS === 'android' ? 13 : 14, fontWeight: '600', marginBottom: 8 },
-  input: { borderWidth: 1, borderColor: '#e8f2f9', padding: Platform.OS === 'android' ? 14 : 16, borderRadius: 12, backgroundColor: '#f4f8fc', color: '#0d2137', fontSize: Platform.OS === 'android' ? 15 : 16, includeFontPadding: false, textAlignVertical: 'center' },
+  input: { borderWidth: 1, borderColor: farmSurfaceColors.border, padding: Platform.OS === 'android' ? 14 : 16, borderRadius: 12, backgroundColor: farmSurfaceColors.inset, color: '#0d2137', fontSize: Platform.OS === 'android' ? 15 : 16, includeFontPadding: false, textAlignVertical: 'center' },
   row: { flexDirection: 'row', gap: 12, marginBottom: 0 },
   inputGroup: { flex: 1 },
   optionalSection: { marginTop: 4, borderTopWidth: 1, borderTopColor: '#e8f2f9' },
@@ -1664,60 +1671,56 @@ const styles = StyleSheet.create({
   optionalSectionHint: { color: '#6b8aa0', fontSize: 12, fontWeight: '700', lineHeight: 17, marginTop: 4 },
   conditionLabel: { color: '#0d2137', fontSize: 13, fontWeight: '700', marginBottom: 7, marginTop: 4 },
   conditionOptions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 14 },
-  conditionOption: { backgroundColor: '#f4f8fc', borderRadius: 999, borderWidth: 1, borderColor: '#dbe9f2', paddingHorizontal: 13, paddingVertical: 9 },
-  conditionOptionSelected: { backgroundColor: '#0d2137', borderColor: '#0d2137' },
+  conditionOption: { backgroundColor: farmSurfaceColors.inset, borderRadius: 999, borderWidth: 1, borderColor: '#dbe9f2', paddingHorizontal: 13, paddingVertical: 9 },
+  conditionOptionSelected: { backgroundColor: farmSurfaceColors.selected, borderColor: farmSurfaceColors.border },
   conditionOptionText: { color: '#315f57', fontSize: 12, fontWeight: '800' },
-  conditionOptionTextSelected: { color: '#FFFFFF' },
+  conditionOptionTextSelected: { color: '#0d2137' },
   pondSelector: { maxHeight: 50 },
-  pondOption: { paddingHorizontal: Platform.OS === 'android' ? 14 : 16, paddingVertical: Platform.OS === 'android' ? 7 : 8, marginRight: 8, backgroundColor: '#FFFFFF', borderRadius: 20, borderWidth: 1, borderColor: '#e8f2f9' },
-  pondOptionSelected: { backgroundColor: '#0d2137', borderColor: '#0d2137' },
+  pondOption: { paddingHorizontal: Platform.OS === 'android' ? 14 : 16, paddingVertical: Platform.OS === 'android' ? 7 : 8, marginRight: 8, backgroundColor: farmSurfaceColors.selected, borderRadius: 20, borderWidth: 1, borderColor: farmSurfaceColors.border },
+  pondOptionSelected: { backgroundColor: farmSurfaceColors.pondSelected, borderColor: farmSurfaceColors.pondSelected },
   pondOptionText: { color: '#0d2137', fontSize: Platform.OS === 'android' ? 13 : 14, fontWeight: '600' },
-  pondOptionTextSelected: { color: '#FFFFFF' },
-  buttonContainer: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12, marginTop: Platform.OS === 'android' ? 16 : 20, marginBottom: Platform.OS === 'android' ? 20 : 24 },
-  addButton: { backgroundColor: '#315f57', paddingVertical: Platform.OS === 'android' ? 14 : 16, paddingHorizontal: Platform.OS === 'android' ? 20 : 24, borderRadius: 12, alignItems: 'center', flex: 1, marginLeft: 6, shadowColor: '#315f57', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 8, elevation: 6 },
-  addButtonText: { color: '#FFFFFF', fontSize: Platform.OS === 'android' ? 15 : 16, fontWeight: 'bold' },
-  cancelButton: { backgroundColor: 'transparent', paddingVertical: Platform.OS === 'android' ? 14 : 16, paddingHorizontal: Platform.OS === 'android' ? 20 : 24, borderRadius: 12, alignItems: 'center', borderWidth: 1, borderColor: '#e74c3c', flex: 1, marginRight: 6 },
-  cancelButtonText: { color: '#e74c3c', fontSize: Platform.OS === 'android' ? 15 : 16, fontWeight: 'bold' },
+  pondOptionTextSelected: { color: '#0d2137' },
+  buttonContainer: { marginTop: Platform.OS === 'android' ? 16 : 20, marginBottom: Platform.OS === 'android' ? 20 : 24 },
   warningBox: { backgroundColor: '#fff7ed', borderRadius: 14, padding: 12, marginBottom: 14, borderWidth: 1, borderColor: '#fed7aa' },
   warningTitle: { color: '#9a3412', fontSize: 12, fontWeight: '900', marginBottom: 6, textTransform: 'uppercase' },
   warningText: { color: '#9a3412', fontSize: 12, fontWeight: '700', lineHeight: 18 },
-  labHistoryCard: { backgroundColor: '#f4f8fc', borderRadius: 14, padding: 14, marginBottom: 12, borderWidth: 1, borderColor: '#e8f2f9' },
+  labHistoryCard: { backgroundColor: farmSurfaceColors.inset, borderRadius: 14, padding: 14, marginBottom: 12, borderWidth: 1, borderColor: farmSurfaceColors.border },
   labHistoryHeader: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, marginBottom: 12 },
   labDateGroupHeader: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   labDateGroupReports: { marginTop: 12, gap: 12 },
-  labHistoryReportCard: { backgroundColor: '#FFFFFF', borderRadius: 12, padding: 12, borderWidth: 1, borderColor: '#dbe9f2' },
+  labHistoryReportCard: { backgroundColor: farmSurfaceColors.card, borderRadius: 12, padding: 12, borderWidth: 1, borderColor: '#dbe9f2' },
   labHistoryReportHeader: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, marginBottom: 2 },
   labHistoryEmpty: { alignItems: 'center', justifyContent: 'center', paddingVertical: 42, paddingHorizontal: 20 },
   labHistoryEmptyTitle: { color: '#0d2137', fontSize: 16, fontWeight: '900', marginTop: 12, textAlign: 'center' },
   labHistoryEmptyText: { color: '#315f57', fontSize: 13, fontWeight: '700', marginTop: 6, textAlign: 'center', lineHeight: 19 },
   pdfButton: { backgroundColor: '#0d2137', borderRadius: 12, paddingVertical: 9, paddingHorizontal: 11, flexDirection: 'row', alignItems: 'center', gap: 6 },
   pdfButtonText: { color: '#FFFFFF', fontSize: 12, fontWeight: '900' },
-  extractedPondCard: { backgroundColor: '#f4f8fc', borderRadius: 14, padding: 14, marginBottom: 12, borderWidth: 1, borderColor: '#e8f2f9' },
+  extractedPondCard: { backgroundColor: farmSurfaceColors.inset, borderRadius: 14, padding: 14, marginBottom: 12, borderWidth: 1, borderColor: farmSurfaceColors.border },
   reviewPondHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10, marginBottom: 12 },
   reviewPondMeta: { color: '#6b8aa0', fontSize: 11, fontWeight: '800', marginTop: 2 },
   extractedPondTitle: { color: '#0d2137', fontSize: 16, fontWeight: '900' },
   reviewChipGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  reviewChip: { minWidth: '30%', flexGrow: 1, backgroundColor: '#FFFFFF', borderRadius: 999, paddingVertical: 8, paddingHorizontal: 10, borderWidth: 1, borderColor: '#e8f2f9' },
+  reviewChip: { minWidth: '30%', flexGrow: 1, backgroundColor: farmSurfaceColors.card, borderRadius: 999, paddingVertical: 8, paddingHorizontal: 10, borderWidth: 1, borderColor: farmSurfaceColors.border },
   reviewChipLabel: { color: '#6b8aa0', fontSize: 9, fontWeight: '900', textTransform: 'uppercase', marginBottom: 2 },
   reviewChipValue: { color: '#0d2137', fontSize: 12, fontWeight: '900' },
   reviewExpandButton: { marginTop: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, backgroundColor: '#eaf4fb', borderRadius: 999, paddingVertical: 9, borderWidth: 1, borderColor: '#dbe9f2' },
   reviewExpandText: { color: '#0F4C75', fontSize: 12, fontWeight: '900' },
   reviewDetails: { marginTop: 12, gap: 12 },
-  reviewDetailGroup: { backgroundColor: '#FFFFFF', borderRadius: 12, padding: 12, borderWidth: 1, borderColor: '#e8f2f9' },
+  reviewDetailGroup: { backgroundColor: farmSurfaceColors.card, borderRadius: 12, padding: 12, borderWidth: 1, borderColor: farmSurfaceColors.border },
   reviewDetailGroupTitle: { color: '#0d2137', fontSize: 12, fontWeight: '900', marginBottom: 10, textTransform: 'uppercase' },
   extractedGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  extractedMetric: { width: '48%', backgroundColor: '#FFFFFF', borderRadius: 10, padding: 10, borderWidth: 1, borderColor: '#e8f2f9' },
+  extractedMetric: { width: '48%', backgroundColor: farmSurfaceColors.card, borderRadius: 10, padding: 10, borderWidth: 1, borderColor: farmSurfaceColors.border },
   extractedLabel: { color: '#6b8aa0', fontSize: 10, fontWeight: '900', textTransform: 'uppercase', marginBottom: 3 },
   extractedValue: { color: '#0d2137', fontSize: 13, fontWeight: '900' },
   extractedDetail: { color: '#315f57', fontSize: 11, fontWeight: '700', marginTop: 4, lineHeight: 15 },
-  planktonSummaryCard: { width: '100%', backgroundColor: '#FFFFFF', borderRadius: 12, padding: 12, borderWidth: 1, borderColor: '#dbe9f2' },
+  planktonSummaryCard: { width: '100%', backgroundColor: farmSurfaceColors.card, borderRadius: 12, padding: 12, borderWidth: 1, borderColor: '#dbe9f2' },
   planktonSummaryHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10 },
-  planktonGroupCard: { width: '100%', backgroundColor: '#FFFFFF', borderRadius: 12, padding: 12, borderWidth: 1, borderColor: '#e8f2f9' },
+  planktonGroupCard: { width: '100%', backgroundColor: farmSurfaceColors.card, borderRadius: 12, padding: 12, borderWidth: 1, borderColor: farmSurfaceColors.border },
   planktonGroupHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10, marginBottom: 10 },
   planktonGroupName: { color: '#0d2137', fontSize: 14, fontWeight: '900', flex: 1 },
   planktonScientific: { color: '#6b8aa0', fontSize: 11, fontWeight: '800', fontStyle: 'italic' },
   planktonStatsRow: { flexDirection: 'row', gap: 8 },
-  planktonStat: { flex: 1, backgroundColor: '#f4f8fc', borderRadius: 10, padding: 9 },
+  planktonStat: { flex: 1, backgroundColor: farmSurfaceColors.inset, borderRadius: 10, padding: 9 },
   planktonBadge: { borderRadius: 999, paddingHorizontal: 9, paddingVertical: 5, alignSelf: 'flex-start' },
   planktonBadgeText: { fontSize: 10, fontWeight: '900', textTransform: 'uppercase' },
 });

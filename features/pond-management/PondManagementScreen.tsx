@@ -1,16 +1,20 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { useRef } from 'react';
 import {
   FlatList,
-  Keyboard,
-  Modal,
   ScrollView, StatusBar,
   Text, TextInput, TouchableOpacity,
-  TouchableWithoutFeedback,
   View
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import EnterpriseDashboard from "../../app/components/enterprise/EnterpriseCycleDashboard";
+import { farmEdgeStyles } from '../../app/components/FarmEdgeGradient';
+import FarmTopBar from '../../app/components/FarmTopBar';
+import FarmCompactFilter from '../../app/components/FarmCompactFilter';
 import ProfileCompletionCard from "../../app/components/onboarding/ProfileCompletionCard";
-import { isPondCycleActive } from "../../app/store/pondStore";
+import { isPondCycleActive, type Pond } from "../../app/store/pondStore";
+import { useFarmTabBarSpace } from '../../app/hooks/useFarmTabBarSpace';
+import { useFarmDateKey } from '../../app/hooks/useFarmDateKey';
 import { DetailItem } from './DetailItem';
 import { PondCard } from './PondCard';
 import { PondDashboardModeSwitch } from './PondDashboardModeSwitch';
@@ -19,6 +23,9 @@ import { styles } from './pondManagementStyles';
 import { usePondManagement } from './usePondManagement';
 export default function PondManagementScreen() {
   const model = usePondManagement();
+  const pondList = useRef<FlatList<Pond>>(null);
+  const bottomTabSpace = useFarmTabBarSpace();
+  const addPondButtonBottom = Math.max(bottomTabSpace + 12, 30);
   const {
     isEnterpriseFarm,
     canManageEnterpriseBlocks,
@@ -58,13 +65,45 @@ export default function PondManagementScreen() {
     canEditPonds,
     handleDeletePhysicalPond,
     setMenuModalVisible,
-    menuModalVisible,
   } = model;
+  const logDate = useFarmDateKey(company?.timeZone);
+  const listBottomPadding = canEditPonds ? addPondButtonBottom + 70 : bottomTabSpace + 16;
   const dataEntryModal = <PondDataEntryModal {...model} />;
   const dashboardModeSwitch = <PondDashboardModeSwitch {...model} />;
-  if (isEnterpriseFarm && canManageEnterpriseBlocks && dashboardMode === 'enterprise') {
+  const showEnterpriseDashboard = isEnterpriseFarm && canManageEnterpriseBlocks && dashboardMode === 'enterprise';
+  const cycleMeta = currentCyclePonds.length > 0
+    ? `${currentCyclePonds.length} ${t.farmCycle.ponds} · ${currentCycleStatus.toUpperCase()}`
+    : t.farmCycle.noActiveCycle;
+  const topBar = (
+    <FarmTopBar>
+      {!showEnterpriseDashboard && (
+        <TouchableOpacity
+          onPress={() => {
+            if (!cycleManagerExpanded) pondList.current?.scrollToOffset({ offset: 0, animated: true });
+            setCycleManagerExpanded((expanded) => !expanded);
+          }}
+          style={styles.cycleControl}
+          activeOpacity={0.8}
+          accessibilityRole="button"
+          aria-expanded={cycleManagerExpanded}
+          accessibilityLabel={`${t.farmCycle.currentCycle}: ${currentCycleTitle}, ${cycleMeta}`}
+        >
+          <Text style={styles.cycleControlTitle} numberOfLines={1}>{currentCycleTitle}</Text>
+          <Text style={styles.cycleControlMeta} numberOfLines={1}>{cycleMeta}</Text>
+          <Ionicons
+            name={cycleManagerExpanded ? 'chevron-up-outline' : 'chevron-down-outline'}
+            size={16}
+            color="#39546c"
+            style={styles.cycleControlChevron}
+          />
+        </TouchableOpacity>
+      )}
+    </FarmTopBar>
+  );
+  if (showEnterpriseDashboard) {
     return (
-      <>
+      <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
+        {topBar}
         <EnterpriseDashboard
           ponds={ponds}
           physicalPonds={physicalPonds}
@@ -74,6 +113,7 @@ export default function PondManagementScreen() {
           timeZone={company?.timeZone}
           loading={enterpriseBlocks.loading}
           error={enterpriseBlocks.error}
+          bottomTabSpace={bottomTabSpace}
           dashboardModeSwitch={dashboardModeSwitch}
           onSaveProductionCycle={handleSaveEnterpriseProductionCycle}
           onCreatePond={handleCreateEnterprisePhysicalPond}
@@ -87,84 +127,20 @@ export default function PondManagementScreen() {
           assignBlockTechnician={enterpriseBlocks.assignBlockTechnician}
         />
         {dataEntryModal}
-      </>
+      </SafeAreaView>
     );
   }
-  return (
-    <>
-      <StatusBar barStyle="dark-content" />
-      <View style={styles.container}>
-        {(user?.role === 'owner' || user?.role === 'co-owner') ? (
-          <ProfileCompletionCard
-            company={company}
-            onPress={() => router.push('/company-setup2?edit=true' as any)}
-          />
-        ) : null}
-        <View style={[
-          styles.cycleManagerCard,
-          !cycleManagerExpanded && styles.cycleManagerCardCollapsed
-        ]}>
-          <TouchableOpacity
-            style={[
-              styles.cycleManagerHeader,
-              !cycleManagerExpanded && styles.cycleManagerHeaderCollapsed
-            ]}
-            onPress={() => setCycleManagerExpanded((expanded) => !expanded)}
-            activeOpacity={0.8}
-          >
-            <View style={styles.cycleHeaderLeft}>
-              {cycleManagerExpanded ? (
-                <>
-                  <Text style={styles.cycleEyebrow}>{t.farmCycle.currentCycle}</Text>
-                  <Text style={styles.cycleTitle}>
-                    {currentCycleTitle}
-                  </Text>
-                  <Text style={styles.cycleCompactMeta}>
-                    {currentCyclePonds.length > 0
-                      ? t.farmCycle.cycleMeta
-                        .replace('{{pondCount}}', String(currentCyclePonds.length))
-                        .replace('{{activeCount}}', String(activeCyclePonds.length))
-                      : t.farmCycle.addPondToCreateCycle.replace('{{cycleNumber}}', String(cycles.length + 1))}
-                  </Text>
-                </>
-              ) : (
-                <View style={styles.cycleCollapsedContent}>
-                  <View style={[
-                    styles.cycleStatusDot,
-                    currentCyclePonds.length === 0 && styles.cycleStatusDotMuted
-                  ]} />
-                  <Text style={styles.cycleCollapsedTitle} numberOfLines={1}>
-                    {currentCycleTitle}
-                  </Text>
-                  <Text style={styles.cycleCollapsedMeta} numberOfLines={1}>
-                    {currentCyclePonds.length > 0
-                      ? `${currentCyclePonds.length} ${t.farmCycle.ponds} | ${currentCycleStatus.toUpperCase()}`
-                      : t.farmCycle.addPondToCreateCycle.replace('{{cycleNumber}}', String(cycles.length + 1))}
-                  </Text>
-                </View>
-              )}
-            </View>
-            <View style={styles.cycleHeaderRight}>
-              {cycleManagerExpanded && (
-                <View style={[
-                  styles.cycleStatusBadge,
-                  currentCyclePonds.length === 0 && styles.cycleStatusBadgeMuted
-                ]}>
-                  <Text style={styles.cycleStatusText}>
-                    {currentCycleStatus.toUpperCase()}
-                  </Text>
-                </View>
-              )}
-              <Ionicons
-                name={cycleManagerExpanded ? 'chevron-up-outline' : 'chevron-down-outline'}
-                size={cycleManagerExpanded ? 20 : 18}
-                color="#315f57"
-              />
-            </View>
-          </TouchableOpacity>
-
-          {cycleManagerExpanded && currentCyclePonds.length > 0 ? (
+  const listControls = (
+    <View style={styles.listControls}>
+      {cycleManagerExpanded && (
+        <View style={styles.cycleManagerCard}>
+          {currentCyclePonds.length > 0 ? (
             <>
+              <Text style={styles.cycleCompactMeta}>
+                {t.farmCycle.cycleMeta
+                  .replace('{{pondCount}}', String(currentCyclePonds.length))
+                  .replace('{{activeCount}}', String(activeCyclePonds.length))}
+              </Text>
               {openAccessibleFarmCycles.length > 1 ? (
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.cycleSwitcherRow}>
                   {openAccessibleFarmCycles.map((cycle) => (
@@ -234,171 +210,127 @@ export default function PondManagementScreen() {
                 </TouchableOpacity>
               )}
             </>
-          ) : cycleManagerExpanded ? (
+          ) : (
             <Text style={styles.cycleEmptyText}>
               {t.farmCycle.emptyTrackerMessage.replace('{{cycleNumber}}', String(cycles.length + 1))}
             </Text>
-          ) : null}
+          )}
         </View>
+      )}
+      {(user?.role === 'owner' || user?.role === 'co-owner') ? (
+        <ProfileCompletionCard
+          company={company}
+          onPress={() => router.push('/company-setup2?edit=true' as any)}
+        />
+      ) : null}
 
-        {dashboardModeSwitch}
+      {dashboardModeSwitch}
 
-        <View style={styles.cycleFilterContainer}>
-          <TouchableOpacity
-            style={[styles.cycleFilterButton, cycleFilter === 'active' && styles.cycleFilterButtonActive]}
-            onPress={() => setCycleFilter('active')}
-          >
-            <Text style={[styles.cycleFilterText, cycleFilter === 'active' && styles.cycleFilterTextActive]}>{t.farmCycle.filterActive}</Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={[styles.cycleFilterButton, cycleFilter === 'inactive' && styles.cycleFilterButtonActive]}
-            onPress={() => setCycleFilter('inactive')}
-          >
-            <Text style={[styles.cycleFilterText, cycleFilter === 'inactive' && styles.cycleFilterTextActive]}>{t.farmCycle.filterInactive}</Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={[styles.cycleFilterButton, cycleFilter === 'ended' && styles.cycleFilterButtonActive]}
-            onPress={() => setCycleFilter('ended')}
-          >
-            <Text style={[styles.cycleFilterText, cycleFilter === 'ended' && styles.cycleFilterTextActive]}>{t.farmCycle.filterEnded}</Text>
-          </TouchableOpacity>
-        </View>
+      <View style={styles.cycleFilterContainer}>
+        <FarmCompactFilter
+          value={cycleFilter}
+          onChange={setCycleFilter}
+          options={[
+            { value: 'active', label: t.farmCycle.filterActive },
+            { value: 'inactive', label: t.farmCycle.filterInactive },
+            { value: 'ended', label: t.farmCycle.filterEnded },
+          ]}
+        />
+      </View>
+    </View>
+  );
+  return (
+    <>
+      <StatusBar barStyle="dark-content" />
+      <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
+        {topBar}
         <FlatList
+          ref={pondList}
+          style={farmEdgeStyles.underHeaderScroll}
           data={visiblePonds}
           keyExtractor={(item) => item.id}
           renderItem={({ item }) => <PondCard
             pond={item}
             calculateMetrics={model.calculateMetrics}
-            getLastADG={model.getLastADG}
             router={model.router}
-            t={model.t}
-            getDOCColor={model.getDOCColor}
+            timeZone={company?.timeZone}
+            logDate={logDate}
             canEditPonds={model.canEditPonds}
             openBaselineEditModal={model.openBaselineEditModal}
             handleEndPondCycle={model.handleEndPondCycle}
             handleDeletePond={model.handleDeletePond}
           />}
-          contentContainerStyle={styles.scrollContent}
+          contentContainerStyle={[styles.scrollContent, { paddingBottom: listBottomPadding }]}
           showsVerticalScrollIndicator={false}
-          ListHeaderComponent={
-            cycleFilter === 'inactive' && idlePhysicalPonds.length > 0 ? (
-              <>
-                {idlePhysicalPonds.map((pond) => (
-                  <TouchableOpacity
-                    key={pond.id}
-                    style={styles.pondCard}
-                    onPress={() => {
-                      setFormData((prev) => ({ ...prev, cyclePondId: pond.id }));
-                      openModal('cycle');
-                    }}
-                  >
-                    <View style={[styles.pondHeader, styles.idlePondHeader]}>
-                      <View style={[styles.pondTitleGroup, styles.idlePondTitleGroup]}>
-                        <Text style={[styles.pondName, styles.idlePondName]}>{pond.pondName}</Text>
-                        <Text style={styles.midcycleBadgeText}>Idle pond</Text>
-                      </View>
-                      <View style={styles.headerRight}>
-                        <TouchableOpacity style={styles.editButton}>
-                          <Ionicons name="play-outline" size={18} color="#315f57" />
-                        </TouchableOpacity>
-                        {canEditPonds && (
+          ListHeaderComponent={(
+            <>
+              {listControls}
+              {cycleFilter === 'inactive' && idlePhysicalPonds.length > 0 ? (
+                <>
+                  {idlePhysicalPonds.map((pond) => (
+                    <View key={pond.id} style={styles.pondCard}>
+                      <TouchableOpacity
+                        accessibilityRole="button"
+                        accessibilityHint={t.farmCycle.addCycle}
+                        onPress={() => {
+                          setFormData((prev) => ({ ...prev, cyclePondId: pond.id }));
+                          openModal('cycle');
+                        }}
+                      >
+                        <View style={[styles.pondHeader, canEditPonds && styles.pondHeaderOneAction]}>
+                          <Text style={styles.pondName} numberOfLines={1}>{pond.pondName}</Text>
+                          <View style={styles.pondTitleGroup}>
+                            <Text style={styles.pondStatus}>{t.farmCycle.filterInactive}</Text>
+                            <Text style={styles.pondMeta}>{t.farmCycle.noActiveCycle}</Text>
+                          </View>
+                        </View>
+                        <View style={[styles.pondDetails, styles.detailRow]}>
+                          <DetailItem label={t.shrimpReports.area} value={`${pond.pondArea.toLocaleString()} m²`} />
+                          <Ionicons name="play-outline" size={17} color="#315f57" />
+                        </View>
+                      </TouchableOpacity>
+                      {canEditPonds && (
+                        <View style={styles.pondActions}>
                           <TouchableOpacity
-                            style={styles.deletePondButton}
-                            onPress={(e) => {
-                              e.stopPropagation();
-                              handleDeletePhysicalPond(pond);
-                            }}
+                            style={styles.pondAction}
+                            onPress={() => handleDeletePhysicalPond(pond)}
                             accessibilityRole="button"
                             accessibilityLabel={`${t.home.deletePond} ${pond.pondName}`}
                           >
-                            <Ionicons name="trash-outline" size={18} color="#e74c3c" />
+                            <Ionicons name="trash-outline" size={17} color="#a92924" />
                           </TouchableOpacity>
-                        )}
-                      </View>
+                        </View>
+                      )}
                     </View>
-                    <View style={styles.pondDetails}>
-                      <View style={styles.detailRow}>
-                        <DetailItem iconName="resize-outline" label={t.forms.pondSize} value={`${pond.pondArea} m²`} />
-                        <DetailItem iconName="time-outline" label="Status" value="No active cycle" />
-                      </View>
-                    </View>
-                  </TouchableOpacity>
-                ))}
-              </>
-            ) : undefined
-          }
+                  ))}
+                </>
+              ) : null}
+            </>
+          )}
           ListEmptyComponent={
             cycleFilter === 'inactive' && idlePhysicalPonds.length > 0 ? undefined :
               <View style={styles.emptyState}>
-                <Ionicons name="home-outline" size={80} color="#315f57" />
                 <Text style={styles.emptyTitle}>{t.home.noPondsYet}</Text>
-                <Text style={styles.emptySubtitle}>
-                  {canEditPonds
-                    ? t.home.noPondsSubtitle
-                    : t.home.contactOwnerToAdd
-                  }
-                </Text>
+                {cycleFilter === 'active' && (
+                  <Text style={styles.emptySubtitle}>{canEditPonds ? t.home.noPondsSubtitle : t.home.contactOwnerToAdd}</Text>
+                )}
               </View>
           }
         />
 
         {canEditPonds && (
           <TouchableOpacity
-            style={styles.floatingButton}
+            style={[styles.floatingButton, { bottom: addPondButtonBottom }]}
             onPress={() => setMenuModalVisible(true)}
+            accessibilityRole="button"
+            accessibilityLabel={t.home.whatToAdd}
           >
             <Ionicons name="add" size={28} color="#fff" />
           </TouchableOpacity>
         )}
 
-        <Modal visible={menuModalVisible} animationType="fade" transparent>
-          <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
-            <View style={styles.menuModalContainer}>
-              <View style={styles.menuModalContent}>
-                <Text style={styles.menuTitle}>{t.home.whatToAdd}</Text>
-                <TouchableOpacity
-                  style={styles.menuOption}
-                  onPress={() => openModal('pond')}
-                >
-                  <Text style={styles.menuOptionText}>{t.home.newPond}</Text>
-                </TouchableOpacity>
-
-                <TouchableOpacity
-                  style={styles.menuOption}
-                  onPress={() => openModal('cycle')}
-                >
-                  <Text style={styles.menuOptionText}>{t.farmCycle.addCycle}</Text>
-                </TouchableOpacity>
-
-                <TouchableOpacity
-                  style={styles.menuOption}
-                  onPress={() => openModal('sampling')}
-                >
-                  <Text style={styles.menuOptionText}>
-                    {t.home.samplingData}
-                  </Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={styles.menuOption}
-                  onPress={() => openModal('mortality')}
-                >
-                  <Text style={styles.menuOptionText}>{t.home.dailyMortality}</Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={styles.cancelMenuButton}
-                  onPress={() => setMenuModalVisible(false)}
-                >
-                  <Text style={styles.cancelMenuText}>
-                    {t.actions.cancel}
-                  </Text>
-                </TouchableOpacity>
-              </View>
-            </View>
-          </TouchableWithoutFeedback>
-        </Modal>
-
         {dataEntryModal}
-      </View>
+      </SafeAreaView>
     </>
   );
 }

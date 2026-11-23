@@ -26,8 +26,9 @@ export function PondSamplingForm({ t, activePonds, formData, updateForm }: Props
             key={pond.id}
             style={[
               styles.pondOption,
+              styles.namedPondOption,
               formData.selectedPond === pond.pondName &&
-              styles.pondOptionSelected
+              styles.namedPondOptionSelected
             ]}
             onPress={() => updateForm('selectedPond', pond.pondName)}
           >

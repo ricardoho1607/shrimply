@@ -1,53 +1,33 @@
 // app/(tabs)/_layout.tsx
 import Ionicons from '@expo/vector-icons/Ionicons';
-import type { BottomTabBarProps } from 'expo-router/js-tabs';
+import { BottomTabBar, BottomTabBarHeightCallbackContext, type BottomTabBarProps } from 'expo-router/js-tabs';
 import { Tabs } from 'expo-router';
+import { useContext } from 'react';
 import { Platform, StyleSheet, Text, TouchableOpacity, useWindowDimensions, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { farmSurfaceColors } from '../../constants/Colors';
 import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
-import { useSidebar } from '../../context/sidebarContext';
-import { SyncStatusIndicator } from '../components/SyncStatusIndicator';
+import FarmEdgeGradient, { farmEdgeStyles } from '../components/FarmEdgeGradient';
+import FarmTopBar from '../components/FarmTopBar';
 import DashboardIcon from '../components/icons/DashboardIcon';
 
-const NAVY = '#0d2137';
-const TEAL = '#14948F';
-const TAB_BAR_HEIGHT = 104;
-const TEAL_ROUTE_NAMES = new Set(['water-quality', 'feed']);
+const TAB_BAR_GUTTER = 12;
 
 export default function TabsLayout() {
   const { isBuyer } = useAuth();
   const { t } = useLanguage();
-  const { toggleSidebar } = useSidebar();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const isLargeScreen = Platform.OS === 'web' && width > 1024;
 
-  const HeaderLeft = () => (
-    <TouchableOpacity
-      onPress={toggleSidebar}
-      style={styles.menuButton}
-      accessibilityRole="button"
-      accessibilityLabel="Open menu"
-      hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-    >
-      <Ionicons name="menu-outline" size={24} color="#0d2137" />
-    </TouchableOpacity>
-  );
-
-  const HeaderRight = () => (
-    <View style={styles.headerRight}>
-      {!isBuyer && <SyncStatusIndicator />}
-    </View>
-  );
-
   const tabScreenOptions = {
-    tabBarActiveTintColor: isBuyer ? '#27AE60' : '#0d2137',
+    tabBarActiveTintColor: farmSurfaceColors.text,
     headerShadowVisible: false,
-    headerTintColor: '#0d2137',
+    headerTintColor: farmSurfaceColors.text,
     tabBarStyle: {
-      backgroundColor: '#FFFFFF',
-      borderTopColor: '#dce8f2',
+      backgroundColor: farmSurfaceColors.card,
+      borderTopColor: farmSurfaceColors.border,
       borderTopWidth: 1,
       height: Platform.OS === 'android'
         ? 60 + Math.max(insets.bottom, 0)
@@ -58,7 +38,7 @@ export default function TabsLayout() {
       paddingTop: Platform.OS === 'android' ? 8 : 6,
       display: (isLargeScreen ? 'none' : 'flex') as 'none' | 'flex',
     },
-    tabBarInactiveTintColor: '#315f57',
+    tabBarInactiveTintColor: farmSurfaceColors.secondaryText,
     tabBarLabelStyle: {
       fontSize: Platform.OS === 'android' ? 11 : 12,
       fontWeight: '600' as '600',
@@ -68,25 +48,34 @@ export default function TabsLayout() {
     tabBarIconStyle: {
       marginTop: Platform.OS === 'android' ? 4 : 0,
     },
-    headerLeft: isLargeScreen ? undefined : () => <HeaderLeft />,
-    headerRight: () => <HeaderRight />,
-    headerStyle: { backgroundColor: '#dce8f2' },
+    headerStyle: { backgroundColor: farmSurfaceColors.background },
     headerTitleStyle: {
       fontSize: Platform.OS === 'android' ? 18 : 20,
       fontWeight: '700' as '700',
     },
   };
 
-  const farmTabScreenOptions = {
-    ...tabScreenOptions,
-    tabBar: (props: BottomTabBarProps) => (
-      <FarmBottomTabBar {...props} bottomInset={insets.bottom} isLargeScreen={isLargeScreen} />
-    ),
-  };
-
   if (isBuyer) {
     return (
-      <Tabs screenOptions={tabScreenOptions}>
+      <Tabs
+        tabBar={(props) => isLargeScreen ? null : (
+          <View style={styles.buyerTabBar}>
+            <FarmEdgeGradient direction="up" color={farmSurfaceColors.card} style={farmEdgeStyles.aboveFooter} />
+            <BottomTabBar {...props} />
+          </View>
+        )}
+        screenOptions={{
+          ...tabScreenOptions,
+          header: ({ options, route }) => (
+            <SafeAreaView style={styles.farmHeader} edges={['top', 'left', 'right']}>
+              <FarmTopBar
+                title={typeof options.headerTitle === 'string' ? options.headerTitle : options.title ?? route.name}
+                showSync={false}
+              />
+            </SafeAreaView>
+          ),
+        }}
+      >
         <Tabs.Screen
           name="indexbuyer"
           options={{
@@ -110,33 +99,37 @@ export default function TabsLayout() {
   }
 
   return (
-    <Tabs screenOptions={farmTabScreenOptions}>
+    <Tabs
+      screenOptions={{
+        ...tabScreenOptions,
+        header: ({ options, route }) => (
+          <SafeAreaView style={styles.farmHeader} edges={['top', 'left', 'right']}>
+            <FarmTopBar title={options.title ?? route.name} />
+          </SafeAreaView>
+        ),
+      }}
+      tabBar={(props) => (isLargeScreen ? null : <FarmBottomTabBar {...props} />)}
+    >
       <Tabs.Screen
         name="index"
         options={{
-          headerTitle: "Ponds",
+          headerShown: false,
           tabBarLabel: t.nav.ponds,
-          tabBarIcon: ({ color }) => (
-            <DashboardIcon name="ponds" color={color} size={Platform.OS === 'android' ? 26 : 30} />
-          )
+          tabBarIcon: ({ color, size }) => <DashboardIcon name="ponds" color={color} size={size} />,
         }}
       />
       <Tabs.Screen
         name="water-quality"
         options={{
           title: t.nav.waterQuality,
-          tabBarIcon: ({ color }) => (
-            <DashboardIcon name="water-quality" color={color} size={Platform.OS === 'android' ? 26 : 30} />
-          )
+          tabBarIcon: ({ color, size }) => <DashboardIcon name="water-quality" color={color} size={size} />,
         }}
       />
       <Tabs.Screen
         name="feed"
         options={{
           title: t.nav.feed,
-          tabBarIcon: ({ color }) => (
-            <DashboardIcon name="feed" color={color} size={Platform.OS === 'android' ? 26 : 30} />
-          )
+          tabBarIcon: ({ color, size }) => <DashboardIcon name="feed" color={color} size={size} />,
         }}
       />
       <Tabs.Screen
@@ -144,9 +137,7 @@ export default function TabsLayout() {
         options={{
           title: t.nav.harvest,
           tabBarLabel: t.nav.harvest,
-          tabBarIcon: ({ color }) => (
-            <DashboardIcon name="harvest" color={color} size={Platform.OS === 'android' ? 26 : 30} />
-          )
+          tabBarIcon: ({ color, size }) => <DashboardIcon name="harvest" color={color} size={size} />,
         }}
       />
       <Tabs.Screen name="indexbuyer" options={{ href: null }} />
@@ -159,190 +150,111 @@ function FarmBottomTabBar({
   descriptors,
   emitter,
   navigateToTab,
-  bottomInset,
-  isLargeScreen,
-}: BottomTabBarProps & { bottomInset: number; isLargeScreen: boolean }) {
-  if (isLargeScreen) return null;
+  insets,
+}: BottomTabBarProps) {
+  const focusedRoute = state.routes[state.index];
+  const reportHeight = useContext(BottomTabBarHeightCallbackContext);
 
-  const visibleRoutes = state.routes.filter((route) => {
-    const options = descriptors[route.key]?.options as { href?: unknown } | undefined;
-    return options?.href !== null;
-  });
-  const leftRoutes = visibleRoutes.slice(0, 2);
-  const rightRoutes = visibleRoutes.slice(2);
-  const minHeight = TAB_BAR_HEIGHT + Math.max(bottomInset, 0);
+  const pressTab = (routeKey: string) => {
+    const event = emitter.emit({ type: 'tabPress', target: routeKey, canPreventDefault: true });
 
-  const renderTab = (route: typeof state.routes[number]) => {
-    const descriptor = descriptors[route.key];
-    const options = descriptor.options;
-    const focused = state.index === state.routes.findIndex((tabRoute) => tabRoute.key === route.key);
-    const label =
-      typeof options.tabBarLabel === 'string'
-        ? options.tabBarLabel
-        : typeof options.title === 'string'
-          ? options.title
-          : route.name;
-    const color = TEAL_ROUTE_NAMES.has(route.name) ? TEAL : NAVY;
-
-    const onPress = () => {
-      const event = emitter.emit({
-        type: 'tabPress',
-        target: route.key,
-        canPreventDefault: true,
-      });
-
-      if (!focused && !event.defaultPrevented) {
-        navigateToTab(route.key);
-      }
-    };
-
-    return (
-      <TouchableOpacity
-        key={route.key}
-        accessibilityRole="button"
-        accessibilityState={focused ? { selected: true } : {}}
-        accessibilityLabel={options.tabBarAccessibilityLabel}
-        testID={options.tabBarButtonTestID}
-        onPress={onPress}
-        style={styles.customTabItem}
-        activeOpacity={0.82}
-      >
-        <View style={styles.customTabIcon}>
-          {options.tabBarIcon?.({
-            focused,
-            color,
-            size: Platform.OS === 'android' ? 31 : 34,
-          })}
-        </View>
-        <Text style={[styles.customTabLabel, { color }]} numberOfLines={1} adjustsFontSizeToFit>
-          {label}
-        </Text>
-      </TouchableOpacity>
-    );
+    if (routeKey !== focusedRoute.key && !event.defaultPrevented) {
+      navigateToTab(routeKey);
+    }
   };
 
   return (
-    <View pointerEvents="box-none" style={[styles.customTabBarWrap, { minHeight }]}>
-      <View style={[styles.customTabBarShadow, { bottom: Math.max(bottomInset, 0) }]} />
-      <View style={[styles.customTabBar, { paddingBottom: Math.max(bottomInset, 0) }]}>
-        <View style={styles.customTabGroup}>{leftRoutes.map(renderTab)}</View>
-        <View style={styles.customCenterGap} />
-        <View style={styles.customTabGroup}>{rightRoutes.map(renderTab)}</View>
-      </View>
+    <View
+      pointerEvents="box-none"
+      onLayout={(event) => reportHeight?.(event.nativeEvent.layout.height)}
+      style={[
+        styles.farmTabBarWrap,
+        {
+          paddingLeft: Math.max(insets.left, TAB_BAR_GUTTER),
+          paddingRight: Math.max(insets.right, TAB_BAR_GUTTER),
+          paddingBottom: Math.max(insets.bottom, 8),
+        },
+      ]}
+    >
+      <FarmEdgeGradient direction="up" style={styles.farmTabGradient} />
+      <View role="tablist" style={styles.farmTabBar}>
+        {state.routes.map((route) => {
+          const { options } = descriptors[route.key];
+          const focused = route.key === focusedRoute.key;
+          const label = typeof options.tabBarLabel === 'string'
+            ? options.tabBarLabel
+            : options.title ?? route.name;
+          const color = focused ? farmSurfaceColors.text : farmSurfaceColors.secondaryText;
 
-      <TouchableOpacity
-        accessibilityRole="button"
-        accessibilityLabel="Open ponds"
-        activeOpacity={0.9}
-        onPress={() => navigation.navigate('index')}
-        style={[
-          styles.centerActionOuter,
-          { bottom: Math.max(bottomInset, 0) + TAB_BAR_HEIGHT - 54 },
-        ]}
-      >
-        <View style={styles.centerActionInner}>
-          <Ionicons name="add" size={48} color="#FFFFFF" />
-        </View>
-      </TouchableOpacity>
+          return (
+            <TouchableOpacity
+              key={route.key}
+              accessibilityRole="tab"
+              aria-selected={focused}
+              accessibilityLabel={options.tabBarAccessibilityLabel ?? label}
+              testID={options.tabBarButtonTestID}
+              onPress={() => pressTab(route.key)}
+              onLongPress={() => emitter.emit({ type: 'tabLongPress', target: route.key })}
+              style={[styles.farmTabItem, focused && styles.selectedFarmTabItem]}
+              activeOpacity={0.82}
+            >
+              {options.tabBarIcon?.({ focused, color, size: 24 })}
+              <Text style={[styles.farmTabLabel, { color }]} numberOfLines={2}>
+                {label}
+              </Text>
+            </TouchableOpacity>
+          );
+        })}
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  menuButton: {
-    marginLeft: 16,
-    padding: 8,
-    justifyContent: 'center',
+  farmHeader: {
+    paddingBottom: 10,
+  },
+  buyerTabBar: { zIndex: 1 },
+  farmTabBarWrap: {
     alignItems: 'center',
-  },
-  headerRight: {
-    marginRight: 16,
-    flexDirection: 'row',
-    alignItems: 'center'
-  },
-  customTabBarWrap: {
     position: 'absolute',
     left: 0,
     right: 0,
     bottom: 0,
-    alignItems: 'center',
-    justifyContent: 'flex-end',
-    backgroundColor: 'transparent',
+    zIndex: 1,
   },
-  customTabBarShadow: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    height: TAB_BAR_HEIGHT,
-    backgroundColor: '#FFFFFF',
-    borderTopLeftRadius: 30,
-    borderTopRightRadius: 30,
-    shadowColor: NAVY,
-    shadowOffset: { width: 0, height: -8 },
-    shadowOpacity: 0.12,
-    shadowRadius: 22,
-    elevation: 20,
-  },
-  customTabBar: {
+  farmTabGradient: { top: -12, bottom: 0 },
+  farmTabBar: {
     width: '100%',
-    minHeight: TAB_BAR_HEIGHT,
+    maxWidth: 520,
     flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#FFFFFF',
-    borderTopLeftRadius: 30,
-    borderTopRightRadius: 30,
-    paddingTop: 19,
-    paddingHorizontal: Platform.OS === 'android' ? 10 : 12,
+    padding: 4,
+    gap: 2,
+    borderRadius: 34,
+    borderWidth: 1,
+    borderColor: farmSurfaceColors.border,
+    backgroundColor: farmSurfaceColors.control,
   },
-  customTabGroup: {
+  farmTabItem: {
     flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-around',
-  },
-  customCenterGap: {
-    width: Platform.OS === 'android' ? 96 : 112,
-  },
-  customTabItem: {
-    width: Platform.OS === 'android' ? 88 : 96,
-    minHeight: 70,
+    minWidth: 0,
+    minHeight: 52,
     alignItems: 'center',
     justifyContent: 'center',
+    paddingHorizontal: 2,
+    paddingVertical: 4,
+    gap: 2,
+    borderRadius: 30,
   },
-  customTabIcon: {
-    height: 36,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 5,
+  selectedFarmTabItem: {
+    backgroundColor: farmSurfaceColors.selected,
   },
-  customTabLabel: {
+  farmTabLabel: {
     maxWidth: '100%',
-    fontSize: Platform.OS === 'android' ? 15 : 17,
-    lineHeight: Platform.OS === 'android' ? 19 : 22,
-    fontWeight: '800',
+    fontSize: 11,
+    lineHeight: 14,
+    fontWeight: '700',
     textAlign: 'center',
     includeFontPadding: false,
-  },
-  centerActionOuter: {
-    position: 'absolute',
-    width: 100,
-    height: 100,
-    borderRadius: 50,
-    backgroundColor: '#FFFFFF',
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: NAVY,
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.18,
-    shadowRadius: 18,
-    elevation: 24,
-  },
-  centerActionInner: {
-    width: 82,
-    height: 82,
-    borderRadius: 41,
-    backgroundColor: NAVY,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
 });

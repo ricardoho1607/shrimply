@@ -8,13 +8,14 @@ import { useAuth } from '../context/AuthContext';
 import { useRouter } from 'expo-router';
 import { useLanguage } from '../context/LanguageContext';
 import OnboardingProgress from './components/onboarding/OnboardingProgress';
+import { farmSurfaceColors } from '../constants/Colors';
+import { farmPageStyles } from './components/FarmPageHeader';
 
 interface RoleOption {
   id: 'owner' | 'co-owner' | 'technician' | 'manager' | 'admin' | 'buyer' | 'mechanic';
   title: string;
   description: string;
   icon: string;
-  color: string;
   features: string[];
   requiresCompany: boolean;
 }
@@ -32,7 +33,6 @@ export default function RoleSelectionScreen() {
       title: t.roleSelection.farmOwner,
       description: t.roleSelection.farmOwnerDesc,
       icon: 'business-outline',
-      color: '#0d2137',
       features: [
         t.roleSelection.ownerFeature1,
         t.roleSelection.ownerFeature2,
@@ -46,7 +46,6 @@ export default function RoleSelectionScreen() {
       title: t.roleSelection.coOwner || 'Co-owner',
       description: t.roleSelection.coOwnerDesc || 'I co-own or jointly manage a shrimp farm',
       icon: 'shield-checkmark-outline',
-      color: '#0F4C75',
       features: [
         t.roleSelection.coOwnerFeature1 || 'Join an existing company',
         t.roleSelection.coOwnerFeature2 || 'Approve team member requests',
@@ -60,7 +59,6 @@ export default function RoleSelectionScreen() {
       title: t.roleSelection.aquacultureTechnician,
       description: t.roleSelection.technicianDesc,
       icon: 'flask-outline',
-      color: '#315f57',
       features: [
         t.roleSelection.technicianFeature1,
         t.roleSelection.technicianFeature2,
@@ -74,7 +72,6 @@ export default function RoleSelectionScreen() {
       title: t.roleSelection.mechanic || 'Mechanic',
       description: t.roleSelection.mechanicDesc || 'I maintain farm assets and equipment',
       icon: 'construct-outline',
-      color: '#607D8B',
       features: [
         t.roleSelection.mechanicFeature1 || 'Join existing companies',
         t.roleSelection.mechanicFeature2 || 'View pond status',
@@ -88,7 +85,6 @@ export default function RoleSelectionScreen() {
       title: t.roleSelection.manager,
       description: t.roleSelection.managerDesc,
       icon: 'people-outline',
-      color: '#dce8f2',
       features: [
         t.roleSelection.managerFeature1,
         t.roleSelection.managerFeature2,
@@ -102,7 +98,6 @@ export default function RoleSelectionScreen() {
       title: t.roleSelection.shrimpBuyer,
       description: t.roleSelection.buyerDesc,
       icon: 'cart-outline',
-      color: '#27AE60',
       features: [
         t.roleSelection.buyerFeature1,
         t.roleSelection.buyerFeature2,
@@ -116,7 +111,6 @@ export default function RoleSelectionScreen() {
       title: t.roleSelection.administrator,
       description: t.roleSelection.adminDesc,
       icon: 'shield-checkmark-outline',
-      color: '#0d2137',
       features: [
         t.roleSelection.adminFeature1,
         t.roleSelection.adminFeature2,
@@ -193,26 +187,28 @@ export default function RoleSelectionScreen() {
         selectedRole === role.id && styles.roleCardSelected
       ]}
       onPress={() => handleRoleSelect(role)}
+      accessibilityRole="button"
+      accessibilityLabel={`${t.roleSelection.continueAs} ${role.title}`}
       disabled={loading}
       activeOpacity={0.7}
     >
       <View style={styles.roleHeader}>
-        <View style={[styles.roleIcon, { backgroundColor: role.color }]}>
-          <Ionicons name={role.icon as any} size={28} color="#fff" />
+        <View style={styles.roleIcon}>
+          <Ionicons name={role.icon as any} size={28} color={farmSurfaceColors.text} />
         </View>
         <View style={styles.roleInfo}>
           <Text style={styles.roleTitle}>{role.title}</Text>
           <Text style={styles.roleDescription}>{role.description}</Text>
         </View>
         {selectedRole === role.id && loading && (
-          <ActivityIndicator color={role.color} size="small" />
+          <ActivityIndicator color={farmSurfaceColors.secondaryText} size="small" />
         )}
       </View>
 
       <View style={styles.featuresContainer}>
         {role.features.map((feature, index) => (
           <View key={index} style={styles.featureItem}>
-            <Ionicons name="checkmark-circle" size={16} color={role.color} />
+            <Ionicons name="checkmark-circle" size={16} color={farmSurfaceColors.secondaryText} />
             <Text style={styles.featureText}>{feature}</Text>
           </View>
         ))}
@@ -220,12 +216,12 @@ export default function RoleSelectionScreen() {
 
       {role.requiresCompany && (
         <View style={styles.companyRequiredBadge}>
-          <Ionicons name="search" size={14} color="#f39c12" />
+          <Ionicons name="search" size={14} color={farmSurfaceColors.secondaryText} />
           <Text style={styles.companyRequiredText}>{t.roleSelection.joinExistingCompany}</Text>
         </View>
       )}
 
-      <View style={[styles.selectButton, { backgroundColor: role.color }]}>
+      <View style={styles.selectButton}>
         <Text style={styles.selectButtonText}>
           {selectedRole === role.id && loading ? t.roleSelection.settingUp : `${t.roleSelection.continueAs} ${role.title}`}
         </Text>
@@ -267,8 +263,8 @@ export default function RoleSelectionScreen() {
               }
             }}
           >
-            <Ionicons name="log-out-outline" size={18} color="#e74c3c" />
-            <Text style={{ color: '#e74c3c', marginLeft: 5, fontWeight: '600' }}>Logout</Text>
+            <Ionicons name="log-out-outline" size={18} color={farmSurfaceColors.danger} />
+            <Text style={{ color: farmSurfaceColors.danger, marginLeft: 5, fontWeight: '600' }}>Logout</Text>
           </TouchableOpacity>
         </View>
 
@@ -297,7 +293,7 @@ export default function RoleSelectionScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f4f8fc',
+    backgroundColor: farmSurfaceColors.background,
   },
   scrollContent: {
     padding: Platform.OS === 'android' ? 18 : 20,
@@ -323,14 +319,14 @@ const styles = StyleSheet.create({
   title: {
     fontSize: Platform.OS === 'android' ? 28 : 32,
     fontWeight: 'bold',
-    color: '#0d2137',
+    color: farmSurfaceColors.text,
     marginBottom: Platform.OS === 'android' ? 6 : 8,
     textAlign: 'center',
     letterSpacing: -0.5,
   },
   subtitle: {
     fontSize: Platform.OS === 'android' ? 16 : 18,
-    color: '#315f57',
+    color: farmSurfaceColors.secondaryText,
     textAlign: 'center',
     marginHorizontal: Platform.OS === 'android' ? 18 : 20,
     lineHeight: Platform.OS === 'android' ? 22 : 24,
@@ -341,21 +337,13 @@ const styles = StyleSheet.create({
     gap: Platform.OS === 'android' ? 18 : 20,
   },
   roleCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: Platform.OS === 'android' ? 14 : 16,
+    ...farmPageStyles.card,
     padding: Platform.OS === 'android' ? 18 : 20,
     borderWidth: 2,
-    borderColor: '#e8f2f9',
-    shadowColor: '#315f57',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 4,
-    elevation: 2,
   },
   roleCardSelected: {
-    borderColor: '#0d2137',
-    shadowOpacity: 0.1,
-    elevation: 4,
+    backgroundColor: farmSurfaceColors.selected,
+    borderColor: farmSurfaceColors.primary,
   },
   roleHeader: {
     flexDirection: 'row',
@@ -363,6 +351,7 @@ const styles = StyleSheet.create({
     marginBottom: Platform.OS === 'android' ? 14 : 16,
   },
   roleIcon: {
+    backgroundColor: farmSurfaceColors.inset,
     width: Platform.OS === 'android' ? 52 : 56,
     height: Platform.OS === 'android' ? 52 : 56,
     borderRadius: Platform.OS === 'android' ? 26 : 28,
@@ -376,12 +365,12 @@ const styles = StyleSheet.create({
   roleTitle: {
     fontSize: Platform.OS === 'android' ? 17 : 18,
     fontWeight: 'bold',
-    color: '#0d2137',
+    color: farmSurfaceColors.text,
     marginBottom: 4,
   },
   roleDescription: {
     fontSize: Platform.OS === 'android' ? 13 : 14,
-    color: '#315f57',
+    color: farmSurfaceColors.secondaryText,
     lineHeight: Platform.OS === 'android' ? 18 : 20,
   },
   // Features
@@ -395,7 +384,7 @@ const styles = StyleSheet.create({
   },
   featureText: {
     fontSize: Platform.OS === 'android' ? 13 : 14,
-    color: '#0d2137',
+    color: farmSurfaceColors.text,
     marginLeft: Platform.OS === 'android' ? 7 : 8,
     flex: 1,
     lineHeight: Platform.OS === 'android' ? 18 : 20,
@@ -404,54 +393,50 @@ const styles = StyleSheet.create({
   companyRequiredBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#FFF9E6',
+    backgroundColor: farmSurfaceColors.inset,
     paddingVertical: Platform.OS === 'android' ? 7 : 8,
     paddingHorizontal: Platform.OS === 'android' ? 10 : 12,
     borderRadius: Platform.OS === 'android' ? 7 : 8,
     marginBottom: Platform.OS === 'android' ? 14 : 16,
     borderWidth: 1,
-    borderColor: '#f39c12',
+    borderColor: farmSurfaceColors.border,
   },
   companyRequiredText: {
     fontSize: Platform.OS === 'android' ? 11 : 12,
     fontWeight: '600',
-    color: '#f39c12',
+    color: farmSurfaceColors.secondaryText,
     marginLeft: Platform.OS === 'android' ? 5 : 6,
   },
   // Select button
   selectButton: {
+    ...farmPageStyles.primaryButton,
     paddingVertical: Platform.OS === 'android' ? 12 : 14,
     paddingHorizontal: Platform.OS === 'android' ? 18 : 20,
-    borderRadius: Platform.OS === 'android' ? 10 : 12,
-    alignItems: 'center',
   },
   selectButtonText: {
-    color: '#FFFFFF',
+    ...farmPageStyles.primaryButtonText,
     fontSize: Platform.OS === 'android' ? 15 : 16,
     fontWeight: '600',
   },
   // Help section
   helpSection: {
+    ...farmPageStyles.card,
     marginTop: Platform.OS === 'android' ? 36 : 40,
     padding: Platform.OS === 'android' ? 18 : 20,
-    backgroundColor: '#FFFFFF',
-    borderRadius: Platform.OS === 'android' ? 10 : 12,
-    borderWidth: 1,
-    borderColor: '#e8f2f9',
   },
   helpTitle: {
     fontSize: Platform.OS === 'android' ? 15 : 16,
     fontWeight: 'bold',
-    color: '#0d2137',
+    color: farmSurfaceColors.text,
     marginBottom: Platform.OS === 'android' ? 7 : 8,
   },
   helpText: {
     fontSize: Platform.OS === 'android' ? 13 : 14,
-    color: '#315f57',
+    color: farmSurfaceColors.secondaryText,
     lineHeight: Platform.OS === 'android' ? 20 : 22,
   },
   helpBold: {
     fontWeight: '600',
-    color: '#0d2137',
+    color: farmSurfaceColors.text,
   },
 });

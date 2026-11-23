@@ -1,3 +1,4 @@
+import { farmSurfaceColors } from '../../constants/Colors';
 import { useState } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -73,7 +74,7 @@ const styles = StyleSheet.create({
   link: { color: '#0f4c75', fontSize: 14, fontWeight: '600' }, white: { color: '#fff', fontSize: 14, fontWeight: '600' },
   selector: { paddingHorizontal: 16, paddingVertical: 12, borderRadius: 8, backgroundColor: '#0f4c75' }, toggle: { paddingVertical: 12, paddingHorizontal: 4 },
   breakdown: { marginTop: 8 }, row: { flexDirection: 'row', justifyContent: 'space-between', gap: 12, borderBottomWidth: 1, borderBottomColor: '#d9e6ee', paddingVertical: 10 }, rowLabel: { flex: 1 },
-  error: { color: '#a13429', fontSize: 14, lineHeight: 21 }, overlay: { flex: 1, justifyContent: 'flex-end', backgroundColor: '#0f263b80' }, sheet: { backgroundColor: '#fff', padding: 20, borderTopLeftRadius: 20, borderTopRightRadius: 20, maxHeight: '88%' },
+  error: { color: '#a13429', fontSize: 14, lineHeight: 21 }, overlay: { flex: 1, justifyContent: 'flex-end', backgroundColor: farmSurfaceColors.modalBackdrop }, sheet: { backgroundColor: '#fff', padding: 20, borderTopLeftRadius: 20, borderTopRightRadius: 20, maxHeight: '88%' },
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }, heading: { color: '#17394f', fontSize: 20, fontWeight: '600' },
   input: { borderWidth: 1, borderColor: '#c7d9e6', borderRadius: 8, padding: 12, fontSize: 15, color: '#17394f', marginVertical: 12 }, options: { flexGrow: 0 },
   group: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', borderBottomWidth: 1, borderBottomColor: '#d9e6ee' },

@@ -1,3 +1,6 @@
+import { FARM_HEADER_OVERLAP, farmEdgeStyles } from './components/FarmEdgeGradient';
+import { farmSurfaceColors } from '../constants/Colors';
+import FarmPageHeader from './components/FarmPageHeader';
 import { AppAlert as Alert } from '../components/alerts/appAlert';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
@@ -212,7 +215,7 @@ export default function CycleReportScreen() {
         <Text style={styles.centerText}>{t.cycleReport.pondScope}</Text>
         <ScrollView horizontal showsHorizontalScrollIndicator={false}>
           {[{ id: 'all', pondName: t.cycleReport.allPonds }, ...ponds.filter(pond => pond.cycleId === resolvedCycleId)].map(pond => (
-            <TouchableOpacity key={pond.id} accessibilityRole="button" accessibilityState={{ selected: pondScope === pond.id }} onPress={() => setPondChoice(pond.id)} style={{ padding: 10, marginRight: 6, backgroundColor: pondScope === pond.id ? '#dce8f2' : '#fff', borderRadius: 8 }}><Text>{pond.pondName}</Text></TouchableOpacity>
+            <TouchableOpacity key={pond.id} accessibilityRole="button" accessibilityState={{ selected: pondScope === pond.id }} onPress={() => setPondChoice(pond.id)} style={[styles.pondScopeButton, pond.id !== 'all' && styles.pondScopeNamed, pondScope === pond.id && styles.pondScopeActive]}><Text style={styles.pondScopeText}>{pond.pondName}</Text></TouchableOpacity>
           ))}
         </ScrollView>
         {pondScope !== 'all' && <Text style={styles.centerText}>{t.cycleReport.unallocatedNotice}</Text>}
@@ -462,62 +465,61 @@ export default function CycleReportScreen() {
     return renderOverview();
   };
 
+  const exportDisabled = !report || !canExportReports || exportingPdf || loadingFinance
+    || inventoryLoading || assetsLoading || financeError || Boolean(assetsError);
+
   return (
     <>
       <Stack.Screen options={{ headerShown: false }} />
       <StatusBar barStyle="dark-content" />
       <View style={styles.container}>
         <SafeAreaView style={styles.topSafeArea} edges={['top', 'left', 'right']}>
-          <View style={styles.header}>
-            <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
-              <Ionicons name="arrow-back" size={24} color="#0d2137" />
-            </TouchableOpacity>
-            <View style={styles.headerCenter}>
-              <Text style={styles.headerTitle}>{resolvedCycleId ? t.cycleReport.title : t.cycleReport.archiveTitle}</Text>
-              <Text style={styles.headerSub}>{report?.cycle.cycleName || t.cycleReport.archiveSubtitle}</Text>
-            </View>
-            {hasFinanceAccess && resolvedCycleId ? (
+          <FarmPageHeader
+            title={resolvedCycleId ? t.cycleReport.title : t.cycleReport.archiveTitle}
+            subtitle={report?.cycle.cycleName || t.cycleReport.archiveSubtitle}
+            onBack={() => router.back()}
+            backLabel={t.actions.back}
+            right={hasFinanceAccess && resolvedCycleId ? (
               <TouchableOpacity
                 accessibilityRole="button"
-                accessibilityLabel={t.cycleReport.exportPdf}
-                disabled={!report || !canExportReports || exportingPdf || loadingFinance || inventoryLoading || assetsLoading || financeError || Boolean(assetsError)}
+                accessibilityLabel={exportingPdf ? t.cycleReport.exportingPdf : t.cycleReport.exportPdf}
+                disabled={exportDisabled}
                 onPress={handleExportPdf}
-                style={[styles.exportPdfButton, (!report || exportingPdf) && styles.exportPdfButtonDisabled]}
+                style={[styles.exportPdfButton, exportDisabled && styles.exportPdfButtonDisabled]}
               >
                 {exportingPdf
-                  ? <ActivityIndicator size="small" color="#0F4C75" />
-                  : <Ionicons name="document-outline" size={16} color="#0F4C75" />}
+                  ? <ActivityIndicator size="small" color={farmSurfaceColors.text} />
+                  : <Ionicons name="document-outline" size={16} color={farmSurfaceColors.text} />}
                 <Text style={styles.exportPdfText} numberOfLines={1}>{exportingPdf ? t.cycleReport.exportingPdf : t.cycleReport.exportPdf}</Text>
               </TouchableOpacity>
-            ) : (
-              <View style={styles.backButton} />
-            )}
-          </View>
+            ) : undefined}
+          />
         </SafeAreaView>
 
-        {hasFinanceAccess && resolvedCycleId && (
-          <View style={styles.tabBar}>
-            {tabs.map((tab) => {
-              const active = activeTab === tab.key;
-              return (
-                <TouchableOpacity
-                  key={tab.key}
-                  style={[styles.tabButton, active && styles.tabButtonActive]}
-                  onPress={() => setActiveTab(tab.key)}
-                >
-                  <Ionicons name={tab.icon} size={16} color={active ? '#FFFFFF' : '#315f57'} />
-                  <Text style={[styles.tabText, active && styles.tabTextActive]}>{tabLabels[tab.key]}</Text>
-                </TouchableOpacity>
-              );
-            })}
-          </View>
-        )}
-
         <ScrollView
-          style={styles.content}
-          contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 20) + 28 }}
+          style={[styles.content, farmEdgeStyles.underHeaderScroll]}
+          contentContainerStyle={{ paddingTop: FARM_HEADER_OVERLAP, paddingBottom: Math.max(insets.bottom, 20) + 28 }}
           showsVerticalScrollIndicator={false}
         >
+          {hasFinanceAccess && resolvedCycleId && (
+            <View style={styles.tabBar} accessibilityRole="tablist">
+              {tabs.map((tab) => {
+                const active = activeTab === tab.key;
+                return (
+                  <TouchableOpacity
+                    key={tab.key}
+                    accessibilityRole="tab"
+                    accessibilityState={{ selected: active }}
+                    style={[styles.tabButton, active && styles.tabButtonActive]}
+                    onPress={() => setActiveTab(tab.key)}
+                  >
+                    <Ionicons name={tab.icon} size={16} color={active ? farmSurfaceColors.text : farmSurfaceColors.secondaryText} />
+                    <Text style={[styles.tabText, active && styles.tabTextActive]}>{tabLabels[tab.key]}</Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          )}
           {renderContent()}
         </ScrollView>
       </View>
@@ -526,25 +528,11 @@ export default function CycleReportScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#f4f8fc' },
-  topSafeArea: { backgroundColor: '#dce8f2' },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: '#dce8f2',
-    paddingHorizontal: 16,
-    paddingBottom: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: '#dce8f2',
-  },
-  backButton: { width: 42, padding: 8 },
-  headerCenter: { flex: 1, alignItems: 'center', paddingHorizontal: 4 },
-  headerTitle: { color: '#0d2137', fontSize: 19, fontWeight: '900' },
-  headerSub: { color: '#315f57', fontSize: 12, fontWeight: '700', marginTop: 2 },
+  container: { flex: 1, backgroundColor: farmSurfaceColors.background },
+  topSafeArea: { zIndex: 1 },
   exportPdfButton: {
     minWidth: 96,
-    minHeight: 38,
+    minHeight: 44,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -552,105 +540,109 @@ const styles = StyleSheet.create({
     paddingHorizontal: 9,
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: '#3282B8',
-    backgroundColor: '#F8FBFE',
+    borderColor: farmSurfaceColors.border,
+    backgroundColor: farmSurfaceColors.control,
   },
   exportPdfButtonDisabled: { opacity: 0.45 },
-  exportPdfText: { color: '#0F4C75', fontSize: 11, fontWeight: '900' },
+  exportPdfText: { color: farmSurfaceColors.text, fontSize: 11, fontWeight: '900' },
   tabBar: {
     flexDirection: 'row',
     gap: 6,
     marginHorizontal: 16,
     marginTop: 14,
     marginBottom: 8,
-    backgroundColor: '#dce8f2',
+    backgroundColor: farmSurfaceColors.inset,
     borderRadius: 14,
     padding: 4,
     borderWidth: 1,
-    borderColor: '#e8f2f9',
+    borderColor: farmSurfaceColors.border,
   },
   tabButton: {
     flex: 1,
-    minHeight: 42,
+    minHeight: 44,
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: 10,
     gap: 2,
   },
-  tabButtonActive: { backgroundColor: '#0d2137' },
-  tabText: { color: '#315f57', fontSize: 10, fontWeight: '800' },
-  tabTextActive: { color: '#FFFFFF' },
+  tabButtonActive: { backgroundColor: farmSurfaceColors.selected },
+  tabText: { color: farmSurfaceColors.secondaryText, fontSize: 10, fontWeight: '800' },
+  tabTextActive: { color: farmSurfaceColors.text },
   content: { flex: 1, paddingHorizontal: 16, paddingTop: 8 },
+  pondScopeButton: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 12, marginRight: 6, backgroundColor: farmSurfaceColors.control, borderRadius: 8 },
+  pondScopeNamed: { backgroundColor: farmSurfaceColors.selected },
+  pondScopeActive: { backgroundColor: farmSurfaceColors.pondSelected },
+  pondScopeText: { color: farmSurfaceColors.text },
   summaryCard: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: farmSurfaceColors.card,
     borderRadius: 16,
     padding: 16,
     borderWidth: 1,
-    borderColor: '#e8f2f9',
+    borderColor: farmSurfaceColors.border,
     marginBottom: 12,
   },
   summaryHeader: { flexDirection: 'row', justifyContent: 'space-between', gap: 12 },
   summaryCopy: { flex: 1, minWidth: 0 },
-  eyebrow: { color: '#315f57', fontSize: 11, fontWeight: '900', textTransform: 'uppercase', letterSpacing: 0.4 },
-  summaryTitle: { color: '#0d2137', fontSize: 20, fontWeight: '900', marginTop: 4 },
-  summarySub: { color: '#6b8aa0', fontSize: 12, fontWeight: '700', marginTop: 4 },
+  eyebrow: { color: farmSurfaceColors.secondaryText, fontSize: 11, fontWeight: '900', textTransform: 'uppercase', letterSpacing: 0.4 },
+  summaryTitle: { color: farmSurfaceColors.text, fontSize: 20, fontWeight: '900', marginTop: 4 },
+  summarySub: { color: farmSurfaceColors.mutedText, fontSize: 12, fontWeight: '700', marginTop: 4 },
   statusBadge: { backgroundColor: '#315f57', borderRadius: 10, paddingHorizontal: 10, paddingVertical: 6, alignSelf: 'flex-start', flexShrink: 0 },
   statusOpen: { backgroundColor: '#6b8aa0' },
-  statusText: { color: '#FFFFFF', fontSize: 10, fontWeight: '900' },
+  statusText: { color: farmSurfaceColors.onPrimary, fontSize: 10, fontWeight: '900' },
   summaryStats: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 14 },
-  summaryStat: { color: '#0d2137', backgroundColor: '#f4f8fc', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 6, fontSize: 12, fontWeight: '800' },
+  summaryStat: { color: farmSurfaceColors.text, backgroundColor: farmSurfaceColors.background, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 6, fontSize: 12, fontWeight: '800' },
   metricGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginBottom: 16 },
-  metricCard: { width: '48%', backgroundColor: '#FFFFFF', borderRadius: 14, padding: 12, borderWidth: 1, borderColor: '#e8f2f9' },
+  metricCard: { width: '48%', backgroundColor: farmSurfaceColors.card, borderRadius: 14, padding: 12, borderWidth: 1, borderColor: farmSurfaceColors.border },
   metricGood: { borderColor: '#315f57' },
   metricDanger: { borderColor: '#e74c3c' },
-  metricLabel: { color: '#6b8aa0', fontSize: 11, fontWeight: '800' },
-  metricValue: { color: '#0d2137', fontSize: 16, fontWeight: '900', marginTop: 4 },
+  metricLabel: { color: farmSurfaceColors.mutedText, fontSize: 11, fontWeight: '800' },
+  metricValue: { color: farmSurfaceColors.text, fontSize: 16, fontWeight: '900', marginTop: 4 },
   dangerText: { color: '#e74c3c' },
-  metricSubtext: { color: '#315f57', fontSize: 10, fontWeight: '700', marginTop: 3 },
+  metricSubtext: { color: farmSurfaceColors.secondaryText, fontSize: 10, fontWeight: '700', marginTop: 3 },
   section: { marginBottom: 16 },
-  sectionTitle: { color: '#0d2137', fontSize: 17, fontWeight: '900', marginBottom: 10 },
-  pondRow: { backgroundColor: '#FFFFFF', borderRadius: 12, padding: 12, borderWidth: 1, borderColor: '#e8f2f9', marginBottom: 8, flexDirection: 'row', justifyContent: 'space-between', gap: 10 },
+  sectionTitle: { color: farmSurfaceColors.text, fontSize: 17, fontWeight: '900', marginBottom: 10 },
+  pondRow: { backgroundColor: farmSurfaceColors.card, borderRadius: 12, padding: 12, borderWidth: 1, borderColor: farmSurfaceColors.border, marginBottom: 8, flexDirection: 'row', justifyContent: 'space-between', gap: 10 },
   pondRowMain: { flex: 1 },
-  pondName: { color: '#0d2137', fontSize: 15, fontWeight: '900' },
-  pondMeta: { color: '#6b8aa0', fontSize: 11, fontWeight: '700', marginTop: 3 },
+  pondName: { color: farmSurfaceColors.text, fontSize: 15, fontWeight: '900' },
+  pondMeta: { color: farmSurfaceColors.mutedText, fontSize: 11, fontWeight: '700', marginTop: 3 },
   pondRowNumbers: { alignItems: 'flex-end' },
-  pondNumber: { color: '#0d2137', fontSize: 14, fontWeight: '900' },
-  pondSmall: { color: '#315f57', fontSize: 11, fontWeight: '700', marginTop: 3 },
-  detailCard: { backgroundColor: '#FFFFFF', borderRadius: 14, padding: 14, borderWidth: 1, borderColor: '#e8f2f9', marginBottom: 10 },
+  pondNumber: { color: farmSurfaceColors.text, fontSize: 14, fontWeight: '900' },
+  pondSmall: { color: farmSurfaceColors.secondaryText, fontSize: 11, fontWeight: '700', marginTop: 3 },
+  detailCard: { backgroundColor: farmSurfaceColors.card, borderRadius: 14, padding: 14, borderWidth: 1, borderColor: farmSurfaceColors.border, marginBottom: 10 },
   detailHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12 },
   detailHeaderExpanded: { marginBottom: 12 },
   detailHeaderCopy: { flex: 1, minWidth: 0 },
   detailHeaderActions: { flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 0 },
-  detailTitle: { color: '#0d2137', fontSize: 16, fontWeight: '900' },
-  detailSub: { color: '#6b8aa0', fontSize: 12, fontWeight: '700', marginTop: 2 },
-  smallBadge: { backgroundColor: '#dce8f2', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 5 },
-  endedBadge: { backgroundColor: '#eef3f7', borderWidth: 1, borderColor: '#dce8f2' },
-  smallBadgeText: { color: '#0d2137', fontSize: 11, fontWeight: '900', textTransform: 'uppercase' },
+  detailTitle: { color: farmSurfaceColors.text, fontSize: 16, fontWeight: '900' },
+  detailSub: { color: farmSurfaceColors.mutedText, fontSize: 12, fontWeight: '700', marginTop: 2 },
+  smallBadge: { backgroundColor: farmSurfaceColors.inset, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 5 },
+  endedBadge: { backgroundColor: farmSurfaceColors.inset, borderWidth: 1, borderColor: farmSurfaceColors.border },
+  smallBadgeText: { color: farmSurfaceColors.text, fontSize: 11, fontWeight: '900', textTransform: 'uppercase' },
   detailGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  detailItem: { width: '48%', backgroundColor: '#f4f8fc', borderRadius: 10, padding: 10, borderWidth: 1, borderColor: '#e8f2f9' },
-  detailLabel: { color: '#6b8aa0', fontSize: 11, fontWeight: '800' },
-  detailValue: { color: '#0d2137', fontSize: 13, fontWeight: '900', marginTop: 4 },
-  costCard: { backgroundColor: '#FFFFFF', borderRadius: 14, padding: 14, borderWidth: 1, borderColor: '#e8f2f9' },
+  detailItem: { width: '48%', backgroundColor: farmSurfaceColors.background, borderRadius: 10, padding: 10, borderWidth: 1, borderColor: farmSurfaceColors.border },
+  detailLabel: { color: farmSurfaceColors.mutedText, fontSize: 11, fontWeight: '800' },
+  detailValue: { color: farmSurfaceColors.text, fontSize: 13, fontWeight: '900', marginTop: 4 },
+  costCard: { backgroundColor: farmSurfaceColors.card, borderRadius: 14, padding: 14, borderWidth: 1, borderColor: farmSurfaceColors.border },
   costRow: { marginBottom: 14 },
   costHeader: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 6, gap: 10 },
-  costLabel: { color: '#0d2137', fontSize: 13, fontWeight: '800' },
-  costValue: { color: '#315f57', fontSize: 13, fontWeight: '900' },
-  progressTrack: { height: 8, backgroundColor: '#e8f2f9', borderRadius: 999, overflow: 'hidden' },
+  costLabel: { color: farmSurfaceColors.text, fontSize: 13, fontWeight: '800' },
+  costValue: { color: farmSurfaceColors.secondaryText, fontSize: 13, fontWeight: '900' },
+  progressTrack: { height: 8, backgroundColor: farmSurfaceColors.inset, borderRadius: 999, overflow: 'hidden' },
   progressFill: { height: 8, backgroundColor: '#315f57', borderRadius: 999 },
-  costTotalRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', borderTopWidth: 1, borderTopColor: '#e8f2f9', paddingTop: 12 },
-  costTotalLabel: { color: '#0d2137', fontSize: 14, fontWeight: '900' },
-  costTotalValue: { color: '#0d2137', fontSize: 15, fontWeight: '900' },
-  unitCard: { backgroundColor: '#FFFFFF', borderRadius: 14, padding: 14, borderWidth: 1, borderColor: '#e8f2f9', flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  reportListCard: { backgroundColor: '#FFFFFF', borderRadius: 14, padding: 14, borderWidth: 1, borderColor: '#e8f2f9', marginBottom: 10, flexDirection: 'row', alignItems: 'center', gap: 12 },
-  reportListIcon: { width: 42, height: 42, borderRadius: 21, backgroundColor: '#dce8f2', alignItems: 'center', justifyContent: 'center' },
+  costTotalRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', borderTopWidth: 1, borderTopColor: farmSurfaceColors.border, paddingTop: 12 },
+  costTotalLabel: { color: farmSurfaceColors.text, fontSize: 14, fontWeight: '900' },
+  costTotalValue: { color: farmSurfaceColors.text, fontSize: 15, fontWeight: '900' },
+  unitCard: { backgroundColor: farmSurfaceColors.card, borderRadius: 14, padding: 14, borderWidth: 1, borderColor: farmSurfaceColors.border, flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  reportListCard: { backgroundColor: farmSurfaceColors.card, borderRadius: 14, padding: 14, borderWidth: 1, borderColor: farmSurfaceColors.border, marginBottom: 10, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  reportListIcon: { width: 42, height: 42, borderRadius: 21, backgroundColor: farmSurfaceColors.inset, alignItems: 'center', justifyContent: 'center' },
   reportListBody: { flex: 1 },
-  reportListTitle: { color: '#0d2137', fontSize: 15, fontWeight: '900' },
-  reportListMeta: { color: '#6b8aa0', fontSize: 12, fontWeight: '700', marginTop: 4 },
-  noteRow: { backgroundColor: '#FFFFFF', borderRadius: 12, padding: 12, borderWidth: 1, borderColor: '#e8f2f9', marginBottom: 8, flexDirection: 'row', gap: 10, alignItems: 'flex-start' },
-  noteText: { color: '#0d2137', fontSize: 13, fontWeight: '700', lineHeight: 18, flex: 1 },
-  emptyNote: { backgroundColor: '#FFFFFF', borderRadius: 12, padding: 14, borderWidth: 1, borderColor: '#e8f2f9', flexDirection: 'row', alignItems: 'center', gap: 10 },
-  emptyNoteText: { color: '#0d2137', fontSize: 13, fontWeight: '700', flex: 1 },
+  reportListTitle: { color: farmSurfaceColors.text, fontSize: 15, fontWeight: '900' },
+  reportListMeta: { color: farmSurfaceColors.mutedText, fontSize: 12, fontWeight: '700', marginTop: 4 },
+  noteRow: { backgroundColor: farmSurfaceColors.card, borderRadius: 12, padding: 12, borderWidth: 1, borderColor: farmSurfaceColors.border, marginBottom: 8, flexDirection: 'row', gap: 10, alignItems: 'flex-start' },
+  noteText: { color: farmSurfaceColors.text, fontSize: 13, fontWeight: '700', lineHeight: 18, flex: 1 },
+  emptyNote: { backgroundColor: farmSurfaceColors.card, borderRadius: 12, padding: 14, borderWidth: 1, borderColor: farmSurfaceColors.border, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  emptyNoteText: { color: farmSurfaceColors.text, fontSize: 13, fontWeight: '700', flex: 1 },
   centerState: { alignItems: 'center', justifyContent: 'center', paddingVertical: 90, paddingHorizontal: 20 },
-  centerTitle: { color: '#0d2137', fontSize: 18, fontWeight: '900', marginTop: 14, textAlign: 'center' },
-  centerText: { color: '#315f57', fontSize: 13, fontWeight: '700', lineHeight: 19, marginTop: 8, textAlign: 'center' },
+  centerTitle: { color: farmSurfaceColors.text, fontSize: 18, fontWeight: '900', marginTop: 14, textAlign: 'center' },
+  centerText: { color: farmSurfaceColors.secondaryText, fontSize: 13, fontWeight: '700', lineHeight: 19, marginTop: 8, textAlign: 'center' },
 });

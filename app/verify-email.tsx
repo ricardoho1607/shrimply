@@ -3,6 +3,8 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { getVerificationUiCopy } from '../shared/verificationUiCopy';
+import { farmSurfaceColors } from '../constants/Colors';
+import { farmPageStyles } from './components/FarmPageHeader';
 
 export default function VerifyEmailScreen() {
   const { user, resendVerificationEmail, refreshEmailVerification, signOut } = useAuth();
@@ -52,15 +54,15 @@ export default function VerifyEmailScreen() {
     <ScrollView contentContainerStyle={styles.page}>
       <View style={styles.card}>
         <Text style={styles.brand}>Shrimply</Text>
-        <Text style={styles.title}>{copy.title}</Text>
+        <Text accessibilityRole="header" style={styles.title}>{copy.title}</Text>
         <Text style={styles.body}>{copy.instructions}</Text>
         {user?.email ? <Text style={styles.email}>{user.email}</Text> : null}
         {message ? <Text accessibilityRole="alert" style={styles.message}>{message}</Text> : null}
         <Pressable accessibilityRole="button" disabled={busy !== null} onPress={check} style={[styles.button, busy !== null && styles.disabled]}>
-          {busy === 'check' ? <ActivityIndicator color="#fff" /> : <Text style={styles.buttonText}>{copy.check}</Text>}
+          {busy === 'check' ? <ActivityIndicator color={farmSurfaceColors.onPrimary} /> : <Text style={styles.buttonText}>{copy.check}</Text>}
         </Pressable>
-        <Pressable accessibilityRole="button" disabled={busy !== null} onPress={resend} style={[styles.button, styles.secondaryButton, busy !== null && styles.disabled]}>
-          {busy === 'send' ? <ActivityIndicator color="#0F4C75" /> : <Text style={styles.secondaryText}>{copy.resend}</Text>}
+        <Pressable accessibilityRole="button" disabled={busy !== null} onPress={resend} style={[styles.secondaryButton, busy !== null && styles.disabled]}>
+          {busy === 'send' ? <ActivityIndicator color={farmSurfaceColors.text} /> : <Text style={styles.secondaryText}>{copy.resend}</Text>}
         </Pressable>
         <Text style={styles.help}>{copy.help}</Text>
         <Pressable accessibilityRole="button" disabled={busy !== null} onPress={logOut} style={styles.signOut}>
@@ -72,19 +74,19 @@ export default function VerifyEmailScreen() {
 }
 
 const styles = StyleSheet.create({
-  page: { flexGrow: 1, justifyContent: 'center', padding: 24, backgroundColor: '#f5f8fb' },
-  card: { backgroundColor: '#fff', borderRadius: 16, padding: 28, maxWidth: 500, width: '100%', alignSelf: 'center' },
-  brand: { fontSize: 22, fontWeight: '800', color: '#0F4C75', marginBottom: 24 },
-  title: { fontSize: 28, fontWeight: '700', color: '#163047', marginBottom: 12 },
-  body: { fontSize: 16, lineHeight: 24, color: '#304c63' },
-  email: { fontSize: 16, fontWeight: '700', color: '#163047', marginTop: 12, marginBottom: 22 },
-  message: { fontSize: 14, color: '#163047', backgroundColor: '#eaf4fa', padding: 12, borderRadius: 8, marginBottom: 12 },
-  button: { backgroundColor: '#0F4C75', padding: 15, borderRadius: 8, alignItems: 'center', marginTop: 12 },
-  buttonText: { color: '#fff', fontSize: 16, fontWeight: '700' },
-  secondaryButton: { backgroundColor: '#fff', borderWidth: 1, borderColor: '#3282B8' },
-  secondaryText: { color: '#0F4C75', fontSize: 16, fontWeight: '700' },
+  page: { flexGrow: 1, justifyContent: 'center', padding: 24, backgroundColor: farmSurfaceColors.background },
+  card: { ...farmPageStyles.card, padding: 28, maxWidth: 500, width: '100%', alignSelf: 'center' },
+  brand: { fontSize: 22, fontWeight: '800', color: farmSurfaceColors.text, marginBottom: 24 },
+  title: { fontSize: 28, fontWeight: '700', color: farmSurfaceColors.text, marginBottom: 12 },
+  body: { fontSize: 16, lineHeight: 24, color: farmSurfaceColors.secondaryText },
+  email: { fontSize: 16, fontWeight: '700', color: farmSurfaceColors.text, marginTop: 12, marginBottom: 22 },
+  message: { fontSize: 14, color: farmSurfaceColors.text, backgroundColor: farmSurfaceColors.inset, padding: 12, borderRadius: 8, marginBottom: 12 },
+  button: { ...farmPageStyles.primaryButton, padding: 15, marginTop: 12 },
+  buttonText: { ...farmPageStyles.primaryButtonText, fontSize: 16, fontWeight: '700' },
+  secondaryButton: { ...farmPageStyles.secondaryButton, marginTop: 12 },
+  secondaryText: { ...farmPageStyles.secondaryButtonText, color: farmSurfaceColors.text, fontSize: 16, fontWeight: '700' },
   disabled: { opacity: 0.65 },
-  help: { color: '#304c63', marginTop: 24, fontSize: 14 },
-  signOut: { marginTop: 18, alignSelf: 'flex-start' },
-  signOutText: { color: '#0F4C75', fontSize: 15, textDecorationLine: 'underline' },
+  help: { color: farmSurfaceColors.secondaryText, marginTop: 24, fontSize: 14 },
+  signOut: { ...farmPageStyles.secondaryButton, marginTop: 18, alignSelf: 'flex-start' },
+  signOutText: { color: farmSurfaceColors.text, fontSize: 15, textDecorationLine: 'underline' },
 });

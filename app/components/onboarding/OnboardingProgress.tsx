@@ -1,5 +1,7 @@
 import { StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
+import { farmSurfaceColors } from '../../../constants/Colors';
+import { farmPageStyles } from '../FarmPageHeader';
 
 interface OnboardingProgressProps {
   percent: number;
@@ -16,12 +18,12 @@ export default function OnboardingProgress({ percent, title, detail }: Onboardin
     <View style={styles.container} accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: 100, now: safePercent }}>
       <View style={styles.ring}>
         <Svg width={64} height={64} viewBox="0 0 64 64">
-          <Circle cx={32} cy={32} r={radius} stroke="#E7F0F6" strokeWidth={7} fill="none" />
+          <Circle cx={32} cy={32} r={radius} stroke={farmSurfaceColors.border} strokeWidth={7} fill="none" />
           <Circle
             cx={32}
             cy={32}
             r={radius}
-            stroke="#3282B8"
+            stroke={farmSurfaceColors.primary}
             strokeWidth={7}
             fill="none"
             strokeLinecap="round"
@@ -42,13 +44,10 @@ export default function OnboardingProgress({ percent, title, detail }: Onboardin
 
 const styles = StyleSheet.create({
   container: {
+    ...farmPageStyles.card,
     width: '100%',
     maxWidth: 680,
     alignSelf: 'center',
-    backgroundColor: '#FFFFFF',
-    borderColor: '#D8E5EE',
-    borderWidth: 1,
-    borderRadius: 16,
     padding: 14,
     marginBottom: 18,
     flexDirection: 'row',
@@ -56,8 +55,8 @@ const styles = StyleSheet.create({
     gap: 14,
   },
   copy: { flex: 1 },
-  title: { color: '#16344B', fontSize: 13, fontWeight: '800' },
-  detail: { color: '#698092', fontSize: 11, marginTop: 2 },
+  title: { color: farmSurfaceColors.text, fontSize: 13, fontWeight: '800' },
+  detail: { color: farmSurfaceColors.mutedText, fontSize: 11, marginTop: 2 },
   ring: { width: 64, height: 64, alignItems: 'center', justifyContent: 'center' },
-  percent: { position: 'absolute', color: '#0F4C75', fontSize: 13, fontWeight: '900' },
+  percent: { position: 'absolute', color: farmSurfaceColors.text, fontSize: 13, fontWeight: '900' },
 });

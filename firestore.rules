@@ -259,6 +259,7 @@ service cloud.firestore {
         && (!('id' in data) || data.id == request.auth.uid)
         && validNonEmptyString(data.email)
         && validOptionalString(data, 'name', 120)
+        && validOptionalString(data, 'nickname', 40)
         && validOptionalString(data, 'phone', 40)
         && validOptionalString(data, 'profileImage', 2000)
         && validOptionalNullableString(data, 'companyId', 160)
@@ -884,6 +885,7 @@ service cloud.firestore {
           && validUserPayload(request.resource.data)
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
             'name',
+            'nickname',
             'phone',
             'profileImage',
             'lastActive',

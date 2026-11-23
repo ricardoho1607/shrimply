@@ -1,3 +1,5 @@
+import { farmSurfaceColors } from "../../constants/Colors";
+import FarmPageHeader from "./FarmPageHeader";
 import { getUserErrorMessage } from '../../shared/userError';
 import { AppAlert as Alert } from '../../components/alerts/appAlert';
 import { sopTaskMatchesView } from "../../shared/sop/presentation";
@@ -71,7 +73,7 @@ function Button({
     <TouchableOpacity
       accessibilityRole="button"
       accessibilityLabel={title}
-      accessibilityState={expanded === undefined ? undefined : { expanded }}
+      accessibilityState={{ disabled, expanded }}
       disabled={disabled}
       style={[
         styles.button,
@@ -84,8 +86,8 @@ function Button({
       <Text
         style={[
           styles.buttonText,
-          variant === "primary" && { color: "white" },
-          variant === "danger" && { color: "#a83229" },
+          variant === "primary" && { color: farmSurfaceColors.onPrimary },
+          variant === "danger" && { color: farmSurfaceColors.danger },
         ]}
       >
         {title}
@@ -500,14 +502,17 @@ function SopScreenContent({ mode }: { mode: "sops" | "todo" }) {
   };
   return (
     <SafeAreaView style={styles.safe}>
-      <View style={styles.header}>
-        <Button title={c.back} onPress={() => router.back()} />
-        <Text style={styles.heading}>{mode === "sops" ? c.sops : c.todo}</Text>
-        <Button
-          title={mode === "sops" ? c.todo : c.sops}
-          onPress={() => router.push(mode === "sops" ? "/todo" : "/sops")}
-        />
-      </View>
+      <FarmPageHeader
+        title={mode === "sops" ? c.sops : c.todo}
+        onBack={() => router.back()}
+        backLabel={c.back}
+        right={(
+          <Button
+            title={mode === "sops" ? c.todo : c.sops}
+            onPress={() => router.push(mode === "sops" ? "/todo" : "/sops")}
+          />
+        )}
+      />
       <SopEditorNavigation.Provider value={{ target: editorTarget, scrollRef }}>
         <ScrollView
           ref={scrollRef}
@@ -2650,23 +2655,6 @@ ${ui("You can restore it from Deleted SOPs. Published copies are withdrawn; exis
                 disabled={client.busy}
                 onPress={() => void run(submitTask)}
               />
-              {task.step?.check.field === "manual" && (
-                <Button
-                  title={ui("Ask Orson to assess saved notes")}
-                  onPress={() =>
-                    void run(async () => {
-                      const r = await client.assist({
-                        mode: "assess",
-                        taskId: task.id,
-                      });
-                      setMessage(
-                        `${ui(String(r.result ?? ""))}: ${ui(String(r.explanation ?? ""))}`,
-                      );
-                      await client.refresh();
-                    })
-                  }
-                />
-              )}
               {w.manage && (
                 <>
                   <Input
@@ -2843,21 +2831,13 @@ ${ui("You can restore it from Deleted SOPs. Published copies are withdrawn; exis
   );
 }
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: "#f8fafc" },
+  safe: { flex: 1, backgroundColor: farmSurfaceColors.background },
   content: {
     width: "100%",
     maxWidth: 1180,
     alignSelf: "center",
     padding: 18,
     paddingBottom: 70,
-  },
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    padding: 12,
-    borderBottomWidth: 1,
-    borderColor: "#dce6ec",
   },
   heading: {
     flex: 1,
@@ -2866,47 +2846,48 @@ const styles = StyleSheet.create({
     textAlign: "center",
     fontSize: 25,
     fontWeight: "700",
-    color: "#0F4C75",
+    color: farmSurfaceColors.text,
   },
   subheading: {
     fontSize: 19,
     fontWeight: "600",
-    color: "#18344b",
+    color: farmSurfaceColors.text,
     marginBottom: 10,
   },
-  muted: { fontSize: 14, lineHeight: 22, color: "#526b7d", marginBottom: 12 },
-  text: { fontSize: 15, lineHeight: 23, color: "#526b7d" },
-  label: { fontSize: 14, fontWeight: "600", color: "#18344b", marginBottom: 7 },
+  muted: { fontSize: 14, lineHeight: 22, color: farmSurfaceColors.secondaryText, marginBottom: 12 },
+  text: { fontSize: 15, lineHeight: 23, color: farmSurfaceColors.secondaryText },
+  label: { fontSize: 14, fontWeight: "600", color: farmSurfaceColors.text, marginBottom: 7 },
   card: {
-    backgroundColor: "white",
+    backgroundColor: farmSurfaceColors.card,
     padding: 18,
     borderWidth: 1,
-    borderColor: "#dce6ec",
+    borderColor: farmSurfaceColors.border,
     borderRadius: 12,
     marginVertical: 8,
   },
   button: {
+    justifyContent: "center",
     maxWidth: "100%",
     minHeight: 48,
     borderWidth: 1,
-    borderColor: "#cbdde8",
-    backgroundColor: "white",
+    borderColor: farmSurfaceColors.border,
+    backgroundColor: farmSurfaceColors.card,
     padding: 12,
     borderRadius: 8,
     marginVertical: 5,
   },
-  primaryButton: { backgroundColor: "#0F4C75", borderColor: "#0F4C75" },
+  primaryButton: { backgroundColor: farmSurfaceColors.primary, borderColor: farmSurfaceColors.border },
   dangerButton: { borderColor: "#e7b4ad" },
   libraryCardHeading: {
     flexDirection: "row",
     alignItems: "flex-start",
     gap: 12,
   },
-  libraryCardLabel: { fontSize: 13, color: "#526b7d", marginBottom: 8 },
+  libraryCardLabel: { fontSize: 13, color: farmSurfaceColors.secondaryText, marginBottom: 8 },
   libraryStatus: {
     fontSize: 14,
-    color: "#0F4C75",
-    backgroundColor: "#eef5fa",
+    color: farmSurfaceColors.text,
+    backgroundColor: farmSurfaceColors.inset,
     paddingVertical: 5,
     paddingHorizontal: 9,
     borderRadius: 6,
@@ -2917,35 +2898,37 @@ const styles = StyleSheet.create({
     gap: 20,
     marginVertical: 18,
   },
-  libraryFactValue: { fontSize: 17, color: "#18344b", fontWeight: "600" },
+  libraryFactValue: { fontSize: 17, color: farmSurfaceColors.text, fontWeight: "600" },
   libraryReview: {
     backgroundColor: "#fff3ed",
     padding: 14,
     borderRadius: 8,
     marginBottom: 12,
   },
-  buttonText: { color: "#0F4C75", fontSize: 16, fontWeight: "600" },
+  buttonText: { color: farmSurfaceColors.text, fontSize: 16, fontWeight: "600" },
   field: { marginVertical: 8 },
   input: {
     borderWidth: 1,
-    borderColor: "#c9dae6",
+    borderColor: farmSurfaceColors.border,
     padding: 11,
     borderRadius: 7,
-    color: "#18344b",
-    backgroundColor: "white",
+    color: farmSurfaceColors.text,
+    backgroundColor: farmSurfaceColors.card,
     fontSize: 15,
   },
   row: { flexDirection: "row", flexWrap: "wrap", gap: 7 },
   choice: {
+    justifyContent: "center",
+    backgroundColor: farmSurfaceColors.control,
     maxWidth: "100%",
     minHeight: 44,
     borderWidth: 1,
-    borderColor: "#cbdde8",
+    borderColor: farmSurfaceColors.border,
     padding: 9,
     borderRadius: 7,
   },
-  selectedChoice: { backgroundColor: "#0F4C75" },
-  selectedText: { color: "white", fontSize: 14 },
+  selectedChoice: { backgroundColor: farmSurfaceColors.selected },
+  selectedText: { color: farmSurfaceColors.text, fontSize: 14 },
   switch: {
     flexDirection: "row",
     flexWrap: "wrap",

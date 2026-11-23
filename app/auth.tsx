@@ -13,6 +13,8 @@ import { ActivityIndicator, Animated, Easing, Image, Keyboard, KeyboardAvoidingV
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../context/AuthContext';
 import { auth } from '../config/firebase';
+import { farmSurfaceColors } from '../constants/Colors';
+import { farmPageStyles } from './components/FarmPageHeader';
 
 WebBrowser.maybeCompleteAuthSession();
 
@@ -50,6 +52,7 @@ const GoogleSignInButton = ({ loading, signInWithGoogle, inviteToken }: {
     <TouchableOpacity
       style={[styles.googleButton, loading && styles.googleButtonDisabled]}
       onPress={handlePress}
+      accessibilityRole="button"
       disabled={loading}
     >
       <Ionicons name="logo-google" size={20} color="#EA4335" style={styles.googleIcon} />
@@ -178,7 +181,7 @@ export default function AuthScreen() {
     return (
       <View style={styles.inviteBanner}>
         <View style={styles.inviteIconContainer}>
-          <Ionicons name="mail-open" size={24} color="#0d2137" />
+          <Ionicons name="mail-open" size={24} color={farmSurfaceColors.text} />
         </View>
         <Text style={[styles.inviteTitle, !fontsLoaded && styles.fontFallback]}>{'You’re Invited!'}</Text>
         <Text style={styles.inviteMessage}>Use the invited email address to join the team.</Text>
@@ -221,11 +224,12 @@ export default function AuthScreen() {
             <Text style={[styles.formTitle, !fontsLoaded && styles.fontFallback]}>{formTitle}</Text>
 
             <View style={styles.inputContainer}>
-              <Ionicons name="mail-outline" size={20} color="#315f57" style={styles.inputIcon} />
+              <Ionicons name="mail-outline" size={20} color={farmSurfaceColors.secondaryText} style={styles.inputIcon} />
               <TextInput
                 style={styles.input}
                 placeholder="Email"
-                placeholderTextColor="#6b8aa0"
+                accessibilityLabel="Email"
+                placeholderTextColor={farmSurfaceColors.mutedText}
                 value={email}
                 onChangeText={setEmail}
                 keyboardType="email-address"
@@ -238,11 +242,12 @@ export default function AuthScreen() {
             </View>
 
             <View style={styles.inputContainer}>
-              <Ionicons name="lock-closed-outline" size={20} color="#315f57" style={styles.inputIcon} />
+              <Ionicons name="lock-closed-outline" size={20} color={farmSurfaceColors.secondaryText} style={styles.inputIcon} />
               <TextInput
                 style={styles.input}
                 placeholder="Password"
-                placeholderTextColor="#6b8aa0"
+                accessibilityLabel="Password"
+                placeholderTextColor={farmSurfaceColors.mutedText}
                 value={password}
                 onChangeText={setPassword}
                 secureTextEntry={!showPassword}
@@ -251,8 +256,8 @@ export default function AuthScreen() {
                 autoComplete={isLogin ? "current-password" : "new-password"}
                 textContentType={isLogin ? "password" : "newPassword"}
               />
-              <TouchableOpacity onPress={() => setShowPassword(!showPassword)} style={styles.eyeIcon} disabled={loading}>
-                <Ionicons name={showPassword ? "eye-outline" : "eye-off-outline"} size={20} color="#315f57" />
+              <TouchableOpacity onPress={() => setShowPassword(!showPassword)} style={styles.eyeIcon} disabled={loading} accessibilityRole="button" accessibilityLabel={showPassword ? "Hide password" : "Show password"}>
+                <Ionicons name={showPassword ? "eye-outline" : "eye-off-outline"} size={20} color={farmSurfaceColors.secondaryText} />
               </TouchableOpacity>
             </View>
 
@@ -260,6 +265,8 @@ export default function AuthScreen() {
               <TouchableOpacity
                 style={styles.checkboxContainer}
                 onPress={() => setKeepMeSignedIn(!keepMeSignedIn)}
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked: keepMeSignedIn }}
                 disabled={loading}
                 activeOpacity={0.7}
               >
@@ -274,7 +281,7 @@ export default function AuthScreen() {
               </TouchableOpacity>
 
               {isLogin && (
-                <TouchableOpacity style={styles.forgotPasswordButton} onPress={handleForgotPassword} disabled={loading}>
+                <TouchableOpacity style={styles.forgotPasswordButton} onPress={handleForgotPassword} disabled={loading} accessibilityRole="button">
                   <Text style={styles.forgotPasswordText}>Forgot password?</Text>
                 </TouchableOpacity>
               )}
@@ -283,9 +290,10 @@ export default function AuthScreen() {
             <TouchableOpacity
               style={[styles.authButton, (!isFormValid || loading) && styles.authButtonDisabled]}
               onPress={handleAuth}
+              accessibilityRole="button"
               disabled={!isFormValid || loading}
             >
-              {loading ? <ActivityIndicator color="#fff" /> : <Text style={styles.authButtonText}>{buttonText}</Text>}
+              {loading ? <ActivityIndicator color={farmSurfaceColors.onPrimary} /> : <Text style={styles.authButtonText}>{buttonText}</Text>}
             </TouchableOpacity>
 
             <View style={styles.dividerContainer}>
@@ -300,7 +308,7 @@ export default function AuthScreen() {
               inviteToken={inviteToken}
             />
 
-            <TouchableOpacity style={styles.switchButton} onPress={toggleAuthMode} disabled={loading}>
+            <TouchableOpacity style={styles.switchButton} onPress={toggleAuthMode} disabled={loading} accessibilityRole="button">
               <Text style={[styles.switchText, loading && styles.switchTextDisabled]}>
                 {isLogin ? "I'm a new user. " : "Already have an account? "}
                 <Text style={[styles.switchLinkText, loading && styles.switchTextDisabled]}>
@@ -318,7 +326,7 @@ export default function AuthScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#dce8f2'
+    backgroundColor: farmSurfaceColors.inset
   },
   keyboardContainer: {
     flex: 1
@@ -346,14 +354,8 @@ const styles = StyleSheet.create({
     zIndex: 10
   },
   authCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 24,
+    ...farmPageStyles.card,
     padding: Platform.OS === 'android' ? 20 : 24,
-    shadowColor: '#315f57',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.1,
-    shadowRadius: 12,
-    elevation: 8,
     zIndex: 10,
   },
   fontFallback: {
@@ -362,7 +364,7 @@ const styles = StyleSheet.create({
   },
   formTitle: {
     fontSize: Platform.OS === 'android' ? 28 : 32,
-    color: '#0d2137',
+    color: farmSurfaceColors.text,
     textAlign: 'center',
     marginBottom: Platform.OS === 'android' ? 20 : 24,
     fontFamily: 'LibreBaskerville_700Bold',
@@ -371,12 +373,12 @@ const styles = StyleSheet.create({
   inputContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#f4f8fc',
+    backgroundColor: farmSurfaceColors.background,
     borderRadius: 16,
     marginBottom: 16,
     paddingHorizontal: 16,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: farmSurfaceColors.border,
     height: Platform.OS === 'android' ? 52 : 56,
   },
   inputIcon: {
@@ -384,25 +386,29 @@ const styles = StyleSheet.create({
   },
   input: {
     flex: 1,
-    color: '#0d2137',
+    color: farmSurfaceColors.text,
     fontSize: Platform.OS === 'android' ? 15 : 16,
     fontWeight: '500',
     includeFontPadding: false,
     textAlignVertical: 'center',
   },
   inputReadonly: {
-    backgroundColor: '#F1F5F9',
-    color: '#64748B'
+    backgroundColor: farmSurfaceColors.inset,
+    color: farmSurfaceColors.mutedText
   },
   eyeIcon: {
-    padding: 4
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   forgotPasswordButton: {
-    alignSelf: 'flex-end',
-    marginBottom: Platform.OS === 'android' ? 20 : 24
+    minHeight: 44,
+    justifyContent: 'center',
+    flexShrink: 1
   },
   forgotPasswordText: {
-    color: '#315f57',
+    color: farmSurfaceColors.secondaryText,
     fontSize: Platform.OS === 'android' ? 14 : 15,
     fontWeight: '700',
     textDecorationLine: 'underline'
@@ -413,38 +419,34 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: Platform.OS === 'android' ? 20 : 24,
     paddingHorizontal: 4,
+    gap: 8,
   },
   checkboxContainer: {
+    minHeight: 44,
+    flexShrink: 1,
     flexDirection: 'row',
     alignItems: 'center',
   },
   checkboxText: {
     marginLeft: 8,
     fontSize: Platform.OS === 'android' ? 13 : 14,
-    color: '#64748B',
+    color: farmSurfaceColors.mutedText,
     fontWeight: '500',
   },
   checkboxTextActive: {
-    color: '#0d2137',
+    color: farmSurfaceColors.text,
     fontWeight: '600',
   },
   authButton: {
-    backgroundColor: '#0d2137',
+    ...farmPageStyles.primaryButton,
     paddingVertical: Platform.OS === 'android' ? 16 : 18,
-    borderRadius: 16,
-    alignItems: 'center',
     marginBottom: Platform.OS === 'android' ? 20 : 24,
-    shadowColor: '#315f57',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 6,
   },
   authButtonDisabled: {
     opacity: 0.6
   },
   authButtonText: {
-    color: '#FFFFFF',
+    ...farmPageStyles.primaryButtonText,
     fontSize: Platform.OS === 'android' ? 17 : 18,
     fontWeight: '700'
   },
@@ -460,25 +462,17 @@ const styles = StyleSheet.create({
   },
   dividerText: {
     paddingHorizontal: 16,
-    color: '#64748B',
+    color: farmSurfaceColors.mutedText,
     fontSize: 12,
     fontWeight: '600',
   },
   googleButton: {
+    ...farmPageStyles.secondaryButton,
     flexDirection: 'row',
-    backgroundColor: '#FFFFFF',
     paddingVertical: Platform.OS === 'android' ? 14 : 16,
-    borderRadius: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
     marginBottom: Platform.OS === 'android' ? 20 : 24,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
-    shadowColor: '#dce8f2',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.05,
-    shadowRadius: 2,
-    elevation: 2,
+    borderColor: farmSurfaceColors.border,
   },
   googleButtonDisabled: {
     opacity: 0.6
@@ -487,15 +481,18 @@ const styles = StyleSheet.create({
     marginRight: 12
   },
   googleButtonText: {
-    color: '#0d2137',
+    ...farmPageStyles.secondaryButtonText,
+    color: farmSurfaceColors.text,
     fontSize: Platform.OS === 'android' ? 15 : 16,
     fontWeight: '600'
   },
   switchButton: {
+    minHeight: 44,
+    justifyContent: 'center',
     alignItems: 'center'
   },
   switchText: {
-    color: '#64748B',
+    color: farmSurfaceColors.mutedText,
     fontSize: Platform.OS === 'android' ? 14 : 15,
     fontWeight: '500'
   },
@@ -503,47 +500,41 @@ const styles = StyleSheet.create({
     opacity: 0.6
   },
   switchLinkText: {
-    color: '#315f57',
+    color: farmSurfaceColors.secondaryText,
     fontWeight: '700'
   },
   inviteBanner: {
+    ...farmPageStyles.card,
     marginHorizontal: 20,
     marginBottom: 20,
-    backgroundColor: '#FFFFFF',
-    borderRadius: 16,
     padding: Platform.OS === 'android' ? 16 : 20,
     alignItems: 'center',
-    shadowColor: '#315f57',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.08,
-    shadowRadius: 8,
-    elevation: 4,
     zIndex: 10,
   },
   inviteIconContainer: {
     width: 48,
     height: 48,
     borderRadius: 24,
-    backgroundColor: '#F0F7FF',
+    backgroundColor: farmSurfaceColors.inset,
     justifyContent: 'center',
     alignItems: 'center',
     marginBottom: 12,
   },
   inviteTitle: {
     fontSize: Platform.OS === 'android' ? 18 : 20,
-    color: '#0d2137',
+    color: farmSurfaceColors.text,
     marginBottom: 8,
     fontFamily: 'LibreBaskerville_700Bold',
   },
   inviteMessage: {
     fontSize: Platform.OS === 'android' ? 14 : 15,
-    color: '#315f57',
+    color: farmSurfaceColors.secondaryText,
     textAlign: 'center',
     fontWeight: '500'
   },
   invitePersonalMessage: {
     fontSize: Platform.OS === 'android' ? 12 : 13,
-    color: '#64748B',
+    color: farmSurfaceColors.mutedText,
     fontStyle: 'italic',
     textAlign: 'center',
     marginTop: 8,

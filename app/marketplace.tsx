@@ -1,3 +1,4 @@
+import FarmEdgeGradient, { farmEdgeStyles } from './components/FarmEdgeGradient';
 import { useCurrentTime } from './hooks/useCurrentTime';
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { FlatList, View, Text, ScrollView, TouchableOpacity, StyleSheet, StatusBar, RefreshControl, Switch, Platform, Modal, TextInput } from 'react-native';
@@ -431,6 +432,7 @@ const MarketplaceScreen = () => {
       <StatusBar barStyle="dark-content" />
       
       <SafeAreaView style={styles.topSafeArea} edges={['top', 'left', 'right']}>
+        <FarmEdgeGradient direction="down" color="#dce8f2" style={farmEdgeStyles.belowHeader} />
         <View style={styles.header}>
           <TouchableOpacity
             style={styles.backButton}
@@ -556,7 +558,7 @@ const MarketplaceScreen = () => {
 
 const styles = StyleSheet.create({
   outerContainer: { flex: 1, backgroundColor: '#f4f8fc' },
-  topSafeArea: { backgroundColor: '#dce8f2' },
+  topSafeArea: { backgroundColor: '#dce8f2', zIndex: 1 },
   container: { flex: 1, backgroundColor: '#f4f8fc' },
   header: { 
     flexDirection: 'row', 

@@ -1,20 +1,10 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
+import FarmMessageDialog from '../../components/alerts/FarmMessageDialog';
 import Constants from 'expo-constants';
 import * as Updates from 'expo-updates';
 import { useEffect, useState } from 'react';
-import {
-  ActivityIndicator,
-  Linking,
-  Modal,
-  Platform,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { Linking, Modal, Platform } from 'react-native';
 
 const UPDATE_COPY = {
-  eyebrow: 'UPDATE REQUIRED',
   title: 'A better Shrimply is ready',
   message:
     'We’re making Shrimply safer, faster, and better for you. Please update now to continue.',
@@ -89,113 +79,11 @@ export function StartupUpdateManager() {
       transparent
       visible={isStoreUpdateVisible}
     >
-      <View style={styles.backdrop}>
-        <View accessibilityViewIsModal style={styles.card}>
-          <View style={styles.iconContainer}>
-            <Ionicons color="#0F4C75" name="cloud-download-outline" size={30} />
-          </View>
-          <Text style={styles.eyebrow}>{UPDATE_COPY.eyebrow}</Text>
-          <Text style={styles.title}>{UPDATE_COPY.title}</Text>
-          <Text style={styles.message}>{UPDATE_COPY.message}</Text>
-
-          <Pressable
-            accessibilityRole="button"
-            disabled={isOpeningStore}
-            onPress={() => void openGooglePlay()}
-            style={({ pressed }) => [
-              styles.updateButton,
-              pressed && styles.updateButtonPressed,
-              isOpeningStore && styles.buttonDisabled,
-            ]}
-          >
-            {isOpeningStore ? (
-              <ActivityIndicator color="#FFFFFF" size="small" />
-            ) : (
-              <>
-                <Text style={styles.updateButtonText}>{UPDATE_COPY.update}</Text>
-                <Ionicons color="#FFFFFF" name="arrow-forward" size={18} />
-              </>
-            )}
-          </Pressable>
-
-        </View>
-      </View>
+      <FarmMessageDialog
+        title={UPDATE_COPY.title}
+        message={UPDATE_COPY.message}
+        actions={[{ label: UPDATE_COPY.update, onPress: openGooglePlay, busy: isOpeningStore }]}
+      />
     </Modal>
   );
 }
-
-const styles = StyleSheet.create({
-  backdrop: {
-    alignItems: 'center',
-    backgroundColor: 'rgba(7, 25, 39, 0.68)',
-    flex: 1,
-    justifyContent: 'center',
-    padding: 24,
-  },
-  card: {
-    alignItems: 'center',
-    backgroundColor: '#FDFCF9',
-    borderRadius: 24,
-    maxWidth: 420,
-    paddingHorizontal: 24,
-    paddingVertical: 28,
-    shadowColor: '#061B2A',
-    shadowOffset: { width: 0, height: 12 },
-    shadowOpacity: 0.24,
-    shadowRadius: 24,
-    width: '100%',
-    elevation: 12,
-  },
-  iconContainer: {
-    alignItems: 'center',
-    backgroundColor: '#E7F3FA',
-    borderRadius: 22,
-    height: 56,
-    justifyContent: 'center',
-    marginBottom: 18,
-    width: 56,
-  },
-  eyebrow: {
-    color: '#3282B8',
-    fontSize: 11,
-    fontWeight: '700',
-    letterSpacing: 1.2,
-    marginBottom: 8,
-  },
-  title: {
-    color: '#102A3A',
-    fontSize: 24,
-    fontWeight: '700',
-    letterSpacing: -0.4,
-    textAlign: 'center',
-  },
-  message: {
-    color: '#526773',
-    fontSize: 15,
-    lineHeight: 23,
-    marginBottom: 24,
-    marginTop: 12,
-    textAlign: 'center',
-  },
-  updateButton: {
-    alignItems: 'center',
-    backgroundColor: '#0F4C75',
-    borderRadius: 14,
-    flexDirection: 'row',
-    gap: 8,
-    justifyContent: 'center',
-    minHeight: 52,
-    width: '100%',
-  },
-  updateButtonPressed: {
-    backgroundColor: '#0A3B5C',
-  },
-  buttonDisabled: {
-    opacity: 0.72,
-  },
-  updateButtonText: {
-    color: '#FFFFFF',
-    fontSize: 16,
-    fontWeight: '700',
-  },
-});

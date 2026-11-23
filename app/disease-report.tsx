@@ -1,3 +1,4 @@
+import FarmEdgeGradient, { farmEdgeStyles } from './components/FarmEdgeGradient';
 import { AppAlert as Alert } from '../components/alerts/appAlert';
 // app/disease-report.tsx - Complete Fixed Version
 import React, { useCallback, useState, useEffect, useRef } from 'react';
@@ -659,6 +660,7 @@ export default function DiseaseReportScreen() {
 
 const Header = React.memo(({ title, onBack, onReport }: any) => (
   <SafeAreaView style={styles.topSafeArea} edges={['top', 'left', 'right']}>
+    <FarmEdgeGradient direction="down" color="#dce8f2" style={farmEdgeStyles.belowHeader} />
     <View style={styles.header}>
       <TouchableOpacity
         style={styles.backButton}
@@ -1084,7 +1086,7 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: '#F5F5F5',
   },
-  topSafeArea: { backgroundColor: '#dce8f2' },
+  topSafeArea: { backgroundColor: '#dce8f2', zIndex: 1 },
   header: {
     flexDirection: 'row',
     alignItems: 'center',

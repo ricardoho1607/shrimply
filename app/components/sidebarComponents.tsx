@@ -1,22 +1,25 @@
+import FarmEdgeGradient, { farmEdgeStyles } from './FarmEdgeGradient';
 import { AppAlert as Alert } from '../../components/alerts/appAlert';
 import { ADAPTIVE_SOPS_ENABLED } from "../services/sopFeature";
 import {sopCopy} from '../../shared/sop/copy';
 // app/components/SidebarComponents.tsx
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useRouter } from 'expo-router';
-import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Animated, Image, Modal, Platform, SafeAreaView, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { usePathname, useRouter, type Href } from 'expo-router';
+import React, { useRef, useState } from 'react';
+import { ActivityIndicator, Image, Platform, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { farmSurfaceColors } from '../../constants/Colors';
 import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { useSidebar } from '../../context/sidebarContext';
 import { useDataBackup } from '../hooks/useDataBackup';
 import { hasFarmPermission } from '../../shared/permissions';
+import { getProfileDisplayName } from '../../shared/userProfile';
+import { feedCalculatorCopy } from '../../shared/feedCalculatorI18n';
 import DashboardIcon, { type DashboardIconName } from './icons/DashboardIcon';
 
 const DASHBOARD_ICON_NAMES: Record<string, DashboardIconName> = {
-  'company-details': 'company-details', home: 'home', ponds: 'ponds', 'water-quality': 'water-quality', feed: 'feed',
-  harvest: 'harvest', marketplace: 'marketplace', 'disease-report': 'disease-report', 'orson-ai': 'orson-ai',
+  home: 'home', 'orson-ai': 'orson-ai',
   'harvest-projections': 'harvest-projections', notifications: 'notifications', finance: 'finance', reports: 'reports',
   'financial-reports': 'financial-reports', 'sampling-reports': 'sampling-reports', 'daily-operations': 'daily-operations',
   'cycle-reports': 'cycle-reports', inventory: 'inventory', 'feeds-additives': 'feeds-additives',
@@ -32,24 +35,36 @@ interface MenuButtonProps {
   disabled?: boolean;
   loading?: boolean;
   badge?: number;
+  drawer?: boolean;
+  expanded?: boolean;
 }
 
-export const MenuButton = ({ icon, text, onPress, color = "#0d2137", active = false, disabled = false, loading = false, badge }: MenuButtonProps) => {
+export const MenuButton = ({ icon, text, onPress, color = '#0d2137', active = false, disabled = false, loading = false, badge, drawer = false, expanded }: MenuButtonProps) => {
   const dashboardIconName = DASHBOARD_ICON_NAMES[icon];
-  const iconColor = disabled ? '#dbe7df' : color;
+  const foreground = drawer && icon !== 'logout' ? (active ? '#0d2137' : '#425a6c') : color;
+  const iconColor = disabled ? '#dbe7df' : foreground;
+  const iconSize = drawer ? 19 : 22;
 
   return (
     <TouchableOpacity
-      style={[styles.menuItem, active && styles.activeMenuItem, disabled && styles.disabledMenuItem]}
+      style={[
+        drawer ? styles.drawerItem : styles.menuItem,
+        active && (drawer ? styles.drawerActiveItem : styles.activeMenuItem),
+        disabled && styles.disabledMenuItem,
+      ]}
       onPress={onPress}
       disabled={disabled}
       activeOpacity={0.7}
+      accessibilityRole="button"
+      accessibilityLabel={badge ? `${text} (${badge})` : text}
+      aria-current={drawer && active ? 'page' : undefined}
+      aria-expanded={expanded}
     >
       <View style={styles.menuIconContainer}>
         {dashboardIconName ? (
-          <DashboardIcon name={dashboardIconName} size={22} color={iconColor} />
+          <DashboardIcon name={dashboardIconName} size={iconSize} color={iconColor} />
         ) : (
-          <Ionicons name={icon as any} size={22} color={iconColor} />
+          <Ionicons name={icon as any} size={iconSize} color={iconColor} />
         )}
         {badge !== undefined && badge > 0 && (
           <View style={styles.badge}>
@@ -57,74 +72,125 @@ export const MenuButton = ({ icon, text, onPress, color = "#0d2137", active = fa
           </View>
         )}
       </View>
-      <Text style={[styles.menuText, { color: disabled ? '#dbe7df' : (active ? '#0d2137' : color) }]}>
+      <Text style={[drawer ? styles.drawerText : styles.menuText, { color: disabled ? '#dbe7df' : (active ? '#0d2137' : foreground) }, drawer && active && styles.drawerActiveText]}>
         {text}
       </Text>
       {loading && <ActivityIndicator size="small" color="#dce8f2" />}
+      {expanded !== undefined && <Ionicons name={expanded ? 'chevron-up' : 'chevron-down'} size={15} color={foreground} />}
     </TouchableOpacity>
   );
 };
 
+const drawerSections = {
+  en: { management: 'Management', services: 'App services', business: 'Business' },
+  id: { management: 'Manajemen', services: 'Layanan aplikasi', business: 'Bisnis' },
+  th: { management: 'การจัดการ', services: 'บริการในแอป', business: 'ธุรกิจ' },
+  vi: { management: 'Quản lý', services: 'Dịch vụ ứng dụng', business: 'Kinh doanh' },
+  zh: { management: '管理', services: '应用服务', business: '业务' },
+};
+
+function DrawerHeader({ closeLabel, onClose }: { closeLabel: string; onClose: () => void }) {
+  return (
+    <View style={styles.drawerHeading}>
+      <Image
+        source={require('../../assets/images/shrimply-drawer-logo.png')}
+        style={styles.drawerLogo}
+        resizeMode="contain"
+        accessible
+        accessibilityLabel="Shrimply"
+      />
+      <TouchableOpacity accessibilityRole="button" accessibilityLabel={closeLabel} style={styles.drawerClose} onPress={onClose}>
+        <Ionicons name="close-outline" size={21} color="#425a6c" />
+      </TouchableOpacity>
+    </View>
+  );
+}
+
+function DrawerMenuItem(props: MenuButtonProps) {
+  return <MenuButton {...props} drawer />;
+}
+
+function ToolsMenu({ drawer, onOpenCalculator }: { drawer?: boolean; onOpenCalculator: () => void }) {
+  const { currentLanguage } = useLanguage();
+  const copy = feedCalculatorCopy[currentLanguage];
+  const calculatorActive = usePathname() === '/feed-calculator';
+  const [expanded, setExpanded] = useState(calculatorActive);
+
+  return (
+    <>
+      <MenuButton icon="construct-outline" text={copy.tools} drawer={drawer} expanded={expanded} onPress={() => setExpanded(value => !value)} />
+      {expanded && (
+        <View style={drawer ? styles.drawerSubmenu : styles.submenuContainer}>
+          <MenuButton icon="calculator-outline" text={copy.title} drawer={drawer} active={calculatorActive} onPress={onOpenCalculator} />
+        </View>
+      )}
+    </>
+  );
+}
+
+function useDrawerNavigation() {
+  const router = useRouter();
+  const { closeSidebarForNavigation } = useSidebar();
+  return (route: Href) => {
+    closeSidebarForNavigation();
+    router.navigate(route);
+  };
+}
+
+function DrawerFooter({ bottomInset, name, image, companyName }: {
+  bottomInset: number;
+  name: string;
+  image?: string;
+  companyName?: string;
+}) {
+  const navigateAndClose = useDrawerNavigation();
+  const { t } = useLanguage();
+
+  return (
+    <View style={[styles.drawerFooter, { paddingBottom: Math.max(bottomInset, 10) }]}>
+      <FarmEdgeGradient direction="up" color={farmSurfaceColors.card} style={farmEdgeStyles.aboveFooter} />
+      <TouchableOpacity
+        accessibilityRole="button"
+        accessibilityLabel={companyName ? `${name}, ${companyName}` : name}
+        accessibilityHint={t.nav.settings}
+        onPress={() => navigateAndClose('/settings')}
+        style={styles.drawerProfile}
+      >
+        {image ? <Image source={{ uri: image }} style={styles.drawerAvatar} /> : (
+          <View style={styles.drawerAvatar}>
+            <Text style={styles.drawerInitial}>{Array.from(name.trim())[0]?.toUpperCase()}</Text>
+          </View>
+        )}
+        <View style={styles.drawerFooterCopy}>
+          <Text style={styles.drawerProfileName} numberOfLines={1}>{name}</Text>
+          {companyName ? <Text style={styles.drawerProfileMeta} numberOfLines={1}>{companyName}</Text> : null}
+        </View>
+        <Ionicons name="chevron-up" size={14} color="#425a6c" />
+      </TouchableOpacity>
+    </View>
+  );
+}
+
 export const RegularSidebar: React.FC = () => {
-  const [teamMemberCount, setTeamMemberCount] = useState(0);
-  const [pendingInviteCount, setPendingInviteCount] = useState(0);
   const scrollViewRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const scrollPositionRef = useRef(0);
   const insets = useSafeAreaInsets();
 
-  const router = useRouter();
-  const { user, company, signOut, getTeamMembers, getCompanyLocationString } = useAuth();
+  const navigateAndClose = useDrawerNavigation();
+  const { user, company } = useAuth();
   const { t, currentLanguage } = useLanguage();
   const { manualBackup, isLoggedIn, isBackingUp, isRestoring, lastBackupDisplay } = useDataBackup();
   const {
-    sidebarVisible,
     setSidebarVisible,
     reportsExpanded,
     inventoryExpanded,
     toggleReports,
     toggleInventory,
-    slideAnimRef
   } = useSidebar();
 
   const hasFinanceAccess = hasFarmPermission(user, 'viewFinance', company?.ownerId);
   const canViewReports = hasFarmPermission(user, 'viewReports', company?.ownerId);
   const canUseOrson = hasFarmPermission(user, 'useOrson', company?.ownerId);
-
-  const loadTeamStats = useCallback(async () => {
-    if (!company || !company.id) return;
-    if (!getTeamMembers) return;
-
-    try {
-      const members = await getTeamMembers();
-      const activeCount = members.filter((m: any) => m.status === 'active').length;
-      const pendingCount = members.filter((m: any) => m.status === 'pending').length;
-
-      setTeamMemberCount(activeCount);
-      setPendingInviteCount(pendingCount);
-    } catch (error) {
-      console.error('Error loading team stats:', error);
-    }
-  }, [company?.id, getTeamMembers]);
-
-  useEffect(() => {
-    let cancelled = false;
-    queueMicrotask(() => { if (!cancelled && company?.id) void loadTeamStats(); });
-    return () => { cancelled = true; };
-  }, [company?.id, loadTeamStats]);
-
-  useEffect(() => {
-    if (sidebarVisible) {
-      const timer = setTimeout(() => {
-        loadTeamStats();
-      }, 500);
-      return () => clearTimeout(timer);
-    }
-  }, [sidebarVisible, loadTeamStats]);
-
-  const navigateAndClose = (route: string) => {
-    router.push(route as any);
-    setSidebarVisible(false);
-  };
 
   const handleManualBackup = async () => {
     try {
@@ -136,436 +202,109 @@ export const RegularSidebar: React.FC = () => {
     }
   };
 
-  const handleSignOut = () => {
-    Alert.alert(t.sidebar.signOut, t.sidebar.signOutWarning, [
-      { text: t.actions.cancel, style: 'cancel' },
-      {
-        text: t.sidebar.signOut,
-        style: 'destructive',
-        onPress: async () => {
-          try {
-            await signOut();
-            setSidebarVisible(false);
-          } catch (error: any) {
-            console.error('Sign out failed:', error);
-            Alert.alert(t.messages.error, t.sidebar.signOutFailed);
-          }
-        }
-      }
-    ]);
-  };
-
-
-
-
-  const renderInventoryMenuButton = () => (
-    <TouchableOpacity
-      style={[styles.menuItem, inventoryExpanded && styles.activeMenuItem]}
-      onPress={toggleInventory}
-      activeOpacity={0.7}
-    >
-      <View style={styles.menuIconContainer}>
-        <DashboardIcon name="inventory" size={22} color="#0d2137" />
-      </View>
-      <Text style={[styles.menuText, { color: '#0d2137' }]}>{t.sidebar.inventory}</Text>
-      <Ionicons
-        name={inventoryExpanded ? "chevron-up" : "chevron-down"}
-        size={20}
-        color="#0d2137"
-        style={styles.chevron}
-      />
-    </TouchableOpacity>
-  );
-
-  const renderReportsMenuButton = () => (
-    <TouchableOpacity
-      style={[styles.menuItem, reportsExpanded && styles.activeMenuItem]}
-      onPress={toggleReports}
-      activeOpacity={0.7}
-    >
-      <View style={styles.menuIconContainer}>
-        <DashboardIcon name="reports" size={22} color="#9B59B6" />
-      </View>
-      <Text style={[styles.menuText, { color: '#9B59B6' }]}>{t.sidebar.reports}</Text>
-      <Ionicons
-        name={reportsExpanded ? "chevron-up" : "chevron-down"}
-        size={20}
-        color="#9B59B6"
-        style={styles.chevron}
-      />
-    </TouchableOpacity>
-  );
-
-  const renderCompanyInfoCard = () => {
-    const isOwner = user?.role === 'owner' || user?.role === 'co-owner';
-    const hasCompany = !!company;
-
-    if (isOwner && hasCompany) {
-      return (
-        <TouchableOpacity style={styles.companyCard} onPress={() => navigateAndClose('/companydetails')}>
-          <View style={styles.cardHeader}>
-            <DashboardIcon name="company-details" size={20} color="#0d2137" />
-            <View style={styles.cardInfo}>
-              <Text style={styles.cardTitle} numberOfLines={1}>{company.companyName}</Text>
-              <Text style={styles.cardSubtitle} numberOfLines={1}>
-                {getCompanyLocationString() || 'Complete your profile'}
-              </Text>
-            </View>
-            <Ionicons name="chevron-forward" size={18} color="#315f57" />
-          </View>
-          <View style={styles.stats}>
-            <View style={styles.stat}>
-              <Text style={styles.statNumber}>{teamMemberCount}</Text>
-              <Text style={styles.statLabel}>Team</Text>
-            </View>
-            {pendingInviteCount > 0 && (
-              <View style={styles.stat}>
-                <Text style={[styles.statNumber, styles.pendingNumber]}>{pendingInviteCount}</Text>
-                <Text style={styles.statLabel}>Pending</Text>
-              </View>
-            )}
-          </View>
-        </TouchableOpacity>
-      );
-    }
-
-    if (isOwner && !hasCompany) {
-      return (
-        <TouchableOpacity style={styles.companyCard} onPress={() => navigateAndClose('/companydetails')}>
-          <View style={styles.cardHeader}>
-            <Ionicons name="add-circle" size={20} color="#0d2137" />
-            <View style={styles.cardInfo}>
-              <Text style={styles.cardTitle}>Set up company</Text>
-              <Text style={styles.cardSubtitle}>Create your company profile</Text>
-            </View>
-            <Ionicons name="chevron-forward" size={18} color="#315f57" />
-          </View>
-        </TouchableOpacity>
-      );
-    }
-
-    if (!isOwner && hasCompany) {
-      return (
-        <View style={styles.companyCard}>
-          <View style={styles.cardHeader}>
-            <DashboardIcon name="company-details" size={20} color="#0d2137" />
-            <View style={styles.cardInfo}>
-              <Text style={styles.cardTitle} numberOfLines={1}>{company.companyName}</Text>
-              <Text style={styles.cardSubtitle} numberOfLines={1}>{getCompanyLocationString()}</Text>
-            </View>
-            <Ionicons name="checkmark-circle" size={18} color="#27AE60" />
-          </View>
-          <View style={styles.stats}>
-            <View style={styles.stat}>
-              <Text style={styles.statNumber}>{teamMemberCount}</Text>
-              <Text style={styles.statLabel}>Team</Text>
-            </View>
-          </View>
-        </View>
-      );
-    }
-
-    return (
-      <TouchableOpacity style={[styles.companyCard, styles.searchCard]} onPress={() => navigateAndClose('/companysearch')}>
-        <View style={styles.cardHeader}>
-          <Ionicons name="search" size={20} color="#0d2137" />
-          <View style={styles.cardInfo}>
-            <Text style={styles.cardTitle}>Find your company</Text>
-            <Text style={styles.cardSubtitle}>Search and join a company</Text>
-          </View>
-          <Ionicons name="chevron-forward" size={18} color="#315f57" />
-        </View>
-      </TouchableOpacity>
-    );
-  };
+  const sections = drawerSections[currentLanguage];
 
   return (
-    <Modal animationType="none" transparent visible={sidebarVisible} onRequestClose={() => setSidebarVisible(false)}>
-      <View style={styles.modalOverlay}>
-        <Animated.View style={[styles.sidebar, { transform: [{ translateX: slideAnimRef }] }]}>
-          <View style={styles.sidebarContainer}>
-            <SafeAreaView style={styles.topSafeArea}>
-              <View style={styles.profileSection}>
-                <TouchableOpacity
-                  style={styles.profileAvatar}
-                  onPress={() => navigateAndClose('/userprofile')}
-                >
-                  {user?.profileImage ? (
-                    <Image source={{ uri: user.profileImage }} style={styles.profileImage} />
-                  ) : (
-                    <Ionicons name="person" size={32} color="#FFFFFF" />
-                  )}
-                  <View style={styles.editProfileIcon}>
-                    <Ionicons name="pencil" size={12} color="#FFFFFF" />
-                  </View>
-                </TouchableOpacity>
-                <Text style={styles.userName}>{user?.name || user?.email.split('@')[0]}</Text>
-                <Text style={styles.userRole}>
-                  {user?.role === 'owner' || (company && company.ownerId === user?.uid) ? t.roleSelection.farmOwner :
-                   user?.role === 'co-owner' ? (t.roleSelection.coOwner || 'Co-owner') :
-                    user?.role === 'technician' ? t.companyDetails.aquacultureTechnician :
-                      user?.role === 'mechanic' ? t.companyDetails.mechanic :
-                        user?.role === 'manager' ? t.roleSelection.manager :
-                          user?.role === 'admin' ? t.roleSelection.administrator :
-                            user?.role === 'buyer' ? t.roleSelection.shrimpBuyer : 'No Role Assigned'}
-                </Text>
-                <Text style={styles.companyNameSmall}>{company?.companyName || 'My Company'}</Text>
-                <Text style={styles.systemTitle}>Shrimply Aquaculture Management</Text>
+    <View style={[styles.sidebar, { paddingTop: insets.top }]}>
+      <ScrollView
+        ref={scrollViewRef}
+        style={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={styles.drawerContent}
+        onScroll={(event) => {
+          scrollPositionRef.current = event.nativeEvent.contentOffset.y;
+        }}
+        scrollEventThrottle={16}
+        onContentSizeChange={() => {
+          if (scrollViewRef.current && scrollPositionRef.current > 0) {
+            scrollViewRef.current.scrollTo({ y: scrollPositionRef.current, animated: false });
+          }
+        }}
+      >
+        <DrawerHeader closeLabel={t.actions.cancel} onClose={() => setSidebarVisible(false)} />
+        <Text style={[styles.drawerSection, styles.drawerFirstSection]}>{sections.services}</Text>
+        {ADAPTIVE_SOPS_ENABLED && <DrawerMenuItem icon="document-text-outline" text={sopCopy(currentLanguage).sops} onPress={() => navigateAndClose('/sops')} />}
+        {ADAPTIVE_SOPS_ENABLED && <DrawerMenuItem icon="checkmark-circle-outline" text={sopCopy(currentLanguage).todo} onPress={() => navigateAndClose('/todo')} />}
+        {canUseOrson && <DrawerMenuItem icon="orson-ai" text={t.sidebar.aiAssistant} onPress={() => navigateAndClose('/AIChat')} />}
+        {canUseOrson && hasFinanceAccess && <DrawerMenuItem icon="harvest-projections" text={t.financialReports?.harvestProjection || 'Harvest Projections'} onPress={() => navigateAndClose('/harvest-projection')} />}
+        <DrawerMenuItem icon="notifications" text={t.sidebar.notifications} onPress={() => navigateAndClose('/notifications')} />
+        <ToolsMenu drawer onOpenCalculator={() => navigateAndClose('/feed-calculator')} />
 
-                {isLoggedIn && (
-                  <View style={styles.backupStatus}>
-                    <Text style={styles.backupStatusText}>{t.sidebar.lastBackup} {lastBackupDisplay}</Text>
-                    {(isBackingUp || isRestoring) && (
-                      <View style={styles.loadingContainer}>
-                        <ActivityIndicator size="small" color="#0d2137" />
-                        <Text style={styles.loadingText}>{isBackingUp ? t.sidebar.backingUp : t.sidebar.restoring}</Text>
-                      </View>
-                    )}
-                  </View>
-                )}
+        <Text style={styles.drawerSection}>{sections.business}</Text>
+        {hasFinanceAccess && <DrawerMenuItem icon="finance" text={t.sidebar.finance} onPress={() => navigateAndClose('/finance')} />}
+        {canViewReports && (
+          <>
+            <DrawerMenuItem icon="reports" text={t.sidebar.reports} onPress={toggleReports} expanded={reportsExpanded} />
+            {reportsExpanded && (
+              <View style={styles.drawerSubmenu}>
+                {hasFinanceAccess && <DrawerMenuItem icon="financial-reports" text={t.sidebar.financialReports} onPress={() => navigateAndClose('/financial-reports')} />}
+                <DrawerMenuItem icon="sampling-reports" text={t.sidebar.shrimpReports} onPress={() => navigateAndClose('/shrimp-reports')} />
+                <DrawerMenuItem icon="daily-operations" text={t.dailyOperationsReports.menuLabel} onPress={() => navigateAndClose('/daily-operations-report')} />
+                {hasFinanceAccess && <DrawerMenuItem icon="cycle-reports" text={t.sidebar.cycleReports} onPress={() => navigateAndClose('/cycle-report')} />}
               </View>
-            </SafeAreaView>
-
-            <ScrollView
-              ref={scrollViewRef}
-              style={styles.scrollContent}
-              showsVerticalScrollIndicator={false}
-              contentContainerStyle={[
-                styles.scrollContentContainer,
-                { paddingBottom: Math.max(insets.bottom, 20) + 40 }
-              ]}
-              onScroll={(event) => {
-                scrollPositionRef.current = event.nativeEvent.contentOffset.y;
-              }}
-              scrollEventThrottle={16}
-              onContentSizeChange={() => {
-                if (scrollViewRef.current && scrollPositionRef.current > 0) {
-                  scrollViewRef.current.scrollTo({
-                    y: scrollPositionRef.current,
-                    animated: false
-                  });
-                }
-              }}
-            >
-              <View style={styles.companySection}>
-                {renderCompanyInfoCard()}
-              </View>
-
-              <View style={styles.menuContainer}>
-                <MenuButton icon="home" text={t.nav.home} onPress={() => navigateAndClose('/')} active />
-                {ADAPTIVE_SOPS_ENABLED && (<MenuButton icon="document-text-outline" text={sopCopy(currentLanguage).sops} onPress={() => navigateAndClose('/sops')} />)}
-                {ADAPTIVE_SOPS_ENABLED && (<MenuButton icon="checkmark-circle-outline" text={sopCopy(currentLanguage).todo} onPress={() => navigateAndClose('/todo')} />)}
-                <MenuButton icon="marketplace" text="Marketplace" onPress={() => navigateAndClose('/marketplace')} />
-                <MenuButton icon="disease-report" text={t.diseaseReport?.title || "Disease Report"} onPress={() => navigateAndClose('/disease-report')} />
-                {canUseOrson && <MenuButton icon="orson-ai" text="Orson AI" onPress={() => navigateAndClose('/AIChat')} />}
-                {canUseOrson && hasFinanceAccess && <MenuButton icon="harvest-projections" text={t.financialReports?.harvestProjection || 'Harvest Projections'} onPress={() => navigateAndClose('/harvest-projection')} />}
-                <MenuButton icon="notifications" text={t.sidebar.notifications} onPress={() => navigateAndClose('/notifications')} />
-
-                {hasFinanceAccess && (
-                  <>
-                    <View style={styles.separator} />
-                    <MenuButton
-                      icon="finance"
-                      text={t.sidebar.finance}
-                      onPress={() => navigateAndClose('/finance')}
-                      color="#27AE60"
-                    />
-                  </>
-                )}
-
-                {canViewReports && (
-                  <>
-                    <View style={styles.separator} />
-                    {renderReportsMenuButton()}
-
-                    {reportsExpanded && (
-                      <View style={styles.submenuContainer}>
-                        {hasFinanceAccess && <MenuButton
-                          icon="financial-reports"
-                          text={t.sidebar.financialReports}
-                          onPress={() => navigateAndClose('/financial-reports')}
-                          color="#9B59B6"
-                        />}
-                        <MenuButton
-                          icon="sampling-reports"
-                          text={t.sidebar.shrimpReports}
-                          onPress={() => navigateAndClose('/shrimp-reports')}
-                          color="#9B59B6"
-                        />
-                        <MenuButton
-                          icon="daily-operations"
-                          text={t.dailyOperationsReports.menuLabel}
-                          onPress={() => navigateAndClose('/daily-operations-report')}
-                          color="#9B59B6"
-                        />
-                        {hasFinanceAccess && <MenuButton
-                          icon="cycle-reports"
-                          text={t.sidebar.cycleReports}
-                          onPress={() => navigateAndClose('/cycle-report')}
-                          color="#9B59B6"
-                        />}
-                      </View>
-                    )}
-                  </>
-                )}
-
-                <View style={styles.separator} />
-                {renderInventoryMenuButton()}
-
-                {inventoryExpanded && (
-                  <View style={styles.submenuContainer}>
-                    {user?.role !== 'mechanic' && (
-                      <MenuButton
-                        icon="feeds-additives"
-                        text={t.sidebar.feedsAdditives}
-                        onPress={() => navigateAndClose('/inventory/feedAdditives')}
-                        color="#315f57"
-                      />
-                    )}
-                    <MenuButton
-                      icon="assets"
-                      text={t.sidebar.assets}
-                      onPress={() => navigateAndClose('/inventory/assetInventory')}
-                      color="#315f57"
-                    />
-                  </View>
-                )}
-
-                {isLoggedIn && (
-                  <>
-                    <View style={styles.separator} />
-                    <Text style={styles.sectionHeader}>{t.nav.dataSync}</Text>
-                    <MenuButton
-                      icon="cloud-upload-outline"
-                      text={t.sidebar.backupToCloud}
-                      onPress={handleManualBackup}
-                      disabled={isBackingUp || isRestoring}
-                      loading={isBackingUp}
-                    />
-                  </>
-                )}
-
-                <View style={styles.separator} />
-                <MenuButton icon="settings" text={t.nav.settings} onPress={() => navigateAndClose('/settings')} color="#0d2137" />
-                <MenuButton icon="help-circle-outline" text={t.sidebar.helpSupport} onPress={() => navigateAndClose('/help-support')} color="#0d2137" />
-                <MenuButton icon="logout" text={t.sidebar.signOut} onPress={handleSignOut} color="#ff3b30" />
-              </View>
-            </ScrollView>
+            )}
+          </>
+        )}
+        <DrawerMenuItem icon="inventory" text={t.sidebar.inventory} onPress={toggleInventory} expanded={inventoryExpanded} />
+        {inventoryExpanded && (
+          <View style={styles.drawerSubmenu}>
+            {user?.role !== 'mechanic' && <DrawerMenuItem icon="feeds-additives" text={t.sidebar.feedsAdditives} onPress={() => navigateAndClose('/inventory/feedAdditives')} />}
+            <DrawerMenuItem icon="assets" text={t.sidebar.assets} onPress={() => navigateAndClose('/inventory/assetInventory')} />
           </View>
-        </Animated.View>
-        <TouchableOpacity style={styles.overlay} onPress={() => setSidebarVisible(false)} />
-      </View>
-    </Modal>
+        )}
+
+        {isLoggedIn && (
+          <>
+            <Text style={styles.drawerSection}>{t.nav.dataSync}</Text>
+            <DrawerMenuItem
+              icon="cloud-upload-outline"
+              text={t.sidebar.backupToCloud}
+              onPress={handleManualBackup}
+              disabled={isBackingUp || isRestoring}
+              loading={isBackingUp}
+            />
+            <Text style={[styles.drawerProfileMeta, styles.drawerBackupStatus]}>
+              {isBackingUp ? t.sidebar.backingUp : isRestoring ? t.sidebar.restoring : `${t.sidebar.lastBackup} ${lastBackupDisplay}`}
+            </Text>
+          </>
+        )}
+      </ScrollView>
+
+      <DrawerFooter
+        bottomInset={insets.bottom}
+        name={getProfileDisplayName(user) || t.nav.profile}
+        image={user?.profileImage}
+        companyName={company?.companyName}
+      />
+    </View>
   );
 };
 
 export const BuyerSidebar: React.FC = () => {
-  const router = useRouter();
+  const navigateAndClose = useDrawerNavigation();
+  const pathname = usePathname();
   const insets = useSafeAreaInsets();
-  const { user, company, signOut, getCompanyLocationString } = useAuth();
+  const { user, company } = useAuth();
   const { t, currentLanguage } = useLanguage();
-  const { sidebarVisible, setSidebarVisible, slideAnimRef } = useSidebar();
-
-  const navigateAndClose = (route: string) => {
-    router.push(route as any);
-    setSidebarVisible(false);
-  };
-
-  const handleSignOut = () => {
-    Alert.alert(t.sidebar.signOut, t.sidebar.signOutWarning, [
-      { text: t.actions.cancel, style: 'cancel' },
-      {
-        text: t.sidebar.signOut,
-        style: 'destructive',
-        onPress: async () => {
-          try {
-            await signOut();
-            setSidebarVisible(false);
-          } catch (error: any) {
-            console.error('Sign out failed:', error);
-            Alert.alert(t.messages.error, t.sidebar.signOutFailed);
-          }
-        }
-      }
-    ]);
-  };
-
-
-
-  const renderBuyerCompanyCard = () => (
-    <TouchableOpacity style={styles.companyCard} onPress={() => navigateAndClose('/companybuyer')}>
-      <View style={styles.cardHeader}>
-        <Ionicons name="business" size={20} color="#27AE60" />
-        <View style={styles.cardInfo}>
-          <Text style={styles.cardTitle} numberOfLines={1}>
-            {company?.companyName || 'Set up company'}
-          </Text>
-          <Text style={styles.cardSubtitle} numberOfLines={1}>
-            {getCompanyLocationString() || 'Complete your profile'}
-          </Text>
-        </View>
-        <Ionicons name="chevron-forward" size={18} color="#27AE60" />
-      </View>
-    </TouchableOpacity>
-  );
+  const { setSidebarVisible } = useSidebar();
 
   return (
-    <Modal animationType="none" transparent visible={sidebarVisible} onRequestClose={() => setSidebarVisible(false)}>
-      <View style={styles.modalOverlay}>
-        <Animated.View style={[styles.sidebar, { transform: [{ translateX: slideAnimRef }] }]}>
-          <View style={styles.sidebarContainer}>
-            <SafeAreaView style={styles.topSafeArea}>
-              <View style={styles.profileSection}>
-                <TouchableOpacity
-                  style={[styles.profileAvatar, { backgroundColor: '#27AE60' }]}
-                  onPress={() => navigateAndClose('/userprofile')}
-                >
-                  {user?.profileImage ? (
-                    <Image source={{ uri: user.profileImage }} style={styles.profileImage} />
-                  ) : (
-                    <Ionicons name="person" size={32} color="#FFFFFF" />
-                  )}
-                  <View style={styles.editProfileIcon}>
-                    <Ionicons name="pencil" size={12} color="#FFFFFF" />
-                  </View>
-                </TouchableOpacity>
-                <Text style={styles.userName}>{user?.name || user?.email.split('@')[0]}</Text>
-                <Text style={[styles.userRole, { color: '#27AE60' }]}>Shrimp Buyer</Text>
-                <Text style={styles.companyNameSmall}>{company?.companyName || 'My Company'}</Text>
-                <Text style={styles.systemTitle}>Supplier Monitoring</Text>
-              </View>
-            </SafeAreaView>
-
-            <ScrollView
-              style={styles.scrollContent}
-              showsVerticalScrollIndicator={false}
-              contentContainerStyle={[
-                styles.scrollContentContainer,
-                { paddingBottom: Math.max(insets.bottom, 20) + 40 }
-              ]}
-            >
-              <View style={styles.companySection}>
-                {renderBuyerCompanyCard()}
-              </View>
-
-              <View style={styles.menuContainer}>
-                <MenuButton icon="business" text="Suppliers" onPress={() => navigateAndClose('/indexbuyer')} active />
-                <MenuButton icon="marketplace" text="Marketplace" onPress={() => navigateAndClose('/marketplace')} />
-                <MenuButton icon="disease-report" text={t.diseaseReport?.title || "Disease Report"} onPress={() => navigateAndClose('/disease-report')} />
-                <MenuButton icon="document-text-outline" text="My Listings" onPress={() => navigateAndClose('/marketplace/buyerlisting')} />
-                <MenuButton icon="notifications" text={t.sidebar.notifications} onPress={() => navigateAndClose('/notifications')} />
-
-                <View style={styles.separator} />
-                <MenuButton icon="settings" text={t.nav.settings} onPress={() => navigateAndClose('/settings')} color="#0d2137" />
-                <MenuButton icon="help-circle-outline" text={t.sidebar.helpSupport} onPress={() => navigateAndClose('/help-support')} color="#0d2137" />
-                <MenuButton icon="logout" text={t.sidebar.signOut} onPress={handleSignOut} color="#ff3b30" />
-              </View>
-            </ScrollView>
-          </View>
-        </Animated.View>
-        <TouchableOpacity style={styles.overlay} onPress={() => setSidebarVisible(false)} />
-      </View>
-    </Modal>
+    <View style={[styles.sidebar, { paddingTop: insets.top }]}>
+      <ScrollView style={styles.scrollContent} contentContainerStyle={styles.drawerContent} showsVerticalScrollIndicator={false}>
+        <DrawerHeader closeLabel={t.actions.cancel} onClose={() => setSidebarVisible(false)} />
+        <Text style={[styles.drawerSection, styles.drawerFirstSection]}>{drawerSections[currentLanguage].management}</Text>
+        <DrawerMenuItem icon="business" text="Suppliers" onPress={() => navigateAndClose('/indexbuyer')} active={pathname === '/indexbuyer'} />
+        <Text style={styles.drawerSection}>{drawerSections[currentLanguage].services}</Text>
+        <DrawerMenuItem icon="document-text-outline" text="My Listings" onPress={() => navigateAndClose('/marketplace/buyerlisting')} />
+        <DrawerMenuItem icon="notifications" text={t.sidebar.notifications} onPress={() => navigateAndClose('/notifications')} />
+      </ScrollView>
+      <DrawerFooter
+        bottomInset={insets.bottom}
+        name={getProfileDisplayName(user) || t.nav.profile}
+        image={user?.profileImage}
+        companyName={company?.companyName}
+      />
+    </View>
   );
 };
 
@@ -622,7 +361,7 @@ export const StaticSidebar: React.FC = () => {
         <TouchableOpacity style={styles.profileAvatar} onPress={() => navigateTo('/userprofile')}>
           {user?.profileImage ? <Image source={{ uri: user.profileImage }} style={styles.profileImage} /> : <Ionicons name="person" size={32} color="#FFFFFF" />}
         </TouchableOpacity>
-        <Text style={styles.userName}>{user?.name || user?.email.split('@')[0]}</Text>
+        <Text style={styles.userName}>{getProfileDisplayName(user)}</Text>
         <Text style={styles.userRole}>{user?.role || 'User'}</Text>
       </View>
       <ScrollView style={styles.scrollContent} showsVerticalScrollIndicator={false}>
@@ -630,9 +369,9 @@ export const StaticSidebar: React.FC = () => {
           <MenuButton icon="home" text={t.nav.home} onPress={() => navigateTo('/')} active />
           {ADAPTIVE_SOPS_ENABLED && (<MenuButton icon="document-text-outline" text={sopCopy(currentLanguage).sops} onPress={() => navigateTo('/sops')} />)}
           {ADAPTIVE_SOPS_ENABLED && (<MenuButton icon="checkmark-circle-outline" text={sopCopy(currentLanguage).todo} onPress={() => navigateTo('/todo')} />)}
-          <MenuButton icon="marketplace" text="Marketplace" onPress={() => navigateTo('/marketplace')} />
           {canUseOrson && <MenuButton icon="orson-ai" text="Orson AI" onPress={() => navigateTo('/AIChat')} />}
           {canUseOrson && hasFinanceAccess && <MenuButton icon="harvest-projections" text={t.financialReports?.harvestProjection || 'Harvest Projections'} onPress={() => navigateTo('/harvest-projection')} />}
+          <ToolsMenu onOpenCalculator={() => router.navigate('/feed-calculator')} />
           {hasFinanceAccess && (
             <>
               <View style={styles.separator} />
@@ -690,13 +429,12 @@ export const StaticBuyerSidebar: React.FC = () => {
         <TouchableOpacity style={[styles.profileAvatar, { backgroundColor: '#27AE60' }]} onPress={() => navigateTo('/userprofile')}>
           {user?.profileImage ? <Image source={{ uri: user.profileImage }} style={styles.profileImage} /> : <Ionicons name="person" size={32} color="#FFFFFF" />}
         </TouchableOpacity>
-        <Text style={styles.userName}>{user?.name || user?.email.split('@')[0]}</Text>
+        <Text style={styles.userName}>{getProfileDisplayName(user)}</Text>
         <Text style={[styles.userRole, { color: '#27AE60' }]}>Shrimp Buyer</Text>
       </View>
       <ScrollView style={styles.scrollContent} showsVerticalScrollIndicator={false}>
         <View style={styles.menuContainer}>
           <MenuButton icon="business" text="Suppliers" onPress={() => navigateTo('/indexbuyer')} active color="#27AE60" />
-          <MenuButton icon="marketplace" text="Marketplace" onPress={() => navigateTo('/marketplace')} color="#27AE60" />
           <View style={styles.separator} />
           <MenuButton icon="settings" text={t.nav.settings} onPress={() => navigateTo('/settings')} color="#0d2137" />
           <MenuButton icon="logout" text={t.sidebar.signOut} onPress={handleSignOut} color="#ff3b30" />
@@ -798,32 +536,50 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
     includeFontPadding: false,
   },
-  modalOverlay: {
-    flex: 1,
+  sidebar: { flex: 1, backgroundColor: farmSurfaceColors.card },
+  drawerContent: { paddingHorizontal: 10, paddingBottom: 8 },
+  drawerHeading: { minHeight: 44, marginTop: 6, paddingLeft: 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  drawerLogo: { width: 86, height: 48 },
+  drawerClose: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  drawerSection: { color: '#526777', fontSize: 10, fontWeight: '800', letterSpacing: 0.8, textTransform: 'uppercase', marginLeft: 8, marginTop: 13, marginBottom: 4 },
+  drawerFirstSection: { marginTop: 8 },
+  drawerItem: {
+    minHeight: 40,
     flexDirection: 'row',
-    backgroundColor: 'rgba(13, 33, 55, 0.42)'
+    alignItems: 'center',
+    paddingHorizontal: 9,
+    paddingVertical: 6,
+    gap: 9,
+    borderRadius: 9,
   },
-  sidebar: {
-    width: 300,
-    backgroundColor: '#F7FAFC',
-    borderRightWidth: 1,
-    borderRightColor: '#d5e2ec'
+  drawerActiveItem: { backgroundColor: farmSurfaceColors.selected },
+  drawerText: { flex: 1, fontSize: 14, fontWeight: '500' },
+  drawerActiveText: { fontWeight: '800' },
+  drawerSubmenu: { marginLeft: 12, paddingLeft: 4 },
+  drawerBackupStatus: { marginLeft: 37, marginBottom: 4 },
+  drawerFooter: { zIndex: 1, paddingHorizontal: 12, paddingTop: 6, borderTopWidth: 1, borderTopColor: farmSurfaceColors.border },
+  drawerFooterCopy: { flex: 1, minWidth: 0 },
+  drawerProfile: {
+    minHeight: 52,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 9,
+    borderRadius: 13,
+    backgroundColor: farmSurfaceColors.inset,
+    paddingHorizontal: 8,
+    paddingVertical: 6,
   },
+  drawerAvatar: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', backgroundColor: farmSurfaceColors.selected },
+  drawerInitial: { color: '#0d2137', fontSize: 13, fontWeight: '800' },
+  drawerProfileName: { color: '#0d2137', fontSize: 13, fontWeight: '800' },
+  drawerProfileMeta: { color: '#526777', fontSize: 11 },
+
   staticSidebar: {
     width: 280,
     backgroundColor: '#F7FAFC',
     borderRightWidth: 1,
     borderRightColor: '#d5e2ec',
     height: '100%',
-  },
-  overlay: {
-    flex: 1
-  },
-  sidebarContainer: {
-    flex: 1
-  },
-  topSafeArea: {
-    backgroundColor: '#f4f8fc'
   },
   profileSection: {
     alignItems: 'center',
@@ -850,19 +606,6 @@ const styles = StyleSheet.create({
     height: Platform.OS === 'android' ? 60 : 64,
     borderRadius: Platform.OS === 'android' ? 30 : 32
   },
-  editProfileIcon: {
-    position: 'absolute',
-    bottom: 0,
-    right: 0,
-    backgroundColor: '#0d2137',
-    width: 20,
-    height: 20,
-    borderRadius: 10,
-    justifyContent: 'center',
-    alignItems: 'center',
-    borderWidth: 2,
-    borderColor: '#f4f8fc'
-  },
   userName: {
     color: '#0d2137',
     fontSize: Platform.OS === 'android' ? 17 : 18,
@@ -885,53 +628,11 @@ const styles = StyleSheet.create({
     marginBottom: 4,
     includeFontPadding: false,
   },
-  systemTitle: {
-    color: '#0d2137',
-    fontSize: Platform.OS === 'android' ? 11 : 12,
-    fontWeight: '400',
-    textTransform: 'uppercase',
-    letterSpacing: 1,
-    includeFontPadding: false,
-  },
-  backupStatus: {
-    marginTop: 12,
-    alignItems: 'center'
-  },
-  backupStatusText: {
-    color: '#0d2137',
-    fontSize: Platform.OS === 'android' ? 11 : 12,
-    textAlign: 'center',
-    includeFontPadding: false,
-  },
-  loadingContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginTop: 8
-  },
-  loadingText: {
-    color: '#0d2137',
-    fontSize: Platform.OS === 'android' ? 11 : 12,
-    marginLeft: 8,
-    includeFontPadding: false,
-  },
   scrollContent: {
     flex: 1
   },
-  scrollContentContainer: {
-    // paddingBottom removed - applied dynamically with insets
-  },
   menuContainer: {
     paddingTop: 8
-  },
-  sectionHeader: {
-    color: '#64748b',
-    fontSize: Platform.OS === 'android' ? 13 : 14,
-    fontWeight: '600',
-    marginLeft: 24,
-    marginTop: 16,
-    marginBottom: 8,
-    textTransform: 'uppercase',
-    includeFontPadding: false,
   },
   menuItem: {
     flexDirection: 'row',
@@ -972,8 +673,6 @@ const styles = StyleSheet.create({
   },
   submenuContainer: {
     backgroundColor: '#FFFFFF',
-    borderLeftWidth: 2,
-    borderLeftColor: '#cbdbe7',
     marginVertical: 4,
     paddingVertical: Platform.OS === 'android' ? 4 : 0,
   },

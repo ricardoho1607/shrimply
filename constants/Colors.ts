@@ -24,3 +24,24 @@ export const Colors = {
     tabIconSelected: tintColorDark,
   },
 };
+
+export const farmSurfaceColors = {
+  background: '#f4f5f6',
+  card: '#f9fafb',
+  control: 'rgba(233, 237, 240, 0.88)',
+  selected: '#dce7f3',
+  pondSelected: '#b9d0e7',
+  border: '#dfe4e8',
+  inset: '#eef1f3',
+  text: '#0d2137',
+  secondaryText: '#425a6c',
+  mutedText: '#526777',
+  primary: '#0d2137',
+  onPrimary: '#ffffff',
+  danger: '#a92924',
+  modalBackdrop: 'rgba(24, 24, 24, 0.36)',
+  warningSurface: '#fff9f4',
+  warningBorder: '#f3d6bc',
+  warningText: '#934219',
+  warningInset: '#fbeade',
+};

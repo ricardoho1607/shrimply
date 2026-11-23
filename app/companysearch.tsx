@@ -1,3 +1,4 @@
+import FarmEdgeGradient, { farmEdgeStyles } from './components/FarmEdgeGradient';
 import { AppAlert as Alert } from '../components/alerts/appAlert';
 // app/companysearch.tsx - Clean & Optimized with Logo Support
 import React, { useState } from 'react';
@@ -15,6 +16,8 @@ import { useRouter } from 'expo-router';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import OnboardingProgress from './components/onboarding/OnboardingProgress';
+import { farmSurfaceColors } from '../constants/Colors';
+import { farmPageStyles } from './components/FarmPageHeader';
 
 interface Company {
   id: string;
@@ -137,10 +140,9 @@ export default function CompanySearchScreen() {
     <View style={styles.outerContainer}>
       <StatusBar barStyle="dark-content" />
       <SafeAreaView style={styles.topSafeArea} edges={['top', 'left', 'right']}>
+        <FarmEdgeGradient direction="down" style={farmEdgeStyles.belowHeader} />
         <View style={styles.header}>
-          <View style={styles.headerSide} />
-          <Text style={styles.headerTitle}>Find Company</Text>
-          <View style={styles.headerSide} />
+          <Text accessibilityRole="header" style={farmPageStyles.title}>Find Company</Text>
         </View>
       </SafeAreaView>
 
@@ -153,18 +155,20 @@ export default function CompanySearchScreen() {
           />
           <View style={styles.searchRow}>
             <View style={styles.searchInput}>
-              <Ionicons name="search" size={20} color="#315f57" />
+              <Ionicons name="search" size={20} color={farmSurfaceColors.secondaryText} />
               <TextInput
                 style={styles.input}
                 placeholder="Search by company name..."
+                accessibilityLabel="Search by company name"
+                returnKeyType="search"
                 value={searchQuery}
                 onChangeText={setSearchQuery}
                 onSubmitEditing={handleSearch}
-                placeholderTextColor="#6b8aa0"
+                placeholderTextColor={farmSurfaceColors.mutedText}
               />
             </View>
-            <TouchableOpacity style={styles.searchBtn} onPress={handleSearch} disabled={loading}>
-              {loading ? <ActivityIndicator color="#fff" size="small" /> : <Text style={styles.searchBtnText}>Search</Text>}
+            <TouchableOpacity style={styles.searchBtn} accessibilityRole="button" onPress={handleSearch} disabled={loading}>
+              {loading ? <ActivityIndicator color={farmSurfaceColors.onPrimary} size="small" /> : <Text style={styles.searchBtnText}>Search</Text>}
             </TouchableOpacity>
           </View>
 
@@ -179,7 +183,7 @@ export default function CompanySearchScreen() {
               }
             }}
           >
-            <Ionicons name="log-out-outline" size={18} color="#e74c3c" />
+            <Ionicons name="log-out-outline" size={18} color={farmSurfaceColors.danger} />
             <Text style={styles.logoutBtnText}>Logout</Text>
           </TouchableOpacity>
 
@@ -205,7 +209,7 @@ export default function CompanySearchScreen() {
             <ScrollView style={styles.results} showsVerticalScrollIndicator={false}>
               {companies.length === 0 && !loading && searchQuery && (
                 <View style={styles.empty}>
-                  <Ionicons name="business-outline" size={64} color="#dce8f2" />
+                  <Ionicons name="business-outline" size={64} color={farmSurfaceColors.mutedText} />
                   <Text style={styles.emptyText}>No companies found</Text>
                   <Text style={styles.emptySubtext}>Try adjusting your search terms</Text>
                 </View>
@@ -222,14 +226,14 @@ export default function CompanySearchScreen() {
                           resizeMode="cover"
                         />
                       ) : (
-                        <Ionicons name="business" size={24} color="#0d2137" />
+                        <Ionicons name="business" size={24} color={farmSurfaceColors.text} />
                       )}
                     </View>
                     <View style={styles.info}>
                       <Text style={styles.name}>{company.companyName}</Text>
                       {(company.region || company.country) && (
                         <View style={styles.location}>
-                          <Ionicons name="location-outline" size={14} color="#315f57" />
+                          <Ionicons name="location-outline" size={14} color={farmSurfaceColors.secondaryText} />
                           <Text style={styles.locationText}>
                             {[company.region, company.country].filter(Boolean).join(', ')}
                           </Text>
@@ -263,8 +267,8 @@ export default function CompanySearchScreen() {
                     </View>
                   )}
 
-                  <TouchableOpacity style={styles.applyBtn} onPress={() => openRequestModal(company)}>
-                    <Ionicons name="send-outline" size={16} color="#fff" />
+                  <TouchableOpacity style={styles.applyBtn} accessibilityRole="button" onPress={() => openRequestModal(company)}>
+                    <Ionicons name="send-outline" size={16} color={farmSurfaceColors.onPrimary} />
                     <Text style={styles.applyBtnText}>Request to Join</Text>
                   </TouchableOpacity>
                 </View>
@@ -279,8 +283,8 @@ export default function CompanySearchScreen() {
           <View style={styles.modal}>
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>Join Request</Text>
-              <TouchableOpacity onPress={() => setShowModal(false)}>
-                <Ionicons name="close" size={24} color="#315f57" />
+              <TouchableOpacity onPress={() => setShowModal(false)} accessibilityRole="button" accessibilityLabel="Close join request" hitSlop={10}>
+                <Ionicons name="close" size={24} color={farmSurfaceColors.secondaryText} />
               </TouchableOpacity>
             </View>
 
@@ -293,12 +297,14 @@ export default function CompanySearchScreen() {
                   key={role.id}
                   style={[styles.role, selectedRole === role.id && styles.roleSelected]}
                   onPress={() => setSelectedRole(role.id)}
+                  accessibilityRole="radio"
+                  accessibilityState={{ checked: selectedRole === role.id }}
                 >
-                  <Ionicons name={role.icon as any} size={20} color={selectedRole === role.id ? '#fff' : '#315f57'} />
+                  <Ionicons name={role.icon as any} size={20} color={farmSurfaceColors.secondaryText} />
                   <Text style={[styles.roleText, selectedRole === role.id && styles.roleTextSelected]}>
                     {role.title}
                   </Text>
-                  {selectedRole === role.id && <Ionicons name="checkmark-circle" size={20} color="#fff" />}
+                  {selectedRole === role.id && <Ionicons name="checkmark-circle" size={20} color={farmSurfaceColors.text} />}
                 </TouchableOpacity>
               ))}
 
@@ -306,20 +312,21 @@ export default function CompanySearchScreen() {
               <TextInput
                 style={styles.messageInput}
                 placeholder="Introduce yourself to the company owner..."
+                accessibilityLabel="Message"
                 value={requestMessage}
                 onChangeText={setRequestMessage}
                 multiline
                 numberOfLines={4}
-                placeholderTextColor="#6b8aa0"
+                placeholderTextColor={farmSurfaceColors.mutedText}
               />
             </ScrollView>
 
             <View style={styles.footer}>
-              <TouchableOpacity style={styles.cancelBtn} onPress={() => setShowModal(false)}>
+              <TouchableOpacity style={styles.cancelBtn} accessibilityRole="button" onPress={() => setShowModal(false)}>
                 <Text style={styles.cancelBtnText}>Cancel</Text>
               </TouchableOpacity>
-              <TouchableOpacity style={styles.submitBtn} onPress={submitJoinRequest} disabled={loading}>
-                {loading ? <ActivityIndicator color="#fff" size="small" /> : <Text style={styles.submitBtnText}>Send Request</Text>}
+              <TouchableOpacity style={styles.submitBtn} accessibilityRole="button" onPress={submitJoinRequest} disabled={loading}>
+                {loading ? <ActivityIndicator color={farmSurfaceColors.onPrimary} size="small" /> : <Text style={styles.submitBtnText}>Send Request</Text>}
               </TouchableOpacity>
             </View>
           </View>
@@ -330,72 +337,60 @@ export default function CompanySearchScreen() {
 }
 
 const styles = StyleSheet.create({
-  outerContainer: { flex: 1, backgroundColor: '#f4f8fc' },
-  topSafeArea: { backgroundColor: '#dce8f2' },
-  container: { flex: 1, backgroundColor: '#f4f8fc' },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: Platform.OS === 'android' ? 14 : 16,
-    paddingTop: Platform.OS === 'android' ? 14 : 16,
-    paddingBottom: Platform.OS === 'android' ? 7 : 8,
-    backgroundColor: '#dce8f2',
-    borderBottomWidth: 1,
-    borderBottomColor: '#dce8f2'
-  },
-  headerTitle: { color: '#0d2137', fontSize: Platform.OS === 'android' ? 17 : 18, fontWeight: '600' },
-  headerSide: { width: Platform.OS === 'android' ? 36 : 40 },
+  outerContainer: { flex: 1, backgroundColor: farmSurfaceColors.background },
+  topSafeArea: { backgroundColor: farmSurfaceColors.background, zIndex: 1 },
+  container: { flex: 1, backgroundColor: farmSurfaceColors.background },
+  header: { ...farmPageStyles.header, minHeight: 68, justifyContent: 'center' },
   content: { flex: 1, padding: Platform.OS === 'android' ? 18 : 20 },
   
   searchRow: { flexDirection: 'row', marginBottom: Platform.OS === 'android' ? 18 : 20, gap: Platform.OS === 'android' ? 10 : 12 },
-  searchInput: { flex: 1, flexDirection: 'row', alignItems: 'center', backgroundColor: '#fff', borderRadius: Platform.OS === 'android' ? 10 : 12, paddingHorizontal: Platform.OS === 'android' ? 14 : 16, borderWidth: 1, borderColor: '#e8f2f9' },
-  input: { flex: 1, fontSize: Platform.OS === 'android' ? 15 : 16, color: '#0d2137', marginLeft: Platform.OS === 'android' ? 7 : 8, paddingVertical: Platform.OS === 'android' ? 10 : 12 },
-  searchBtn: { backgroundColor: '#0d2137', paddingHorizontal: Platform.OS === 'android' ? 22 : 24, borderRadius: Platform.OS === 'android' ? 10 : 12, justifyContent: 'center', minWidth: Platform.OS === 'android' ? 90 : 100 },
-  searchBtnText: { color: '#fff', fontSize: Platform.OS === 'android' ? 15 : 16, fontWeight: '600' },
+  searchInput: { flex: 1, flexDirection: 'row', alignItems: 'center', backgroundColor: farmSurfaceColors.card, borderRadius: Platform.OS === 'android' ? 10 : 12, paddingHorizontal: Platform.OS === 'android' ? 14 : 16, borderWidth: 1, borderColor: farmSurfaceColors.border },
+  input: { flex: 1, fontSize: Platform.OS === 'android' ? 15 : 16, color: farmSurfaceColors.text, marginLeft: Platform.OS === 'android' ? 7 : 8, paddingVertical: Platform.OS === 'android' ? 10 : 12 },
+  searchBtn: { ...farmPageStyles.primaryButton, paddingHorizontal: Platform.OS === 'android' ? 22 : 24, minWidth: Platform.OS === 'android' ? 90 : 100 },
+  searchBtnText: { color: farmSurfaceColors.onPrimary, fontSize: Platform.OS === 'android' ? 15 : 16, fontWeight: '600' },
 
   results: { flex: 1 },
   empty: { alignItems: 'center', justifyContent: 'center', paddingTop: Platform.OS === 'android' ? 54 : 60 },
-  emptyText: { fontSize: Platform.OS === 'android' ? 17 : 18, fontWeight: '600', color: '#0d2137', marginTop: Platform.OS === 'android' ? 14 : 16 },
-  emptySubtext: { fontSize: Platform.OS === 'android' ? 13 : 14, color: '#315f57', marginTop: Platform.OS === 'android' ? 7 : 8 },
+  emptyText: { fontSize: Platform.OS === 'android' ? 17 : 18, fontWeight: '600', color: farmSurfaceColors.text, marginTop: Platform.OS === 'android' ? 14 : 16 },
+  emptySubtext: { fontSize: Platform.OS === 'android' ? 13 : 14, color: farmSurfaceColors.secondaryText, marginTop: Platform.OS === 'android' ? 7 : 8 },
 
-  card: { backgroundColor: '#fff', borderRadius: Platform.OS === 'android' ? 14 : 16, padding: Platform.OS === 'android' ? 18 : 20, marginBottom: Platform.OS === 'android' ? 14 : 16, borderWidth: 1, borderColor: '#e8f2f9', shadowColor: '#315f57', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.1, shadowRadius: 4, elevation: 3 },
+  card: { ...farmPageStyles.card, padding: Platform.OS === 'android' ? 18 : 20, marginBottom: Platform.OS === 'android' ? 14 : 16 },
   cardHeader: { flexDirection: 'row', marginBottom: Platform.OS === 'android' ? 14 : 16 },
-  icon: { width: Platform.OS === 'android' ? 44 : 48, height: Platform.OS === 'android' ? 44 : 48, borderRadius: Platform.OS === 'android' ? 22 : 24, backgroundColor: '#F0F7FF', justifyContent: 'center', alignItems: 'center', marginRight: Platform.OS === 'android' ? 10 : 12, overflow: 'hidden' },
+  icon: { width: Platform.OS === 'android' ? 44 : 48, height: Platform.OS === 'android' ? 44 : 48, borderRadius: Platform.OS === 'android' ? 22 : 24, backgroundColor: farmSurfaceColors.inset, justifyContent: 'center', alignItems: 'center', marginRight: Platform.OS === 'android' ? 10 : 12, overflow: 'hidden' },
   companyLogo: { width: Platform.OS === 'android' ? 44 : 48, height: Platform.OS === 'android' ? 44 : 48, borderRadius: Platform.OS === 'android' ? 22 : 24 },
   info: { flex: 1 },
-  name: { fontSize: Platform.OS === 'android' ? 17 : 18, fontWeight: 'bold', color: '#0d2137', marginBottom: 4 },
+  name: { fontSize: Platform.OS === 'android' ? 17 : 18, fontWeight: 'bold', color: farmSurfaceColors.text, marginBottom: 4 },
   location: { flexDirection: 'row', alignItems: 'center' },
-  locationText: { fontSize: Platform.OS === 'android' ? 13 : 14, color: '#315f57', marginLeft: 4 },
+  locationText: { fontSize: Platform.OS === 'android' ? 13 : 14, color: farmSurfaceColors.secondaryText, marginLeft: 4 },
   
-  details: { flexDirection: 'row', paddingVertical: Platform.OS === 'android' ? 10 : 12, marginBottom: Platform.OS === 'android' ? 14 : 16, borderTopWidth: 1, borderBottomWidth: 1, borderColor: '#e8f2f9' },
+  details: { flexDirection: 'row', paddingVertical: Platform.OS === 'android' ? 10 : 12, marginBottom: Platform.OS === 'android' ? 14 : 16, borderTopWidth: 1, borderBottomWidth: 1, borderColor: farmSurfaceColors.border },
   detail: { flex: 1 },
-  detailLabel: { fontSize: Platform.OS === 'android' ? 11 : 12, color: '#315f57', marginBottom: 4 },
-  detailValue: { fontSize: Platform.OS === 'android' ? 13 : 14, fontWeight: '600', color: '#0d2137' },
+  detailLabel: { fontSize: Platform.OS === 'android' ? 11 : 12, color: farmSurfaceColors.secondaryText, marginBottom: 4 },
+  detailValue: { fontSize: Platform.OS === 'android' ? 13 : 14, fontWeight: '600', color: farmSurfaceColors.text },
 
-  applyBtn: { flexDirection: 'row', backgroundColor: '#0d2137', paddingVertical: Platform.OS === 'android' ? 10 : 12, borderRadius: Platform.OS === 'android' ? 10 : 12, alignItems: 'center', justifyContent: 'center' },
-  applyBtnText: { color: '#fff', fontSize: Platform.OS === 'android' ? 15 : 16, fontWeight: '600', marginLeft: Platform.OS === 'android' ? 7 : 8 },
+  applyBtn: { ...farmPageStyles.primaryButton, flexDirection: 'row', paddingVertical: Platform.OS === 'android' ? 10 : 12 },
+  applyBtnText: { color: farmSurfaceColors.onPrimary, fontSize: Platform.OS === 'android' ? 15 : 16, fontWeight: '600', marginLeft: Platform.OS === 'android' ? 7 : 8 },
 
-  overlay: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(15, 76, 117, 0.8)', justifyContent: 'center', padding: Platform.OS === 'android' ? 18 : 20 },
-  modal: { backgroundColor: '#fff', borderRadius: Platform.OS === 'android' ? 18 : 20, maxHeight: '80%', overflow: 'hidden' },
-  modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: Platform.OS === 'android' ? 18 : 20, borderBottomWidth: 1, borderBottomColor: '#dce8f2' },
-  modalTitle: { fontSize: Platform.OS === 'android' ? 18 : 20, fontWeight: 'bold', color: '#0d2137' },
+  overlay: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: farmSurfaceColors.modalBackdrop, justifyContent: 'center', padding: Platform.OS === 'android' ? 18 : 20 },
+  modal: { backgroundColor: farmSurfaceColors.card, borderRadius: Platform.OS === 'android' ? 18 : 20, maxHeight: '80%', overflow: 'hidden' },
+  modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: Platform.OS === 'android' ? 18 : 20, borderBottomWidth: 1, borderBottomColor: farmSurfaceColors.border },
+  modalTitle: { fontSize: Platform.OS === 'android' ? 18 : 20, fontWeight: 'bold', color: farmSurfaceColors.text },
   modalBody: { padding: Platform.OS === 'android' ? 18 : 20 },
-  companyName: { fontSize: Platform.OS === 'android' ? 17 : 18, fontWeight: 'bold', color: '#0d2137', marginBottom: Platform.OS === 'android' ? 18 : 20 },
-  label: { fontSize: Platform.OS === 'android' ? 13 : 14, fontWeight: '600', color: '#0d2137', marginBottom: Platform.OS === 'android' ? 10 : 12 },
+  companyName: { fontSize: Platform.OS === 'android' ? 17 : 18, fontWeight: 'bold', color: farmSurfaceColors.text, marginBottom: Platform.OS === 'android' ? 18 : 20 },
+  label: { fontSize: Platform.OS === 'android' ? 13 : 14, fontWeight: '600', color: farmSurfaceColors.text, marginBottom: Platform.OS === 'android' ? 10 : 12 },
 
-  role: { flexDirection: 'row', alignItems: 'center', padding: Platform.OS === 'android' ? 14 : 16, borderRadius: Platform.OS === 'android' ? 10 : 12, backgroundColor: '#f4f8fc', borderWidth: 1, borderColor: '#e8f2f9', marginBottom: Platform.OS === 'android' ? 10 : 12 },
-  roleSelected: { backgroundColor: '#0d2137', borderColor: '#0d2137' },
-  roleText: { flex: 1, fontSize: Platform.OS === 'android' ? 15 : 16, fontWeight: '600', color: '#0d2137', marginLeft: Platform.OS === 'android' ? 10 : 12 },
-  roleTextSelected: { color: '#fff' },
+  role: { flexDirection: 'row', alignItems: 'center', padding: Platform.OS === 'android' ? 14 : 16, borderRadius: Platform.OS === 'android' ? 10 : 12, backgroundColor: farmSurfaceColors.background, borderWidth: 1, borderColor: farmSurfaceColors.border, marginBottom: Platform.OS === 'android' ? 10 : 12 },
+  roleSelected: { backgroundColor: farmSurfaceColors.selected, borderColor: farmSurfaceColors.primary },
+  roleText: { flex: 1, fontSize: Platform.OS === 'android' ? 15 : 16, fontWeight: '600', color: farmSurfaceColors.text, marginLeft: Platform.OS === 'android' ? 10 : 12 },
+  roleTextSelected: { color: farmSurfaceColors.text },
 
-  messageInput: { borderWidth: 1, borderColor: '#e8f2f9', borderRadius: Platform.OS === 'android' ? 10 : 12, padding: Platform.OS === 'android' ? 14 : 16, fontSize: Platform.OS === 'android' ? 15 : 16, color: '#0d2137', height: Platform.OS === 'android' ? 90 : 100, textAlignVertical: 'top', marginBottom: Platform.OS === 'android' ? 18 : 20 },
+  messageInput: { borderWidth: 1, borderColor: farmSurfaceColors.border, borderRadius: Platform.OS === 'android' ? 10 : 12, padding: Platform.OS === 'android' ? 14 : 16, fontSize: Platform.OS === 'android' ? 15 : 16, color: farmSurfaceColors.text, height: Platform.OS === 'android' ? 90 : 100, textAlignVertical: 'top', marginBottom: Platform.OS === 'android' ? 18 : 20 },
 
-  footer: { flexDirection: 'row', padding: Platform.OS === 'android' ? 18 : 20, borderTopWidth: 1, borderTopColor: '#dce8f2', gap: Platform.OS === 'android' ? 10 : 12 },
-  cancelBtn: { flex: 1, paddingVertical: Platform.OS === 'android' ? 12 : 14, borderRadius: Platform.OS === 'android' ? 10 : 12, backgroundColor: 'transparent', borderWidth: 2, borderColor: '#e74c3c', alignItems: 'center' },
-  cancelBtnText: { color: '#e74c3c', fontSize: Platform.OS === 'android' ? 15 : 16, fontWeight: '600' },
-  submitBtn: { flex: 1, paddingVertical: Platform.OS === 'android' ? 12 : 14, borderRadius: Platform.OS === 'android' ? 10 : 12, backgroundColor: '#0d2137', alignItems: 'center' },
-  submitBtnText: { color: '#fff', fontSize: Platform.OS === 'android' ? 15 : 16, fontWeight: '600' },
-  logoutBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', padding: 12, marginTop: 10, borderBottomWidth: 1, borderBottomColor: '#eee', marginBottom: 10 },
-  logoutBtnText: { color: '#e74c3c', fontSize: 14, fontWeight: '600', marginLeft: 8 },
+  footer: { flexDirection: 'row', padding: Platform.OS === 'android' ? 18 : 20, borderTopWidth: 1, borderTopColor: farmSurfaceColors.border, gap: Platform.OS === 'android' ? 10 : 12 },
+  cancelBtn: { ...farmPageStyles.secondaryButton, flex: 1, paddingVertical: Platform.OS === 'android' ? 12 : 14, backgroundColor: 'transparent', borderWidth: 1, borderColor: farmSurfaceColors.border },
+  cancelBtnText: { color: farmSurfaceColors.text, fontSize: Platform.OS === 'android' ? 15 : 16, fontWeight: '600' },
+  submitBtn: { ...farmPageStyles.primaryButton, flex: 1, paddingVertical: Platform.OS === 'android' ? 12 : 14 },
+  submitBtnText: { color: farmSurfaceColors.onPrimary, fontSize: Platform.OS === 'android' ? 15 : 16, fontWeight: '600' },
+  logoutBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', padding: 12, marginTop: 10, borderBottomWidth: 1, borderBottomColor: farmSurfaceColors.border, marginBottom: 10 },
+  logoutBtnText: { color: farmSurfaceColors.danger, fontSize: 14, fontWeight: '600', marginLeft: 8 },
 });

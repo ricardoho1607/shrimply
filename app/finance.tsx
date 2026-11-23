@@ -1,20 +1,26 @@
+import { FARM_HEADER_OVERLAP, farmEdgeStyles } from './components/FarmEdgeGradient';
+import { farmSurfaceColors } from '../constants/Colors';
+import FarmActionMenu from './components/FarmActionMenu';
+import FarmCompactFilter from './components/FarmCompactFilter';
+import FarmModal from './components/FarmModal';
+import FarmModalBackdrop from './components/FarmModalBackdrop';
+import FarmPageHeader, { FarmHeaderButton, farmPageStyles } from './components/FarmPageHeader';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useShallow } from 'zustand/react/shallow';
 import { getUserErrorMessage } from '../shared/userError';
 import { AppAlert as Alert } from '../components/alerts/appAlert';
 import { useSaveOperation } from '../shared/useSaveOperation';
 import { isSourceLinkedFinance, isSupplierReturn, monetaryValue, outstandingPayment } from '../shared/financeIntegrity';
-// app/finance.tsx - Optimized with consistent Android styles
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useRouter } from 'expo-router';
-import { useState, useEffect, useMemo } from 'react';
-import { FlatList, View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, ActivityIndicator, Modal, Dimensions, Platform, StatusBar } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { useCallback, useState, useEffect, useMemo } from 'react';
+import { FlatList, View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, ActivityIndicator, Platform, StatusBar, useWindowDimensions } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { useCurrency } from '../context/CurrencyContext';
-import financeService, { Expense, ExpenseInput } from './services/financeService';
-import revenueService, { Revenue } from './services/revenueService';
+import { financeService, type Expense, type ExpenseInput } from './services/financeService';
+import { revenueService, type Revenue } from './services/revenueService';
 import { usePondStore } from './store/pondStore';
 import { useFeedAdditiveStore } from './store/feedAdditiveStore';
 import { getFarmDateKey, getFarmPeriodDateKeys, isDateKeyInRange } from '../shared/farmDate';
@@ -43,8 +49,6 @@ const COLORS: Record<string, string> = {
   'Shrimp Sales': '#27AE60', Consultation: '#2ECC71',
   'Equipment Rental': '#52BE80', 'Other Income': '#7DCEA0',
 };
-
-const { width: screenWidth } = Dimensions.get('window');
 
 type ExpensePieDatum = {
   name: string;
@@ -78,16 +82,16 @@ const createPieSlicePath = (
   ].join(' ');
 };
 
-const ExpensePieChart = ({ data, width, height }: { data: ExpensePieDatum[]; width: number; height: number }) => {
+const ExpensePieChart = ({ data }: { data: ExpensePieDatum[] }) => {
   const total = data.reduce((sum, item) => sum + item.population, 0);
-  const radius = height / 2.5;
-  const centerX = width / 4 + 15;
-  const centerY = height / 2;
+  const radius = 80;
+  const center = 100;
 
   return (
     <Svg
-      width={width}
-      height={height}
+      width="100%"
+      height={160}
+      viewBox="0 0 200 200"
       accessible
       accessibilityLabel="Expense distribution chart"
       accessibilityRole="image"
@@ -96,9 +100,9 @@ const ExpensePieChart = ({ data, width, height }: { data: ExpensePieDatum[]; wid
         const startAngle = total > 0 ? data.slice(0, index).reduce((sum, previous) => sum + previous.population, 0) / total * 360 : 0;
         const sweepAngle = total > 0 ? (item.population / total) * 360 : 0;
         const endAngle = startAngle + sweepAngle;
-        const slicePath = createPieSlicePath(centerX, centerY, radius, startAngle, endAngle);
+        const slicePath = createPieSlicePath(center, center, radius, startAngle, endAngle);
         return sweepAngle >= 359.999
-          ? <Circle key={item.name} cx={centerX} cy={centerY} r={radius} fill={item.color} />
+          ? <Circle key={item.name} cx={center} cy={center} r={radius} fill={item.color} />
           : <Path key={item.name} d={slicePath} fill={item.color} />;
       })}
     </Svg>
@@ -113,7 +117,37 @@ type FormData = {
 export default function FinancePage() {
   const router = useRouter();
   const { user, company } = useAuth();
+  const { t } = useLanguage();
+  const hasFinanceAccess = hasFarmPermission(user, 'viewFinance', company?.ownerId);
+  const companyId = company?.id;
+  const goBack = useCallback(() => {
+    if (router.canGoBack()) router.back();
+    else router.replace('/');
+  }, [router]);
+
+  useEffect(() => {
+    if (hasFinanceAccess && companyId) return;
+    if (!hasFinanceAccess) {
+      Alert.alert(t.finance?.accessDenied || 'Access Denied', t.finance?.noPermission || 'You do not have permission to view finance data.');
+    } else {
+      Alert.alert('Error', 'No company found. Please set up your company first.');
+    }
+    goBack();
+  }, [hasFinanceAccess, companyId, goBack, t.finance]);
+
+  if (!user?.uid || !companyId || !hasFinanceAccess) return null;
+  return <FinanceWorkspace key={JSON.stringify([user.uid, companyId])} goBack={goBack} />;
+}
+
+function FinanceWorkspace({ goBack }: { goBack: () => void }) {
+  const router = useRouter();
+  const { user, company } = useAuth();
+  const companyId = company?.id;
+  const timeZone = company?.timeZone;
   const { t, currentLanguage } = useLanguage();
+  const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
+  const monthCardWidth = Math.min(Platform.OS === 'android' ? 260 : 280, Math.max(160, width - 84));
   const allocationCopy = getFinanceAllocationCopy(currentLanguage);
   const categoryLabel = (category: string) => normalizeProductionExpenseCategory(category) === 'Utilities' ? (t.finance?.utilities || 'Utilities') : productionExpenseLabel(category, allocationCopy);
   const { formatCurrency: displayCurrency, currencyConfig } = useCurrency();
@@ -123,7 +157,7 @@ export default function FinancePage() {
     ponds: state.ponds,
   })));
   const activeCycles = useMemo(() => getOpenFinanceCycles(cycles), [cycles]);
-  const feedAdditiveStore = useFeedAdditiveStore();
+  const initializeInventory = useFeedAdditiveStore(state => state.initializeForCompany);
 
   const CATEGORIES = [
     t.financeCycle.general,
@@ -133,6 +167,10 @@ export default function FinancePage() {
     t.finance?.repairs || 'Repairs',
     t.finance?.utilities || 'Utilities',
     t.finance?.miscellaneous || 'Miscellaneous', 'Equipment', 'Property', 'Infrastructure', 'Interest', 'Taxes', 'Loan Payment', 'Owner Withdrawal', 'Dividend'
+  ];
+  const expenseCategoryOptions = [
+    { value: null, label: t.finance?.all || 'All' },
+    ...CATEGORIES.map(value => ({ value, label: categoryLabel(value) })),
   ];
 
   const REVENUE_CATEGORIES = [
@@ -152,11 +190,13 @@ export default function FinancePage() {
   const [expenses, setExpenses] = useState<Expense[]>([]);
   const [revenues, setRevenues] = useState<Revenue[]>([]);
   const [loading, setLoading] = useState(true);
+  const [headerHeight, setHeaderHeight] = useState(0);
+  const [addMenuOpen, setAddMenuOpen] = useState(false);
   const [showForm, setShowForm] = useState(false);
   const [formType, setFormType] = useState<'expense' | 'revenue'>('expense');
   const [selectedPeriod, setSelectedPeriod] = useState<typeof PERIOD_OPTIONS[number]>('Today');
   const [cycleScope, setCycleScope] = useState('all');
-  const [filterCategory, setFilterCategory] = useState(t.finance?.all || 'All');
+  const [filterCategory, setFilterCategory] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [editingExpense, setEditingExpense] = useState<Expense | null>(null);
   const [editingRevenue, setEditingRevenue] = useState<Revenue | null>(null);
@@ -200,8 +240,11 @@ export default function FinancePage() {
   const allocationPreview = buildProductionAllocation(Number(formData.amount), allocationMethod || 'active_pond_area', allocationMethod === 'pl_quantity' ? plTargets : activeAreaPonds, plQuantities, allocationDecimals);
   if (allocationMethod === 'pl_quantity' && plTargets.length !== selectedPlIds.length) allocationPreview.error = 'noPonds';
 
-  const hasFinanceAccess = hasFarmPermission(user, 'viewFinance', company?.ownerId);
   const canManageFinance = hasFarmPermission(user, 'manageFinance', company?.ownerId);
+
+  useFocusEffect(useCallback(() => () => setAddMenuOpen(false), [setAddMenuOpen]));
+
+  const closeAddMenu = useCallback(() => setAddMenuOpen(false), [setAddMenuOpen]);
 
   const getTranslatedPeriod = (period: typeof PERIOD_OPTIONS[number]) => {
     switch (period) {
@@ -213,44 +256,39 @@ export default function FinancePage() {
     }
   };
 
-  useEffect(() => {
-    if (!hasFinanceAccess) {
-      Alert.alert(t.finance?.accessDenied || 'Access Denied', t.finance?.noPermission || 'You do not have permission to view finance data.');
-      router.back();
-      return;
-    }
-    if (!company?.id) {
-      Alert.alert('Error', 'No company found. Please set up your company first.');
-      router.back();
-      return;
-    }
-    loadData();
-    feedAdditiveStore.setCurrentCompanyId(company.id, company.timeZone);
-    const stopInventory = feedAdditiveStore.initializeForCompany(company.id, company.timeZone);
-    const onLedgerError = (error: Error) => console.error('Finance listener:', error);
-    const stopExpenses = financeService.subscribe(company.id, setExpenses, onLedgerError);
-    const stopRevenues = revenueService.subscribe(company.id, setRevenues, onLedgerError);
-    return () => { stopExpenses(); stopRevenues(); stopInventory?.(); };
-  }, [company?.id, company?.timeZone]);
-
-  async function loadData() {
-    if (!company?.id) return;
-    setLoading(true);
-    try {
-      const [fetchedExpenses, fetchedRevenues] = await Promise.all([
-        financeService.getExpenses(company.id),
-        revenueService.getRevenues(company.id),
-      ]);
+  const loadData = useCallback((isCurrent: () => boolean = () => true) => {
+    if (!companyId) return Promise.resolve();
+    return Promise.all([
+      financeService.getExpenses(companyId),
+      revenueService.getRevenues(companyId),
+    ]).then(([fetchedExpenses, fetchedRevenues]) => {
+      if (!isCurrent()) return;
       setExpenses(fetchedExpenses);
       setRevenues(fetchedRevenues);
-
-    } catch (error: any) {
+    }).catch(error => {
+      if (!isCurrent()) return;
       console.error('Failed to load finance data:', error);
       Alert.alert('Error', 'Failed to load finance data. Please try again.');
-    } finally {
-      setLoading(false);
-    }
-  };
+    }).finally(() => {
+      if (isCurrent()) setLoading(false);
+    });
+  }, [companyId]);
+
+  useEffect(() => {
+    if (!companyId) return;
+    let active = true;
+    void loadData(() => active);
+    const stopInventory = initializeInventory(companyId, timeZone);
+    const onLedgerError = (error: Error) => console.error('Finance listener:', error);
+    const stopExpenses = financeService.subscribe(companyId, setExpenses, onLedgerError);
+    const stopRevenues = revenueService.subscribe(companyId, setRevenues, onLedgerError);
+    return () => {
+      active = false;
+      stopExpenses();
+      stopRevenues();
+      stopInventory?.();
+    };
+  }, [companyId, timeZone, initializeInventory, loadData]);
 
   const handleSubmit = async () => {
     if (!canManageFinance) return;
@@ -393,16 +431,30 @@ export default function FinancePage() {
     );
   };
 
-  const resetForm = () => {
+  const resetForm = (type = formType) => {
     setFormData({
       date: getFarmDateKey(new Date(), company?.timeZone),
-      category: formType === 'expense' ? CATEGORIES[0] : REVENUE_CATEGORIES[0],
+      category: type === 'expense' ? CATEGORIES[0] : REVENUE_CATEGORIES[0],
       item: '', amount: '', paymentType: TRANSLATED_PAYMENT_TYPES[0], reference: '', linkedInventory: '', notes: '',
       cycleId: cycleScope === 'all' ? (activeCycles[0]?.id || '') : cycleScope,
     });
     setSelectedPlIds([]); setPlQuantities({}); setFixedAllocationPonds(null);
     setEditingExpense(null);
     setEditingRevenue(null);
+  };
+
+  const openEntryForm = (type: 'expense' | 'revenue') => {
+    setAddMenuOpen(false);
+    if (!canManageFinance || !save.reset()) return;
+    resetForm(type);
+    setFormType(type);
+    setShowForm(true);
+  };
+
+  const closeForm = () => {
+    if (!save.reset()) return;
+    resetForm();
+    setShowForm(false);
   };
 
   const getCycleScopedData = <T extends { cycleId?: string; amount: number; pondAllocations?: ExpenseAllocationLink[] }>(data: T[]) => {
@@ -425,7 +477,7 @@ export default function FinancePage() {
       return isDateKeyInRange(item.date, startDateKey, endDateKey, company?.timeZone);
     });
 
-    if (useCategory && filterCategory !== (t.finance?.all || 'All')) {
+    if (useCategory && filterCategory !== null) {
       filtered = filtered.filter(item => normalizeProductionExpenseCategory(item.category || '') === normalizeProductionExpenseCategory(filterCategory));
     }
     return filtered;
@@ -504,7 +556,7 @@ export default function FinancePage() {
       <View key={item.id} style={styles.ledgerItem}>
         <View style={styles.ledgerHeader}>
           <View style={styles.ledgerLeft}>
-            <View style={[styles.categoryPill, type === 'revenue' ? styles.revenuePill : styles.expensePill]}>
+            <View style={styles.categoryPill}>
               <Text style={styles.categoryPillText}>{categoryLabel(item.category)}</Text>
             </View>
             <Text style={styles.ledgerItemName} numberOfLines={2}>{conciseFinanceDescription(item.item)}</Text>
@@ -531,375 +583,369 @@ export default function FinancePage() {
         <View style={styles.ledgerFooter}>
           <Text style={styles.ledgerAddedBy}>{item.addedByName}</Text>
           {canManageFinance && <View style={styles.ledgerActions}>
-            {canRecordPayment && <TouchableOpacity onPress={() => { setPaymentTarget({ item: original, type }); setPaymentAmount(hasSupplierCredit ? String(outstandingPayment(original)) : ''); setPaymentDate(getFarmDateKey(new Date(), company?.timeZone)); }}><Text style={{ color: '#0F4C75' }}>Record payment</Text></TouchableOpacity>}
-            <TouchableOpacity onPress={() => handleEdit(type, original)}
-              style={[styles.iconButton, isSynced && styles.iconButtonDisabled]} disabled={isSynced}>
-              <Ionicons name="create-outline" size={18} color={isSynced ? "#BDC3C7" : "#3498DB"} />
-            </TouchableOpacity>
-            <TouchableOpacity onPress={() => handleDelete(type, original)}
-              style={[styles.iconButton, isSynced && styles.iconButtonDisabled]} disabled={isSynced}>
-              <Ionicons name="trash-outline" size={18} color={isSynced ? "#BDC3C7" : "#E74C3C"} />
-            </TouchableOpacity>
+            {canRecordPayment && <TouchableOpacity accessibilityRole="button" style={styles.recordPaymentButton} onPress={() => { setPaymentTarget({ item: original, type }); setPaymentAmount(hasSupplierCredit ? String(outstandingPayment(original)) : ''); setPaymentDate(getFarmDateKey(new Date(), company?.timeZone)); }}><Text style={{ color: '#0F4C75' }}>Record payment</Text></TouchableOpacity>}
+            <FarmHeaderButton icon="create-outline" label={t.actions.edit} disabled={isSynced} onPress={() => handleEdit(type, original)} />
+            <FarmHeaderButton icon="trash-outline" label={t.actions.delete} color={farmSurfaceColors.danger} disabled={isSynced} onPress={() => handleDelete(type, original)} />
           </View>}
         </View>
       </View>
     );
   };
 
-  if (loading) {
-    return (
-      <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color="#3498DB" />
-        <Text style={styles.loadingText}>{t.finance?.loadingFinance || 'Loading finance data...'}</Text>
-      </View>
-    );
-  }
-
   return (
     <View style={styles.container}>
       <StatusBar barStyle="dark-content" />
-      <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
-        <View style={styles.header}>
-          <TouchableOpacity
-            onPress={() => router.back()}
-            style={styles.headerButton}
-            accessibilityRole="button"
-            accessibilityLabel="Go back"
-            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-          >
-            <Ionicons name="arrow-back" size={24} color="#2C3E50" />
-          </TouchableOpacity>
-          <Text style={styles.headerTitle}>{t.finance?.title || 'Finance'}</Text>
-          {canManageFinance && <View style={styles.headerActions}>
-            <TouchableOpacity onPress={() => {
-                if (!save.reset()) return;
-                resetForm();
-                setFormType('revenue');
-                setFormData(prev => ({ ...prev, category: REVENUE_CATEGORIES[0] }));
-                setShowForm(true);
-              }} style={styles.addButtonIcon}>
-              <Ionicons name="arrow-down-circle" size={28} color="#27AE60" />
-            </TouchableOpacity>
-            <TouchableOpacity onPress={() => {
-                if (!save.reset()) return;
-                resetForm();
-                setFormType('expense');
-                setFormData(prev => ({ ...prev, category: CATEGORIES[0] }));
-                setShowForm(true);
-              }} style={styles.addButtonIcon}>
-              <Ionicons name="arrow-up-circle" size={28} color="#E74C3C" />
-            </TouchableOpacity>
-          </View>}
-        </View>
+      <SafeAreaView style={styles.topSafeArea} edges={['top', 'left', 'right']} onLayout={event => setHeaderHeight(event.nativeEvent.layout.height)}>
+        <FarmPageHeader
+          title={t.finance?.title || 'Finance'}
+          onBack={goBack}
+          backLabel={t.actions.back}
+          right={canManageFinance && (
+            <FarmHeaderButton
+              icon="add"
+              label={t.actions.add}
+              expanded={addMenuOpen}
+              disabled={savePending}
+              onPress={() => setAddMenuOpen(true)}
+            />
+          )}
+        />
       </SafeAreaView>
 
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        style={styles.workspaceNavScroll}
-        contentContainerStyle={styles.workspaceNav}
-        accessibilityRole="tablist"
-      >
-        {[
-          { key: 'overview', label: t.finance?.overview || 'Overview', icon: 'stats-chart-outline' },
-          { key: 'revenues', label: t.finance?.revenues || 'Revenue', icon: 'arrow-up-outline' },
-          { key: 'expenses', label: t.finance?.expenses || 'Expenses', icon: 'arrow-down-outline' },
-          { key: 'reports', label: t.sidebar?.financialReports || 'Financial Reports', icon: 'document-text-outline' },
-        ].map(({ key, label, icon }) => {
-          const isActive = key !== 'reports' && activeTab === key;
-          return (
-            <TouchableOpacity
-              key={key}
-              accessibilityRole="tab"
-              accessibilityState={{ selected: isActive }}
-              style={[styles.workspaceNavItem, isActive && styles.workspaceNavItemActive]}
-              onPress={() => key === 'reports' ? router.push('/financial-reports') : setActiveTab(key as 'overview' | 'expenses' | 'revenues')}
-            >
-              <Ionicons name={icon as any} size={18} color={isActive ? '#0F4C75' : '#6B7F8E'} />
-              <Text style={[styles.workspaceNavText, isActive && styles.workspaceNavTextActive]}>{label}</Text>
-            </TouchableOpacity>
-          );
-        })}
-      </ScrollView>
-
-      <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
-        <View style={[styles.periodContainer, styles.datePeriodContainer]}>
-          {PERIOD_OPTIONS.map(period => (
-            <TouchableOpacity key={period}
-              style={[styles.periodTab, selectedPeriod === period && styles.periodTabActive]}
-              onPress={() => setSelectedPeriod(period)}>
-              <Text style={[styles.periodTabText, selectedPeriod === period && styles.periodTabTextActive]}>
-                {getTranslatedPeriod(period)}
-              </Text>
-            </TouchableOpacity>
-          ))}
+      {loading ? (
+        <View style={styles.loadingContainer}>
+          <ActivityIndicator size="large" color={farmSurfaceColors.primary} />
+          <Text style={styles.loadingText}>{t.finance?.loadingFinance || 'Loading finance data...'}</Text>
         </View>
+      ) : (
+        <View style={[styles.content, farmEdgeStyles.underHeaderScroll]}>
+          <FlatList<Expense | Revenue>
+            data={activeTab === 'expenses' ? getFilteredExpenses() : activeTab === 'revenues' ? getFilteredRevenues() : []}
+            keyExtractor={item => `${activeTab}:${item.id}`}
+            renderItem={({ item }) => (
+              <View style={styles.ledgerSection}>{renderLedgerItem(item, activeTab === 'revenues' ? 'revenue' : 'expense')}</View>
+            )}
+            ListEmptyComponent={activeTab === 'overview' ? undefined : (
+              <View style={styles.emptyState}>
+                <Text style={styles.emptyStateText}>{activeTab === 'expenses'
+                  ? (t.finance?.noExpenses || 'No expenses found')
+                  : (t.finance?.noRevenues || 'No revenues found')}</Text>
+              </View>
+            )}
+            contentContainerStyle={{ paddingTop: FARM_HEADER_OVERLAP + 16, paddingBottom: Math.max(insets.bottom, 16) + 12 }}
+            showsVerticalScrollIndicator={false}
+            ListHeaderComponent={
+              <>
+                <View style={styles.workspaceNav}>
+                  <FarmCompactFilter
+                    value={activeTab}
+                    onChange={setActiveTab}
+                    options={[
+                      { value: 'overview', label: t.finance?.overview || 'Overview' },
+                      { value: 'revenues', label: t.finance?.revenues || 'Revenue' },
+                      { value: 'expenses', label: t.finance?.expenses || 'Expenses' },
+                    ]}
+                  />
+                </View>
+                <View style={styles.periodBar} accessibilityRole="tablist">
+                  {PERIOD_OPTIONS.map(period => (
+                    <TouchableOpacity key={period}
+                      accessibilityRole="tab"
+                      accessibilityState={{ selected: selectedPeriod === period }}
+                      style={[styles.periodOption, selectedPeriod === period && styles.periodOptionSelected]}
+                      onPress={() => setSelectedPeriod(period)}>
+                      <Text style={[styles.periodLabel, selectedPeriod === period && styles.periodLabelSelected]}>{getTranslatedPeriod(period)}</Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
 
-        <View style={styles.cycleFilterContainer}>
-          <CycleSelector
-            value={cycleScope}
-            options={activeCycles}
-            onChange={setCycleScope}
-            includeAllHistory
-            placeholder={t.financeCycle.selectCycle}
-            allHistoryLabel={t.financeCycle.allHistory}
-            sheetEyebrow={t.financeCycle.cycle}
-            sheetTitle={t.financeCycle.selectCycle}
-          />
-        </View>
+                <View style={styles.cycleFilterContainer}>
+                  <View style={styles.cycleFilter}>
+                    <CycleSelector
+                      value={cycleScope}
+                      options={activeCycles}
+                      onChange={setCycleScope}
+                      includeAllHistory
+                      placeholder={t.financeCycle.selectCycle}
+                      allHistoryLabel={t.financeCycle.allHistory}
+                      sheetEyebrow={t.financeCycle.cycle}
+                      sheetTitle={t.financeCycle.selectCycle}
+                    />
+                  </View>
+                  <FarmHeaderButton icon="document-text-outline" label={t.sidebar?.financialReports || 'Financial Reports'} onPress={() => router.push('/financial-reports')} />
+                </View>
 
-        <View style={styles.summaryContainer}>
-          <View style={styles.summaryRow}>
-            <Text style={styles.summaryRowLabel}>{t.finance?.revenue || 'Revenue'}</Text>
-            <Text style={[styles.summaryRowAmount, styles.revenueColor]}>{formatCurrency(revenueTotals.total)}</Text>
-          </View>
-          <View style={styles.summaryDivider} />
-          <View style={styles.summaryRow}>
-            <Text style={styles.summaryRowLabel}>{t.finance?.expenses || 'Expenses'}</Text>
-            <Text style={[styles.summaryRowAmount, styles.expenseColor]}>{formatCurrency(expenseTotals.total)}</Text>
-          </View>
-          <View style={styles.summaryDivider} />
-          <View style={styles.summaryRow}>
-            <Text style={styles.summaryRowLabel}>{'Recorded balance'}</Text>
-            <Text style={[styles.summaryRowAmount, profit >= 0 ? styles.revenueColor : styles.expenseColor]}>
-              {formatCurrency(Math.abs(profit))}
-            </Text>
-          </View>
-          {[...expenses, ...revenues].some(row => monetaryValue(row.amount) === null) && <Text style={styles.balanceWarning}>Some amounts are invalid. Review entries before relying on totals.</Text>}
-        </View>
+                <View style={styles.summaryContainer}>
+                  <View style={styles.summaryRow}>
+                    <Text style={styles.summaryRowLabel}>{t.finance?.revenue || 'Revenue'}</Text>
+                    <Text style={[styles.summaryRowAmount, styles.revenueColor]}>{formatCurrency(revenueTotals.total)}</Text>
+                  </View>
+                  <View style={styles.summaryDivider} />
+                  <View style={styles.summaryRow}>
+                    <Text style={styles.summaryRowLabel}>{t.finance?.expenses || 'Expenses'}</Text>
+                    <Text style={[styles.summaryRowAmount, styles.expenseColor]}>{formatCurrency(expenseTotals.total)}</Text>
+                  </View>
+                  <View style={styles.summaryDivider} />
+                  <View style={styles.summaryRow}>
+                    <Text style={styles.summaryRowLabel}>{'Recorded balance'}</Text>
+                    <Text style={[styles.summaryRowAmount, profit >= 0 ? styles.revenueColor : styles.expenseColor]}>
+                      {formatCurrency(Math.abs(profit))}
+                    </Text>
+                  </View>
+                  {[...expenses, ...revenues].some(row => monetaryValue(row.amount) === null) && <Text style={styles.balanceWarning}>Some amounts are invalid. Review entries before relying on totals.</Text>}
+                </View>
 
-        {activeTab === 'overview' && (
-          <>
-            <View style={styles.chartCard}>
-              <Text style={styles.chartTitle}>{t.finance?.monthlyPerformance || 'Monthly Performance'}</Text>
-              {profitLossData && profitLossData.length > 0 ? (
-                <>
-                  <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.monthlyCardsScroll}>
-                    <View style={styles.monthlyCardsContainer}>
-                      {profitLossData.map((data) => {
-                        const isProfit = data.profit >= 0;
-                        
-                        return (
-                          <View key={data.month} style={styles.monthCard}>
-                            <View style={styles.monthCardHeader}>
-                              <Text style={styles.monthCardMonth}>{data.month}</Text>
+                {activeTab === 'overview' && (
+                  <>
+                    <View style={styles.chartCard}>
+                      <Text style={styles.chartTitle}>{t.finance?.monthlyPerformance || 'Monthly Performance'}</Text>
+                      {profitLossData && profitLossData.length > 0 ? (
+                        <>
+                          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.monthlyCardsScroll}>
+                            <View style={styles.monthlyCardsContainer}>
+                              {profitLossData.map((data) => {
+                                const isProfit = data.profit >= 0;
+
+                                return (
+                                  <View key={data.month} style={[styles.monthCard, { width: monthCardWidth }]}>
+                                    <View style={styles.monthCardHeader}>
+                                      <Text style={styles.monthCardMonth}>{data.month}</Text>
+                                    </View>
+
+                                    <View style={styles.monthCardBody}>
+                                      <View style={styles.amountRow}>
+                                        <View style={styles.amountLabel}>
+                                          <View style={[styles.amountDot, { backgroundColor: '#27AE60' }]} />
+                                          <Text style={styles.amountLabelText}>{t.finance?.revenue || 'Revenue'}</Text>
+                                        </View>
+                                        <Text style={styles.amountValue}>{formatCurrency(data.revenue)}</Text>
+                                      </View>
+
+                                      <View style={styles.amountRow}>
+                                        <View style={styles.amountLabel}>
+                                          <View style={[styles.amountDot, { backgroundColor: '#E74C3C' }]} />
+                                          <Text style={styles.amountLabelText}>{t.finance?.expenses || 'Expenses'}</Text>
+                                        </View>
+                                        <Text style={styles.amountValue}>{formatCurrency(data.expense)}</Text>
+                                      </View>
+
+                                      <View style={styles.dividerLine} />
+
+                                      <View style={styles.profitRow}>
+                                        <Text style={styles.profitLabel}>{isProfit ? 'Recorded balance' : 'Recorded deficit'}</Text>
+                                        <Text style={[styles.profitValue, isProfit ? styles.profitPositive : styles.profitNegative]}>
+                                          {formatCurrency(Math.abs(data.profit))}
+                                        </Text>
+                                      </View>
+                                    </View>
+
+                                    <View style={styles.monthCardFooter}>
+                                      <View style={styles.progressBar}>
+                                        <View style={[styles.progressFill, {
+                                          width: data.revenue > 0 ? `${Math.min((data.expense / data.revenue) * 100, 100)}%` : '0%',
+                                          backgroundColor: data.expense > data.revenue ? '#E74C3C' : '#F39C12'
+                                        }]} />
+                                      </View>
+                                      <Text style={styles.progressText}>
+                                        {data.revenue > 0 ? `${((data.expense / data.revenue) * 100).toFixed(0)}% ${t.finance?.ofRevenueSpent || 'of revenue spent'}` : t.finance?.noRevenue || 'No revenue'}
+                                      </Text>
+                                    </View>
+                                  </View>
+                                );
+                              })}
                             </View>
-                            
-                            <View style={styles.monthCardBody}>
-                              <View style={styles.amountRow}>
-                                <View style={styles.amountLabel}>
-                                  <View style={[styles.amountDot, { backgroundColor: '#27AE60' }]} />
-                                  <Text style={styles.amountLabelText}>{t.finance?.revenue || 'Revenue'}</Text>
-                                </View>
-                                <Text style={styles.amountValue}>{formatCurrency(data.revenue)}</Text>
-                              </View>
-                              
-                              <View style={styles.amountRow}>
-                                <View style={styles.amountLabel}>
-                                  <View style={[styles.amountDot, { backgroundColor: '#E74C3C' }]} />
-                                  <Text style={styles.amountLabelText}>{t.finance?.expenses || 'Expenses'}</Text>
-                                </View>
-                                <Text style={styles.amountValue}>{formatCurrency(data.expense)}</Text>
-                              </View>
-                              
-                              <View style={styles.dividerLine} />
-                              
-                              <View style={styles.profitRow}>
-                                <Text style={styles.profitLabel}>{isProfit ? 'Recorded balance' : 'Recorded deficit'}</Text>
-                                <Text style={[styles.profitValue, isProfit ? styles.profitPositive : styles.profitNegative]}>
-                                  {formatCurrency(Math.abs(data.profit))}
-                                </Text>
-                              </View>
+                          </ScrollView>
+
+                          <View style={styles.performanceSummary}>
+                            <View style={styles.summaryMetric}>
+                              <Ionicons name="trending-up-outline" size={20} color="#27AE60" />
+                              <Text style={styles.summaryMetricLabel}>{t.finance?.bestMonth || 'Best Month'}</Text>
+                              <Text style={styles.summaryMetricValue}>
+                                {profitLossData.reduce((best, current) => current.profit > best.profit ? current : best).month}
+                              </Text>
                             </View>
-                            
-                            <View style={styles.monthCardFooter}>
-                              <View style={styles.progressBar}>
-                                <View style={[styles.progressFill, { 
-                                  width: data.revenue > 0 ? `${Math.min((data.expense / data.revenue) * 100, 100)}%` : '0%',
-                                  backgroundColor: data.expense > data.revenue ? '#E74C3C' : '#F39C12'
-                                }]} />
-                              </View>
-                              <Text style={styles.progressText}>
-                                {data.revenue > 0 ? `${((data.expense / data.revenue) * 100).toFixed(0)}% ${t.finance?.ofRevenueSpent || 'of revenue spent'}` : t.finance?.noRevenue || 'No revenue'}
+                            <View style={styles.summaryDividerVertical} />
+                            <View style={styles.summaryMetric}>
+                              <Ionicons name="bar-chart-outline" size={20} color="#3498DB" />
+                              <Text style={styles.summaryMetricLabel}>{t.finance?.avgProfit || 'Avg Profit'}</Text>
+                              <Text style={styles.summaryMetricValue}>
+                                {formatCurrency(profitLossData.reduce((sum, d) => sum + d.profit, 0) / profitLossData.length)}
                               </Text>
                             </View>
                           </View>
-                        );
-                      })}
+                        </>
+                      ) : (
+                        <View style={styles.emptyChart}>
+                          <Text style={styles.emptyChartText}>{t.finance?.noDataMonthly || 'No data for monthly performance'}</Text>
+                        </View>
+                      )}
                     </View>
-                  </ScrollView>
-                  
-                  <View style={styles.performanceSummary}>
-                    <View style={styles.summaryMetric}>
-                      <Ionicons name="trending-up-outline" size={20} color="#27AE60" />
-                      <Text style={styles.summaryMetricLabel}>{t.finance?.bestMonth || 'Best Month'}</Text>
-                      <Text style={styles.summaryMetricValue}>
-                        {profitLossData.reduce((best, current) => current.profit > best.profit ? current : best).month}
-                      </Text>
-                    </View>
-                    <View style={styles.summaryDividerVertical} />
-                    <View style={styles.summaryMetric}>
-                      <Ionicons name="bar-chart-outline" size={20} color="#3498DB" />
-                      <Text style={styles.summaryMetricLabel}>{t.finance?.avgProfit || 'Avg Profit'}</Text>
-                      <Text style={styles.summaryMetricValue}>
-                        {formatCurrency(profitLossData.reduce((sum, d) => sum + d.profit, 0) / profitLossData.length)}
-                      </Text>
-                    </View>
-                  </View>
-                </>
-              ) : (
-                <View style={styles.emptyChart}>
-                  <Ionicons name="trending-up-outline" size={48} color="#BDC3C7" />
-                  <Text style={styles.emptyChartText}>{t.finance?.noDataMonthly || 'No data for monthly performance'}</Text>
-                </View>
-              )}
-            </View>
 
-            <View style={styles.chartCard}>
-              <Text style={styles.chartTitle}>{t.finance?.expenseDistribution || 'Expense Distribution'}</Text>
-              {expensePieChartData.length > 0 ? (
-                <>
-                  <ExpensePieChart data={expensePieChartData} width={screenWidth - 64} height={200} />
-                  <View style={styles.legend}>
-                    {Object.entries(expenseTotals.byCategory).map(([category, amount]) => (
-                      <View key={category} style={styles.legendItem}>
-                        <View style={[styles.legendDot, { backgroundColor: COLORS[category] }]} />
-                        <Text style={styles.legendLabel}>{categoryLabel(category)}</Text>
-                        <Text style={styles.legendValue}>{((amount / expenseTotals.total) * 100).toFixed(0)}%</Text>
+                    <View style={styles.chartCard}>
+                      <Text style={styles.chartTitle}>{t.finance?.expenseDistribution || 'Expense Distribution'}</Text>
+                      {expensePieChartData.length > 0 ? (
+                        <>
+                          <ExpensePieChart data={expensePieChartData} />
+                          <View style={styles.legend}>
+                            {Object.entries(expenseTotals.byCategory).map(([category, amount]) => (
+                              <View key={category} style={styles.legendItem}>
+                                <View style={[styles.legendDot, { backgroundColor: COLORS[category] }]} />
+                                <Text style={styles.legendLabel}>{categoryLabel(category)}</Text>
+                                <Text style={styles.legendValue}>{((amount / expenseTotals.total) * 100).toFixed(0)}%</Text>
+                              </View>
+                            ))}
+                          </View>
+                        </>
+                      ) : (
+                        <View style={styles.emptyChart}>
+                          <Text style={styles.emptyChartText}>{t.finance?.noExpenseData || 'No expense data'}</Text>
+                        </View>
+                      )}
+                    </View>
+
+                    {expenseTotals.top.length > 0 && (
+                      <View style={styles.sectionCard}>
+                        <Text style={styles.sectionTitle}>{t.finance?.top3Expenses || 'Top 3 Expenses'}</Text>
+                        {expenseTotals.top.map((expense, index) => (
+                          <View key={expense.id} style={styles.topItem}>
+                            <View style={styles.topRank}>
+                              <Text style={styles.topRankText}>{index + 1}</Text>
+                            </View>
+                            <View style={styles.topInfo}>
+                              <Text style={styles.topName} numberOfLines={2}>{conciseFinanceDescription(expense.item)}</Text>
+                              <Text style={styles.topCategory}>{expense.category}</Text>
+                            </View>
+                            <Text style={styles.topAmount}>{formatCurrency(expense.amount)}</Text>
+                          </View>
+                        ))}
                       </View>
-                    ))}
-                  </View>
-                </>
-              ) : (
-                <View style={styles.emptyChart}>
-                  <Ionicons name="pie-chart-outline" size={48} color="#BDC3C7" />
-                  <Text style={styles.emptyChartText}>{t.finance?.noExpenseData || 'No expense data'}</Text>
-                </View>
-              )}
-            </View>
+                    )}
 
-            {expenseTotals.top.length > 0 && (
-              <View style={styles.sectionCard}>
-                <Text style={styles.sectionTitle}>{t.finance?.top3Expenses || 'Top 3 Expenses'}</Text>
-                {expenseTotals.top.map((expense, index) => (
-                  <View key={expense.id} style={styles.topItem}>
-                    <View style={styles.topRank}>
-                      <Text style={styles.topRankText}>{index + 1}</Text>
-                    </View>
-                    <View style={styles.topInfo}>
-                      <Text style={styles.topName} numberOfLines={2}>{conciseFinanceDescription(expense.item)}</Text>
-                      <Text style={styles.topCategory}>{expense.category}</Text>
-                    </View>
-                    <Text style={styles.topAmount}>{formatCurrency(expense.amount)}</Text>
-                  </View>
-                ))}
-              </View>
-            )}
-
-            {Object.keys(expenseTotals.byCategory).length > 0 && (
-              <View style={styles.sectionCard}>
-                <Text style={styles.sectionTitle}>{t.finance?.expenseBreakdown || 'Expense Breakdown'}</Text>
-                {Object.keys(expenseTotals.byCategory).filter(category => expenseTotals.byCategory[category] > 0).map(category => (
-                  <View key={category} style={styles.breakdownRow}>
-                    <Text style={styles.breakdownCategory}>{categoryLabel(category)}</Text>
-                    <View style={styles.breakdownRight}>
-                      <View style={styles.breakdownBar}>
-                        <View style={[styles.breakdownFill, { 
-                          width: `${(expenseTotals.byCategory[category] / expenseTotals.total) * 100}%`, 
-                          backgroundColor: COLORS[category] 
-                        }]} />
+                    {Object.keys(expenseTotals.byCategory).length > 0 && (
+                      <View style={styles.sectionCard}>
+                        <Text style={styles.sectionTitle}>{t.finance?.expenseBreakdown || 'Expense Breakdown'}</Text>
+                        {Object.keys(expenseTotals.byCategory).filter(category => expenseTotals.byCategory[category] > 0).map(category => (
+                          <View key={category} style={styles.breakdownRow}>
+                            <Text style={styles.breakdownCategory}>{categoryLabel(category)}</Text>
+                            <View style={styles.breakdownRight}>
+                              <View style={styles.breakdownBar}>
+                                <View style={[styles.breakdownFill, {
+                                  width: `${(expenseTotals.byCategory[category] / expenseTotals.total) * 100}%`,
+                                  backgroundColor: COLORS[category]
+                                }]} />
+                              </View>
+                              <Text style={styles.breakdownAmount}>{formatCurrency(expenseTotals.byCategory[category])}</Text>
+                            </View>
+                          </View>
+                        ))}
                       </View>
-                      <Text style={styles.breakdownAmount}>{formatCurrency(expenseTotals.byCategory[category])}</Text>
-                    </View>
+                    )}
+                  </>
+                )}
+
+                {activeTab === 'expenses' && (
+                  <View style={styles.ledgerSection}>
+                    <Text style={styles.ledgerTitle}>{t.finance?.expenseLedger || 'Expense Ledger'}</Text>
+                    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.filterScroll}>
+                      {expenseCategoryOptions.map(({ value, label }) => (
+                        <TouchableOpacity key={value ?? 'all'}
+                          accessibilityRole="button"
+                          accessibilityState={{ selected: filterCategory === value }}
+                          style={[styles.filterPill, filterCategory === value && styles.filterPillActive]}
+                          onPress={() => setFilterCategory(value)}>
+                          <Text style={[styles.filterPillText, filterCategory === value && styles.filterPillTextActive]}>{label}</Text>
+                        </TouchableOpacity>
+                      ))}
+                    </ScrollView>
                   </View>
-                ))}
-              </View>
-            )}
-          </>
-        )}
+                )}
 
-        {activeTab === 'expenses' && (
-          <View style={styles.ledgerSection}>
-            <View style={styles.ledgerHeader}>
-              <Text style={styles.ledgerTitle}>{t.finance?.expenseLedger || 'Expense Ledger'}</Text>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.filterScroll}>
-                {[t.finance?.all || 'All', ...CATEGORIES].map(cat => (
-                  <TouchableOpacity key={cat}
-                    style={[styles.filterPill, filterCategory === cat && styles.filterPillActive]}
-                    onPress={() => setFilterCategory(cat)}>
-                    <Text style={[styles.filterPillText, filterCategory === cat && styles.filterPillTextActive]}>{categoryLabel(cat)}</Text>
-                  </TouchableOpacity>
-                ))}
-              </ScrollView>
-            </View>
-            {getFilteredExpenses().length === 0 ? (
-              <View style={styles.emptyState}>
-                <Ionicons name="receipt-outline" size={64} color="#BDC3C7" />
-                <Text style={styles.emptyStateText}>{t.finance?.noExpenses || 'No expenses found'}</Text>
-                <Text style={styles.emptyStateSubtext}>{t.finance?.addFirstExpense || 'Add your first expense to get started'}</Text>
-              </View>
-            ) : (
-              <FlatList
-                data={getFilteredExpenses()}
-                keyExtractor={(item) => item.id}
-                scrollEnabled={false}
-                renderItem={({ item }) => renderLedgerItem(item, 'expense')}
-              />
-            )}
-          </View>
-        )}
-
-        {activeTab === 'revenues' && (
-          <View style={styles.ledgerSection}>
-            <Text style={styles.ledgerTitle}>{t.finance?.revenueLedger || 'Revenue Ledger'}</Text>
-            {getFilteredRevenues().length === 0 ? (
-              <View style={styles.emptyState}>
-                <Ionicons name="cash-outline" size={64} color="#BDC3C7" />
-                <Text style={styles.emptyStateText}>{t.finance?.noRevenues || 'No revenues found'}</Text>
-                <Text style={styles.emptyStateSubtext}>{t.finance?.addFirstRevenue || 'Add your first revenue to get started'}</Text>
-              </View>
-            ) : (
-              <FlatList
-                data={getFilteredRevenues()}
-                keyExtractor={(item) => item.id}
-                scrollEnabled={false}
-                renderItem={({ item }) => renderLedgerItem(item, 'revenue')}
-              />
-            )}
-          </View>
-        )}
-      </ScrollView>
-
-      <Modal visible={Boolean(paymentTarget)} transparent animationType="slide" onRequestClose={() => { if (!save.busy) setPaymentTarget(null); }}>
-        <View style={{ flex: 1, justifyContent: 'center', padding: 24, backgroundColor: '#0008' }}>
-          <View style={{ backgroundColor: '#fff', padding: 24, borderRadius: 16, gap: 16 }}>
-            <Text style={{ fontSize: 18, fontWeight: '600' }}>Record confirmed payment</Text>
-            <Text>{paymentTarget?.item.item}</Text>
-            <TextInput accessibilityLabel="Payment amount" placeholder="Amount paid or received" keyboardType="decimal-pad" value={paymentAmount} onChangeText={setPaymentAmount} style={{ borderWidth: 1, borderColor: '#ccc', padding: 12 }} />
-            <TextInput accessibilityLabel="Payment date" placeholder="YYYY-MM-DD" value={paymentDate} onChangeText={setPaymentDate} style={{ borderWidth: 1, borderColor: '#ccc', padding: 12 }} />
-            <TouchableOpacity disabled={savingPayment} onPress={savePayment}><Text style={{ color: '#0F4C75' }}>{savingPayment ? 'Saving…' : 'Save payment'}</Text></TouchableOpacity>
-            <TouchableOpacity disabled={savePending} onPress={() => { if (!save.busy) setPaymentTarget(null); }}><Text>Cancel</Text></TouchableOpacity>
-          </View>
+                {activeTab === 'revenues' && (
+                  <View style={styles.ledgerSection}>
+                    <Text style={styles.ledgerTitle}>{t.finance?.revenueLedger || 'Revenue Ledger'}</Text>
+                  </View>
+                )}
+              </>
+            }
+          />
         </View>
-      </Modal>
-      <Modal visible={showForm} animationType="slide" transparent onRequestClose={() => { if (save.busy) return; save.reset(); resetForm(); setShowForm(false); }}>
+      )}
+
+      <FarmActionMenu
+        visible={addMenuOpen && canManageFinance}
+        top={headerHeight - 4}
+        closeLabel={t.actions.cancel}
+        onClose={closeAddMenu}
+        actions={[
+          { label: t.finance?.addExpense || 'Add Expense', onPress: () => openEntryForm('expense') },
+          { label: t.finance?.addRevenue || 'Add Revenue', onPress: () => openEntryForm('revenue') },
+        ]}
+      />
+
+      <FarmModal visible={Boolean(paymentTarget)} transparent animationType="fade" onRequestClose={() => { if (!save.busy) setPaymentTarget(null); }}>{() => (
+        <SafeAreaView style={styles.paymentOverlay}>
+          <FarmModalBackdrop />
+          <View style={[farmPageStyles.card, styles.paymentCard]}>
+            <Text accessibilityRole="header" style={styles.modalTitle}>Record confirmed payment</Text>
+            <Text style={styles.paymentItem}>{paymentTarget?.item.item}</Text>
+            <TextInput
+              accessibilityLabel="Payment amount"
+              placeholder="Amount paid or received"
+              placeholderTextColor={farmSurfaceColors.mutedText}
+              keyboardType="decimal-pad"
+              value={paymentAmount}
+              onChangeText={setPaymentAmount}
+              style={styles.formInput}
+            />
+            <TextInput
+              accessibilityLabel="Payment date"
+              placeholder="YYYY-MM-DD"
+              placeholderTextColor={farmSurfaceColors.mutedText}
+              value={paymentDate}
+              onChangeText={setPaymentDate}
+              style={styles.formInput}
+            />
+            <TouchableOpacity
+              accessibilityRole="button"
+              disabled={savingPayment}
+              onPress={savePayment}
+              style={[farmPageStyles.primaryButton, savingPayment && styles.submitButtonDisabled]}
+            >
+              <Text style={farmPageStyles.primaryButtonText}>{savingPayment ? 'Saving…' : 'Save payment'}</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              accessibilityRole="button"
+              disabled={savePending}
+              onPress={() => { if (!save.busy) setPaymentTarget(null); }}
+              style={[farmPageStyles.secondaryButton, savePending && styles.submitButtonDisabled]}
+            >
+              <Text style={farmPageStyles.secondaryButtonText}>{t.actions.cancel}</Text>
+            </TouchableOpacity>
+          </View>
+        </SafeAreaView>
+      )}</FarmModal>
+      <FarmModal visible={showForm} animationType="slide" transparent onRequestClose={closeForm}>{() => (
         <View style={styles.modalOverlay}>
-          <View style={styles.modalContent} pointerEvents={savePending ? 'none' : 'auto'}>
+          <FarmModalBackdrop />
+          <SafeAreaView edges={['left', 'right', 'bottom']} style={styles.modalContent} pointerEvents={savePending ? 'none' : 'auto'}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>
+              <Text accessibilityRole="header" style={styles.modalTitle}>
                 {formType === 'expense'
                   ? (editingExpense ? t.finance?.editExpense || 'Edit Expense' : t.finance?.addExpense || 'Add Expense')
                   : (editingRevenue ? t.finance?.editRevenue || 'Edit Revenue' : t.finance?.addRevenue || 'Add Revenue')}
               </Text>
-              <TouchableOpacity onPress={() => { if (save.busy) return; save.reset(); resetForm(); setShowForm(false); }}>
-                <Ionicons name="close" size={28} color="#2C3E50" />
-              </TouchableOpacity>
+              <FarmHeaderButton
+                icon="close"
+                label={t.actions.cancel}
+                disabled={save.busy}
+                onPress={closeForm}
+              />
             </View>
 
             <ScrollView style={styles.formContent} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
               <View style={styles.formGroup}>
                 <AppDatePicker
-                  label={`Date ${t.finance?.required || '*'}`}
+                  label={`${t.forms.date} ${t.finance?.required || '*'}`}
                   value={formData.date}
                   maximumDate={new Date()}
                   onChange={(date) => { const dateKey = getFarmDateKey(date, company?.timeZone); if (dateKey !== formData.date) setFixedAllocationPonds(null); setFormData(current => ({ ...current, date: dateKey })); }}
@@ -914,6 +960,8 @@ export default function FinancePage() {
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.categoryScroll}>
                   {(formType === 'expense' ? CATEGORIES : REVENUE_CATEGORIES).map(cat => (
                     <TouchableOpacity key={cat}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: formData.category === cat }}
                       style={[styles.categoryOption, formData.category === cat && styles.categoryOptionActive]}
                       onPress={() => { if (cat !== formData.category) setFixedAllocationPonds(null); setFormData(prev => ({ ...prev, category: cat })); }}>
                       <Text style={[styles.categoryOptionText, formData.category === cat && styles.categoryOptionTextActive]}>{categoryLabel(cat)}</Text>
@@ -926,14 +974,14 @@ export default function FinancePage() {
                 <Text style={styles.formLabel}>{t.finance?.itemDescription || 'Item/Description'} {t.finance?.required || '*'}</Text>
                 <TextInput style={styles.formInput} value={formData.item}
                   onChangeText={(text) => setFormData(prev => ({ ...prev, item: text }))}
-                  placeholder={t.finance?.enterDescription || 'Enter description'} placeholderTextColor="#6b8aa0" />
+                  placeholder={t.finance?.enterDescription || 'Enter description'} placeholderTextColor={farmSurfaceColors.mutedText} />
               </View>
 
               <View style={styles.formGroup}>
                 <Text style={styles.formLabel}>{t.finance?.amountRp || 'Amount (Rp)'} {t.finance?.required || '*'}</Text>
                 <TextInput style={styles.formInput} value={formData.amount}
                   onChangeText={(text) => setFormData(prev => ({ ...prev, amount: text }))}
-                  placeholder="0" placeholderTextColor="#6b8aa0" keyboardType="numeric" />
+                  placeholder="0" placeholderTextColor={farmSurfaceColors.mutedText} keyboardType="numeric" />
               </View>
 
               {allocationMethod ? <View style={styles.formGroup}>
@@ -970,6 +1018,8 @@ export default function FinancePage() {
                 <View style={styles.paymentOptions}>
                   {TRANSLATED_PAYMENT_TYPES.map(type => (
                     <TouchableOpacity key={type}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: formData.paymentType === type }}
                       style={[styles.paymentOption, formData.paymentType === type && styles.paymentOptionActive]}
                       onPress={() => setFormData(prev => ({ ...prev, paymentType: type }))}>
                       <Text style={[styles.paymentOptionText, formData.paymentType === type && styles.paymentOptionTextActive]}>{type}</Text>
@@ -982,7 +1032,7 @@ export default function FinancePage() {
                 <Text style={styles.formLabel}>{t.finance?.referenceInvoice || 'Reference/Invoice #'}</Text>
                 <TextInput style={styles.formInput} value={formData.reference}
                   onChangeText={(text) => setFormData(prev => ({ ...prev, reference: text }))}
-                  placeholder={t.finance?.optional || 'Optional'} placeholderTextColor="#6b8aa0" />
+                  placeholder={t.finance?.optional || 'Optional'} placeholderTextColor={farmSurfaceColors.mutedText} />
               </View>
 
               {formType === 'expense' && (
@@ -990,176 +1040,152 @@ export default function FinancePage() {
                   <Text style={styles.formLabel}>{t.finance?.linkedInventory || 'Linked Inventory'}</Text>
                   <TextInput style={styles.formInput} value={formData.linkedInventory}
                     onChangeText={(text) => setFormData(prev => ({ ...prev, linkedInventory: text }))}
-                    placeholder={t.finance?.optional || 'Optional'} placeholderTextColor="#6b8aa0" />
+                    placeholder={t.finance?.optional || 'Optional'} placeholderTextColor={farmSurfaceColors.mutedText} />
                 </View>
               )}
 
               <View style={styles.formGroup}>
-                <Text style={styles.formLabel}>Notes</Text>
+                <Text style={styles.formLabel}>{t.forms.notes}</Text>
                 <TextInput style={[styles.formInput, styles.formTextArea]} value={formData.notes}
                   onChangeText={(text) => setFormData(prev => ({ ...prev, notes: text }))}
-                  placeholder={t.finance?.additionalNotes || 'Additional notes (optional)'} placeholderTextColor="#6b8aa0"
+                  placeholder={t.finance?.additionalNotes || 'Additional notes (optional)'} placeholderTextColor={farmSurfaceColors.mutedText}
                   multiline numberOfLines={4} />
               </View>
 
-              <TouchableOpacity style={[styles.submitButton, submitting && styles.submitButtonDisabled]}
+              <TouchableOpacity accessibilityRole="button" style={[farmPageStyles.primaryButton, styles.submitButton, submitting && styles.submitButtonDisabled]}
                 onPress={handleSubmit} disabled={submitting}>
                 {submitting ? (
                   <ActivityIndicator size="small" color="#FFFFFF" />
                 ) : (
-                  <>
-                    <Ionicons name="checkmark-circle" size={20} color="#FFFFFF" />
-                    <Text style={styles.submitButtonText}>
-                      {formType === 'expense'
-                        ? (editingExpense ? t.finance?.updateExpense || 'Update Expense' : t.finance?.addExpense || 'Add Expense')
-                        : (editingRevenue ? t.finance?.updateRevenue || 'Update Revenue' : t.finance?.addRevenue || 'Add Revenue')}
-                    </Text>
-                  </>
+                  <Text style={farmPageStyles.primaryButtonText}>{t.actions.save}</Text>
                 )}
               </TouchableOpacity>
             </ScrollView>
-          </View>
+          </SafeAreaView>
         </View>
-      </Modal>
+      )}</FarmModal>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#F7F9FB' },
-  safeArea: { backgroundColor: '#FFFFFF' },
-  loadingContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#F5F7FA' },
-  loadingText: { marginTop: Platform.OS === 'android' ? 14 : 16, fontSize: Platform.OS === 'android' ? 14 : 15, color: '#7F8C8D', fontWeight: '500' },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: Platform.OS === 'android' ? 18 : 20, paddingTop: Platform.OS === 'android' ? 14 : 16, paddingBottom: Platform.OS === 'android' ? 10 : 12, backgroundColor: '#FFFFFF' },
-  headerButton: { padding: Platform.OS === 'android' ? 7 : 8 },
-  headerTitle: { fontSize: Platform.OS === 'android' ? 20 : 22, fontWeight: '700', color: '#2C3E50', flex: 1, textAlign: 'center', marginHorizontal: Platform.OS === 'android' ? 14 : 16 },
-  headerActions: { flexDirection: 'row', gap: Platform.OS === 'android' ? 10 : 12 },
-  addButtonIcon: { padding: 4 },
-  workspaceNavScroll: { flexGrow: 0, backgroundColor: '#FFFFFF', borderBottomWidth: 1, borderBottomColor: '#DCE6EC' },
-  workspaceNav: { paddingHorizontal: Platform.OS === 'android' ? 12 : 14, gap: 6 },
-  workspaceNavItem: { minHeight: 50, paddingHorizontal: 10, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, borderBottomWidth: 3, borderBottomColor: 'transparent' },
-  workspaceNavItemActive: { borderBottomColor: '#0F4C75' },
-  workspaceNavText: { color: '#6B7F8E', fontSize: Platform.OS === 'android' ? 12 : 13, fontWeight: '600' },
-  workspaceNavTextActive: { color: '#0F4C75' },
+  container: { flex: 1, backgroundColor: farmSurfaceColors.background },
+  topSafeArea: { zIndex: 1 },
+  loadingContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: farmSurfaceColors.background },
+  loadingText: { marginTop: Platform.OS === 'android' ? 14 : 16, fontSize: Platform.OS === 'android' ? 14 : 15, color: farmSurfaceColors.mutedText, fontWeight: '500' },
   content: { flex: 1 },
-  periodContainer: { flexDirection: 'row', marginHorizontal: Platform.OS === 'android' ? 18 : 20, backgroundColor: '#FFFFFF', borderRadius: Platform.OS === 'android' ? 10 : 12, padding: 4, borderWidth: 1, borderColor: '#DCE6EC' },
-  datePeriodContainer: { marginTop: Platform.OS === 'android' ? 12 : 14, marginBottom: 6 },
-  periodTab: { flex: 1, paddingVertical: Platform.OS === 'android' ? 9 : 10, alignItems: 'center', justifyContent: 'center', borderRadius: Platform.OS === 'android' ? 7 : 8 },
-  periodTabActive: { backgroundColor: '#0F4C75' },
-  periodTabText: { fontSize: Platform.OS === 'android' ? 13 : 14, lineHeight: Platform.OS === 'android' ? 17 : 19, fontWeight: '600', color: '#7F8C8D', textAlign: 'center' },
-  periodTabTextActive: { color: '#FFFFFF' },
-  cycleFilterContainer: { marginHorizontal: Platform.OS === 'android' ? 18 : 20, marginBottom: Platform.OS === 'android' ? 12 : 14 },
-  summaryContainer: { marginHorizontal: Platform.OS === 'android' ? 18 : 20, marginBottom: Platform.OS === 'android' ? 16 : 18, backgroundColor: '#FFFFFF', borderRadius: Platform.OS === 'android' ? 14 : 16, paddingHorizontal: Platform.OS === 'android' ? 16 : 18, paddingVertical: Platform.OS === 'android' ? 8 : 10, borderWidth: 1, borderColor: '#DCE6EC' },
+  workspaceNav: { paddingHorizontal: 16, marginBottom: 8 },
+  periodBar: { flexDirection: 'row', marginHorizontal: 16, marginBottom: 8, padding: 3, borderWidth: 1, borderColor: farmSurfaceColors.border, borderRadius: 12, backgroundColor: farmSurfaceColors.card },
+  periodOption: { flex: 1, minHeight: 34, paddingVertical: 4, justifyContent: 'center', alignItems: 'center', borderRadius: 8 },
+  periodOptionSelected: { backgroundColor: farmSurfaceColors.selected },
+  periodLabel: { color: farmSurfaceColors.mutedText, fontSize: 13, fontWeight: '600', textAlign: 'center' },
+  periodLabelSelected: { color: farmSurfaceColors.text },
+  cycleFilterContainer: { marginHorizontal: 16, marginBottom: 12, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  cycleFilter: { flex: 1, minWidth: 0 },
+  summaryContainer: { marginHorizontal: Platform.OS === 'android' ? 18 : 20, marginBottom: Platform.OS === 'android' ? 16 : 18, backgroundColor: farmSurfaceColors.card, borderRadius: Platform.OS === 'android' ? 14 : 16, paddingHorizontal: Platform.OS === 'android' ? 16 : 18, paddingVertical: Platform.OS === 'android' ? 8 : 10, borderWidth: 1, borderColor: farmSurfaceColors.border },
   summaryRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: Platform.OS === 'android' ? 10 : 12 },
-  summaryRowLabel: { fontSize: Platform.OS === 'android' ? 12 : 13, fontWeight: '700', color: '#6B7F8E', textTransform: 'uppercase', letterSpacing: 0.5 },
+  summaryRowLabel: { fontSize: Platform.OS === 'android' ? 12 : 13, fontWeight: '700', color: farmSurfaceColors.mutedText, textTransform: 'uppercase', letterSpacing: 0.5 },
   summaryRowAmount: { fontSize: Platform.OS === 'android' ? 18 : 20, fontWeight: '700' },
   balanceWarning: { color: '#e74c3c', fontSize: 14, lineHeight: 21, marginTop: 8 },
-  summaryDivider: { height: 1, backgroundColor: '#ECF0F1' },
-  tabContainer: { flexDirection: 'row', marginHorizontal: Platform.OS === 'android' ? 18 : 20, marginBottom: Platform.OS === 'android' ? 18 : 20, backgroundColor: '#FFFFFF', borderRadius: Platform.OS === 'android' ? 10 : 12, padding: 4, shadowColor: '#dce8f2', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.05, shadowRadius: 8, elevation: 2 },
-  tab: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingVertical: Platform.OS === 'android' ? 10 : 12, borderRadius: Platform.OS === 'android' ? 7 : 8, gap: Platform.OS === 'android' ? 5 : 6 },
-  tabActive: { backgroundColor: '#EBF5FB' },
-  tabText: { fontSize: Platform.OS === 'android' ? 12 : 13, fontWeight: '600', color: '#95A5A6' },
-  tabTextActive: { color: '#3498DB' },
-  chartCard: { marginHorizontal: Platform.OS === 'android' ? 18 : 20, marginBottom: Platform.OS === 'android' ? 14 : 16, backgroundColor: '#FFFFFF', borderRadius: Platform.OS === 'android' ? 14 : 16, padding: Platform.OS === 'android' ? 18 : 20, borderWidth: 1, borderColor: '#DCE6EC' },
-  chartTitle: { fontSize: Platform.OS === 'android' ? 15 : 16, fontWeight: '700', color: '#2C3E50', marginBottom: Platform.OS === 'android' ? 14 : 16 },
+  summaryDivider: { height: 1, backgroundColor: farmSurfaceColors.border },
+  chartCard: { marginHorizontal: Platform.OS === 'android' ? 18 : 20, marginBottom: Platform.OS === 'android' ? 14 : 16, backgroundColor: farmSurfaceColors.card, borderRadius: Platform.OS === 'android' ? 14 : 16, padding: Platform.OS === 'android' ? 18 : 20, borderWidth: 1, borderColor: farmSurfaceColors.border },
+  chartTitle: { fontSize: Platform.OS === 'android' ? 15 : 16, fontWeight: '700', color: farmSurfaceColors.text, marginBottom: Platform.OS === 'android' ? 14 : 16 },
   monthlyCardsScroll: { marginBottom: Platform.OS === 'android' ? 18 : 20 },
   monthlyCardsContainer: { flexDirection: 'row', gap: Platform.OS === 'android' ? 10 : 12, paddingRight: Platform.OS === 'android' ? 18 : 20 },
-  monthCard: { width: Platform.OS === 'android' ? 260 : 280, backgroundColor: '#F8FAFB', borderRadius: Platform.OS === 'android' ? 14 : 16, padding: Platform.OS === 'android' ? 14 : 16, borderWidth: 1, borderColor: '#ECF0F1' },
+  monthCard: { backgroundColor: farmSurfaceColors.inset, borderRadius: Platform.OS === 'android' ? 14 : 16, padding: Platform.OS === 'android' ? 14 : 16, borderWidth: 1, borderColor: farmSurfaceColors.border },
   monthCardHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: Platform.OS === 'android' ? 14 : 16 },
-  monthCardMonth: { fontSize: Platform.OS === 'android' ? 16 : 18, fontWeight: '700', color: '#2C3E50' },
+  monthCardMonth: { fontSize: Platform.OS === 'android' ? 16 : 18, fontWeight: '700', color: farmSurfaceColors.text },
   monthCardBody: { gap: Platform.OS === 'android' ? 10 : 12 },
   amountRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   amountLabel: { flexDirection: 'row', alignItems: 'center', gap: Platform.OS === 'android' ? 7 : 8 },
   amountDot: { width: Platform.OS === 'android' ? 7 : 8, height: Platform.OS === 'android' ? 7 : 8, borderRadius: 4 },
-  amountLabelText: { fontSize: Platform.OS === 'android' ? 12 : 13, color: '#7F8C8D', fontWeight: '500' },
-  amountValue: { fontSize: Platform.OS === 'android' ? 13 : 14, fontWeight: '600', color: '#2C3E50' },
-  dividerLine: { height: 1, backgroundColor: '#E0E0E0', marginVertical: 4 },
+  amountLabelText: { fontSize: Platform.OS === 'android' ? 12 : 13, color: farmSurfaceColors.mutedText, fontWeight: '500' },
+  amountValue: { fontSize: Platform.OS === 'android' ? 13 : 14, fontWeight: '600', color: farmSurfaceColors.text },
+  dividerLine: { height: 1, backgroundColor: farmSurfaceColors.border, marginVertical: 4 },
   profitRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingTop: Platform.OS === 'android' ? 7 : 8 },
-  profitLabel: { fontSize: Platform.OS === 'android' ? 13 : 14, fontWeight: '700', color: '#2C3E50' },
+  profitLabel: { fontSize: Platform.OS === 'android' ? 13 : 14, fontWeight: '700', color: farmSurfaceColors.text },
   profitValue: { fontSize: Platform.OS === 'android' ? 16 : 18, fontWeight: '700' },
   profitPositive: { color: '#27AE60' },
   profitNegative: { color: '#E74C3C' },
   monthCardFooter: { marginTop: Platform.OS === 'android' ? 14 : 16, gap: Platform.OS === 'android' ? 7 : 8 },
-  progressBar: { height: Platform.OS === 'android' ? 5 : 6, backgroundColor: '#E0E0E0', borderRadius: 3, overflow: 'hidden' },
+  progressBar: { height: Platform.OS === 'android' ? 5 : 6, backgroundColor: farmSurfaceColors.border, borderRadius: 3, overflow: 'hidden' },
   progressFill: { height: '100%', borderRadius: 3 },
-  progressText: { fontSize: Platform.OS === 'android' ? 10 : 11, color: '#95A5A6', fontWeight: '500' },
-  performanceSummary: { flexDirection: 'row', backgroundColor: '#F8FAFB', borderRadius: Platform.OS === 'android' ? 10 : 12, padding: Platform.OS === 'android' ? 14 : 16, marginTop: 4 },
+  progressText: { fontSize: Platform.OS === 'android' ? 10 : 11, color: farmSurfaceColors.mutedText, fontWeight: '500' },
+  performanceSummary: { flexDirection: 'row', backgroundColor: farmSurfaceColors.inset, borderRadius: Platform.OS === 'android' ? 10 : 12, padding: Platform.OS === 'android' ? 14 : 16, marginTop: 4 },
   summaryMetric: { flex: 1, alignItems: 'center', gap: Platform.OS === 'android' ? 7 : 8 },
-  summaryMetricLabel: { fontSize: Platform.OS === 'android' ? 11 : 12, color: '#7F8C8D', fontWeight: '500' },
-  summaryMetricValue: { fontSize: Platform.OS === 'android' ? 13 : 14, fontWeight: '700', color: '#2C3E50', textAlign: 'center' },
-  summaryDividerVertical: { width: 1, backgroundColor: '#E0E0E0', marginHorizontal: Platform.OS === 'android' ? 14 : 16 },
+  summaryMetricLabel: { fontSize: Platform.OS === 'android' ? 11 : 12, color: farmSurfaceColors.mutedText, fontWeight: '500' },
+  summaryMetricValue: { fontSize: Platform.OS === 'android' ? 13 : 14, fontWeight: '700', color: farmSurfaceColors.text, textAlign: 'center' },
+  summaryDividerVertical: { width: 1, backgroundColor: farmSurfaceColors.border, marginHorizontal: Platform.OS === 'android' ? 14 : 16 },
   emptyChart: { alignItems: 'center', paddingVertical: Platform.OS === 'android' ? 35 : 40 },
-  emptyChartText: { fontSize: Platform.OS === 'android' ? 13 : 14, color: '#BDC3C7', marginTop: Platform.OS === 'android' ? 10 : 12, fontWeight: '500' },
+  emptyChartText: { fontSize: Platform.OS === 'android' ? 13 : 14, color: farmSurfaceColors.mutedText, marginTop: Platform.OS === 'android' ? 10 : 12, fontWeight: '500' },
   legend: { marginTop: Platform.OS === 'android' ? 14 : 16, gap: Platform.OS === 'android' ? 7 : 8 },
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: Platform.OS === 'android' ? 9 : 10 },
   legendDot: { width: Platform.OS === 'android' ? 10 : 12, height: Platform.OS === 'android' ? 10 : 12, borderRadius: 6 },
-  legendLabel: { flex: 1, fontSize: Platform.OS === 'android' ? 12 : 13, color: '#34495E', fontWeight: '500' },
-  legendValue: { fontSize: Platform.OS === 'android' ? 12 : 13, color: '#7F8C8D', fontWeight: '600' },
-  sectionCard: { marginHorizontal: Platform.OS === 'android' ? 18 : 20, marginBottom: Platform.OS === 'android' ? 14 : 16, backgroundColor: '#FFFFFF', borderRadius: Platform.OS === 'android' ? 14 : 16, padding: Platform.OS === 'android' ? 18 : 20, borderWidth: 1, borderColor: '#DCE6EC' },
-  sectionTitle: { fontSize: Platform.OS === 'android' ? 15 : 16, fontWeight: '700', color: '#2C3E50', marginBottom: Platform.OS === 'android' ? 14 : 16 },
-  topItem: { flexDirection: 'row', alignItems: 'center', marginBottom: Platform.OS === 'android' ? 10 : 12, padding: Platform.OS === 'android' ? 10 : 12, backgroundColor: '#F8FAFB', borderRadius: Platform.OS === 'android' ? 9 : 10 },
+  legendLabel: { flex: 1, fontSize: Platform.OS === 'android' ? 12 : 13, color: farmSurfaceColors.secondaryText, fontWeight: '500' },
+  legendValue: { fontSize: Platform.OS === 'android' ? 12 : 13, color: farmSurfaceColors.mutedText, fontWeight: '600' },
+  sectionCard: { marginHorizontal: Platform.OS === 'android' ? 18 : 20, marginBottom: Platform.OS === 'android' ? 14 : 16, backgroundColor: farmSurfaceColors.card, borderRadius: Platform.OS === 'android' ? 14 : 16, padding: Platform.OS === 'android' ? 18 : 20, borderWidth: 1, borderColor: farmSurfaceColors.border },
+  sectionTitle: { fontSize: Platform.OS === 'android' ? 15 : 16, fontWeight: '700', color: farmSurfaceColors.text, marginBottom: Platform.OS === 'android' ? 14 : 16 },
+  topItem: { flexDirection: 'row', alignItems: 'center', marginBottom: Platform.OS === 'android' ? 10 : 12, padding: Platform.OS === 'android' ? 10 : 12, backgroundColor: farmSurfaceColors.inset, borderRadius: Platform.OS === 'android' ? 9 : 10 },
   topRank: { width: Platform.OS === 'android' ? 30 : 32, height: Platform.OS === 'android' ? 30 : 32, borderRadius: 16, backgroundColor: '#3498DB', justifyContent: 'center', alignItems: 'center', marginRight: Platform.OS === 'android' ? 10 : 12 },
-  topRankText: { fontSize: Platform.OS === 'android' ? 13 : 14, fontWeight: '700', color: '#FFFFFF' },
+  topRankText: { fontSize: Platform.OS === 'android' ? 13 : 14, fontWeight: '700', color: farmSurfaceColors.onPrimary },
   topInfo: { flex: 1 },
-  topName: { fontSize: Platform.OS === 'android' ? 13 : 14, fontWeight: '600', color: '#2C3E50', marginBottom: 2 },
-  topCategory: { fontSize: Platform.OS === 'android' ? 11 : 12, color: '#7F8C8D' },
+  topName: { fontSize: Platform.OS === 'android' ? 13 : 14, fontWeight: '600', color: farmSurfaceColors.text, marginBottom: 2 },
+  topCategory: { fontSize: Platform.OS === 'android' ? 11 : 12, color: farmSurfaceColors.mutedText },
   topAmount: { fontSize: Platform.OS === 'android' ? 13 : 14, fontWeight: '700', color: '#3498DB' },
   breakdownRow: { flexDirection: 'row', alignItems: 'center', marginBottom: Platform.OS === 'android' ? 14 : 16 },
-  breakdownCategory: { fontSize: Platform.OS === 'android' ? 12 : 13, fontWeight: '600', color: '#34495E', width: Platform.OS === 'android' ? 95 : 100 },
+  breakdownCategory: { fontSize: Platform.OS === 'android' ? 12 : 13, fontWeight: '600', color: farmSurfaceColors.secondaryText, width: Platform.OS === 'android' ? 95 : 100 },
   breakdownRight: { flex: 1, gap: 4 },
-  breakdownBar: { height: Platform.OS === 'android' ? 5 : 6, backgroundColor: '#ECF0F1', borderRadius: 3, overflow: 'hidden' },
+  breakdownBar: { height: Platform.OS === 'android' ? 5 : 6, backgroundColor: farmSurfaceColors.border, borderRadius: 3, overflow: 'hidden' },
   breakdownFill: { height: '100%', borderRadius: 3 },
-  breakdownAmount: { fontSize: Platform.OS === 'android' ? 11 : 12, color: '#7F8C8D', fontWeight: '600', textAlign: 'right' },
-  ledgerSection: { paddingHorizontal: Platform.OS === 'android' ? 18 : 20, paddingBottom: Platform.OS === 'android' ? 28 : 32 },
+  breakdownAmount: { fontSize: Platform.OS === 'android' ? 11 : 12, color: farmSurfaceColors.mutedText, fontWeight: '600', textAlign: 'right' },
+  ledgerSection: { paddingHorizontal: 16 },
   ledgerHeader: { marginBottom: Platform.OS === 'android' ? 14 : 16 },
-  ledgerTitle: { fontSize: Platform.OS === 'android' ? 15 : 16, fontWeight: '700', color: '#2C3E50', marginBottom: Platform.OS === 'android' ? 10 : 12 },
+  ledgerTitle: { fontSize: Platform.OS === 'android' ? 15 : 16, fontWeight: '700', color: farmSurfaceColors.text, marginBottom: Platform.OS === 'android' ? 10 : 12 },
   filterScroll: { marginTop: Platform.OS === 'android' ? 7 : 8 },
-  filterPill: { paddingHorizontal: Platform.OS === 'android' ? 14 : 16, paddingVertical: Platform.OS === 'android' ? 7 : 8, backgroundColor: '#F8FAFB', borderRadius: Platform.OS === 'android' ? 18 : 20, marginRight: Platform.OS === 'android' ? 7 : 8, borderWidth: 1, borderColor: '#ECF0F1' },
-  filterPillActive: { backgroundColor: '#3498DB', borderColor: '#3498DB' },
-  filterPillText: { fontSize: Platform.OS === 'android' ? 11 : 12, fontWeight: '600', color: '#7F8C8D' },
-  filterPillTextActive: { color: '#FFFFFF' },
-  ledgerItem: { backgroundColor: '#FFFFFF', borderRadius: Platform.OS === 'android' ? 10 : 12, padding: Platform.OS === 'android' ? 14 : 16, marginBottom: Platform.OS === 'android' ? 10 : 12, borderWidth: 1, borderColor: '#DCE6EC' },
+  filterPill: { minHeight: 44, justifyContent: 'center', paddingHorizontal: Platform.OS === 'android' ? 14 : 16, paddingVertical: Platform.OS === 'android' ? 7 : 8, backgroundColor: farmSurfaceColors.inset, borderRadius: Platform.OS === 'android' ? 18 : 20, marginRight: Platform.OS === 'android' ? 7 : 8, borderWidth: 1, borderColor: farmSurfaceColors.border },
+  filterPillActive: { backgroundColor: farmSurfaceColors.selected, borderColor: farmSurfaceColors.border },
+  filterPillText: { fontSize: Platform.OS === 'android' ? 11 : 12, fontWeight: '600', color: farmSurfaceColors.mutedText },
+  filterPillTextActive: { color: farmSurfaceColors.text },
+  ledgerItem: { backgroundColor: farmSurfaceColors.card, borderRadius: Platform.OS === 'android' ? 10 : 12, padding: Platform.OS === 'android' ? 14 : 16, marginBottom: Platform.OS === 'android' ? 10 : 12, borderWidth: 1, borderColor: farmSurfaceColors.border },
   ledgerLeft: { flex: 1, marginRight: Platform.OS === 'android' ? 10 : 12, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Platform.OS === 'android' ? 5 : 6 },
-  categoryPill: { alignSelf: 'flex-start', paddingHorizontal: Platform.OS === 'android' ? 9 : 10, paddingVertical: 4, borderRadius: Platform.OS === 'android' ? 5 : 6 },
-  expensePill: { backgroundColor: '#FADBD8' },
-  revenuePill: { backgroundColor: '#D5F4E6' },
-  categoryPillText: { fontSize: Platform.OS === 'android' ? 9 : 10, fontWeight: '700', color: '#2C3E50', textTransform: 'uppercase', letterSpacing: 0.5 },
-  ledgerItemName: { fontSize: Platform.OS === 'android' ? 14 : 15, fontWeight: '600', color: '#2C3E50', width: '100%', marginTop: 4 },
+  categoryPill: { alignSelf: 'flex-start', paddingHorizontal: Platform.OS === 'android' ? 9 : 10, paddingVertical: 4, borderRadius: 6, backgroundColor: farmSurfaceColors.inset },
+  categoryPillText: { fontSize: Platform.OS === 'android' ? 9 : 10, fontWeight: '700', color: farmSurfaceColors.text, textTransform: 'uppercase', letterSpacing: 0.5 },
+  ledgerItemName: { fontSize: Platform.OS === 'android' ? 14 : 15, fontWeight: '600', color: farmSurfaceColors.text, width: '100%', marginTop: 4 },
   ledgerAmount: { fontSize: Platform.OS === 'android' ? 16 : 18, fontWeight: '700' },
-  expenseColor: { color: '#E74C3C' },
-  revenueColor: { color: '#27AE60' },
-  ledgerMeta: { flexDirection: 'row', gap: Platform.OS === 'android' ? 14 : 16, marginBottom: Platform.OS === 'android' ? 7 : 8, marginTop: Platform.OS === 'android' ? 7 : 8 },
-  ledgerMetaText: { fontSize: Platform.OS === 'android' ? 11 : 12, color: '#95A5A6', fontWeight: '500' },
-  ledgerReference: { fontSize: Platform.OS === 'android' ? 11 : 12, color: '#7F8C8D', fontStyle: 'italic', marginBottom: 4 },
-  ledgerFooter: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: Platform.OS === 'android' ? 7 : 8, paddingTop: Platform.OS === 'android' ? 10 : 12, borderTopWidth: 1, borderTopColor: '#ECF0F1' },
-  ledgerAddedBy: { fontSize: Platform.OS === 'android' ? 10 : 11, color: '#95A5A6', fontWeight: '500' },
-  ledgerActions: { flexDirection: 'row', gap: Platform.OS === 'android' ? 10 : 12 },
-  iconButton: { padding: Platform.OS === 'android' ? 5 : 6 },
-  iconButtonDisabled: { opacity: 0.3 },
+  expenseColor: { color: farmSurfaceColors.danger },
+  revenueColor: { color: '#256344' },
+  ledgerMeta: { flexDirection: 'row', flexWrap: 'wrap', gap: Platform.OS === 'android' ? 14 : 16, marginBottom: Platform.OS === 'android' ? 7 : 8, marginTop: Platform.OS === 'android' ? 7 : 8 },
+  ledgerMetaText: { fontSize: Platform.OS === 'android' ? 11 : 12, color: farmSurfaceColors.mutedText, fontWeight: '500' },
+  ledgerReference: { fontSize: Platform.OS === 'android' ? 11 : 12, color: farmSurfaceColors.mutedText, fontStyle: 'italic', marginBottom: 4 },
+  ledgerFooter: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: Platform.OS === 'android' ? 7 : 8, paddingTop: Platform.OS === 'android' ? 10 : 12, borderTopWidth: 1, borderTopColor: farmSurfaceColors.border },
+  ledgerAddedBy: { fontSize: Platform.OS === 'android' ? 10 : 11, color: farmSurfaceColors.mutedText, fontWeight: '500' },
+  recordPaymentButton: { minHeight: 44, justifyContent: 'center' },
+  ledgerActions: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   emptyState: { alignItems: 'center', paddingVertical: Platform.OS === 'android' ? 50 : 60 },
-  emptyStateText: { fontSize: Platform.OS === 'android' ? 15 : 16, fontWeight: '600', color: '#7F8C8D', marginTop: Platform.OS === 'android' ? 14 : 16 },
-  emptyStateSubtext: { fontSize: Platform.OS === 'android' ? 12 : 13, color: '#BDC3C7', marginTop: 4 },
-  modalOverlay: { flex: 1, backgroundColor: 'rgba(44, 62, 80, 0.7)', justifyContent: 'flex-end' },
-  modalContent: { backgroundColor: '#FFFFFF', borderTopLeftRadius: Platform.OS === 'android' ? 20 : 24, borderTopRightRadius: Platform.OS === 'android' ? 20 : 24, maxHeight: '92%' },
-  modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: Platform.OS === 'android' ? 18 : 20, paddingVertical: Platform.OS === 'android' ? 15 : 16, borderBottomWidth: 1, borderBottomColor: '#ECF0F1' },
-  modalTitle: { fontSize: Platform.OS === 'android' ? 18 : 20, fontWeight: '700', color: '#2C3E50' },
+  emptyStateText: { fontSize: Platform.OS === 'android' ? 15 : 16, fontWeight: '600', color: farmSurfaceColors.mutedText, marginTop: Platform.OS === 'android' ? 14 : 16 },
+  paymentOverlay: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 20 },
+  paymentCard: { width: '100%', maxWidth: 440, padding: 18, gap: 12 },
+  paymentItem: { color: farmSurfaceColors.secondaryText },
+  modalOverlay: { flex: 1, justifyContent: 'flex-end' },
+  modalContent: { backgroundColor: farmSurfaceColors.card, borderTopLeftRadius: Platform.OS === 'android' ? 20 : 24, borderTopRightRadius: Platform.OS === 'android' ? 20 : 24, maxHeight: '92%' },
+  modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: Platform.OS === 'android' ? 18 : 20, paddingVertical: Platform.OS === 'android' ? 15 : 16, borderBottomWidth: 1, borderBottomColor: farmSurfaceColors.border },
+  modalTitle: { fontSize: Platform.OS === 'android' ? 18 : 20, fontWeight: '700', color: farmSurfaceColors.text },
   formContent: { paddingHorizontal: Platform.OS === 'android' ? 18 : 20, paddingTop: Platform.OS === 'android' ? 15 : 16 },
   formGroup: { marginBottom: Platform.OS === 'android' ? 13 : 14 },
-  formLabel: { fontSize: Platform.OS === 'android' ? 12 : 13, fontWeight: '600', color: '#34495E', marginBottom: 5, textTransform: 'uppercase', letterSpacing: 0.5 },
-  formInput: { backgroundColor: '#F8FAFB', borderWidth: 1, borderColor: '#ECF0F1', borderRadius: Platform.OS === 'android' ? 9 : 10, paddingHorizontal: Platform.OS === 'android' ? 12 : 13, paddingVertical: Platform.OS === 'android' ? 10 : 11, fontSize: Platform.OS === 'android' ? 14 : 15, color: '#2C3E50' },
+  formLabel: { fontSize: Platform.OS === 'android' ? 12 : 13, fontWeight: '600', color: farmSurfaceColors.secondaryText, marginBottom: 5, textTransform: 'uppercase', letterSpacing: 0.5 },
+  formInput: { backgroundColor: farmSurfaceColors.inset, borderWidth: 1, borderColor: farmSurfaceColors.border, borderRadius: Platform.OS === 'android' ? 9 : 10, paddingHorizontal: Platform.OS === 'android' ? 12 : 13, paddingVertical: Platform.OS === 'android' ? 10 : 11, fontSize: Platform.OS === 'android' ? 14 : 15, color: farmSurfaceColors.text },
   formTextArea: { height: Platform.OS === 'android' ? 90 : 100, textAlignVertical: 'top' },
   categoryScroll: { marginTop: 0 },
-  categoryOption: { paddingHorizontal: Platform.OS === 'android' ? 13 : 14, paddingVertical: Platform.OS === 'android' ? 8 : 9, backgroundColor: '#F8FAFB', borderRadius: Platform.OS === 'android' ? 9 : 10, marginRight: Platform.OS === 'android' ? 7 : 8, borderWidth: 1, borderColor: '#ECF0F1' },
-  categoryOptionActive: { backgroundColor: '#3498DB', borderColor: '#3498DB' },
-  categoryOptionText: { fontSize: Platform.OS === 'android' ? 12 : 13, fontWeight: '600', color: '#7F8C8D' },
-  categoryOptionTextActive: { color: '#FFFFFF' },
-  allocationHint: { marginTop: 7, color: '#60798A', fontSize: 11, lineHeight: 16, fontWeight: '600' },
+  categoryOption: { minHeight: 44, justifyContent: 'center', paddingHorizontal: Platform.OS === 'android' ? 13 : 14, paddingVertical: Platform.OS === 'android' ? 8 : 9, backgroundColor: farmSurfaceColors.inset, borderRadius: Platform.OS === 'android' ? 9 : 10, marginRight: Platform.OS === 'android' ? 7 : 8, borderWidth: 1, borderColor: farmSurfaceColors.border },
+  categoryOptionActive: { backgroundColor: farmSurfaceColors.selected, borderColor: farmSurfaceColors.border },
+  categoryOptionText: { fontSize: Platform.OS === 'android' ? 12 : 13, fontWeight: '600', color: farmSurfaceColors.mutedText },
+  categoryOptionTextActive: { color: farmSurfaceColors.text },
+  allocationHint: { marginTop: 7, color: farmSurfaceColors.mutedText, fontSize: 11, lineHeight: 16, fontWeight: '600' },
   paymentOptions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  paymentOption: { flex: 1, flexBasis: 0, minWidth: 0, minHeight: Platform.OS === 'android' ? 44 : 48, paddingHorizontal: 4, paddingVertical: Platform.OS === 'android' ? 8 : 9, backgroundColor: '#F8FAFB', borderRadius: Platform.OS === 'android' ? 9 : 10, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: '#ECF0F1' },
-  paymentOptionActive: { backgroundColor: '#3498DB', borderColor: '#3498DB' },
-  paymentOptionText: { fontSize: Platform.OS === 'android' ? 11 : 12, fontWeight: '600', color: '#7F8C8D', textAlign: 'center' },
-  paymentOptionTextActive: { color: '#FFFFFF' },
-  submitButton: { flexDirection: 'row', backgroundColor: '#3498DB', padding: Platform.OS === 'android' ? 14 : 16, borderRadius: Platform.OS === 'android' ? 10 : 12, alignItems: 'center', justifyContent: 'center', marginTop: Platform.OS === 'android' ? 7 : 8, marginBottom: Platform.OS === 'android' ? 28 : 32, gap: Platform.OS === 'android' ? 7 : 8, shadowColor: '#3498DB', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 8, elevation: 4 },
+  paymentOption: { flex: 1, flexBasis: 0, minWidth: 0, minHeight: Platform.OS === 'android' ? 44 : 48, paddingHorizontal: 4, paddingVertical: Platform.OS === 'android' ? 8 : 9, backgroundColor: farmSurfaceColors.inset, borderRadius: Platform.OS === 'android' ? 9 : 10, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: farmSurfaceColors.border },
+  paymentOptionActive: { backgroundColor: farmSurfaceColors.selected, borderColor: farmSurfaceColors.border },
+  paymentOptionText: { fontSize: Platform.OS === 'android' ? 11 : 12, fontWeight: '600', color: farmSurfaceColors.mutedText, textAlign: 'center' },
+  paymentOptionTextActive: { color: farmSurfaceColors.text },
+  submitButton: { marginTop: 8, marginBottom: 20 },
   submitButtonDisabled: { opacity: 0.6 },
-  submitButtonText: { color: '#FFFFFF', fontSize: Platform.OS === 'android' ? 15 : 16, fontWeight: '700' },
 });

@@ -1,3 +1,7 @@
+import { FARM_HEADER_OVERLAP, farmEdgeStyles } from './components/FarmEdgeGradient';
+import { farmSurfaceColors } from '../constants/Colors';
+import FarmPageHeader from './components/FarmPageHeader';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useShallow } from 'zustand/react/shallow';
 import { getUserErrorMessage } from '../shared/userError';
 import React, { useState, useEffect, useMemo } from 'react';
@@ -12,18 +16,14 @@ import {
   Platform,
   KeyboardAvoidingView
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useRouter } from 'expo-router';
 import { usePondStore, isPondCycleActive } from './store/pondStore';
-import { useGemini } from './hooks/useGemini';
 import { useLanguage } from '../context/LanguageContext';
 import { useCurrency } from '../context/CurrencyContext';
 import { useAuth } from '../context/AuthContext';
-import { calculateOrsonHarvestProjection } from '../orson/harvestProjection';
-import { createDefaultOrsonCalibration, normalizeOrsonCalibration } from '../orson/learning';
-import type { OrsonCalibrationProfile } from '../orson/types';
-import { doc, onSnapshot, serverTimestamp, updateDoc } from 'firebase/firestore';
+import { normalizePondData } from '../orson/normalizePondData';
+import { doc, serverTimestamp, updateDoc } from 'firebase/firestore';
 import { db } from '@/config/firebase';
 import { useFeedAdditiveStore } from './store/feedAdditiveStore';
 import { financeService, type Expense } from './services/financeService';
@@ -58,7 +58,6 @@ export default function HarvestProjectionScreen() {
     ponds: state.ponds,
   })));
   const activePonds = React.useMemo(() => ponds.filter(isPondCycleActive), [ponds]);
-  const { sendMessage, loading: aiLoading } = useGemini();
   const { t } = useLanguage();
   const { formatCurrency, currencyConfig } = useCurrency();
   const formatNullableCurrency = (value: number | null | undefined, options?: { showSymbol?: boolean; showCode?: boolean }) =>
@@ -78,13 +77,9 @@ export default function HarvestProjectionScreen() {
   const [expenses, setExpenses] = useState<Expense[]>([]);
   const [financeDataWarning, setFinanceDataWarning] = useState<string | null>(null);
   
-  const [insight, setInsight] = useState<string | null>(null);
-  const [calibration, setCalibration] = useState<OrsonCalibrationProfile>(() => createDefaultOrsonCalibration());
-
   const selectedPond = activePonds.find(p => p.id === selectedPondId);
 
   const canManagePriceLadder = hasFarmPermission(user, 'manageFinance', company?.ownerId);
-  const canUseOrson = hasFarmPermission(user, 'useOrson', company?.ownerId);
   const hasSavedPriceLadder = Object.values(savedMarketPrices).some((value) => value !== '');
   const hasUnsavedPriceChanges = !harvestMarketPriceInputsEqual(marketPrices, savedMarketPrices);
 
@@ -130,7 +125,9 @@ export default function HarvestProjectionScreen() {
       projectedDailyGeneralExpense: costSnapshot.projectedDailyGeneralExpense,
       timeZone: company?.timeZone,
     });
-    return { result, costSnapshot, mortality };
+    const { currentDoc } = normalizePondData(selectedPond, { timeZone: company?.timeZone });
+    const harvestDoc = currentDoc === null ? null : currentDoc + result.bestScenario.daysFromNow;
+    return { result, costSnapshot, mortality, harvestDoc };
   }, [selectedPond, priceLadder, company?.timeZone, operationalToday, ponds, feeds, additives, expenses]);
 
   const financialDecisionReason = useMemo(() => {
@@ -154,7 +151,6 @@ export default function HarvestProjectionScreen() {
   const [previousCompanyId, setPreviousCompanyId] = useState(company?.id);
   if (previousCompanyId !== company?.id) {
     setPreviousCompanyId(company?.id);
-    setCalibration(createDefaultOrsonCalibration());
     setExpenses([]);
     setFinanceDataWarning(null);
   }
@@ -175,20 +171,6 @@ export default function HarvestProjectionScreen() {
 
     })();
   }
-
-  useEffect(() => {
-    if (!company?.id) {
-      return;
-    }
-    return onSnapshot(
-      doc(db, 'companies', company.id, 'orsonCalibration', 'current'),
-      (snapshot) => setCalibration(normalizeOrsonCalibration(snapshot.exists() ? snapshot.data() : null)),
-      (error) => {
-        console.warn('Orson calibration listener failed; using safe defaults.', error);
-        setCalibration(createDefaultOrsonCalibration());
-      },
-    );
-  }, [company?.id]);
 
   useEffect(() => {
     if (!company?.id) return;
@@ -213,34 +195,6 @@ export default function HarvestProjectionScreen() {
     return () => { cancelled = true; };
   }, [company?.id]);
 
-  const projection = useMemo(() => {
-    if (!selectedPond || !financialComparison) return null;
-    const bestScenario = financialComparison.result.bestScenario;
-    return calculateOrsonHarvestProjection({
-      pond: selectedPond,
-      daysToHarvest: bestScenario.daysFromNow,
-      expectedPricePerKg: bestScenario.pricePerKg ?? 0,
-      dailyFeedCost: bestScenario.daysFromNow > 0
-        ? (bestScenario.futureCosts.feed ?? 0) / bestScenario.daysFromNow
-        : 0,
-      targetAdgGPerDay: null,
-      assumedSurvivalPercent: bestScenario.projectedSurvivalRatePercent,
-      targetMarketSizeG: bestScenario.targetMbwG,
-      calibration,
-      timeZone: company?.timeZone,
-    });
-  }, [selectedPond, financialComparison, calibration, company?.timeZone]);
-
-  const [draftInputs2, setDraftInputs2] = useState<readonly unknown[] | null>(null);
-  const nextDraftInputs2 = [selectedPondId, savedMarketPrices];
-  if (!draftInputs2 || nextDraftInputs2.some((value, index) => !Object.is(value, draftInputs2[index]))) {
-    setDraftInputs2(nextDraftInputs2);
-    (() => {
-    setInsight(null);
-
-    })();
-  }
-
   const handleSavePrices = async () => {
     if (!company?.id || !user?.uid || !canManagePriceLadder) return;
     setPriceSaveStatus('saving');
@@ -257,7 +211,6 @@ export default function HarvestProjectionScreen() {
       setMarketPrices(normalized);
       setIsEditingPrices(false);
       setPriceSaveStatus('saved');
-      setInsight(null);
     } catch (error) {
       console.warn('Failed to save harvest market prices:', error);
       setPriceSaveStatus('error');
@@ -272,63 +225,27 @@ export default function HarvestProjectionScreen() {
     setPriceSaveError(null);
   };
 
-  const handleAskOrson = async () => {
-    if (!selectedPond || !projection || !canUseOrson) return;
-    
-    const prompt = `Please provide a risk analysis for this harvest projection:
-Pond: ${selectedPond.pondName}
-Current DOC: ${projection.currentDoc} | Projected DOC: ${projection.futureDoc}
-Current MBW: ${projection.currentMbwG ?? 'unknown'}g | Projected MBW: ${projection.projectedMbwG?.toFixed(2) ?? 'unknown'}g
-Historical ADG: ${projection.historicalAdgGPerDay ?? 'unknown'}g/day | Assumed ADG: ${projection.assumedAdgGPerDay ?? 'unknown'}g/day
-Assumed survival: ${projection.assumedSurvivalPercent ?? 'unknown'}% (${projection.survivalConfidence} confidence)
-Projected FCR: ${projection.projectedFcr ?? 'unknown'} | Market size status: ${projection.marketSizeRisk}
-${financialComparison ? `Harvest-today operating profit: ${formatNullableCurrency(financialComparison.result.today.operatingProfit, {showCode: true})}
-Best scenario: ${financialComparison.result.bestScenario.kind === 'today' ? 'Harvest now' : `Size ${financialComparison.result.bestScenario.targetSizeCountPerKg}`} — ${formatNullableCurrency(financialComparison.result.bestScenario.operatingProfit, {showCode: true})}
-Decision: ${financialComparison.result.decision} — ${financialComparison.result.decisionReason}
-Market price ladder: ${priceLadder.map((tier) => `${tier.sizeCountPerKg}=${formatCurrency(tier.pricePerKg, {showCode: true})}/kg`).join(', ')}` : 'Comprehensive operating-profit comparison is waiting for market price inputs.'}
-Projection confidence: ${(projection.confidenceScore * 100).toFixed(0)}%
-Structured risks: ${projection.risks.map((risk) => `${risk.severity}: ${risk.summary}`).join('; ') || 'none'}
-
-Give a concise recommendation based on the operating-profit comparison and Orson's structured projection risk. Do not use the legacy feed-only profit calculation.`;
-
-    try {
-      const response = await sendMessage(prompt, activePonds, {
-        companyId: company?.id,
-        timeZone: company?.timeZone,
-        aiFunction: 'projection',
-        calibration,
-        projectionSnapshot: {
-          pond: selectedPond as unknown as Record<string, unknown>,
-          projection,
-        },
-      });
-      setInsight(response);
-    } catch {
-      setInsight(t.harvestProjectionScreen?.orsonUnavailable || "Orson is currently unavailable to provide an analysis.");
-    }
-  };
-
   return (
     <View style={styles.container}>
       <SafeAreaView style={styles.topSafeArea} edges={['top', 'left', 'right']}>
-        <View style={styles.header}>
-          <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
-            <Ionicons name="arrow-back" size={24} color="#0d2137" />
-          </TouchableOpacity>
-          <Text style={styles.headerTitle}>{t.harvestProjectionScreen?.title || 'Harvest Projections'}</Text>
-          <View style={{ width: 24 }} />
-        </View>
+        <FarmPageHeader
+          title={t.harvestProjectionScreen?.title || 'Harvest Projections'}
+          onBack={() => router.back()}
+          backLabel={t.actions.back}
+        />
       </SafeAreaView>
 
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <ScrollView contentContainerStyle={styles.scrollContent}>
+        <ScrollView style={farmEdgeStyles.underHeaderScroll} contentContainerStyle={styles.scrollContent}>
           
           <View style={styles.card}>
             <Text style={styles.sectionTitle}>{t.harvestProjectionScreen?.step1 || '1. Select Pond'}</Text>
-            <View style={styles.pondTabs}>
+            <View style={styles.pondTabs} accessibilityRole="tablist">
               {activePonds.map(pond => (
                 <TouchableOpacity 
-                  key={pond.id} 
+                  key={pond.id}
+                  accessibilityRole="tab"
+                  accessibilityState={{ selected: selectedPondId === pond.id }}
                   style={[styles.pondTab, selectedPondId === pond.id && styles.pondTabActive]}
                   onPress={() => setSelectedPondId(pond.id)}
                 >
@@ -357,7 +274,6 @@ Give a concise recommendation based on the operating-profit comparison and Orson
                       setMarketPrices((current) => ({ ...current, [size]: value }));
                       setPriceSaveStatus('idle');
                       setPriceSaveError(null);
-                      setInsight(null);
                     }}
                   />
                 </View>
@@ -366,6 +282,7 @@ Give a concise recommendation based on the operating-profit comparison and Orson
             {canManagePriceLadder && isEditingPrices && (
               <View style={styles.priceActionRow}>
                 <TouchableOpacity
+                  accessibilityRole="button"
                   style={[styles.priceSaveButton, (priceSaveStatus === 'saving' || !hasUnsavedPriceChanges) && styles.buttonDisabled]}
                   disabled={priceSaveStatus === 'saving' || !hasUnsavedPriceChanges}
                   onPress={handleSavePrices}
@@ -376,14 +293,14 @@ Give a concise recommendation based on the operating-profit comparison and Orson
                     : (t.harvestProjectionScreen?.savePrices || 'Save prices')}</Text>
                 </TouchableOpacity>
                 {hasSavedPriceLadder && (
-                  <TouchableOpacity style={styles.priceCancelButton} onPress={handleCancelPriceEdit}>
+                  <TouchableOpacity accessibilityRole="button" style={styles.priceCancelButton} onPress={handleCancelPriceEdit}>
                     <Text style={styles.priceCancelButtonText}>{t.common?.cancel || 'Cancel'}</Text>
                   </TouchableOpacity>
                 )}
               </View>
             )}
             {canManagePriceLadder && !isEditingPrices && (
-              <TouchableOpacity style={styles.priceEditButton} onPress={() => { setIsEditingPrices(true); setPriceSaveStatus('idle'); }}>
+              <TouchableOpacity accessibilityRole="button" style={styles.priceEditButton} onPress={() => { setIsEditingPrices(true); setPriceSaveStatus('idle'); }}>
                 <Ionicons name="pencil-outline" size={17} color="#0F4C75" />
                 <Text style={styles.priceEditButtonText}>{t.harvestProjectionScreen?.editPrices || 'Edit prices'}</Text>
               </TouchableOpacity>
@@ -399,7 +316,7 @@ Give a concise recommendation based on the operating-profit comparison and Orson
               <Text style={styles.emptyProjectionText}>{t.forms.selectPond || 'Please select a pond to begin.'}</Text>
             ) : !hasSavedPriceLadder ? (
               <Text style={styles.emptyProjectionText}>{t.harvestProjectionScreen?.priceRequired || 'Save at least one market price to calculate harvest-today versus target-size operating profit.'}</Text>
-            ) : financialComparison && projection ? (
+            ) : financialComparison ? (
               <>
                 <View style={styles.decisionBox}>
                   <Text style={styles.decisionLabel}>{financialComparison.result.decision === 'keep_growing'
@@ -449,7 +366,7 @@ Give a concise recommendation based on the operating-profit comparison and Orson
                 ))}
 
                 <View style={styles.statsGrid}>
-                  <View style={styles.statBox}><Text style={styles.statLabel}>{t.harvestProjectionScreen?.harvestDOC || 'Harvest DOC'}</Text><Text style={styles.statValue}>{projection.futureDoc ?? '-'}</Text></View>
+                  <View style={styles.statBox}><Text style={styles.statLabel}>{t.harvestProjectionScreen?.harvestDOC || 'Harvest DOC'}</Text><Text style={styles.statValue}>{financialComparison.harvestDoc ?? '-'}</Text></View>
                   <View style={styles.statBox}><Text style={styles.statLabel}>{t.harvestProjectionScreen?.projBiomass || 'Proj. Biomass'}</Text><Text style={styles.statValue}>{financialComparison.result.bestScenario.projectedBiomassKg.toFixed(0)} kg</Text></View>
                   <View style={styles.statBox}><Text style={styles.statLabel}>{t.harvestProjectionScreen?.projectedSurvival || 'Projected survival'}</Text><Text style={styles.statValue}>{financialComparison.result.bestScenario.projectedSurvivalRatePercent.toFixed(1)}%</Text></View>
                 </View>
@@ -471,26 +388,6 @@ Give a concise recommendation based on the operating-profit comparison and Orson
             )}
           </View>
 
-          {canUseOrson && <View style={styles.orsonCard}>
-            <View style={styles.orsonHeader}>
-              <Ionicons name="sparkles" size={20} color="#315f57" />
-              <Text style={styles.orsonTitle}>{t.harvestProjectionScreen?.orsonTitle || 'Orson AI Risk Analysis'}</Text>
-            </View>
-            
-            {insight ? (
-              <Text style={styles.orsonText}>{insight}</Text>
-            ) : aiLoading ? (
-              <View style={styles.loadingBox}>
-                <ActivityIndicator size="small" color="#315f57" />
-                <Text style={styles.loadingText}>{t.harvestProjectionScreen?.orsonAnalyzing || 'Orson is analyzing the projection...'}</Text>
-              </View>
-            ) : (
-              <TouchableOpacity style={styles.orsonBtn} onPress={handleAskOrson}>
-                <Text style={styles.orsonBtnText}>{t.harvestProjectionScreen?.orsonAnalyzeBtn || 'Analyze this Projection'}</Text>
-              </TouchableOpacity>
-            )}
-          </View>}
-
         </ScrollView>
       </KeyboardAvoidingView>
     </View>
@@ -498,77 +395,66 @@ Give a concise recommendation based on the operating-profit comparison and Orson
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#f4f8fc' },
-  topSafeArea: { backgroundColor: '#FFFFFF' },
-  header: { flexDirection: 'row', alignItems: 'center', padding: 16, backgroundColor: '#FFFFFF', borderBottomWidth: 1, borderColor: '#E2E8F0' },
-  backBtn: { padding: 4 },
-  headerTitle: { flex: 1, textAlign: 'center', fontSize: 18, fontWeight: '700', color: '#0d2137' },
-  scrollContent: { padding: 16, paddingBottom: 40 },
-  card: { backgroundColor: '#FFFFFF', borderRadius: 16, padding: 16, marginBottom: 16, shadowColor: '#dce8f2', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.05, shadowRadius: 8, elevation: 2 },
-  sectionTitle: { fontSize: 16, fontWeight: '700', color: '#0d2137', marginBottom: 12 },
+  container: { flex: 1, backgroundColor: farmSurfaceColors.background },
+  topSafeArea: { zIndex: 1 },
+  scrollContent: { padding: 16, paddingTop: FARM_HEADER_OVERLAP + 16, paddingBottom: 40 },
+  card: { backgroundColor: farmSurfaceColors.card, borderRadius: 16, borderWidth: 1, borderColor: farmSurfaceColors.border, padding: 16, marginBottom: 16 },
+  sectionTitle: { fontSize: 16, fontWeight: '700', color: farmSurfaceColors.text, marginBottom: 12 },
   pondTabs: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  pondTab: { paddingHorizontal: 16, paddingVertical: 8, borderRadius: 20, backgroundColor: '#F1F5F9' },
-  pondTabActive: { backgroundColor: '#0d2137' },
-  pondTabText: { color: '#64748B', fontWeight: '600', fontSize: 14 },
-  pondTabTextActive: { color: '#FFFFFF' },
+  pondTab: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 16, paddingVertical: 8, borderRadius: 20, backgroundColor: farmSurfaceColors.selected },
+  pondTabActive: { backgroundColor: farmSurfaceColors.pondSelected },
+  pondTabText: { color: farmSurfaceColors.mutedText, fontWeight: '600', fontSize: 14 },
+  pondTabTextActive: { color: farmSurfaceColors.text },
   inputGroup: { marginBottom: 12 },
-  label: { fontSize: 13, color: '#64748B', marginBottom: 6 },
-  input: { backgroundColor: '#f4f8fc', borderWidth: 1, borderColor: '#E2E8F0', borderRadius: 8, padding: 12, fontSize: 16, color: '#0d2137' },
-  helperText: { marginTop: 4, fontSize: 11, color: '#64748B' },
+  label: { fontSize: 13, color: farmSurfaceColors.mutedText, marginBottom: 6 },
+  input: { backgroundColor: farmSurfaceColors.background, borderWidth: 1, borderColor: farmSurfaceColors.border, borderRadius: 8, padding: 12, fontSize: 16, color: farmSurfaceColors.text },
+  helperText: { marginTop: 4, fontSize: 11, color: farmSurfaceColors.mutedText },
   priceGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 },
   priceInputGroup: { width: '31%' },
-  priceSizeLabel: { fontSize: 10, color: '#64748B', marginBottom: 4 },
-  priceInput: { backgroundColor: '#f4f8fc', borderWidth: 1, borderColor: '#E2E8F0', borderRadius: 8, paddingHorizontal: 9, paddingVertical: 10, fontSize: 14, color: '#0d2137' },
-  priceInputDisabled: { backgroundColor: '#FFFFFF', color: '#475569' },
+  priceSizeLabel: { fontSize: 10, color: farmSurfaceColors.mutedText, marginBottom: 4 },
+  priceInput: { backgroundColor: farmSurfaceColors.background, borderWidth: 1, borderColor: farmSurfaceColors.border, borderRadius: 8, paddingHorizontal: 9, paddingVertical: 10, fontSize: 14, color: farmSurfaceColors.text },
+  priceInputDisabled: { backgroundColor: farmSurfaceColors.card, color: farmSurfaceColors.secondaryText },
   priceActionRow: { flexDirection: 'row', gap: 10, marginTop: 16 },
-  priceSaveButton: { flexDirection: 'row', gap: 7, alignItems: 'center', justifyContent: 'center', backgroundColor: '#0F4C75', paddingHorizontal: 16, paddingVertical: 11, borderRadius: 9 },
-  priceSaveButtonText: { color: '#FFFFFF', fontWeight: '700', fontSize: 13 },
-  priceCancelButton: { justifyContent: 'center', paddingHorizontal: 16, paddingVertical: 11, borderRadius: 9, borderWidth: 1, borderColor: '#CBD5E1' },
-  priceCancelButtonText: { color: '#475569', fontWeight: '700', fontSize: 13 },
-  priceEditButton: { flexDirection: 'row', gap: 7, alignItems: 'center', alignSelf: 'flex-start', marginTop: 16, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 9, borderWidth: 1, borderColor: '#0F4C75' },
-  priceEditButtonText: { color: '#0F4C75', fontWeight: '700', fontSize: 13 },
+  priceSaveButton: { minHeight: 44, flexDirection: 'row', gap: 7, alignItems: 'center', justifyContent: 'center', backgroundColor: farmSurfaceColors.primary, paddingHorizontal: 16, paddingVertical: 11, borderRadius: 9 },
+  priceSaveButtonText: { color: farmSurfaceColors.onPrimary, fontWeight: '700', fontSize: 13 },
+  priceCancelButton: { minHeight: 44, backgroundColor: farmSurfaceColors.control, justifyContent: 'center', paddingHorizontal: 16, paddingVertical: 11, borderRadius: 9, borderWidth: 1, borderColor: farmSurfaceColors.border },
+  priceCancelButtonText: { color: farmSurfaceColors.secondaryText, fontWeight: '700', fontSize: 13 },
+  priceEditButton: { minHeight: 44, backgroundColor: farmSurfaceColors.control, flexDirection: 'row', gap: 7, alignItems: 'center', alignSelf: 'flex-start', marginTop: 16, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 9, borderWidth: 1, borderColor: farmSurfaceColors.border },
+  priceEditButtonText: { color: farmSurfaceColors.text, fontWeight: '700', fontSize: 13 },
   priceSavedText: { color: '#059669', fontWeight: '700', fontSize: 12, marginTop: 10 },
   priceErrorText: { color: '#B91C1C', fontWeight: '700', fontSize: 12, marginTop: 10 },
   buttonDisabled: { opacity: 0.5 },
-  emptyProjectionText: { color: '#64748B', textAlign: 'center', paddingVertical: 32, lineHeight: 20 },
+  emptyProjectionText: { color: farmSurfaceColors.mutedText, textAlign: 'center', paddingVertical: 32, lineHeight: 20 },
   statsGrid: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 16 },
-  statBox: { flex: 1, backgroundColor: '#F1F5F9', borderRadius: 12, padding: 12, marginHorizontal: 4, alignItems: 'center' },
-  statLabel: { fontSize: 11, color: '#64748B', marginBottom: 4 },
-  statValue: { fontSize: 16, fontWeight: '700', color: '#0d2137' },
-  financialBox: { backgroundColor: '#f3f8f5', borderRadius: 12, padding: 16, borderLeftWidth: 4, borderLeftColor: '#315f57' },
-  financialLabel: { fontSize: 13, color: '#64748B', marginTop: 8 },
-  financialValue: { fontSize: 22, fontWeight: '700', color: '#0d2137' },
+  statBox: { flex: 1, backgroundColor: farmSurfaceColors.inset, borderRadius: 12, padding: 12, marginHorizontal: 4, alignItems: 'center' },
+  statLabel: { fontSize: 11, color: farmSurfaceColors.mutedText, marginBottom: 4 },
+  statValue: { fontSize: 16, fontWeight: '700', color: farmSurfaceColors.text },
+  financialBox: { backgroundColor: farmSurfaceColors.inset, borderRadius: 12, padding: 16 },
+  financialLabel: { fontSize: 13, color: farmSurfaceColors.mutedText, marginTop: 8 },
+  financialValue: { fontSize: 22, fontWeight: '700', color: farmSurfaceColors.text },
   profitValue: { fontSize: 22, fontWeight: '800', color: '#10B981' },
-  decisionLabel: { fontSize: 20, fontWeight: '800', color: '#0F4C75' },
-  decisionReason: { fontSize: 12, lineHeight: 18, color: '#475569', marginTop: 4, marginBottom: 12 },
+  decisionLabel: { fontSize: 20, fontWeight: '800', color: farmSurfaceColors.text },
+  decisionReason: { fontSize: 12, lineHeight: 18, color: farmSurfaceColors.secondaryText, marginTop: 4, marginBottom: 12 },
   decisionBox: { backgroundColor: '#E0F2FE', borderWidth: 1, borderColor: '#BAE6FD', borderRadius: 12, padding: 14, marginBottom: 14 },
   comparisonRow: { flexDirection: 'row', gap: 10 },
-  comparisonColumn: { flex: 1, backgroundColor: '#FFFFFF', borderRadius: 10, padding: 10 },
+  comparisonColumn: { flex: 1, backgroundColor: farmSurfaceColors.card, borderRadius: 10, padding: 10 },
   bestComparisonColumn: { backgroundColor: '#ECFDF5' },
-  comparisonProfit: { fontSize: 18, fontWeight: '800', color: '#0d2137', marginTop: 4 },
-  comparisonMeta: { fontSize: 11, color: '#64748B', marginTop: 4 },
+  comparisonProfit: { fontSize: 18, fontWeight: '800', color: farmSurfaceColors.text, marginTop: 4 },
+  comparisonMeta: { fontSize: 11, color: farmSurfaceColors.mutedText, marginTop: 4 },
   profitDifferenceBox: { backgroundColor: '#EFF6FF', borderRadius: 10, padding: 12, marginTop: 10, marginBottom: 18 },
-  profitDifferenceLabel: { fontSize: 11, color: '#64748B', fontWeight: '700' },
+  profitDifferenceLabel: { fontSize: 11, color: farmSurfaceColors.mutedText, fontWeight: '700' },
   profitDifferenceValue: { fontSize: 22, color: '#2563EB', fontWeight: '800', marginTop: 3 },
   negativeProfit: { color: '#DC2626' },
-  scenarioTitle: { fontSize: 14, color: '#0d2137', fontWeight: '800', marginBottom: 8 },
-  scenarioRow: { flexDirection: 'row', justifyContent: 'space-between', gap: 10, borderWidth: 1, borderColor: '#E2E8F0', borderRadius: 10, padding: 11, marginBottom: 8 },
+  scenarioTitle: { fontSize: 14, color: farmSurfaceColors.text, fontWeight: '800', marginBottom: 8 },
+  scenarioRow: { flexDirection: 'row', justifyContent: 'space-between', gap: 10, borderWidth: 1, borderColor: farmSurfaceColors.border, borderRadius: 10, padding: 11, marginBottom: 8 },
   bestScenarioRow: { backgroundColor: '#ECFDF5', borderColor: '#A7F3D0' },
   scenarioMain: { flex: 1 },
-  scenarioSize: { fontSize: 13, color: '#0d2137', fontWeight: '800' },
-  scenarioMeta: { fontSize: 10, color: '#64748B', marginTop: 3 },
+  scenarioSize: { fontSize: 13, color: farmSurfaceColors.text, fontWeight: '800' },
+  scenarioMeta: { fontSize: 10, color: farmSurfaceColors.mutedText, marginTop: 3 },
   scenarioProfitColumn: { alignItems: 'flex-end', justifyContent: 'center' },
   scenarioProfit: { fontSize: 14, color: '#059669', fontWeight: '800' },
   scenarioDelta: { fontSize: 10, color: '#2563EB', marginTop: 3 },
-  costTitle: { fontSize: 12, fontWeight: '700', color: '#0d2137', marginTop: 14, marginBottom: 5 },
-  costLine: { fontSize: 12, color: '#475569', marginTop: 3 },
+  costTitle: { fontSize: 12, fontWeight: '700', color: farmSurfaceColors.text, marginTop: 14, marginBottom: 5 },
+  costLine: { fontSize: 12, color: farmSurfaceColors.secondaryText, marginTop: 3 },
   warningText: { fontSize: 11, lineHeight: 16, color: '#92400E', marginTop: 6 },
-  orsonCard: { backgroundColor: '#FFFFFF', borderRadius: 16, padding: 16, borderWidth: 1, borderColor: '#e8f2f9' },
-  orsonHeader: { flexDirection: 'row', alignItems: 'center', marginBottom: 12 },
-  orsonTitle: { fontSize: 16, fontWeight: '700', color: '#0d2137', marginLeft: 8 },
-  orsonText: { fontSize: 14, lineHeight: 22, color: '#334155' },
-  orsonBtn: { backgroundColor: '#E0F2FE', padding: 12, borderRadius: 8, alignItems: 'center' },
-  orsonBtnText: { color: '#0284C7', fontWeight: '700', fontSize: 14 },
-  loadingBox: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', padding: 12 },
-  loadingText: { marginLeft: 8, color: '#64748B', fontSize: 14 },
 });

@@ -1,7 +1,7 @@
 import AppAlertHost from '../components/alerts/AppAlertHost';
 import { useSopPush } from './hooks/useSopPush';
 // app/_layout.tsx
-import { Stack, useGlobalSearchParams, useRootNavigationState, useRouter, useSegments } from 'expo-router';
+import { Stack, useGlobalSearchParams, useRootNavigationState, useRouter, useSegments, type NativeStackNavigationOptions } from 'expo-router';
 import * as Sentry from '@sentry/react-native';
 import * as Updates from 'expo-updates';
 import { StatusBar } from 'expo-status-bar';
@@ -13,10 +13,14 @@ import { SidebarProvider } from '../context/sidebarContext';
 import { useEffect } from 'react';
 import { ActivityIndicator, Platform, Text, useWindowDimensions, View } from 'react-native';
 import { RegularSidebar, BuyerSidebar, StaticSidebar, StaticBuyerSidebar } from './components/sidebarComponents';
+import MobileSidebarLayout from './components/MobileSidebarLayout';
 import { useNotificationChecker } from './hooks/useNotificationChecker';
 import { useMobileActivityTracker } from './hooks/useMobileActivityTracker';
 import { FirebaseSyncProvider } from './hooks/useFirebaseSync';
 import { StartupUpdateManager } from './components/StartupUpdateManager';
+import { FarmStackPageHeader } from './components/FarmPageHeader';
+import FarmEdgeGradient, { farmEdgeStyles } from './components/FarmEdgeGradient';
+import { farmSurfaceColors } from '../constants/Colors';
 
 const sentryDsn = process.env.EXPO_PUBLIC_SENTRY_DSN;
 
@@ -136,14 +140,20 @@ function RootLayoutNav() {
 
   if (loading) {
     return (
-      <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#f4f8fc' }}>
-        <ActivityIndicator size="large" color="#0d2137" />
-        <Text style={{ marginTop: 10, fontSize: 16, color: '#0d2137' }}>
+      <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: farmSurfaceColors.background }}>
+        <ActivityIndicator size="large" color={farmSurfaceColors.primary} />
+        <Text style={{ marginTop: 10, fontSize: 16, color: farmSurfaceColors.text }}>
           {loading ? 'Loading...' : 'Signing in...'}
         </Text>
       </View>
     );
   }
+
+  const detailScreenOptions: NativeStackNavigationOptions = {
+    presentation: 'card',
+    headerShown: true,
+    header: (props) => <FarmStackPageHeader {...props} backLabel={t.actions.back} onBackFallback={() => router.replace(homePath)} />,
+  };
 
   const content = (
     <Stack screenOptions={{ headerShown: false }}>
@@ -154,7 +164,14 @@ function RootLayoutNav() {
       <Stack.Screen name="roleselection" />
       <Stack.Screen name="company-setup" />
       <Stack.Screen name="company-setup2" />
-      <Stack.Screen name="settings" options={{ presentation: 'card', headerShown: false }} />
+      <Stack.Screen name="settings" options={{
+        presentation: 'card',
+        animation: 'slide_from_bottom',
+        animationDuration: 240,
+      }} />
+      <Stack.Screen name="billing" options={{ presentation: 'card' }} />
+      <Stack.Screen name="privacy-policy" options={{ presentation: 'card' }} />
+      <Stack.Screen name="feed-calculator" options={{ presentation: 'card' }} />
       <Stack.Screen
         name="AIChat"
         options={{
@@ -165,47 +182,19 @@ function RootLayoutNav() {
       />
       <Stack.Screen
         name="ponddetails"
-        options={{
-          presentation: 'card',
-          headerShown: true,
-          headerStyle: { backgroundColor: '#0d2137' },
-          headerTintColor: '#f4f8fc',
-          headerBackTitle: t.actions.back,
-          title: t.shrimp.pondDetails
-        }}
+        options={{ ...detailScreenOptions, title: t.shrimp.pondDetails }}
       />
       <Stack.Screen
         name="water-quality-history"
-        options={{
-          presentation: 'card',
-          headerShown: true,
-          headerStyle: { backgroundColor: '#0d2137' },
-          headerTintColor: '#f4f8fc',
-          headerBackTitle: t.actions.back,
-          title: t.shrimp.waterQualityHistory
-        }}
+        options={{ ...detailScreenOptions, title: t.shrimp.waterQualityHistory }}
       />
       <Stack.Screen
         name="feed-history"
-        options={{
-          presentation: 'card',
-          headerShown: true,
-          headerStyle: { backgroundColor: '#0d2137' },
-          headerTintColor: '#f4f8fc',
-          headerBackTitle: t.actions.back,
-          title: t.shrimp.feedHistory
-        }}
+        options={{ ...detailScreenOptions, title: t.shrimp.feedHistory }}
       />
       <Stack.Screen
         name="harvestdetails"
-        options={{
-          presentation: 'card',
-          headerShown: true,
-          headerStyle: { backgroundColor: '#dce8f2' },
-          headerTintColor: '#0d2137',
-          headerBackTitle: t.actions.back,
-          title: t.shrimp.harvestDetails
-        }}
+        options={{ ...detailScreenOptions, title: t.shrimp.harvestDetails }}
       />
       <Stack.Screen
         name="cycle-report"
@@ -226,11 +215,12 @@ function RootLayoutNav() {
 
   if (isLargeScreen) {
     return (
-      <View style={{ flex: 1, flexDirection: 'row', backgroundColor: '#f4f8fc' }}>
+      <View style={{ flex: 1, flexDirection: 'row', backgroundColor: farmSurfaceColors.background }}>
         <StatusBar style="dark" />
         {isBuyer ? <StaticBuyerSidebar /> : <StaticSidebar />}
         <View style={{ flex: 1 }}>
           {content}
+          <FarmEdgeGradient direction="up" style={farmEdgeStyles.pageBottom} />
         </View>
       </View>
     );
@@ -239,9 +229,9 @@ function RootLayoutNav() {
   return (
     <>
       <StatusBar style="dark" />
-      {content}
-      {/* Render sidebars at root level - outside of tabs */}
-      {isBuyer ? <BuyerSidebar /> : <RegularSidebar />}
+      <MobileSidebarLayout sidebar={isBuyer ? <BuyerSidebar /> : <RegularSidebar />}>
+        {content}
+      </MobileSidebarLayout>
     </>
   );
 }

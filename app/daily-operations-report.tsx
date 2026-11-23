@@ -1,3 +1,6 @@
+import FarmEdgeGradient, { FARM_HEADER_OVERLAP, farmEdgeStyles } from './components/FarmEdgeGradient';
+import { farmSurfaceColors } from '../constants/Colors';
+import FarmPageHeader, { FarmHeaderButton, farmPageStyles } from './components/FarmPageHeader';
 import { AppAlert as Alert } from '../components/alerts/appAlert';
 import { pondExistsOnReportDate } from '../shared/reportSnapshots';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -104,7 +107,13 @@ export default function DailyOperationsReportScreen() {
   };
 
   if (!canViewReports) {
-    return <SafeAreaView style={styles.container}><Text style={styles.emptyTitle}>{copy.noPermission}</Text></SafeAreaView>;
+    return (
+      <SafeAreaView style={styles.container}>
+        <Stack.Screen options={{ headerShown: false }} />
+        <FarmPageHeader title={copy.menuLabel} onBack={() => router.back()} backLabel={t.actions.back} />
+        <Text style={styles.emptyTitle}>{copy.noPermission}</Text>
+      </SafeAreaView>
+    );
   }
 
   return (
@@ -113,23 +122,16 @@ export default function DailyOperationsReportScreen() {
       <StatusBar barStyle="dark-content" />
       <SafeAreaView style={styles.topSafeArea} edges={['top', 'left', 'right']}>
         <View style={styles.header}>
-          <TouchableOpacity
-            onPress={() => router.back()}
-            style={styles.backButton}
-            accessibilityRole="button"
-            accessibilityLabel={t.actions.back}
-          >
-            <Ionicons name="arrow-back" size={24} color="#0d2137" />
-          </TouchableOpacity>
-          <Text style={styles.headerTitle}>{copy.menuLabel}</Text>
+          <FarmEdgeGradient direction="down" header style={farmEdgeStyles.overHeader} />
+          <FarmHeaderButton icon="arrow-back" label={t.actions.back} onPress={() => router.back()} />
+          <Text accessibilityRole="header" style={[farmPageStyles.title, styles.headerTitle]}>{copy.menuLabel}</Text>
           <View style={styles.headerSpacer} />
         </View>
       </SafeAreaView>
-      <ScrollView contentContainerStyle={[styles.content, { paddingBottom: Math.max(insets.bottom, 44) }]}>
+      <ScrollView style={farmEdgeStyles.underHeaderScroll} contentContainerStyle={[styles.content, { paddingBottom: Math.max(insets.bottom, 44) }]}>
         <View style={styles.hero}>
-          <View style={styles.heroIcon}><Ionicons name="clipboard-outline" size={24} color="#0F4C75" /></View>
+          <View style={styles.heroIcon}><Ionicons name="clipboard-outline" size={24} color={farmSurfaceColors.text} /></View>
           <View style={styles.heroCopy}>
-            <Text style={styles.title}>{copy.title}</Text>
             <Text style={styles.subtitle}>{copy.subtitle}</Text>
           </View>
         </View>
@@ -143,20 +145,20 @@ export default function DailyOperationsReportScreen() {
           />
           {blocks.length > 0 && <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.blockRow}>
             {['all', ...blocks].map((block) => (
-              <TouchableOpacity key={block} style={[styles.blockChip, selectedBlock === block && styles.blockChipActive]} onPress={() => setSelectedBlock(block)}>
+              <TouchableOpacity key={block} accessibilityRole="button" accessibilityState={{ selected: selectedBlock === block }} style={[styles.blockChip, selectedBlock === block && styles.blockChipActive]} onPress={() => setSelectedBlock(block)}>
                 <Text style={[styles.blockChipText, selectedBlock === block && styles.blockChipTextActive]}>{block === 'all' ? copy.allBlocks : block}</Text>
               </TouchableOpacity>
             ))}
           </ScrollView>}
         </View>
 
-        <View style={styles.tabs}>
+        <View style={styles.tabs} accessibilityRole="tablist">
           {([
             { key: 'sipon' as const, label: copy.dailySipon, icon: 'fish-outline' as const },
             { key: 'water' as const, label: copy.waterQuality, icon: 'water-outline' as const },
           ]).map((tab) => (
-            <TouchableOpacity key={tab.key} style={[styles.tab, activeTab === tab.key && styles.tabActive]} onPress={() => setActiveTab(tab.key)}>
-              <Ionicons name={tab.icon} size={17} color={activeTab === tab.key ? '#fff' : '#315f57'} />
+            <TouchableOpacity key={tab.key} accessibilityRole="tab" accessibilityLabel={tab.label} aria-selected={activeTab === tab.key} style={[styles.tab, activeTab === tab.key && styles.tabActive]} onPress={() => setActiveTab(tab.key)}>
+              <Ionicons name={tab.icon} size={17} color={activeTab === tab.key ? farmSurfaceColors.text : farmSurfaceColors.secondaryText} />
               <Text style={[styles.tabText, activeTab === tab.key && styles.tabTextActive]}>{tab.label}</Text>
             </TouchableOpacity>
           ))}
@@ -230,7 +232,7 @@ export default function DailyOperationsReportScreen() {
           </ScrollView>
         </View>
 
-        <TouchableOpacity style={[styles.exportButton, (!canExportReports || exporting) && styles.disabled]} onPress={exportReport} disabled={!canExportReports || exporting}>
+        <TouchableOpacity accessibilityRole="button" style={[styles.exportButton, (!canExportReports || exporting) && styles.disabled]} onPress={exportReport} disabled={!canExportReports || exporting}>
           {exporting ? <ActivityIndicator color="#fff" /> : <Ionicons name="download-outline" size={20} color="#fff" />}
           <Text style={styles.exportText}>{exporting ? copy.exporting : copy.exportBoth}</Text>
         </TouchableOpacity>
@@ -240,39 +242,37 @@ export default function DailyOperationsReportScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#f4f8fc' },
-  topSafeArea: { backgroundColor: '#dce8f2' },
-  header: { minHeight: 58, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  backButton: { width: 42, height: 42, alignItems: 'center', justifyContent: 'center' },
-  headerTitle: { flex: 1, textAlign: 'center', color: '#0d2137', fontSize: 19, fontWeight: '700' },
-  headerSpacer: { width: 42 },
-  content: { padding: 18, paddingBottom: 44, gap: 16 },
+  container: { flex: 1, backgroundColor: farmSurfaceColors.background },
+  topSafeArea: { zIndex: 1 },
+  header: { ...farmPageStyles.header, backgroundColor: 'transparent' },
+  headerTitle: { flex: 1, minWidth: 0 },
+  headerSpacer: { width: 44 },
+  content: { padding: 18, paddingTop: FARM_HEADER_OVERLAP + 18, paddingBottom: 44, gap: 16 },
   hero: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  heroIcon: { width: 46, height: 46, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: '#dce8f2' },
+  heroIcon: { width: 46, height: 46, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: farmSurfaceColors.inset },
   heroCopy: { flex: 1 },
-  title: { color: '#0d2137', fontSize: 22, fontWeight: '700' },
-  subtitle: { color: '#486581', fontSize: 13, marginTop: 3, lineHeight: 18 },
-  filters: { backgroundColor: '#fff', padding: 15, borderRadius: 16, borderWidth: 1, borderColor: '#dce8f2' },
+  subtitle: { color: farmSurfaceColors.secondaryText, fontSize: 13, marginTop: 3, lineHeight: 18 },
+  filters: { backgroundColor: farmSurfaceColors.card, padding: 15, borderRadius: 16, borderWidth: 1, borderColor: farmSurfaceColors.border },
   blockRow: { gap: 8, paddingTop: 12 },
-  blockChip: { borderRadius: 999, borderWidth: 1, borderColor: '#bcccdc', paddingHorizontal: 14, paddingVertical: 8 },
-  blockChipActive: { backgroundColor: '#0F4C75', borderColor: '#0F4C75' },
-  blockChipText: { color: '#315f57', fontSize: 12, fontWeight: '600' },
-  blockChipTextActive: { color: '#fff' },
-  tabs: { flexDirection: 'row', backgroundColor: '#e8f2f9', borderRadius: 14, padding: 4 },
-  tab: { flex: 1, minHeight: 42, borderRadius: 11, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7 },
-  tabActive: { backgroundColor: '#0F4C75' },
-  tabText: { color: '#315f57', fontSize: 13, fontWeight: '700' },
-  tabTextActive: { color: '#fff' },
-  reportCard: { backgroundColor: '#fff', borderRadius: 16, borderWidth: 1, borderColor: '#dce8f2', overflow: 'hidden' },
+  blockChip: { minHeight: 44, justifyContent: 'center', borderRadius: 999, borderWidth: 1, borderColor: farmSurfaceColors.border, paddingHorizontal: 14, paddingVertical: 8 },
+  blockChipActive: { backgroundColor: farmSurfaceColors.selected, borderColor: farmSurfaceColors.border },
+  blockChipText: { color: farmSurfaceColors.secondaryText, fontSize: 12, fontWeight: '600' },
+  blockChipTextActive: { color: farmSurfaceColors.text },
+  tabs: { flexDirection: 'row', backgroundColor: farmSurfaceColors.inset, borderRadius: 14, padding: 4 },
+  tab: { flex: 1, minHeight: 44, borderRadius: 11, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7 },
+  tabActive: { backgroundColor: farmSurfaceColors.selected },
+  tabText: { color: farmSurfaceColors.secondaryText, fontSize: 13, fontWeight: '700' },
+  tabTextActive: { color: farmSurfaceColors.text },
+  reportCard: { backgroundColor: farmSurfaceColors.card, borderRadius: 16, borderWidth: 1, borderColor: farmSurfaceColors.border, overflow: 'hidden' },
   row: { flexDirection: 'row' },
-  cell: { minHeight: 48, paddingHorizontal: 5, paddingVertical: 8, borderRightWidth: 1, borderBottomWidth: 1, borderColor: '#d9e2ec', alignItems: 'center', justifyContent: 'center' },
-  headerCell: { backgroundColor: '#fff4a8', minHeight: 58 },
-  cellText: { color: '#243b53', fontSize: 11, textAlign: 'center' },
-  headerText: { color: '#102a43', fontWeight: '700', fontSize: 10 },
+  cell: { minHeight: 48, paddingHorizontal: 5, paddingVertical: 8, borderRightWidth: 1, borderBottomWidth: 1, borderColor: farmSurfaceColors.border, alignItems: 'center', justifyContent: 'center' },
+  headerCell: { backgroundColor: farmSurfaceColors.inset, minHeight: 58 },
+  cellText: { color: farmSurfaceColors.secondaryText, fontSize: 11, textAlign: 'center' },
+  headerText: { color: farmSurfaceColors.text, fontWeight: '700', fontSize: 10 },
   emptyRow: { width: 1548, padding: 28, alignItems: 'center' },
-  emptyText: { color: '#627d98', fontSize: 13 },
-  emptyTitle: { color: '#0d2137', fontSize: 18, fontWeight: '700', margin: 24, textAlign: 'center' },
-  exportButton: { minHeight: 52, borderRadius: 14, backgroundColor: '#0F4C75', flexDirection: 'row', gap: 9, alignItems: 'center', justifyContent: 'center' },
-  exportText: { color: '#fff', fontSize: 14, fontWeight: '700' },
+  emptyText: { color: farmSurfaceColors.mutedText, fontSize: 13 },
+  emptyTitle: { color: farmSurfaceColors.text, fontSize: 18, fontWeight: '700', margin: 24, textAlign: 'center' },
+  exportButton: { minHeight: 52, borderRadius: 14, backgroundColor: farmSurfaceColors.primary, flexDirection: 'row', gap: 9, alignItems: 'center', justifyContent: 'center' },
+  exportText: { color: farmSurfaceColors.onPrimary, fontSize: 14, fontWeight: '700' },
   disabled: { opacity: 0.5 },
 });

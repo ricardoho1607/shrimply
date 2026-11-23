@@ -35,7 +35,8 @@ export function PondCycleForm({ t, startablePondOptions, formData, updateForm, o
               key={pond.id}
               style={[
                 styles.pondOption,
-                formData.cyclePondId === pond.id && styles.pondOptionSelected
+                styles.namedPondOption,
+                formData.cyclePondId === pond.id && styles.namedPondOptionSelected
               ]}
               onPress={() => updateForm('cyclePondId', pond.id)}
             >
