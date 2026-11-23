@@ -1,3 +1,4 @@
+import { isFeedSupplementMix } from '../../shared/treatmentMix';
 import { useShallow } from 'zustand/react/shallow';
 import { AppAlert as Alert } from '../../components/alerts/appAlert';
 import { filterPondRecordsForUser } from '../../shared/pondAssignments';
@@ -69,6 +70,7 @@ export default function FeedManagementScreen() {
     initializeForCompany: state.initializeForCompany,
     reconcileDailyFeedAllocations: state.reconcileDailyFeedAllocations,
   })));
+  const rationFeeds = useMemo(() => inventoryFeeds.filter(feed => !feed.archived && !isFeedSupplementMix(feed)), [inventoryFeeds]);
   const canEditPonds = hasFarmPermission(user, 'manageFeedInventory', company?.ownerId);
   const enterpriseOwnerView = isEnterpriseOwner(company?.businessSize, user?.role);
   const enterpriseBlocks = useEnterpriseBlocks(
@@ -191,12 +193,12 @@ export default function FeedManagementScreen() {
       quantityKg: Number(allocation.quantityKg),
     }));
     if (allocationInputs.length === 0) {
-      Alert.alert(t.feed.inventoryRequired, inventoryFeeds.length === 0 ? t.feed.noFeedsAvailable : t.feed.selectFeedFirst);
+      Alert.alert(t.feed.inventoryRequired, rationFeeds.length === 0 ? t.feed.noFeedsAvailable : t.feed.selectFeedFirst);
       submitLockRef.current = false;
       setIsSubmitting(false);
       return;
     }
-    if (allocationInputs.some((allocation) => !inventoryFeeds.some((feed) => feed.id === allocation.inventoryFeedId))) {
+    if (allocationInputs.some((allocation) => !rationFeeds.some((feed) => feed.id === allocation.inventoryFeedId))) {
       Alert.alert(t.messages?.error || 'Error', t.feed.inventoryNotFound);
       submitLockRef.current = false;
       setIsSubmitting(false);
@@ -442,7 +444,7 @@ export default function FeedManagementScreen() {
                       <View style={styles.feedWarningTextContainer}>
                         <Text style={styles.feedWarningTitle}>{t.feed.inventoryRequired}</Text>
                         <Text style={styles.feedWarningText}>
-                          {inventoryFeeds.length === 0 ? t.feed.noFeedsAvailable : t.feed.selectFeedFirst}
+                          {rationFeeds.length === 0 ? t.feed.noFeedsAvailable : t.feed.selectFeedFirst}
                         </Text>
                       </View>
                     </View>
@@ -476,11 +478,11 @@ export default function FeedManagementScreen() {
                       </View>
                     );
                   })}
-                  {inventoryFeeds.some((feed) => !feedAllocations.some((allocation) => allocation.inventoryFeedId === feed.id)) && (
+                  {rationFeeds.some((feed) => !feedAllocations.some((allocation) => allocation.inventoryFeedId === feed.id)) && (
                     <>
                       <Text style={styles.addFeedLabel}>{t.feed.addFeedType}</Text>
                       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.pondSelector}>
-                        {inventoryFeeds
+                        {rationFeeds
                           .filter((feed) => !feedAllocations.some((allocation) => allocation.inventoryFeedId === feed.id))
                           .map((feed) => (
                             <TouchableOpacity key={feed.id}

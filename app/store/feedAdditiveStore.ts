@@ -94,6 +94,8 @@ export interface UsageHistory {
   treatmentMixId?: string;
   treatmentMixName?: string;
   batchId?: string;
+  reversedBatchId?: string;
+  feedSupplementApplication?: boolean;
   ppm?: number;
   pondName?: string;
   pondAreaM2?: number;
@@ -104,6 +106,10 @@ export interface UsageHistory {
 
 export interface Feed {
   inventoryKind?: 'feedMix';
+  feedMixRecipe?: {
+    yieldKg: number;
+    components: (TreatmentMixComponent & { collection?: 'feeds' })[];
+  };
   archived?: boolean;
   id: string;
   companyId: string;

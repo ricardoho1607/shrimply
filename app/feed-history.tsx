@@ -1,3 +1,4 @@
+import { isFeedSupplementMix } from '../shared/treatmentMix';
 import { FARM_HEADER_OVERLAP, farmEdgeStyles } from './components/FarmEdgeGradient';
 import { farmSurfaceColors } from '../constants/Colors';
 import { useShallow } from 'zustand/react/shallow';
@@ -42,6 +43,7 @@ export default function FeedHistoryScreen() {
   const { setCurrentCompanyId, reconcileDailyFeedAllocations, deleteDailyFeedRecord } = useFeedAdditiveStore();
   const { t } = useLanguage();
   const [inventoryFeeds, setInventoryFeeds] = useState<Feed[]>([]);
+  const rationFeeds = useMemo(() => inventoryFeeds.filter(feed => !feed.archived && !isFeedSupplementMix(feed)), [inventoryFeeds]);
   const [editingRecord, setEditingRecord] = useState<FeedHistoryRecord | null>(null);
   const [deletingRecord, setDeletingRecord] = useState<FeedHistoryRecord | null>(null);
   const [revealedRecordId, setRevealedRecordId] = useState<string | null>(null);
@@ -156,7 +158,7 @@ export default function FeedHistoryScreen() {
     const errorTitle = t.messages?.error || 'Error';
 
     if (allocationInputs.length === 0) {
-      Alert.alert(t.feed.inventoryRequired, inventoryFeeds.length === 0 ? t.feed.noFeedsAvailable : t.feed.selectFeedFirst);
+      Alert.alert(t.feed.inventoryRequired, rationFeeds.length === 0 ? t.feed.noFeedsAvailable : t.feed.selectFeedFirst);
       submitLockRef.current = false;
       setIsSubmitting(false);
       return;
@@ -406,7 +408,7 @@ export default function FeedHistoryScreen() {
                   <View style={styles.feedWarning}>
                     <Ionicons name="warning-outline" size={20} color="#B45309" />
                     <Text style={styles.feedWarningText}>
-                      {inventoryFeeds.length === 0 ? t.feed.noFeedsAvailable : t.feed.selectFeedFirst}
+                      {rationFeeds.length === 0 ? t.feed.noFeedsAvailable : t.feed.selectFeedFirst}
                     </Text>
                   </View>
                 )}
@@ -443,11 +445,11 @@ export default function FeedHistoryScreen() {
                   );
                 })}
 
-                {inventoryFeeds.some((feed) => !feedAllocations.some((allocation) => allocation.inventoryFeedId === feed.id)) && (
+                {rationFeeds.some((feed) => !feedAllocations.some((allocation) => allocation.inventoryFeedId === feed.id)) && (
                   <>
                     <Text style={styles.addFeedLabel}>{t.feed.addFeedType}</Text>
                     <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.feedSelector}>
-                      {inventoryFeeds
+                      {rationFeeds
                         .filter((feed) => !feedAllocations.some((allocation) => allocation.inventoryFeedId === feed.id))
                         .map((feed) => (
                           <TouchableOpacity

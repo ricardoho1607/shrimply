@@ -1,6 +1,9 @@
 import { FARM_HEADER_OVERLAP, farmEdgeStyles } from '../components/FarmEdgeGradient';
 import FarmModalBackdrop from '../components/FarmModalBackdrop';
 import FarmFormActions from '../components/FarmFormActions';
+import FarmCompactFilter from '../components/FarmCompactFilter';
+import FeedMixStock from '../../features/feed-mixes/FeedMixStock';
+import { feedMixCopy } from '../../features/feed-mixes/feedMixCopy';
 import FarmPageHeader, { FarmHeaderButton, farmPageStyles } from '../components/FarmPageHeader';
 import { farmSurfaceColors } from '../../constants/Colors';
 import { getUserErrorMessage } from '../../shared/userError';
@@ -37,8 +40,9 @@ export default function TreatmentMixesScreen({ embedded = false }: { embedded?: 
   const router = useRouter();
   const { company } = useAuth();
   const { formatCurrency } = useCurrency();
-  const { t } = useLanguage();
+  const { t, currentLanguage } = useLanguage();
   const mixT = t.inventory.treatmentMix;
+  const [mixType, setMixType] = useState<'treatment' | 'feed'>('treatment');
   const store = useFeedAdditiveStore();
   const { ponds } = usePondStore();
   const [modalMode, setModalMode] = useState<ModalMode>(null);
@@ -188,20 +192,26 @@ export default function TreatmentMixesScreen({ embedded = false }: { embedded?: 
             <View style={styles.headerTitleWrap}>
               <Text accessibilityRole="header" style={styles.title}>{mixT.title}</Text>
             </View>
-            <FarmHeaderButton icon="add" label={mixT.create} onPress={() => setModalMode('create')} />
+            {mixType === 'treatment' && <FarmHeaderButton icon="add" label={mixT.create} onPress={() => setModalMode('create')} />}
           </View>
         ) : (
           <FarmPageHeader
             title={mixT.title}
             onBack={() => router.back()}
             backLabel={t.actions.back}
-            right={<FarmHeaderButton icon="add" label={mixT.create} onPress={() => setModalMode('create')} />}
+            right={mixType === 'treatment' ? <FarmHeaderButton icon="add" label={mixT.create} onPress={() => setModalMode('create')} /> : null}
           />
         )}
       </SafeAreaView>
 
       <ScrollView style={!embedded && farmEdgeStyles.underHeaderScroll} contentContainerStyle={[styles.content, !embedded && styles.headerInset]}>
-        {mixes.length === 0 ? (
+        <View style={styles.mixFilter}>
+          <FarmCompactFilter value={mixType} onChange={setMixType} options={[
+            { value: 'treatment', label: mixT.title },
+            { value: 'feed', label: feedMixCopy[currentLanguage].title },
+          ]} />
+        </View>
+        {mixType === 'feed' ? <FeedMixStock /> : mixes.length === 0 ? (
           <View style={styles.empty}>
             <Text style={styles.emptyTitle}>{mixT.noMixes}</Text>
             <Text style={styles.emptyText}>{mixT.emptyDescription}</Text>
@@ -344,6 +354,7 @@ const styles = StyleSheet.create({
   title: { fontSize: 20, fontWeight: '800', color: farmSurfaceColors.text },
   content: { padding: 16, paddingBottom: 32 },
   headerInset: { paddingTop: FARM_HEADER_OVERLAP + 16 },
+  mixFilter: { marginBottom: 12 },
   empty: { alignItems: 'center', paddingVertical: 42, paddingHorizontal: 24 },
   emptyTitle: { marginTop: 14, fontSize: 19, fontWeight: '800', color: farmSurfaceColors.text },
   emptyText: { marginTop: 7, textAlign: 'center', color: farmSurfaceColors.secondaryText, lineHeight: 20 },
