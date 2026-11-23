@@ -47,6 +47,7 @@ import {
 } from '../../../../../shared/enterpriseBlocks';
 import { normalizeFarmDateKey } from '../../../../../shared/farmDate';
 import type { FeedingResponse } from '../../../../../shared/pondCalculations';
+import { isFeedSupplementMix } from '../../../../../shared/treatmentMix';
 import { useFarmPermissions } from '@/hooks/useFarmPermissions';
 
 /* --- Types --------------------------------------------------- */
@@ -108,6 +109,8 @@ interface FeedUsage {
 
 interface InventoryFeed {
   id: string;
+  inventoryKind?: string;
+  feedMixRecipe?: { components: { collection?: string }[] };
   feedName?: string;
   brand?: string;
   unit?: string;
@@ -119,8 +122,8 @@ interface InventoryFeed {
 const isBaselineSampling = (sampling: Pick<Sampling, 'isBaselineEstimate' | 'source'>): boolean =>
   Boolean(sampling.isBaselineEstimate) || sampling.source === 'midcycle_onboarding';
 
-function isFeedStocked(feed: Pick<InventoryFeed, 'totalStock'> | { totalStock?: unknown }): boolean {
-  if (!feed || typeof feed !== 'object') return false;
+function isFeedStocked(feed: Omit<InventoryFeed, 'totalStock'> & { totalStock?: unknown }): boolean {
+  if (!feed || typeof feed !== 'object' || isFeedSupplementMix(feed)) return false;
   if (typeof feed.totalStock === 'number') {
     return Number.isFinite(feed.totalStock) && feed.totalStock > 0;
   }

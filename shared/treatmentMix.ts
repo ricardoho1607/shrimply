@@ -1,3 +1,14 @@
+type FeedMixClassification = {
+  inventoryKind?: string;
+  feedMixRecipe?: { components: readonly { collection?: string }[] };
+};
+
+export function isFeedSupplementMix(item: FeedMixClassification): boolean {
+  const ingredients = item.feedMixRecipe?.components;
+  return item.inventoryKind === 'feedMix' && Array.isArray(ingredients) && ingredients.length > 0
+    && ingredients.every(ingredient => ingredient && (ingredient.collection == null || ingredient.collection === 'additives'));
+}
+
 export const ASSUMED_POND_DEPTH_METERS = 1;
 
 export type CostedStockEntry = { quantity?: number; price?: number; totalCost?: number; voided?: boolean };

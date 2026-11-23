@@ -55,7 +55,16 @@ test('the web mix page offers kg batches and preserves the treatment recipe acti
   assert.match(source, /'Final prepared weight \(kg\)' : 'Final prepared volume \(L\)'/);
   assert.match(source, /'Feed Mixes' : 'Treatment Mixes'/);
   assert.match(source, /await updateMixRecipe\(companyId/);
-  assert.match(source, /!isFeedMix && mix.totalStock === 0/);
+  assert.match(source, /mix.totalStock === 0 && <button/);
+  assert.match(source, /await archiveFeedMix\(db, companyId/);
   assert.match(source, /await archiveTreatmentMix\(companyId/);
   assert.match(source, /href="\/dashboard\/feed"/);
+});
+
+test('vitamin-only feed mixes open a pond application and provide a stock reversal confirmation', () => {
+  assert.match(source, /const supplement = isFeedSupplementMix\(mix\)/);
+  assert.match(source, /isFeedMix && !supplement/);
+  assert.match(source, /await applyFeedSupplementMix\(db, companyId, useMix.id, selectedPond.id, amount/);
+  assert.match(source, /await confirmAppAction\(copy\('Undo the latest batch of/);
+  assert.match(source, /await reverseFeedMixBatch\(db, companyId, mix.id, batchId/);
 });

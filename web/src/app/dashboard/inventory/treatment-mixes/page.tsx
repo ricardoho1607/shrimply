@@ -7,6 +7,7 @@ import { useSaveOperation } from '../../../../../../shared/useSaveOperation';
 
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
+import { db } from '@/lib/firebase';
 import { ArrowLeft, Check, Loader2, Pencil, Plus, RefreshCw, Trash2, Waves, X } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useCurrency } from '@/contexts/CurrencyContext';
@@ -25,7 +26,8 @@ import {
   type TreatmentMixComponent,
   type TreatmentMixInventoryItem,
 } from '@/lib/treatmentMixInventory';
-import { calculateTreatmentDoseLiters } from '../../../../../../shared/treatmentMix';
+import { calculateTreatmentDoseLiters, isFeedSupplementMix } from '../../../../../../shared/treatmentMix';
+import { applyFeedSupplementMix, archiveFeedMix, latestActiveFeedMixBatch, reverseFeedMixBatch } from '../../../../../../shared/feedSupplementInventory';
 import styles from './TreatmentMixesPage.module.css';
 import { useFarmPermissions } from '@/hooks/useFarmPermissions';
 import { useDashboardCopy } from '@/hooks/useDashboardCopy';
@@ -70,7 +72,7 @@ export default function TreatmentMixesPage() {
   const [selectedIngredientIds, setSelectedIngredientIds] = useState<string[]>([]);
   const [isIngredientMenuOpen, setIngredientMenuOpen] = useState(false);
   const [pondId, setPondId] = useState('');
-  const [ppm, setPpm] = useState('');
+  const [doseInput, setDoseInput] = useState('');
   const { save } = useSaveOperation();
   const [saving, setSaving] = useState(false);
   const hasPermission = useFarmPermissions();
@@ -99,9 +101,9 @@ export default function TreatmentMixesPage() {
   const activePonds = useMemo(() => ponds.filter((pond) => pond.cycleStatus !== 'ended'), [ponds]);
   const selectedPond = activePonds.find((pond) => pond.id === pondId);
   const dose = useMemo(() => {
-    const parsedPpm = positiveNumber(ppm);
-    return selectedPond && parsedPpm ? calculateTreatmentDoseLiters(selectedPond.pondArea, parsedPpm) : null;
-  }, [ppm, selectedPond]);
+    const parsedPpm = positiveNumber(doseInput);
+    return !isFeedMix && selectedPond && parsedPpm ? calculateTreatmentDoseLiters(selectedPond.pondArea, parsedPpm) : null;
+  }, [doseInput, isFeedMix, selectedPond]);
 
   const reset = () => {
     if (save.busy) return;
@@ -117,7 +119,7 @@ export default function TreatmentMixesPage() {
     setSelectedIngredientIds([]);
     setIngredientMenuOpen(false);
     setPondId('');
-    setPpm('');
+    setDoseInput('');
     setSaving(false);
   };
 
@@ -211,7 +213,23 @@ export default function TreatmentMixesPage() {
     setSaving(true);
     try {
       if (await confirmAppAction(copy('Delete {name}? Batch and usage history will be kept.', { name: mix.itemName }))) {
-        await archiveTreatmentMix(companyId, mix.id);
+        if (isFeedMix) await archiveFeedMix(db, companyId, mix.id);
+        else await archiveTreatmentMix(companyId, mix.id);
+      }
+    } catch (error) {
+      showAppAlert(copy(message(error)));
+    } finally {
+      save.release();
+      setSaving(false);
+    }
+  };
+
+  const undoBatch = async (mix: TreatmentMixInventoryItem, batchId: string) => {
+    if (!companyId || !canEdit || !save.acquire()) return;
+    setSaving(true);
+    try {
+      if (await confirmAppAction(copy('Undo the latest batch of {name}? The ingredients will be returned to stock.', { name: mix.itemName }))) {
+        await reverseFeedMixBatch(db, companyId, mix.id, batchId, company?.timeZone);
       }
     } catch (error) {
       showAppAlert(copy(message(error)));
@@ -224,24 +242,31 @@ export default function TreatmentMixesPage() {
   const recordUse = async () => {
     if (!companyId || !canEdit) return;
     if (!useMix || !selectedPond) return showAppAlert(copy('Select a pond.'));
-    const parsedPpm = positiveNumber(ppm);
-    if (!parsedPpm) return showAppAlert(copy('PPM must be greater than zero.'));
+    const amount = positiveNumber(doseInput);
+    if (!amount) return showAppAlert(copy(isFeedMix ? 'Enter a mix quantity of at least 0.001 kg.' : 'PPM must be greater than zero.'));
+    if (isFeedMix && amount > useMix.totalStock) {
+      return showAppAlert(copy('Only {amount} kg is available.', { amount: useMix.totalStock }));
+    }
     if (!save.acquire()) return;
     setSaving(true);
     try {
-      await applyTreatmentMix(companyId, useMix.id, {
-        id: selectedPond.id,
-        name: selectedPond.pondName,
-        areaM2: selectedPond.pondArea,
-        cycleId: selectedPond.cycleId,
-        cycleName: selectedPond.cycleName,
-        pondCycleId: selectedPond.pondCycleId,
-      }, parsedPpm, company?.timeZone, notes, save.id(`treatment:${useMix.id}`));
+      if (isFeedMix) {
+        await applyFeedSupplementMix(db, companyId, useMix.id, selectedPond.id, amount, company?.timeZone, notes, save.id(`supplement:${useMix.id}`));
+      } else {
+        await applyTreatmentMix(companyId, useMix.id, {
+          id: selectedPond.id,
+          name: selectedPond.pondName,
+          areaM2: selectedPond.pondArea,
+          cycleId: selectedPond.cycleId,
+          cycleName: selectedPond.cycleName,
+          pondCycleId: selectedPond.pondCycleId,
+        }, amount, company?.timeZone, notes, save.id(`treatment:${useMix.id}`));
+      }
       save.complete();
       save.release();
       reset();
     } catch (error) {
-      showAppAlert(message(error));
+      showAppAlert(copy(message(error)));
       setSaving(false);
     }
     finally { save.release(); setSaving(false); }
@@ -274,33 +299,43 @@ export default function TreatmentMixesPage() {
       </div>}
 
       <div className={styles.mixGrid}>
-        {mixes.map((mix) => (
-          <article key={mix.id} className={`glass-card ${styles.mixCard}`} style={{ padding: 16 }}>
-            <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
-              <div style={{ flex: 1 }}><h2 style={{ margin: 0, fontSize: 19 }}>{mix.itemName}</h2><div style={{ marginTop: 4, color: 'var(--text-muted)' }}>{mix.totalStock || 0} {copy(isFeedMix ? 'kg available' : 'L available')}</div></div>
-              <strong>{formatCurrency(mix.totalCost || 0)}</strong>
-            </div>
-            <div style={{ marginTop: 16, padding: 14, borderRadius: 14, background: 'var(--bg-mid)' }}>
-              <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-                <strong>{copy('Recipe for')} {mixYield(mixRecipe(mix))} {unit}</strong>
-                {canEdit && mixRecipe(mix) && (
-                  <button type="button" className="dashboard-action dashboard-action-secondary" disabled={saving} onClick={() => openIngredientEditor(mix)}>
-                    <Pencil size={15} /> {copy('Edit Mix')}
-                  </button>
-                )}
+        {mixes.map((mix) => {
+          const supplement = isFeedSupplementMix(mix);
+          const latestBatch = isFeedMix ? latestActiveFeedMixBatch(mix) : undefined;
+          const batchToUndo = latestBatch?.source === 'treatmentMixProduction' && latestBatch.id
+            && mix.totalStock >= latestBatch.quantity ? latestBatch.id : undefined;
+          const lastApplication = supplement ? mix.usageHistory?.findLast(entry => entry.feedSupplementApplication === true) : undefined;
+          return (
+            <article key={mix.id} className={`glass-card ${styles.mixCard}`} style={{ padding: 16 }}>
+              <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
+                <div style={{ flex: 1 }}><h2 style={{ margin: 0, fontSize: 19 }}>{mix.itemName}</h2><div style={{ marginTop: 4, color: 'var(--text-muted)' }}>{mix.totalStock || 0} {copy(isFeedMix ? 'kg available' : 'L available')}</div></div>
+                <strong>{formatCurrency(mix.totalCost || 0)}</strong>
               </div>
-              {(mixRecipe(mix)?.components || []).map((component) => <div key={ingredientKey(component)} style={{ marginTop: 7, color: 'var(--text-muted)' }}>{component.quantity} {component.unit} · {component.additiveName}</div>)}
-            </div>
-            {canEdit && <div className={styles.mixActions}>
-              <button className="dashboard-action dashboard-action-secondary" style={{ flex: 1 }} disabled={saving || !mixRecipe(mix)} onClick={() => { if (save.reset()) setBatchMix(mix); }}><RefreshCw size={17} /> {copy('Make Batch')}</button>
-              {isFeedMix ? (
-                mix.totalStock > 0 && <Link className="dashboard-action dashboard-action-primary" href="/dashboard/feed" style={{ flex: 1 }}>{copy('Log Feeding')}</Link>
-              ) : <button className="dashboard-action dashboard-action-primary" style={{ flex: 1 }} onClick={() => { if (save.reset()) setUseMix(mix); }} disabled={saving || (mix.totalStock || 0) <= 0}><Waves size={17} /> {copy('Use')}</button>}
-              {!isFeedMix && mix.totalStock === 0 && <button type="button" className="dashboard-action dashboard-action-secondary"
-                disabled={saving} aria-label={copy('Delete {name}', { name: mix.itemName })} onClick={() => void deleteMix(mix)}><Trash2 size={16} /></button>}
-            </div>}
-          </article>
-        ))}
+              <div style={{ marginTop: 16, padding: 14, borderRadius: 14, background: 'var(--bg-mid)' }}>
+                <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                  <strong>{copy('Recipe for')} {mixYield(mixRecipe(mix))} {unit}</strong>
+                  {canEdit && mixRecipe(mix) && (
+                    <button type="button" className="dashboard-action dashboard-action-secondary" disabled={saving} onClick={() => openIngredientEditor(mix)}>
+                      <Pencil size={15} /> {copy('Edit Mix')}
+                    </button>
+                  )}
+                </div>
+                {(mixRecipe(mix)?.components || []).map((component) => <div key={ingredientKey(component)} style={{ marginTop: 7, color: 'var(--text-muted)' }}>{component.quantity} {component.unit} · {component.additiveName}</div>)}
+              </div>
+              {lastApplication && <p className={styles.selectionHint}>{copy('Last application: {pond} · {quantity} kg', { pond: lastApplication.pondName || '', quantity: lastApplication.quantity })}</p>}
+              {canEdit && <div className={styles.mixActions}>
+                <button className="dashboard-action dashboard-action-secondary" style={{ flex: 1 }} disabled={saving || !mixRecipe(mix)} onClick={() => { if (save.reset()) setBatchMix(mix); }}><RefreshCw size={17} /> {copy('Make Batch')}</button>
+                {isFeedMix && !supplement ? (
+                  mix.totalStock > 0 && <Link className="dashboard-action dashboard-action-primary" href="/dashboard/feed" style={{ flex: 1 }}>{copy('Log Feeding')}</Link>
+                ) : <button className="dashboard-action dashboard-action-primary" style={{ flex: 1 }} onClick={() => { if (save.reset()) setUseMix(mix); }} disabled={saving || (mix.totalStock || 0) <= 0}><Waves size={17} /> {copy(supplement ? 'Apply to Pond' : 'Use')}</button>}
+                {batchToUndo && <button type="button" className="dashboard-action dashboard-action-secondary"
+                  disabled={saving} onClick={() => void undoBatch(mix, batchToUndo)}>{copy('Undo Latest Batch')}</button>}
+                {mix.totalStock === 0 && <button type="button" className="dashboard-action dashboard-action-secondary"
+                  disabled={saving} aria-label={copy('Delete {name}', { name: mix.itemName })} onClick={() => void deleteMix(mix)}><Trash2 size={16} /></button>}
+              </div>}
+            </article>
+          );
+        })}
       </div>
       {!mixes.length && <div className={styles.emptyState}><h2>{isFeedMix ? copy('No feed mixes yet') : copy('No treatment mixes yet')}</h2><p>{copy(isFeedMix ? 'Create a reusable recipe from feed and additives.' : 'Create a reusable recipe from your additive inventory.')}</p></div>}
 
@@ -315,7 +350,7 @@ export default function TreatmentMixesPage() {
           <div className={`glass-card responsive-modal ${styles.modal}`} role="dialog" aria-modal="true" aria-labelledby="treatment-mix-modal-title" style={{ width: 'min(620px, 100%)', maxHeight: 'calc(100dvh - 24px)', overflow: 'hidden', padding: 0, background: '#fff' }}>
             <fieldset disabled={saving} style={{ display: 'contents' }}>
             <div className={`responsive-modal-header ${styles.modalHeader}`} style={{ display: 'flex', justifyContent: 'space-between', gap: 16 }}>
-              <div><h2 id="treatment-mix-modal-title" style={{ margin: 0 }}>{editMix ? `${copy('Edit Mix')} · ${editMix.itemName}` : showCreate ? copy(isFeedMix ? 'Create Feed Mix' : 'Create Treatment Mix') : useMix ? `${copy('Use')} ${useMix.itemName}` : `${copy('Make')} ${batchMix?.itemName}`}</h2><p style={{ color: 'var(--text-faint)' }}>{editMix ? copy('Changes apply to future batches. Existing batches and stock stay as recorded.') : showCreate ? copy('Saving makes the first batch and deducts ingredients.') : useMix ? copy('Select the pond and PPM.') : copy('Confirm the recipe before deducting ingredients.')}</p></div>
+              <div><h2 id="treatment-mix-modal-title" style={{ margin: 0 }}>{editMix ? `${copy('Edit Mix')} · ${editMix.itemName}` : showCreate ? copy(isFeedMix ? 'Create Feed Mix' : 'Create Treatment Mix') : useMix ? `${copy('Use')} ${useMix.itemName}` : `${copy('Make')} ${batchMix?.itemName}`}</h2><p style={{ color: 'var(--text-faint)' }}>{editMix ? copy('Changes apply to future batches. Existing batches and stock stay as recorded.') : showCreate ? copy('Saving makes the first batch and deducts ingredients.') : useMix ? copy(isFeedMix ? 'Select the pond and enter the amount used.' : 'Select the pond and PPM.') : copy('Confirm the recipe before deducting ingredients.')}</p></div>
               <button className="dashboard-action dashboard-action-secondary" onClick={reset} aria-label={copy('Close')}><X size={18} /></button>
             </div>
 
@@ -377,8 +412,9 @@ export default function TreatmentMixesPage() {
             </> : useMix ? <>
               <div style={{ ...labelStyle, display: 'block' }}>{copy('Pond')}</div>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>{activePonds.map((pond) => <button key={pond.id} className={`dashboard-action ${pond.id === pondId ? 'dashboard-action-primary' : 'dashboard-action-secondary'}`} onClick={() => setPondId(pond.id)}>{pond.pondName} · {pond.pondArea} m²</button>)}</div>
-              <label style={labelStyle}>{copy('Treatment concentration (PPM)')}<input style={inputStyle} type="number" min="0" step="any" value={ppm} onChange={(event) => setPpm(event.target.value)} /></label>
-              {dose && <div style={{ marginTop: 14, padding: 16, borderRadius: 14, background: 'var(--primary-dim)' }}><strong>{copy('Dose')}: {dose.requiredMixLiters} L</strong><div style={{ marginTop: 5 }}>{ppm} PPM × {selectedPond?.pondArea} m² ÷ 1,000</div>{useMix && dose.requiredMixLiters > useMix.totalStock && <div style={{ marginTop: 6, color: '#c0392b', fontWeight: 600 }}>{copy('Only {amount} L is available.', { amount: useMix.totalStock })}</div>}</div>}
+              <label style={labelStyle}>{copy(isFeedMix ? 'Mix quantity (kg)' : 'Treatment concentration (PPM)')}<input style={inputStyle} type="number" min={isFeedMix ? '0.001' : '0'} step="any" value={doseInput} onChange={(event) => setDoseInput(event.target.value)} /></label>
+              {isFeedMix && <p className={styles.selectionHint}>{useMix.totalStock || 0} {copy('kg available')}</p>}
+              {dose && <div style={{ marginTop: 14, padding: 16, borderRadius: 14, background: 'var(--primary-dim)' }}><strong>{copy('Dose')}: {dose.requiredMixLiters} L</strong><div style={{ marginTop: 5 }}>{doseInput} PPM × {selectedPond?.pondArea} m² ÷ 1,000</div>{useMix && dose.requiredMixLiters > useMix.totalStock && <div style={{ marginTop: 6, color: '#c0392b', fontWeight: 600 }}>{copy('Only {amount} L is available.', { amount: useMix.totalStock })}</div>}</div>}
             </> : <div className={styles.batchSummary}>
               <strong>{copy('Recipe for')} {mixYield(mixRecipe(batchMix ?? undefined))} {unit}</strong>
               {(mixRecipe(batchMix ?? undefined)?.components || []).map((component) => <div key={ingredientKey(component)}><span>{component.additiveName}</span><strong>{component.quantity} {component.unit}</strong></div>)}
@@ -388,7 +424,7 @@ export default function TreatmentMixesPage() {
             </div>
             <div className={`responsive-modal-footer ${styles.modalFooter}`}>
               <button className="dashboard-action dashboard-action-secondary" onClick={reset}>{copy('Cancel')}</button>
-              <button className="dashboard-action dashboard-action-primary" disabled={saving} onClick={showCreate || editMix ? saveMix : useMix ? recordUse : confirmBatch}>{saving ? <Loader2 className="animate-spin" size={18} /> : editMix ? copy('Save Changes') : showCreate ? copy('Save & Make First Batch') : useMix ? copy('Record Treatment') : copy('Make Batch')}</button>
+              <button className="dashboard-action dashboard-action-primary" disabled={saving} onClick={showCreate || editMix ? saveMix : useMix ? recordUse : confirmBatch}>{saving ? <Loader2 className="animate-spin" size={18} /> : editMix ? copy('Save Changes') : showCreate ? copy('Save & Make First Batch') : useMix ? copy(isFeedMix ? 'Record Application' : 'Record Treatment') : copy('Make Batch')}</button>
             </div>
             </fieldset>
           </div>
