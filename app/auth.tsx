@@ -1,16 +1,13 @@
 import { getUserErrorMessage } from '../shared/userError';
 import { AppAlert as Alert } from '../components/alerts/appAlert';
-// app/auth.tsx - Fixed for Android navigation bar spacing
-import { LibreBaskerville_700Bold } from '@expo-google-fonts/libre-baskerville/700Bold';
-import { useFonts } from 'expo-font';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import * as Google from 'expo-auth-session/providers/google';
 import { sendPasswordResetEmail } from 'firebase/auth';
 import { useLocalSearchParams } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Animated, Easing, Image, Keyboard, KeyboardAvoidingView, Platform, SafeAreaView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useCallback, useEffect, useState } from 'react';
+import { ActivityIndicator, Animated, Easing, Keyboard, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../context/AuthContext';
 import { auth } from '../config/firebase';
 import { farmSurfaceColors } from '../constants/Colors';
@@ -18,12 +15,15 @@ import { farmPageStyles } from './components/FarmPageHeader';
 
 WebBrowser.maybeCompleteAuthSession();
 
+const LOGO_WIDTH = 220;
+const LOGO_HEIGHT = LOGO_WIDTH * 191 / 344;
+
 const GoogleSignInButton = ({ loading, signInWithGoogle, inviteToken }: {
   loading: boolean;
   signInWithGoogle: (inviteToken?: string, idToken?: string) => Promise<void>;
   inviteToken?: string;
 }) => {
-  const [request, response, promptAsync] = Google.useAuthRequest({
+  const [, , promptAsync] = Google.useAuthRequest({
     androidClientId: '496805431411-krbvmpg014dgq2n6mk5a771ip49ra1tu.apps.googleusercontent.com',
     webClientId: '496805431411-d55t74gq1dpll8g8b3dcjv5epdeicphf.apps.googleusercontent.com',
     iosClientId: 'placeholder-ios-client-id.apps.googleusercontent.com',
@@ -50,89 +50,52 @@ const GoogleSignInButton = ({ loading, signInWithGoogle, inviteToken }: {
 
   return (
     <TouchableOpacity
-      style={[styles.googleButton, loading && styles.googleButtonDisabled]}
+      style={[farmPageStyles.secondaryButton, styles.googleButton, loading && styles.disabled]}
       onPress={handlePress}
       accessibilityRole="button"
+      accessibilityLabel="Continue with Google"
       disabled={loading}
     >
-      <Ionicons name="logo-google" size={20} color="#EA4335" style={styles.googleIcon} />
-      <Text style={styles.googleButtonText}>Continue with Google</Text>
+      <Ionicons name="logo-google" size={17} color={farmSurfaceColors.text} accessible={false} />
+      <Text style={farmPageStyles.secondaryButtonText}>Continue with Google</Text>
     </TouchableOpacity>
   );
 };
 
 export default function AuthScreen() {
-  const [fontsLoaded] = useFonts({
-    LibreBaskerville_700Bold,
-  });
-
   const [isLogin, setIsLogin] = useState(true);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [keepMeSignedIn, setKeepMeSignedIn] = useState(true);
-  // Get safe area insets for proper spacing
-  const insets = useSafeAreaInsets();
-
-  // Keyboard animation values
-  const logoTranslateY = useMemo(() => new Animated.Value(0), []);
-  const logoOpacity = useMemo(() => new Animated.Value(1), []);
-
+  const [keyboardProgress] = useState(() => new Animated.Value(0));
   const { signIn, signUp, signInWithGoogle, loading } = useAuth();
-  const params = useLocalSearchParams();
-  const inviteToken = useMemo(() => params.token as string, [params.token]);
-  const isFormValid = useMemo(() => email.trim() && password.trim(), [email, password]);
-
-  // Simple and reliable keyboard animation
-  useEffect(() => {
-    const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
-    const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
-
-    const showListener = Keyboard.addListener(showEvent, () => {
-      Animated.parallel([
-        Animated.timing(logoTranslateY, {
-          toValue: 120,
-          duration: 350,
-          easing: Easing.bezier(0.33, 1, 0.68, 1), // Smooth cubic easing
-          useNativeDriver: true,
-        }),
-        Animated.timing(logoOpacity, {
-          toValue: 0,
-          duration: 300,
-          easing: Easing.out(Easing.quad),
-          useNativeDriver: true,
-        })
-      ]).start();
-    });
-
-    const hideListener = Keyboard.addListener(hideEvent, () => {
-      Animated.parallel([
-        Animated.timing(logoTranslateY, {
-          toValue: 0,
-          duration: 350,
-          easing: Easing.bezier(0.33, 1, 0.68, 1),
-          useNativeDriver: true,
-        }),
-        Animated.timing(logoOpacity, {
-          toValue: 1,
-          duration: 350,
-          easing: Easing.out(Easing.quad),
-          useNativeDriver: true,
-        })
-      ]).start();
-    });
-
-    return () => {
-      showListener?.remove();
-      hideListener?.remove();
-    };
-  }, [logoTranslateY, logoOpacity]);
+  const { token: inviteToken } = useLocalSearchParams<{ token?: string }>();
+  const isFormValid = Boolean(email.trim() && password.trim());
 
   const [previousInviteToken, setPreviousInviteToken] = useState<string | undefined>(undefined);
   if (previousInviteToken !== inviteToken) {
     setPreviousInviteToken(inviteToken);
     if (inviteToken) setIsLogin(false);
   }
+
+  useEffect(() => {
+    const animateKeyboard = (visible: boolean) => {
+      Animated.timing(keyboardProgress, {
+        toValue: visible ? 1 : 0,
+        duration: 350,
+        easing: Easing.bezier(0.33, 1, 0.68, 1),
+        useNativeDriver: false,
+      }).start();
+    };
+    const show = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow', () => animateKeyboard(true));
+    const hide = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide', () => animateKeyboard(false));
+    return () => {
+      show.remove();
+      hide.remove();
+      keyboardProgress.stopAnimation();
+    };
+  }, [keyboardProgress]);
 
 
   const handleAuth = useCallback(async () => {
@@ -155,7 +118,7 @@ export default function AuthScreen() {
   const handleForgotPassword = useCallback(async () => {
     const targetEmail = email.trim();
     if (!targetEmail) {
-      Alert.alert('Reset Password', 'Enter your email address first, then tap Forgot? again.');
+      Alert.alert('Reset Password', 'Enter your email address first, then tap Forgot password? again.');
       return;
     }
 
@@ -176,368 +139,186 @@ export default function AuthScreen() {
     }
   }, [loading]);
 
-  const InviteBanner = useMemo(() => {
-    if (!inviteToken) return null;
-    return (
-      <View style={styles.inviteBanner}>
-        <View style={styles.inviteIconContainer}>
-          <Ionicons name="mail-open" size={24} color={farmSurfaceColors.text} />
-        </View>
-        <Text style={[styles.inviteTitle, !fontsLoaded && styles.fontFallback]}>{'You’re Invited!'}</Text>
-        <Text style={styles.inviteMessage}>Use the invited email address to join the team.</Text>
-      </View>
-    );
-  }, [inviteToken, fontsLoaded]);
-
-  const formTitle = useMemo(() => {
-    if (inviteToken) return isLogin ? 'Sign in to join' : 'Create your account';
-    return isLogin ? 'Welcome Back' : 'Welcome';
-  }, [inviteToken, isLogin]);
-
-  const buttonText = useMemo(() => {
-    if (inviteToken) return isLogin ? 'Sign In & Join Team' : 'Create Account & Join';
-    return isLogin ? 'Sign In' : 'Sign Up';
-  }, [inviteToken, isLogin]);
+  const formTitle = isLogin ? (inviteToken ? 'Sign in to join' : 'Sign in') : 'Create your account';
+  const buttonText = isLogin ? (inviteToken ? 'Sign in and join' : 'Sign in') : (inviteToken ? 'Create account and join' : 'Create account');
+  const submitDisabled = !isFormValid || loading;
+  const logoSpace = keyboardProgress.interpolate({ inputRange: [0, 1], outputRange: [LOGO_HEIGHT + 18, 0] });
+  const logoOpacity = keyboardProgress.interpolate({ inputRange: [0, 1], outputRange: [1, 0] });
+  const logoOffset = keyboardProgress.interpolate({ inputRange: [0, 1], outputRange: [0, 120] });
 
   return (
     <SafeAreaView style={styles.container}>
-      <KeyboardAvoidingView style={styles.keyboardContainer} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
-        <View style={styles.topSection}>
-          <Animated.View style={[
-            styles.logoContainer,
-            {
-              transform: [{ translateY: logoTranslateY }],
-              opacity: logoOpacity
-            }
-          ]}>
-            <Image source={require('../assets/images/ShrimplyLogo.png')} style={styles.logo} resizeMode="contain" />
-          </Animated.View>
-        </View>
-
-        {InviteBanner}
-
-        <View style={[
-          styles.bottomSection,
-          { paddingBottom: Math.max(insets.bottom, 20) + 20 }
-        ]}>
-          <View style={styles.authCard}>
-            <Text style={[styles.formTitle, !fontsLoaded && styles.fontFallback]}>{formTitle}</Text>
-
-            <View style={styles.inputContainer}>
-              <Ionicons name="mail-outline" size={20} color={farmSurfaceColors.secondaryText} style={styles.inputIcon} />
-              <TextInput
-                style={styles.input}
-                placeholder="Email"
-                accessibilityLabel="Email"
-                placeholderTextColor={farmSurfaceColors.mutedText}
-                value={email}
-                onChangeText={setEmail}
-                keyboardType="email-address"
-                autoCapitalize="none"
-                autoCorrect={false}
-                editable={!loading}
-                autoComplete="email"
-                textContentType="emailAddress"
+      <KeyboardAvoidingView style={styles.keyboardContainer} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <ScrollView
+          contentContainerStyle={styles.scrollContent}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
+        >
+          <View style={styles.content}>
+            <Animated.View style={[styles.logoSpace, { height: logoSpace }]} pointerEvents="none">
+              <Animated.Image
+                source={require('../assets/images/shrimply-drawer-logo.png')}
+                style={[styles.logo, { opacity: logoOpacity, transform: [{ translateY: logoOffset }] }]}
+                resizeMode="contain"
+                accessible
+                accessibilityLabel="Shrimply"
               />
-            </View>
+            </Animated.View>
 
-            <View style={styles.inputContainer}>
-              <Ionicons name="lock-closed-outline" size={20} color={farmSurfaceColors.secondaryText} style={styles.inputIcon} />
-              <TextInput
-                style={styles.input}
-                placeholder="Password"
-                accessibilityLabel="Password"
-                placeholderTextColor={farmSurfaceColors.mutedText}
-                value={password}
-                onChangeText={setPassword}
-                secureTextEntry={!showPassword}
-                autoCapitalize="none"
-                editable={!loading}
-                autoComplete={isLogin ? "current-password" : "new-password"}
-                textContentType={isLogin ? "password" : "newPassword"}
-              />
-              <TouchableOpacity onPress={() => setShowPassword(!showPassword)} style={styles.eyeIcon} disabled={loading} accessibilityRole="button" accessibilityLabel={showPassword ? "Hide password" : "Show password"}>
-                <Ionicons name={showPassword ? "eye-outline" : "eye-off-outline"} size={20} color={farmSurfaceColors.secondaryText} />
-              </TouchableOpacity>
-            </View>
+            <View style={[farmPageStyles.card, styles.authCard]}>
+              <Text accessibilityRole="header" style={styles.formTitle}>{formTitle}</Text>
+              {inviteToken ? (
+                <View style={styles.inviteBanner}>
+                  <Text style={styles.inviteTitle}>Team invitation</Text>
+                  <Text style={styles.inviteMessage}>Use the invited email address to join the team.</Text>
+                </View>
+              ) : null}
 
-            <View style={styles.optionsRow}>
-              <TouchableOpacity
-                style={styles.checkboxContainer}
-                onPress={() => setKeepMeSignedIn(!keepMeSignedIn)}
-                accessibilityRole="checkbox"
-                accessibilityState={{ checked: keepMeSignedIn }}
-                disabled={loading}
-                activeOpacity={0.7}
-              >
-                <Ionicons
-                  name={keepMeSignedIn ? "checkbox" : "square-outline"}
-                  size={22}
-                  color={keepMeSignedIn ? "#0d2137" : "#64748B"}
+              <View style={styles.field}>
+                <Text style={styles.label}>Email</Text>
+                <TextInput
+                  style={styles.input}
+                  placeholder="name@example.com"
+                  placeholderTextColor={farmSurfaceColors.mutedText}
+                  accessibilityLabel="Email"
+                  value={email}
+                  onChangeText={setEmail}
+                  keyboardType="email-address"
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  editable={!loading}
+                  autoComplete="email"
+                  textContentType="emailAddress"
                 />
-                <Text style={[styles.checkboxText, keepMeSignedIn && styles.checkboxTextActive]}>
-                  Keep me signed in
-                </Text>
+              </View>
+
+              <View style={styles.field}>
+                <Text style={styles.label}>Password</Text>
+                <View style={styles.passwordField}>
+                  <TextInput
+                    style={[styles.input, styles.passwordInput]}
+                    accessibilityLabel="Password"
+                    value={password}
+                    onChangeText={setPassword}
+                    secureTextEntry={!showPassword}
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                    editable={!loading}
+                    autoComplete={isLogin ? 'current-password' : 'new-password'}
+                    textContentType={isLogin ? 'password' : 'newPassword'}
+                  />
+                  <TouchableOpacity
+                    onPress={() => setShowPassword(value => !value)}
+                    style={styles.eyeButton}
+                    disabled={loading}
+                    accessibilityRole="button"
+                    accessibilityLabel={showPassword ? 'Hide password' : 'Show password'}
+                  >
+                    <Ionicons name={showPassword ? 'eye-off-outline' : 'eye-outline'} size={19} color={farmSurfaceColors.secondaryText} accessible={false} />
+                  </TouchableOpacity>
+                </View>
+              </View>
+
+              <View style={styles.optionsRow}>
+                <TouchableOpacity
+                  style={styles.checkboxButton}
+                  onPress={() => setKeepMeSignedIn(value => !value)}
+                  accessibilityRole="checkbox"
+                  accessibilityLabel="Keep me signed in"
+                  accessibilityState={{ checked: keepMeSignedIn }}
+                  aria-checked={keepMeSignedIn}
+                  disabled={loading}
+                >
+                  <View style={[styles.checkbox, keepMeSignedIn && styles.checked]}>
+                    {keepMeSignedIn ? <Ionicons name="checkmark" size={14} color={farmSurfaceColors.text} accessible={false} /> : null}
+                  </View>
+                  <Text style={styles.optionText}>Keep me signed in</Text>
+                </TouchableOpacity>
+
+                {isLogin ? (
+                  <TouchableOpacity style={styles.textButton} onPress={handleForgotPassword} disabled={loading} accessibilityRole="button">
+                    <Text style={styles.linkText}>Forgot password?</Text>
+                  </TouchableOpacity>
+                ) : null}
+              </View>
+
+              <TouchableOpacity
+                style={[farmPageStyles.primaryButton, submitDisabled && styles.disabled]}
+                onPress={handleAuth}
+                accessibilityRole="button"
+                accessibilityLabel={buttonText}
+                accessibilityState={{ busy: loading }}
+                disabled={submitDisabled}
+              >
+                {loading ? <ActivityIndicator color={farmSurfaceColors.onPrimary} /> : <Text style={farmPageStyles.primaryButtonText}>{buttonText}</Text>}
               </TouchableOpacity>
 
-              {isLogin && (
-                <TouchableOpacity style={styles.forgotPasswordButton} onPress={handleForgotPassword} disabled={loading} accessibilityRole="button">
-                  <Text style={styles.forgotPasswordText}>Forgot password?</Text>
-                </TouchableOpacity>
-              )}
+              <View style={styles.divider} importantForAccessibility="no-hide-descendants" aria-hidden>
+                <View style={styles.dividerLine} />
+                <Text style={styles.dividerText}>or</Text>
+                <View style={styles.dividerLine} />
+              </View>
+
+              <GoogleSignInButton loading={loading} signInWithGoogle={signInWithGoogle} inviteToken={inviteToken} />
             </View>
 
-            <TouchableOpacity
-              style={[styles.authButton, (!isFormValid || loading) && styles.authButtonDisabled]}
-              onPress={handleAuth}
-              accessibilityRole="button"
-              disabled={!isFormValid || loading}
-            >
-              {loading ? <ActivityIndicator color={farmSurfaceColors.onPrimary} /> : <Text style={styles.authButtonText}>{buttonText}</Text>}
-            </TouchableOpacity>
-
-            <View style={styles.dividerContainer}>
-              <View style={styles.dividerLine} />
-              <Text style={styles.dividerText}>OR</Text>
-              <View style={styles.dividerLine} />
+            <View style={styles.switchRow}>
+              <Text style={styles.optionText}>{isLogin ? 'New to Shrimply?' : 'Already have an account?'}</Text>
+              <TouchableOpacity
+                style={[styles.textButton, loading && styles.disabled]}
+                onPress={toggleAuthMode}
+                disabled={loading}
+                accessibilityRole="button"
+              >
+                <Text style={styles.linkText}>{isLogin ? 'Sign up' : 'Sign in'}</Text>
+              </TouchableOpacity>
             </View>
-
-            <GoogleSignInButton
-              loading={loading}
-              signInWithGoogle={signInWithGoogle}
-              inviteToken={inviteToken}
-            />
-
-            <TouchableOpacity style={styles.switchButton} onPress={toggleAuthMode} disabled={loading} accessibilityRole="button">
-              <Text style={[styles.switchText, loading && styles.switchTextDisabled]}>
-                {isLogin ? "I'm a new user. " : "Already have an account? "}
-                <Text style={[styles.switchLinkText, loading && styles.switchTextDisabled]}>
-                  {isLogin ? 'Sign Up' : 'Sign In'}
-                </Text>
-              </Text>
-            </TouchableOpacity>
           </View>
-        </View>
+        </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: farmSurfaceColors.inset
-  },
-  keyboardContainer: {
-    flex: 1
-  },
-  topSection: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingTop: 0,
-    overflow: 'hidden'
-  },
-  logoContainer: {
-    width: 120,
-    height: 120,
-    justifyContent: 'center',
-    alignItems: 'center'
-  },
-  logo: {
-    width: '250%',
-    height: '250%'
-  },
-  bottomSection: {
-    paddingHorizontal: 20,
-    // paddingBottom removed - now applied dynamically via inline style
-    zIndex: 10
-  },
-  authCard: {
-    ...farmPageStyles.card,
-    padding: Platform.OS === 'android' ? 20 : 24,
-    zIndex: 10,
-  },
-  fontFallback: {
-    fontFamily: Platform.OS === 'ios' ? 'Georgia' : 'serif',
-    fontWeight: '700',
-  },
-  formTitle: {
-    fontSize: Platform.OS === 'android' ? 28 : 32,
-    color: farmSurfaceColors.text,
-    textAlign: 'center',
-    marginBottom: Platform.OS === 'android' ? 20 : 24,
-    fontFamily: 'LibreBaskerville_700Bold',
-    letterSpacing: -1.5,
-  },
-  inputContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: farmSurfaceColors.background,
-    borderRadius: 16,
-    marginBottom: 16,
-    paddingHorizontal: 16,
-    borderWidth: 1,
-    borderColor: farmSurfaceColors.border,
-    height: Platform.OS === 'android' ? 52 : 56,
-  },
-  inputIcon: {
-    marginRight: 12
-  },
+  container: { flex: 1, backgroundColor: farmSurfaceColors.background },
+  keyboardContainer: { flex: 1 },
+  scrollContent: { flexGrow: 1, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 24 },
+  content: { width: '100%', maxWidth: 400 },
+  logoSpace: { alignItems: 'center' },
+  logo: { position: 'absolute', top: 0, width: '100%', maxWidth: LOGO_WIDTH, height: LOGO_HEIGHT },
+  authCard: { padding: 16, gap: 12, zIndex: 1 },
+  formTitle: { color: farmSurfaceColors.text, fontSize: 24, fontWeight: '800', marginBottom: 2 },
+  field: { gap: 5 },
+  label: { color: farmSurfaceColors.text, fontSize: 14, fontWeight: '700' },
   input: {
-    flex: 1,
-    color: farmSurfaceColors.text,
-    fontSize: Platform.OS === 'android' ? 15 : 16,
-    fontWeight: '500',
-    includeFontPadding: false,
-    textAlignVertical: 'center',
-  },
-  inputReadonly: {
-    backgroundColor: farmSurfaceColors.inset,
-    color: farmSurfaceColors.mutedText
-  },
-  eyeIcon: {
-    width: 44,
-    height: 44,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  forgotPasswordButton: {
-    minHeight: 44,
-    justifyContent: 'center',
-    flexShrink: 1
-  },
-  forgotPasswordText: {
-    color: farmSurfaceColors.secondaryText,
-    fontSize: Platform.OS === 'android' ? 14 : 15,
-    fontWeight: '700',
-    textDecorationLine: 'underline'
-  },
-  optionsRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: Platform.OS === 'android' ? 20 : 24,
-    paddingHorizontal: 4,
-    gap: 8,
-  },
-  checkboxContainer: {
-    minHeight: 44,
-    flexShrink: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  checkboxText: {
-    marginLeft: 8,
-    fontSize: Platform.OS === 'android' ? 13 : 14,
-    color: farmSurfaceColors.mutedText,
-    fontWeight: '500',
-  },
-  checkboxTextActive: {
-    color: farmSurfaceColors.text,
-    fontWeight: '600',
-  },
-  authButton: {
-    ...farmPageStyles.primaryButton,
-    paddingVertical: Platform.OS === 'android' ? 16 : 18,
-    marginBottom: Platform.OS === 'android' ? 20 : 24,
-  },
-  authButtonDisabled: {
-    opacity: 0.6
-  },
-  authButtonText: {
-    ...farmPageStyles.primaryButtonText,
-    fontSize: Platform.OS === 'android' ? 17 : 18,
-    fontWeight: '700'
-  },
-  dividerContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: Platform.OS === 'android' ? 20 : 24,
-  },
-  dividerLine: {
-    flex: 1,
-    height: 1,
-    backgroundColor: '#E2E8F0',
-  },
-  dividerText: {
-    paddingHorizontal: 16,
-    color: farmSurfaceColors.mutedText,
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  googleButton: {
-    ...farmPageStyles.secondaryButton,
-    flexDirection: 'row',
-    paddingVertical: Platform.OS === 'android' ? 14 : 16,
-    marginBottom: Platform.OS === 'android' ? 20 : 24,
+    minHeight: 46,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    borderRadius: 12,
     borderWidth: 1,
     borderColor: farmSurfaceColors.border,
-  },
-  googleButtonDisabled: {
-    opacity: 0.6
-  },
-  googleIcon: {
-    marginRight: 12
-  },
-  googleButtonText: {
-    ...farmPageStyles.secondaryButtonText,
-    color: farmSurfaceColors.text,
-    fontSize: Platform.OS === 'android' ? 15 : 16,
-    fontWeight: '600'
-  },
-  switchButton: {
-    minHeight: 44,
-    justifyContent: 'center',
-    alignItems: 'center'
-  },
-  switchText: {
-    color: farmSurfaceColors.mutedText,
-    fontSize: Platform.OS === 'android' ? 14 : 15,
-    fontWeight: '500'
-  },
-  switchTextDisabled: {
-    opacity: 0.6
-  },
-  switchLinkText: {
-    color: farmSurfaceColors.secondaryText,
-    fontWeight: '700'
-  },
-  inviteBanner: {
-    ...farmPageStyles.card,
-    marginHorizontal: 20,
-    marginBottom: 20,
-    padding: Platform.OS === 'android' ? 16 : 20,
-    alignItems: 'center',
-    zIndex: 10,
-  },
-  inviteIconContainer: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
     backgroundColor: farmSurfaceColors.inset,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginBottom: 12,
-  },
-  inviteTitle: {
-    fontSize: Platform.OS === 'android' ? 18 : 20,
     color: farmSurfaceColors.text,
-    marginBottom: 8,
-    fontFamily: 'LibreBaskerville_700Bold',
+    fontSize: 16,
   },
-  inviteMessage: {
-    fontSize: Platform.OS === 'android' ? 14 : 15,
-    color: farmSurfaceColors.secondaryText,
-    textAlign: 'center',
-    fontWeight: '500'
-  },
-  invitePersonalMessage: {
-    fontSize: Platform.OS === 'android' ? 12 : 13,
-    color: farmSurfaceColors.mutedText,
-    fontStyle: 'italic',
-    textAlign: 'center',
-    marginTop: 8,
-    paddingHorizontal: 16,
-  },
+  passwordField: { flexDirection: 'row', alignItems: 'center', borderRadius: 12, borderWidth: 1, borderColor: farmSurfaceColors.border, backgroundColor: farmSurfaceColors.inset },
+  passwordInput: { flex: 1, minWidth: 0, minHeight: 44, borderWidth: 0, backgroundColor: 'transparent' },
+  eyeButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  optionsRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: 12 },
+  checkboxButton: { minHeight: 44, flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: 7 },
+  checkbox: { width: 18, height: 18, borderRadius: 5, borderWidth: 1, borderColor: farmSurfaceColors.mutedText, alignItems: 'center', justifyContent: 'center' },
+  checked: { backgroundColor: farmSurfaceColors.selected, borderColor: farmSurfaceColors.secondaryText },
+  optionText: { color: farmSurfaceColors.mutedText, fontSize: 13, flexShrink: 1 },
+  textButton: { minHeight: 44, justifyContent: 'center' },
+  linkText: { color: farmSurfaceColors.text, fontSize: 13, fontWeight: '700' },
+  disabled: { opacity: 0.55 },
+  divider: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  dividerLine: { flex: 1, height: 1, backgroundColor: farmSurfaceColors.border },
+  dividerText: { color: farmSurfaceColors.mutedText, fontSize: 12, fontWeight: '600' },
+  googleButton: { flexDirection: 'row', gap: 8 },
+  switchRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', alignItems: 'center', columnGap: 6, marginTop: 12 },
+  inviteBanner: { backgroundColor: farmSurfaceColors.selected, borderRadius: 12, padding: 12, gap: 3 },
+  inviteTitle: { color: farmSurfaceColors.text, fontSize: 13, fontWeight: '700' },
+  inviteMessage: { color: farmSurfaceColors.secondaryText, fontSize: 13, lineHeight: 18 },
 });
