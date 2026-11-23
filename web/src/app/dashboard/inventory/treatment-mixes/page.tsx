@@ -7,18 +7,21 @@ import { useSaveOperation } from '../../../../../../shared/useSaveOperation';
 
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
-import { db } from '@/lib/firebase';
 import { ArrowLeft, Check, Loader2, Pencil, Plus, RefreshCw, Trash2, Waves, X } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useCurrency } from '@/contexts/CurrencyContext';
 import { useInventoryFeeds } from '@/hooks/useDashboardData';
 import {
+  applyFeedSupplementMix,
+  archiveFeedMix,
   archiveTreatmentMix,
   createMix,
   ingredientKey,
+  latestActiveFeedMixBatch,
   makeMixBatch,
   mixRecipe,
   mixYield,
+  reverseFeedMixBatch,
   updateMixRecipe,
   useTreatmentMix as applyTreatmentMix,
   type MixKind,
@@ -27,7 +30,6 @@ import {
   type TreatmentMixInventoryItem,
 } from '@/lib/treatmentMixInventory';
 import { calculateTreatmentDoseLiters, isFeedSupplementMix } from '../../../../../../shared/treatmentMix';
-import { applyFeedSupplementMix, archiveFeedMix, latestActiveFeedMixBatch, reverseFeedMixBatch } from '../../../../../../shared/feedSupplementInventory';
 import styles from './TreatmentMixesPage.module.css';
 import { useFarmPermissions } from '@/hooks/useFarmPermissions';
 import { useDashboardCopy } from '@/hooks/useDashboardCopy';
@@ -48,7 +50,7 @@ const positiveNumber = (value: string) => {
   const parsed = Number(value.replace(',', '.'));
   return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
 };
-const message = (error: unknown) => getUserErrorMessage(error, 'Operation failed');
+const message = (error: unknown) => getUserErrorMessage(error, 'Operation failed. Please try again.');
 
 export default function TreatmentMixesPage() {
   const copy = useDashboardCopy();
@@ -213,7 +215,7 @@ export default function TreatmentMixesPage() {
     setSaving(true);
     try {
       if (await confirmAppAction(copy('Delete {name}? Batch and usage history will be kept.', { name: mix.itemName }))) {
-        if (isFeedMix) await archiveFeedMix(db, companyId, mix.id);
+        if (isFeedMix) await archiveFeedMix(companyId, mix.id);
         else await archiveTreatmentMix(companyId, mix.id);
       }
     } catch (error) {
@@ -229,7 +231,7 @@ export default function TreatmentMixesPage() {
     setSaving(true);
     try {
       if (await confirmAppAction(copy('Undo the latest batch of {name}? The ingredients will be returned to stock.', { name: mix.itemName }))) {
-        await reverseFeedMixBatch(db, companyId, mix.id, batchId, company?.timeZone);
+        await reverseFeedMixBatch(companyId, mix.id, batchId, company?.timeZone);
       }
     } catch (error) {
       showAppAlert(copy(message(error)));
@@ -251,7 +253,7 @@ export default function TreatmentMixesPage() {
     setSaving(true);
     try {
       if (isFeedMix) {
-        await applyFeedSupplementMix(db, companyId, useMix.id, selectedPond.id, amount, company?.timeZone, notes, save.id(`supplement:${useMix.id}`));
+        await applyFeedSupplementMix(companyId, useMix.id, selectedPond.id, amount, company?.timeZone, notes, save.id(`supplement:${useMix.id}`));
       } else {
         await applyTreatmentMix(companyId, useMix.id, {
           id: selectedPond.id,

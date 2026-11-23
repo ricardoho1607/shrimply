@@ -8,6 +8,7 @@ import {
   type Transaction,
 } from 'firebase/firestore';
 import { getFarmDateKey } from '../../../shared/farmDate';
+import { bindFeedSupplementInventory } from '../../../shared/feedSupplementOperations';
 import {
   ASSUMED_POND_DEPTH_METERS,
   calculateFifoConsumption,
@@ -17,6 +18,12 @@ import {
   roundInventoryQuantity,
 } from '../../../shared/treatmentMix';
 import { db } from './firebase';
+
+export { latestActiveFeedMixBatch } from '../../../shared/feedSupplementOperations';
+
+export const { reverseFeedMixBatch, applyFeedSupplementMix, archiveFeedMix } = bindFeedSupplementInventory(db, {
+  arrayUnion, collection, doc, runTransaction, serverTimestamp, Timestamp,
+});
 
 export interface TreatmentMixComponent {
   additiveId: string;
