@@ -6,6 +6,7 @@ require('../../../scripts/register-typescript.cjs');
 const treatment = require('../../../shared/treatmentMix.ts');
 const finance = require('../../../shared/financeIntegrity.ts');
 const financeSync = require('../../../shared/financeSync.ts');
+const { buildDailyFeedTotalsForPond, buildPondProfitabilityCostSnapshot } = require('../../../shared/harvestProfitability.ts');
 const dates = require('../../../shared/farmDate.ts');
 const { initializeApp, deleteApp } = require('firebase/app');
 const firestore = require('firebase/firestore');
@@ -31,10 +32,21 @@ function harness() {
   const compiled = ts.transpileModule(fs.readFileSync(__dirname + '/treatmentMixInventory.ts', 'utf8'), { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS } }).outputText;
   const exports = {};
   new Function('require', 'exports', compiled)(name => ({ 'firebase/firestore': { ...firestore, runTransaction }, '../../../shared/farmDate': dates, '../../../shared/treatmentMix': treatment, './firebase': { db } })[name], exports);
+  const supplementsCompiled = ts.transpileModule(fs.readFileSync(__dirname + '/../../../shared/feedSupplementInventory.ts', 'utf8'), {
+    compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
+  }).outputText;
+  const supplementOperations = {};
+  new Function('require', 'exports', supplementsCompiled)(name => ({
+    'firebase/firestore': { ...firestore, runTransaction }, './farmDate': dates, './treatmentMix': treatment,
+  })[name], supplementOperations);
   const input = { name: 'Mix', yieldLiters: 100, components: [{ additiveId: 'ingredient', additiveName: 'Mineral', quantity: 10, unit: 'kg' }], operationId: 'stable-mix' };
   const { createMix, makeMixBatch, updateMixRecipe } = exports;
   return {
     ...exports, input, documents,
+    applyFeedSupplementMix: (...args) => supplementOperations.applyFeedSupplementMix(db, ...args),
+    reverseFeedMixBatch: (...args) => supplementOperations.reverseFeedMixBatch(db, ...args),
+    latestActiveFeedMixBatch: supplementOperations.latestActiveFeedMixBatch,
+    archiveFeedMix: (...args) => supplementOperations.archiveFeedMix(db, ...args),
     createTreatmentMix: (company, { name, operationId, ...recipe }) => createMix(company, 'treatmentMix', { name, recipe, operationId }),
     makeTreatmentMixBatch: (company, id, timeZone, operationId, expected) => makeMixBatch(company, id, 'treatmentMix', timeZone, operationId, expected),
     updateTreatmentMixIngredients: (company, id, recipe, components) => {
@@ -203,4 +215,103 @@ test('feed batches reject an invalid weight or a prepared mix as an ingredient',
     name: 'Nested mix', recipe: { yieldKg: 5, components: [ingredient] }, operationId: 'nested',
   }), /Prepared mixes cannot be recipe ingredients/);
   assert.equal(h.writes, 2);
+});
+
+test('apply a vitamin-only feed mix to a pond once without creating a daily feed record', async () => {
+  const h = harness();
+  const pondPath = 'companies/company/ponds/p1';
+  h.documents.set(pondPath, { pondName: 'A1', cycleId: 'cycle', pondCycleId: 'run', cycleStatus: 'active' });
+  const recipe = { yieldKg: 0.3, components: [{ ...h.input.components[0], quantity: 0.3 }] };
+  const id = await h.createMix('company', 'feedMix', { name: 'Vitamin Mix', recipe });
+  const initial = h.documents.get(pondPath);
+  const use = () => h.applyFeedSupplementMix('company', id, 'p1', 0.15, 'UTC', 'Morning feed', 'dose-one');
+  await use();
+  await use();
+  const mix = h.documents.get(`companies/company/feeds/${id}`);
+  assert.equal(mix.totalStock, 0.15);
+  assert.equal(mix.totalCost, 1.5);
+  assert.equal(mix.usageHistory.length, 1);
+  assert.equal(mix.usageHistory[0].totalCost, 1.5);
+  assert.equal(mix.usageHistory[0].source, 'treatmentMixProduction');
+  assert.equal(mix.usageHistory[0].feedSupplementApplication, true);
+  const ledger = h.documents.get(`companies/company/additives/feed-supplement-applications:${id}`);
+  assert.equal(ledger.archived, true);
+  assert.equal(ledger.usageHistory.length, 1);
+  assert.equal(ledger.usageHistory[0].totalCost, 1.5);
+  assert.equal(ledger.usageHistory[0].appliedQuantityKg, 0.15);
+  assert.deepEqual(buildDailyFeedTotalsForPond([mix], 'p1'), []);
+  const pond = { id: 'p1', cycleId: 'cycle', pondCycleId: 'run', docStart: '2026-01-01' };
+  const date = ledger.usageHistory[0].date;
+  const costs = buildPondProfitabilityCostSnapshot({
+    pond, ponds: [pond], feeds: [mix], additives: [ledger], expenses: [], startDate: date, endDate: date,
+  });
+  assert.equal(costs.costsToDate.feed, null);
+  assert.equal(costs.costsToDate.additives, 1.5);
+  assert.equal(mix.usageHistory[0].pondId, 'p1');
+  assert.equal(mix.usageHistory[0].pondName, 'A1');
+  assert.equal(mix.usageHistory[0].cycleId, 'cycle');
+  assert.equal(mix.usageHistory[0].notes, 'Morning feed');
+  assert.deepEqual(h.documents.get(pondPath), initial);
+  await assert.rejects(h.applyFeedSupplementMix('company', id, 'p1', 0.2), /Only 0.15 kg is available/);
+  h.documents.set(pondPath, { ...initial, cycleStatus: 'ended' });
+  await assert.rejects(h.applyFeedSupplementMix('company', id, 'p1', 0.1), /active pond/);
+});
+
+test('feed mixes that contain pellets keep the feeding flow and only empty mixes can be archived', async () => {
+  const h = harness();
+  h.documents.set('companies/company/ponds/p1', { pondName: 'A1' });
+  h.documents.set('companies/company/feeds/pellets', { feedName: 'Pellets', unit: 'kg', totalStock: 10, totalCost: 100 });
+  const recipe = { yieldKg: 1, components: [{ collection: 'feeds', additiveId: 'pellets', additiveName: 'Pellets', quantity: 1, unit: 'kg' }] };
+  const id = await h.createMix('company', 'feedMix', { name: 'Pellets and vitamins', recipe });
+  await assert.rejects(h.applyFeedSupplementMix('company', id, 'p1', 0.2), /additive-only/);
+  await assert.rejects(h.archiveFeedMix('company', id), /remaining stock/);
+  const path = `companies/company/feeds/${id}`;
+  const saved = h.documents.get(path);
+  h.documents.set(path, { ...saved, totalStock: 0 });
+  await h.archiveFeedMix('company', id);
+  assert.equal(h.documents.get(path).archived, true);
+  assert.deepEqual(h.documents.get(path).stockInHistory, saved.stockInHistory);
+});
+
+test('undo an accidental second batch once, preserving both stock and audit history', async () => {
+  const h = harness();
+  const ingredientPath = 'companies/company/additives/ingredient';
+  const recipe = { yieldKg: 0.3, components: [{ ...h.input.components[0], quantity: 0.3 }] };
+  const mixId = await h.createMix('company', 'feedMix', { name: 'Vitamin Mix', recipe, operationId: 'mix' });
+  await h.makeMixBatch('company', mixId, 'feedMix', undefined, 'extra');
+  const mixPath = `companies/company/feeds/${mixId}`;
+  const before = h.documents.get(mixPath);
+  assert.equal(before.totalStock, 0.6);
+  await assert.rejects(h.reverseFeedMixBatch('company', mixId, 'mix'), /latest/);
+  await h.reverseFeedMixBatch('company', mixId, 'extra');
+  await h.reverseFeedMixBatch('company', mixId, 'extra');
+  const mix = h.documents.get(mixPath);
+  const ingredient = h.documents.get(ingredientPath);
+  assert.equal(mix.totalStock, 0.3);
+  assert.equal(mix.totalCost, 3);
+  assert.deepEqual(mix.stockInHistory, before.stockInHistory);
+  assert.equal(h.latestActiveFeedMixBatch(mix).id, 'mix');
+  assert.equal(mix.usageHistory.length, 1);
+  assert.equal(mix.usageHistory[0].reversedBatchId, 'extra');
+  assert.equal(ingredient.totalStock, 99.7);
+  assert.equal(ingredient.totalCost, 997);
+  assert.equal(ingredient.usageHistory[1].quantity, 0);
+  assert.equal(ingredient.usageHistory[1].reversedQuantity, 0.3);
+});
+
+test('undo rejects a used batch or an ingredient history mismatch without writing stock', async () => {
+  const h = harness();
+  const recipe = { yieldKg: 0.3, components: [{ ...h.input.components[0], quantity: 0.3 }] };
+  const id = await h.createMix('company', 'feedMix', { name: 'Vitamin Mix', recipe, operationId: 'mix' });
+  const path = `companies/company/feeds/${id}`;
+  const original = h.documents.get(path);
+  const batch = original.stockInHistory[0];
+  h.documents.set(path, { ...original, usageHistory: [{ quantity: 0.1, createdAt: batch.createdAt }] });
+  const writes = h.writes;
+  await assert.rejects(h.reverseFeedMixBatch('company', id, batch.id), /already been used/);
+  h.documents.set(path, original);
+  const ingredientPath = 'companies/company/additives/ingredient';
+  h.documents.set(ingredientPath, { ...h.documents.get(ingredientPath), usageHistory: [] });
+  await assert.rejects(h.reverseFeedMixBatch('company', id, batch.id), /could not be verified/);
+  assert.equal(h.writes, writes);
 });

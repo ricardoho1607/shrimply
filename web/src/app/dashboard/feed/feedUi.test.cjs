@@ -77,6 +77,8 @@ test('page module does not export helpers as named exports', () => {
 
 test('production feed helpers correctly filter and allocate feeds across all lifecycle states', () => {
   const ts = require('typescript');
+  require('../../../../../scripts/register-typescript.cjs');
+  const { isFeedSupplementMix } = require('../../../../../shared/treatmentMix.ts');
 
   const helperMatch = source.match(
     /(function isFeedStocked[\s\S]*?function getSelectableFeedOptions[\s\S]*?\n\})/
@@ -87,7 +89,7 @@ test('production feed helpers correctly filter and allocate feeds across all lif
     { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }
   ).outputText;
   const helpersModule = { exports: {} };
-  new Function('module', 'exports', 'require', compiled)(helpersModule, helpersModule.exports, require);
+  new Function('module', 'isFeedSupplementMix', compiled)(helpersModule, isFeedSupplementMix);
   const { isFeedStocked, getUnusedStockedFeeds, getSelectableFeedOptions } = helpersModule.exports;
 
   // 1. Stocked predicate checks
@@ -107,6 +109,13 @@ test('production feed helpers correctly filter and allocate feeds across all lif
   assert.equal(isFeedStocked({ totalStock: {} }), false);
   assert.equal(isFeedStocked({ totalStock: '' }), false);
   assert.equal(isFeedStocked({ totalStock: '   ' }), false);
+  const vitamins = { id: 'vitamins', inventoryKind: 'feedMix', totalStock: 0.6,
+    feedMixRecipe: { components: [{ additiveId: 'vitamin' }] } };
+  const pellets = { ...vitamins, id: 'pellets', feedMixRecipe: { components: [{ collection: 'feeds' }] } };
+  assert.equal(isFeedStocked(vitamins), false);
+  assert.equal(isFeedStocked(pellets), true);
+  assert.deepEqual(getUnusedStockedFeeds([vitamins, pellets], []), [pellets]);
+  assert.deepEqual(getSelectableFeedOptions([vitamins, pellets], 'vitamins', ['vitamins']), [vitamins, pellets]);
 
   // 2. zero-stock-first: zero stock at head of inventory is skipped
   const zeroStockFirstInventory = [

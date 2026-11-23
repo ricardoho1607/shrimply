@@ -12,6 +12,7 @@ import {
   ASSUMED_POND_DEPTH_METERS,
   calculateFifoConsumption,
   calculateTreatmentDoseLiters,
+  isFeedSupplementMix,
   roundInventoryCost,
   roundInventoryQuantity,
 } from '../../../shared/treatmentMix';
@@ -56,8 +57,8 @@ export interface TreatmentMixInventoryItem {
   feedMixRecipe?: Extract<MixRecipe, { yieldKg: number }>;
   treatmentMixRecipe?: TreatmentMixRecipe;
   unit?: string;
-  stockInHistory: Array<{ quantity: number; price: number; totalCost?: number; [key: string]: unknown }>;
-  usageHistory: Array<{ quantity: number; [key: string]: unknown }>;
+  stockInHistory: Array<{ id?: string; source?: string; voided?: boolean; quantity: number; price: number; totalCost?: number; [key: string]: unknown }>;
+  usageHistory: Array<{ source?: string; pondName?: string; feedSupplementApplication?: boolean; quantity: number; [key: string]: unknown }>;
   totalStock: number;
   totalCost: number;
   [key: string]: unknown;
@@ -149,6 +150,10 @@ export const updateMixRecipe = async (
     const currentRecipe = mixRecipe(mix);
     if (!currentRecipe || !sameRecipe(currentRecipe, expected.recipe) || inventoryName(mix) !== expected.name) {
       throw new Error(recipeChangedMessage);
+    }
+    if (kind === 'feedMix' && 'yieldKg' in input.recipe && mix.totalStock > 0
+        && isFeedSupplementMix(mix) !== isFeedSupplementMix({ inventoryKind: kind, feedMixRecipe: input.recipe })) {
+      throw new Error('Use or undo the current batches before changing how this mix is logged.');
     }
     const ingredients = await readIngredients(tx, companyId, input.recipe);
     tx.update(mixRef, {
