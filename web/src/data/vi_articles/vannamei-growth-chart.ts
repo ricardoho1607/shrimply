@@ -117,6 +117,7 @@ export const article: ResourceArticle = {
       heading: "Dấu hiệu cảnh báo tôm bị chững lớn (chậm lớn)",
       body: [
         "Phát hiện sớm tình trạng tôm chậm lớn sẽ giúp người nuôi tiết kiệm hàng triệu đồng tiền thức ăn lãng phí. Hãy chú ý các dấu hiệu cảnh báo sau trong các đợt chài mẫu hàng tuần và kiểm tra nhá ăn hàng ngày:",
+        "Nếu thấy nhiều tôm mềm vỏ khi lấy mẫu, xem [khi nào vỏ mềm là bình thường sau khi lột và cần kiểm tra gì nếu vỏ chậm cứng](/vi/resources/udang-vaname-moulting).",
       ],
       items: [
         "Tôm bị phân đàn (chênh lệch kích cỡ lớn): Sự cách biệt rõ rệt giữa tôm lớn và tôm nhỏ trong cùng một mẻ chài cho thấy sự cạnh tranh thức ăn không đồng đều hoặc đàn tôm đang ủ bệnh dưới dạng cận lâm sàng.",

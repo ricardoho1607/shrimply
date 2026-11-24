@@ -1098,6 +1098,14 @@ nav.scrolled {
   border-radius: 14px;
 }
 
+.resource-table-caption {
+  padding: 15px;
+  background: var(--white);
+  color: var(--ink);
+  font-weight: 700;
+  text-align: left;
+}
+
 .resource-table-scroll:focus-visible {
   outline: 2px solid var(--sky);
   outline-offset: 3px;

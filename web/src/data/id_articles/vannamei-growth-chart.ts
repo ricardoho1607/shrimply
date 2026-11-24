@@ -118,6 +118,7 @@ export const article: ResourceArticle = {
       heading: "Tanda Bahaya Pertumbuhan Udang Terhenti (Growth Stall)",
       body: [
         "Mendeteksi perlambatan pertumbuhan sedini mungkin dapat menghemat jutaan rupiah biaya pakan terbuang. Waspadai indikator peringatan berikut saat sampling jala mingguan dan kontrol anco harian:",
+        "Jika saat sampling banyak cangkang masih lunak, lihat [Kenapa udang vaname mati saat moulting dan cangkangnya lunak?](/id/resources/udang-vaname-moulting) untuk membedakan fase ganti kulit normal dan kondisi yang perlu diperiksa.",
       ],
       items: [
         "Keseragaman ukuran buruk (size disparity tinggi): Selisih bobot yang lebar antara udang besar dan kecil dalam satu jala mengindikasikan kompetisi pakan yang timpang atau adanya infeksi subklinis.",

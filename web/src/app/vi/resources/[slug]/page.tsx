@@ -270,6 +270,27 @@ export default async function ResourceArticlePageVI({ params }: ResourcePageProp
     ],
   };
 
+  const articleImage = article.image ? (
+    <Image
+      src={article.image.src}
+      alt={article.image.alt}
+      width={article.image.width}
+      height={article.image.height}
+      loading={article.imageBeforeQuickAnswer ? "eager" : undefined}
+      style={{
+        width: "100%",
+        aspectRatio: "16 / 9",
+        height: "auto",
+        objectFit: "cover",
+        border: "1px solid var(--slate)",
+        borderRadius: "18px",
+        marginTop: article.imageBeforeQuickAnswer ? undefined : "48px",
+        marginBottom: article.imageBeforeQuickAnswer ? "24px" : undefined,
+        boxShadow: "0 24px 64px rgba(13, 33, 55, 0.10)",
+      }}
+    />
+  ) : null;
+
   return (
     <main>
       <Cursor />
@@ -329,6 +350,7 @@ export default async function ResourceArticlePageVI({ params }: ResourcePageProp
             <h1 className="animate-hero" style={{ animationDelay: "0.35s", fontSize: "clamp(2.4rem, 4.2vw, 4.4rem)", marginBottom: "28px" }}>
               {article.title}
             </h1>
+            {article.imageBeforeQuickAnswer && articleImage}
             <p style={{ maxWidth: "760px", fontSize: "1.12rem", fontWeight: 500, color: "var(--ocean)" }}>
               {article.quickAnswer ?? article.description}
             </p>
@@ -393,24 +415,7 @@ export default async function ResourceArticlePageVI({ params }: ResourcePageProp
                 </a>
               </div>
             ) : null}
-            {article.image ? (
-              <Image
-                src={article.image.src}
-                alt={article.image.alt}
-                width={article.image.width}
-                height={article.image.height}
-                style={{
-                  width: "100%",
-                  aspectRatio: "16 / 9",
-                  height: "auto",
-                  objectFit: "cover",
-                  border: "1px solid var(--slate)",
-                  borderRadius: "18px",
-                  marginTop: "48px",
-                  boxShadow: "0 24px 64px rgba(13, 33, 55, 0.10)",
-                }}
-              />
-            ) : null}
+            {!article.imageBeforeQuickAnswer && articleImage}
           </div>
         </header>
 
@@ -468,6 +473,9 @@ export default async function ResourceArticlePageVI({ params }: ResourcePageProp
                               aria-label={`Bảng ${section.heading}, cuộn ngang để xem toàn bộ các cột`}
                             >
                               <table style={{ width: "100%", minWidth: "720px", borderCollapse: "collapse", background: "var(--white)" }}>
+                                {section.table.caption && (
+                                  <caption className="resource-table-caption">{section.table.caption}</caption>
+                                )}
                                 <thead>
                                   <tr style={{ background: "var(--off-white)" }}>
                                     {section.table.columns.map(column => (

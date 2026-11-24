@@ -197,6 +197,7 @@ export const article: ResourceArticle = {
         "Các nghiên cứu có kiểm chứng trên tôm thẻ giai đoạn giống và thiếu niên củng cố quan sát thực tế của người nuôi: nước lợ độ mặn thấp hoàn toàn có thể đem lại tốc độ tăng trưởng rất tốt. Nghiên cứu của [Bray et al.](https://doi.org/10.1016/0044-8486(94)90505-3) ghi nhận trọng lượng cuối vụ cao nhất ở độ mặn 5 và 15 ppt so với các mức 25, 35 và 49 ppt, trong khi một nghiên cứu trên [Indian Journal of Fisheries](https://doi.org/10.21077/ijf.2017.64.2.59404-04) cũng báo cáo tốc độ tăng trưởng mạnh tương đương từ dải 10 đến 30 ppt.",
         "Bằng chứng khoa học đó hỗ trợ khoảng 10–20 ppt như một mốc tham chiếu thực tế thuận lợi cho tăng trưởng, nhưng không biến 10–20 ppt thành mức tối ưu phổ quát hay dải đẳng trương cho mọi điều kiện. Tôm thẻ chân trắng hoàn toàn có thể chịu đựng và phát triển tốt trên dải độ mặn rộng hơn nhiều nếu quy trình thuần hóa, nhiệt độ và sự cân bằng các ion khoáng được đảm bảo.",
         "Bên cạnh đó, độ mặn làm thay đổi mức độ rủi ro hóa học. Độ mặn và hàm lượng ion clorua thấp khiến tôm hấp thụ nitrit qua mang dễ dàng hơn, đồng thời độ mặn ảnh hưởng trực tiếp đến công thức tính toán độc tính của amoniac. Các mối quan hệ tương tác này cần được đánh giá tách biệt với dải độ mặn được dùng làm mốc tham chiếu tăng trưởng.",
+        "Nếu vỏ tôm chậm cứng, xem [hướng dẫn lột xác ở tôm thẻ](/vi/resources/udang-vaname-moulting) để biết cách kiểm tra khoáng và oxy.",
       ],
     },
     {

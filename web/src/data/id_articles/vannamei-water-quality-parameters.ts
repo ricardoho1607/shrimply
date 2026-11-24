@@ -197,6 +197,7 @@ export const article: ResourceArticle = {
         "Studi terkontrol pada benur dan juvenil mendukung observasi petambak bahwa salinitas payau rendah dapat menghasilkan laju pertumbuhan yang sangat baik. [Bray et al.](https://doi.org/10.1016/0044-8486(94)90505-3) menemukan bobot akhir tertinggi pada salinitas 5 dan 15 ppt dibandingkan dengan 25, 35, dan 49 ppt, sementara studi di [Indian Journal of Fisheries](https://doi.org/10.21077/ijf.2017.64.2.59404-04) melaporkan pertumbuhan yang sama kuatnya pada rentang 10 hingga 30 ppt.",
         "Bukti tersebut memperkuat rentang 10–20 ppt sebagai acuan praktis yang menguntungkan bagi pertumbuhan, namun bukan berarti 10–20 ppt adalah batas optimum mutlak atau titik isosmotik untuk semua kondisi. Udang vaname mampu mentoleransi dan bertumbuh pada rentang salinitas yang lebih luas asalkan proses aklimatisasi, suhu, dan keseimbangan ion mineral terjaga dengan baik.",
         "Salinitas juga mengubah dinamika risiko kimiawi. Salinitas dan konsentrasi klorida yang rendah dapat meningkatkan penyerapan nitrit oleh udang, dan salinitas secara langsung memengaruhi kalkulasi toksisitas amonia. Hubungan-hubungan ini harus dievaluasi secara terpisah dari acuan pertumbuhan berbasis salinitas.",
+        "Jika cangkang udang tetap lunak, periksa juga keseimbangan mineral. Lihat [Kenapa udang vaname mati saat moulting dan cangkangnya lunak?](/id/resources/udang-vaname-moulting) untuk langkah pemeriksaan.",
       ],
     },
     {

@@ -1,3 +1,5 @@
+import { article as vannameiMolting } from "./en_articles/udang-vaname-moulting";
+
 export type ResourceSource = {
   title: string;
   publisher: string;
@@ -60,6 +62,7 @@ export type ResourceArticle = {
     width: number;
     height: number;
   };
+  imageBeforeQuickAnswer?: boolean;
   relatedFeature: {
     label: string;
     href: string;
@@ -73,6 +76,7 @@ export type ResourceArticle = {
     ordered?: boolean;
     note?: string;
     table?: {
+      caption?: string;
       columns: string[];
       rows: string[][];
     };
@@ -524,6 +528,7 @@ export const resourceArticles: ResourceArticle[] = [
           "Controlled juvenile studies support the farmer observation that lower-brackish salinity can perform well for growth. [Bray et al.](https://doi.org/10.1016/0044-8486(94)90505-3) found the highest final weights at 5 and 15 ppt compared with 25, 35, and 49 ppt, while an [Indian Journal of Fisheries study](https://doi.org/10.21077/ijf.2017.64.2.59404-04) reported similarly strong growth from 10 to 30 ppt.",
           "That evidence supports 10–20 ppt as a useful growth-favourable reference, but it does not make 10–20 ppt a universal optimum or an isosmotic range. Vannamei may tolerate and grow across a broader range when acclimation, temperature, and ionic balance are suitable.",
           "Salinity also changes chemical risk. Lower salinity and chloride can increase nitrite uptake, and salinity affects ammonia toxicity calculations. Those relationships should be assessed separately from the salinity range used as a growth reference.",
+          "If shells stay soft, use the [vannamei molting guide](/resources/udang-vaname-moulting) to walk through mineral and oxygen checks.",
         ],
       },
       {
@@ -1345,6 +1350,7 @@ export const resourceArticles: ResourceArticle[] = [
         body: [
           "Feed represents 50% to 60% of total farm expenditure. If growth slows while feed amounts continue rising, uneaten feed accumulates on the pond bottom, deteriorating water quality and inflating your Feed Conversion Ratio (FCR).",
           "Accurate weights also allow you to track real pond biomass so mechanical aeration capacity is never exceeded, while ensuring harvest windows align with buyer size premiums.",
+          "If you find many soft shells during sampling, learn [when soft shells are normal after molting and what to check if they persist](/resources/udang-vaname-moulting).",
         ],
       },
       {
@@ -1831,6 +1837,7 @@ export const resourceArticles: ResourceArticle[] = [
           "Feed trays (also called check trays, lift nets, or anco) help the team compare feed response over time. They do not measure the appetite of every shrimp in the pond.",
           "Published commercial schedules use different tray percentages and check times by shrimp size. The calculator defaults to 1.2% of each meal across all selected trays; change it to match the farm's written procedure and keep placement, timing, and tray loading consistent.",
           "Use several representative trays. Avoid placing every tray in one current pattern, a stagnant corner, or heavy sludge, because location can distort the result.",
+          "If leftover feed coincides with many empty shells, check [how to adjust feeding during vannamei molting](/resources/udang-vaname-moulting).",
         ],
         items: [
           "All trays clean once: Record the result, but do not increase feed from one observation alone. Confirm the pattern, recent growth, and water quality.",
@@ -1892,6 +1899,7 @@ export const resourceArticles: ResourceArticle[] = [
       sources.faoVannamei,
     ],
   },
+  { ...vannameiMolting, author: defaultResourceAuthor },
   {
     slug: "udang-vaname-tidak-mau-makan",
     section: "Feed and Inventory",

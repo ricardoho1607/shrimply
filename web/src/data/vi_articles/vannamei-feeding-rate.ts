@@ -137,6 +137,7 @@ export const article: ResourceArticle = {
         "Nhá cho ăn (còn gọi là vó, anco, hay sàn ăn) giúp đội ngũ kỹ thuật theo dõi và so sánh phản xạ bắt mồi của đàn tôm theo thời gian để kiểm soát [hệ số FCR](/vi/resources/fcr-shrimp-farming). Tuy nhiên, nhá không thể đo lường chính xác tuyệt đối sức ăn của từng cá thể tôm ở mọi ngóc ngách trong ao.",
         "Các quy trình thương phẩm đưa ra tỷ lệ thức ăn rải vào nhá và thời gian canh nhá khác nhau tùy theo cỡ tôm. Công cụ tính toán mặc định áp dụng tỷ lệ 1,2% của mỗi cữ ăn chia đều cho tất cả các nhá; hãy điều chỉnh tỷ lệ này cho khớp với quy trình chuẩn (SOP) bằng văn bản của trại, đồng thời giữ cố định vị trí đặt nhá, thời gian canh và định lượng rải cám vào nhá.",
         "Bố trí nhiều nhá đại diện ở các vị trí khác nhau trong ao. Tuyệt đối tránh đặt toàn bộ nhá trên cùng một dòng chảy quạt nước, góc nước tù hoặc khu vực tích tụ bùn bã hữu cơ (xi-phông), vì vị trí đặt sai lệch sẽ làm biến dạng kết quả đánh giá sức ăn.",
+        "Nếu thức ăn dư tăng và xuất hiện nhiều vỏ rỗng, xem [cách điều chỉnh khẩu phần khi tôm thẻ lột xác](/vi/resources/udang-vaname-moulting).",
       ],
       items: [
         "Tất cả các nhá đều hết sạch thức ăn trong một cữ: Ghi nhận kết quả vào nhật ký, nhưng tuyệt đối không vội vàng tăng thức ăn chỉ dựa trên một lần quan sát duy nhất. Hãy kiểm chứng tính nhất quán qua các cữ tiếp theo, đối chiếu tốc độ tăng trọng (ADG) và độ ổn định của chất lượng nước.",

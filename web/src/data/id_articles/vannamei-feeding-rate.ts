@@ -138,6 +138,7 @@ export const article: ResourceArticle = {
         "Anco membantu teknisi dan operator tambak membandingkan respons nafsu makan udang dari waktu ke waktu. Namun anco tidak mencerminkan nafsu makan setiap individu udang di seluruh penjuru kolam.",
         "Berbagai pedoman komersial merekomendasikan persentase pakan anco dan durasi kontrol yang bervariasi sesuai ukuran udang. Kalkulator menetapkan nilai standar 1,2% dari setiap pemberian pakan yang dibagi rata ke seluruh anco; sesuaikan angka ini dengan SOP tertulis tambak Anda, dan pastikan posisi titik anco, ketepatan waktu kontrol, serta takaran pakan anco selalu konsisten.",
         "Gunakan beberapa anco representatif di titik yang berbeda. Hindari menempatkan seluruh anco hanya pada satu jalur arus kincir, sudut kolam yang mati arusnya, atau area penumpukan lumpur pekat, karena penempatan yang bias dapat menyesatkan evaluasi konsumsi pakan.",
+        "Jika anco menyisakan lebih banyak pakan dan terlihat banyak cangkang kosong, lihat panduan [Kenapa udang vaname mati saat moulting dan cangkangnya lunak?](/id/resources/udang-vaname-moulting) untuk menyesuaikan pakan saat ganti kulit.",
       ],
       items: [
         "Semua anco bersih pada satu waktu kontrol: Catat hasilnya, tetapi jangan langsung menaikkan jatah pakan hanya dari satu kali pengamatan anco bersih. Konfirmasikan tren konsistensinya, laju pertambahan bobot harian (ADG) terkini, serta stabilitas kualitas air.",
