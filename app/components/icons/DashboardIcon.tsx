@@ -23,6 +23,10 @@ export type DashboardIconName =
   | 'feeds-additives'
   | 'treatment-mixes'
   | 'assets'
+  | 'tools'
+  | 'calculator'
+  | 'document'
+  | 'completed-task'
   | 'settings'
   | 'logout';
 
@@ -30,9 +34,10 @@ interface DashboardIconProps {
   name: DashboardIconName;
   size?: number;
   color?: ColorValue;
+  strokeWidth?: number;
 }
 
-export default function DashboardIcon({ name, size = 22, color = '#0d2137' }: DashboardIconProps) {
+export default function DashboardIcon({ name, size = 22, color = '#0d2137', strokeWidth = 1.75 }: DashboardIconProps) {
   const icon = (() => {
     switch (name) {
       case 'company-details':
@@ -77,6 +82,14 @@ export default function DashboardIcon({ name, size = 22, color = '#0d2137' }: Da
         return <><Path d="M9 3h6M10 3v6l-5 8a2.6 2.6 0 0 0 2.2 4h9.6A2.6 2.6 0 0 0 19 17l-5-8V3"/><Path d="M7 16h10"/><Path d="M9 16c1-2 2-2 3 0s2 2 3 0"/><Circle cx="13" cy="12" r=".7" fill="currentColor" stroke="none"/></>;
       case 'assets':
         return <><Path d="M3 20h18"/><Path d="M5 20V8l7-4 7 4v12"/><Path d="M9 20v-5h6v5"/><Circle cx="12" cy="10" r="2.2"/><Path d="M12 6.5v1M12 12.2v1M8.5 10h1m5 0h1"/></>;
+      case 'tools':
+        return <Path d="M14 9a5 5 0 0 1 6-6l-3 3 1 2 2 1 3-3a5 5 0 0 1-6 6l-9 9a2.1 2.1 0 0 1-3-3l9-9Z" />;
+      case 'calculator':
+        return <><Rect x="5" y="3" width="14" height="18" rx="2"/><Path d="M8 7h8M8 12h1m6 0h1m-8 5h1m6 0h1"/></>;
+      case 'document':
+        return <><Path d="M5 3h10l4 4v14H5V3Zm10 0v5h4M8 12h8m-8 4h8"/></>;
+      case 'completed-task':
+        return <><Circle cx="12" cy="12" r="9"/><Path d="m8 12 2.5 2.5L16 9"/></>;
       case 'settings':
         return <><Path d="M4 6h7m4 0h5M4 12h3m4 0h9M4 18h9m4 0h3"/><Circle cx="13" cy="6" r="2"/><Circle cx="9" cy="12" r="2"/><Circle cx="15" cy="18" r="2"/></>;
       case 'logout':
@@ -85,7 +98,7 @@ export default function DashboardIcon({ name, size = 22, color = '#0d2137' }: Da
   })();
 
   return (
-    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round" accessibilityRole="image" accessible={false}>
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" accessibilityRole="image" accessible={false}>
       {icon}
     </Svg>
   );

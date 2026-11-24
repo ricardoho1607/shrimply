@@ -15,6 +15,7 @@ import { useAuth } from '../context/AuthContext';
 import { useCurrentTime } from './hooks/useCurrentTime';
 import { useFarmDateKey } from './hooks/useFarmDateKey';
 import { useDataBackup } from './hooks/useDataBackup';
+import { requestOfflineMutationFlush } from './services/offlineWorkspace';
 import { collection, onSnapshot, query, where } from 'firebase/firestore';
 import { db } from '../config/firebase';
 import FarmModal from './components/FarmModal';
@@ -113,7 +114,7 @@ export default function Settings() {
   const [selector, setSelector] = useState<'language' | 'currency' | null>(null);
   const [isChangingPreference, setIsChangingPreference] = useState(false);
   const [isMigrating, setIsMigrating] = useState(false);
-  const { manualRestore, isRestoring } = useDataBackup();
+  const { manualRestore, isRestoring, syncStatus, triggerSync } = useDataBackup();
   const [activitySource, setActivitySource] = useState<{ companyId: string; rows: ActivitySummary[] } | null>(null);
   const farmToday = useFarmDateKey(company?.timeZone);
   const currentCompanyId = company?.id;
@@ -276,6 +277,12 @@ export default function Settings() {
     ]);
   };
 
+  const handleCloudSync = () => {
+    if (!user?.uid || !company?.id || isBuyer || !syncStatus.isOnline || syncStatus.isSyncing || isRestoring) return;
+    triggerSync();
+    requestOfflineMutationFlush(user.uid, company.id);
+  };
+
   const currentLangInfo = AVAILABLE_LANGUAGES.find(lang => lang.code === currentLanguage);
   const choiceTitle = selector === 'currency' ? t.settings.selectCurrency : t.settings.selectLanguage;
 
@@ -385,6 +392,16 @@ export default function Settings() {
               disabled={isRestoring}
               rightComponent={isRestoring ? <ActivityIndicator size="small" color="#315f57" /> : null}
             />
+            {!isBuyer && Boolean(user?.uid && company?.id) && (
+              <SettingItem
+                icon="cloud-upload-outline"
+                title={t.nav.dataSync}
+                onPress={handleCloudSync}
+                showArrow={false}
+                disabled={!syncStatus.isOnline || syncStatus.isSyncing || isRestoring}
+                rightComponent={syncStatus.isSyncing ? <ActivityIndicator size="small" color="#315f57" /> : null}
+              />
+            )}
             {company && typeof company.primaryLocation === 'string' && (
               <View style={styles.migrationCard}>
                 <View style={styles.migrationHeader}>

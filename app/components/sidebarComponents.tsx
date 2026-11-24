@@ -5,14 +5,13 @@ import {sopCopy} from '../../shared/sop/copy';
 // app/components/SidebarComponents.tsx
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { usePathname, useRouter, type Href } from 'expo-router';
-import React, { useRef, useState } from 'react';
+import React, { useRef } from 'react';
 import { ActivityIndicator, Image, Platform, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { farmSurfaceColors } from '../../constants/Colors';
 import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { useSidebar } from '../../context/sidebarContext';
-import { useDataBackup } from '../hooks/useDataBackup';
 import { hasFarmPermission } from '../../shared/permissions';
 import { getProfileDisplayName } from '../../shared/userProfile';
 import { feedCalculatorCopy } from '../../shared/feedCalculatorI18n';
@@ -24,6 +23,14 @@ const DASHBOARD_ICON_NAMES: Record<string, DashboardIconName> = {
   'financial-reports': 'financial-reports', 'sampling-reports': 'sampling-reports', 'daily-operations': 'daily-operations',
   'cycle-reports': 'cycle-reports', inventory: 'inventory', 'feeds-additives': 'feeds-additives',
   'treatment-mixes': 'treatment-mixes', assets: 'assets', settings: 'settings', logout: 'logout',
+};
+
+const DRAWER_ICON_NAMES: Partial<Record<string, DashboardIconName>> = {
+  'construct-outline': 'tools',
+  'calculator-outline': 'calculator',
+  'document-text-outline': 'document',
+  'checkmark-circle-outline': 'completed-task',
+  business: 'company-details',
 };
 
 interface MenuButtonProps {
@@ -40,7 +47,7 @@ interface MenuButtonProps {
 }
 
 export const MenuButton = ({ icon, text, onPress, color = '#0d2137', active = false, disabled = false, loading = false, badge, drawer = false, expanded }: MenuButtonProps) => {
-  const dashboardIconName = DASHBOARD_ICON_NAMES[icon];
+  const dashboardIconName = (drawer ? DRAWER_ICON_NAMES[icon] : undefined) ?? DASHBOARD_ICON_NAMES[icon];
   const foreground = drawer && icon !== 'logout' ? (active ? '#0d2137' : '#425a6c') : color;
   const iconColor = disabled ? '#dbe7df' : foreground;
   const iconSize = drawer ? 19 : 22;
@@ -62,7 +69,7 @@ export const MenuButton = ({ icon, text, onPress, color = '#0d2137', active = fa
     >
       <View style={styles.menuIconContainer}>
         {dashboardIconName ? (
-          <DashboardIcon name={dashboardIconName} size={iconSize} color={iconColor} />
+          <DashboardIcon name={dashboardIconName} size={iconSize} color={iconColor} strokeWidth={drawer ? 2.25 : undefined} />
         ) : (
           <Ionicons name={icon as any} size={iconSize} color={iconColor} />
         )}
@@ -114,11 +121,12 @@ function ToolsMenu({ drawer, onOpenCalculator }: { drawer?: boolean; onOpenCalcu
   const { currentLanguage } = useLanguage();
   const copy = feedCalculatorCopy[currentLanguage];
   const calculatorActive = usePathname() === '/feed-calculator';
-  const [expanded, setExpanded] = useState(calculatorActive);
+  const { expandedSubmenu, toggleSubmenu } = useSidebar();
+  const expanded = expandedSubmenu === 'tools';
 
   return (
     <>
-      <MenuButton icon="construct-outline" text={copy.tools} drawer={drawer} expanded={expanded} onPress={() => setExpanded(value => !value)} />
+      <MenuButton icon="construct-outline" text={copy.tools} drawer={drawer} expanded={expanded} onPress={() => toggleSubmenu('tools')} />
       {expanded && (
         <View style={drawer ? styles.drawerSubmenu : styles.submenuContainer}>
           <MenuButton icon="calculator-outline" text={copy.title} drawer={drawer} active={calculatorActive} onPress={onOpenCalculator} />
@@ -179,28 +187,13 @@ export const RegularSidebar: React.FC = () => {
   const navigateAndClose = useDrawerNavigation();
   const { user, company } = useAuth();
   const { t, currentLanguage } = useLanguage();
-  const { manualBackup, isLoggedIn, isBackingUp, isRestoring, lastBackupDisplay } = useDataBackup();
-  const {
-    setSidebarVisible,
-    reportsExpanded,
-    inventoryExpanded,
-    toggleReports,
-    toggleInventory,
-  } = useSidebar();
+  const { setSidebarVisible, expandedSubmenu, toggleSubmenu } = useSidebar();
+  const reportsExpanded = expandedSubmenu === 'reports';
+  const inventoryExpanded = expandedSubmenu === 'inventory';
 
   const hasFinanceAccess = hasFarmPermission(user, 'viewFinance', company?.ownerId);
   const canViewReports = hasFarmPermission(user, 'viewReports', company?.ownerId);
   const canUseOrson = hasFarmPermission(user, 'useOrson', company?.ownerId);
-
-  const handleManualBackup = async () => {
-    try {
-      await manualBackup();
-      Alert.alert(t.messages.success, t.messages.saveSuccess);
-    } catch (error: any) {
-      console.error('Backup failed:', error);
-      Alert.alert(t.sidebar.backupFailed, t.sidebar.backupFailedMessage);
-    }
-  };
 
   const sections = drawerSections[currentLanguage];
 
@@ -234,7 +227,7 @@ export const RegularSidebar: React.FC = () => {
         {hasFinanceAccess && <DrawerMenuItem icon="finance" text={t.sidebar.finance} onPress={() => navigateAndClose('/finance')} />}
         {canViewReports && (
           <>
-            <DrawerMenuItem icon="reports" text={t.sidebar.reports} onPress={toggleReports} expanded={reportsExpanded} />
+            <DrawerMenuItem icon="reports" text={t.sidebar.reports} onPress={() => toggleSubmenu('reports')} expanded={reportsExpanded} />
             {reportsExpanded && (
               <View style={styles.drawerSubmenu}>
                 {hasFinanceAccess && <DrawerMenuItem icon="financial-reports" text={t.sidebar.financialReports} onPress={() => navigateAndClose('/financial-reports')} />}
@@ -245,28 +238,12 @@ export const RegularSidebar: React.FC = () => {
             )}
           </>
         )}
-        <DrawerMenuItem icon="inventory" text={t.sidebar.inventory} onPress={toggleInventory} expanded={inventoryExpanded} />
+        <DrawerMenuItem icon="inventory" text={t.sidebar.inventory} onPress={() => toggleSubmenu('inventory')} expanded={inventoryExpanded} />
         {inventoryExpanded && (
           <View style={styles.drawerSubmenu}>
             {user?.role !== 'mechanic' && <DrawerMenuItem icon="feeds-additives" text={t.sidebar.feedsAdditives} onPress={() => navigateAndClose('/inventory/feedAdditives')} />}
             <DrawerMenuItem icon="assets" text={t.sidebar.assets} onPress={() => navigateAndClose('/inventory/assetInventory')} />
           </View>
-        )}
-
-        {isLoggedIn && (
-          <>
-            <Text style={styles.drawerSection}>{t.nav.dataSync}</Text>
-            <DrawerMenuItem
-              icon="cloud-upload-outline"
-              text={t.sidebar.backupToCloud}
-              onPress={handleManualBackup}
-              disabled={isBackingUp || isRestoring}
-              loading={isBackingUp}
-            />
-            <Text style={[styles.drawerProfileMeta, styles.drawerBackupStatus]}>
-              {isBackingUp ? t.sidebar.backingUp : isRestoring ? t.sidebar.restoring : `${t.sidebar.lastBackup} ${lastBackupDisplay}`}
-            </Text>
-          </>
         )}
       </ScrollView>
 
@@ -313,7 +290,8 @@ export const StaticSidebar: React.FC = () => {
   const { user, company, signOut } = useAuth();
   const { t, currentLanguage } = useLanguage();
   const router = useRouter();
-  const { reportsExpanded, inventoryExpanded, toggleReports, toggleInventory } = useSidebar();
+  const { expandedSubmenu, toggleSubmenu } = useSidebar();
+  const reportsExpanded = expandedSubmenu === 'reports';
   const hasFinanceAccess = hasFarmPermission(user, 'viewFinance', company?.ownerId);
   const canViewReports = hasFarmPermission(user, 'viewReports', company?.ownerId);
   const canUseOrson = hasFarmPermission(user, 'useOrson', company?.ownerId);
@@ -339,7 +317,9 @@ export const StaticSidebar: React.FC = () => {
   const renderStaticReportsMenuButton = () => (
     <TouchableOpacity
       style={[styles.menuItem, reportsExpanded && styles.activeMenuItem]}
-      onPress={toggleReports}
+      onPress={() => toggleSubmenu('reports')}
+      accessibilityRole="button"
+      aria-expanded={reportsExpanded}
       activeOpacity={0.7}
     >
       <View style={styles.menuIconContainer}>
@@ -539,7 +519,7 @@ const styles = StyleSheet.create({
   sidebar: { flex: 1, backgroundColor: farmSurfaceColors.card },
   drawerContent: { paddingHorizontal: 10, paddingBottom: 8 },
   drawerHeading: { minHeight: 44, marginTop: 6, paddingLeft: 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  drawerLogo: { width: 86, height: 48 },
+  drawerLogo: { width: 100, height: 56 },
   drawerClose: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   drawerSection: { color: '#526777', fontSize: 10, fontWeight: '800', letterSpacing: 0.8, textTransform: 'uppercase', marginLeft: 8, marginTop: 13, marginBottom: 4 },
   drawerFirstSection: { marginTop: 8 },
@@ -553,10 +533,9 @@ const styles = StyleSheet.create({
     borderRadius: 9,
   },
   drawerActiveItem: { backgroundColor: farmSurfaceColors.selected },
-  drawerText: { flex: 1, fontSize: 14, fontWeight: '500' },
+  drawerText: { flex: 1, fontSize: 16, fontWeight: '600' },
   drawerActiveText: { fontWeight: '800' },
   drawerSubmenu: { marginLeft: 12, paddingLeft: 4 },
-  drawerBackupStatus: { marginLeft: 37, marginBottom: 4 },
   drawerFooter: { zIndex: 1, paddingHorizontal: 12, paddingTop: 6, borderTopWidth: 1, borderTopColor: farmSurfaceColors.border },
   drawerFooterCopy: { flex: 1, minWidth: 0 },
   drawerProfile: {

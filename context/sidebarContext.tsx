@@ -1,27 +1,26 @@
 // context/SidebarContext.tsx
 import React, { createContext, useCallback, useContext, useState, ReactNode } from 'react';
+import { usePathname } from 'expo-router';
 import { Animated, Platform } from 'react-native';
+
+type SidebarSubmenu = 'tools' | 'reports' | 'inventory';
 
 interface SidebarContextType {
   sidebarVisible: boolean;
   setSidebarVisible: (visible: boolean) => void;
   closeSidebarForNavigation: () => void;
-  reportsExpanded: boolean;
-  setReportsExpanded: (expanded: boolean) => void;
-  inventoryExpanded: boolean;
-  setInventoryExpanded: (expanded: boolean) => void;
+  expandedSubmenu: SidebarSubmenu | null;
+  toggleSubmenu: (submenu: SidebarSubmenu) => void;
   sidebarProgress: Animated.Value;
-  toggleReports: () => void;
-  toggleInventory: () => void;
   toggleSidebar: () => void;
 }
 
 const SidebarContext = createContext<SidebarContextType | undefined>(undefined);
 
 export const SidebarProvider = ({ children }: { children: ReactNode }) => {
+  const pathname = usePathname();
   const [sidebarVisible, setSidebarVisible] = useState(false);
-  const [reportsExpanded, setReportsExpanded] = useState(false);
-  const [inventoryExpanded, setInventoryExpanded] = useState(false);
+  const [expandedSubmenu, setExpandedSubmenu] = useState<SidebarSubmenu | null>(() => pathname === '/feed-calculator' ? 'tools' : null);
   const [sidebarProgress] = useState(() => new Animated.Value(0));
 
   React.useEffect(() => {
@@ -39,12 +38,8 @@ export const SidebarProvider = ({ children }: { children: ReactNode }) => {
     setSidebarVisible(false);
   }, [sidebarProgress]);
 
-  const toggleReports = () => {
-    setReportsExpanded(prev => !prev);
-  };
-
-  const toggleInventory = () => {
-    setInventoryExpanded(prev => !prev);
+  const toggleSubmenu = (submenu: SidebarSubmenu) => {
+    setExpandedSubmenu(current => current === submenu ? null : submenu);
   };
 
   const toggleSidebar = () => {
@@ -57,13 +52,9 @@ export const SidebarProvider = ({ children }: { children: ReactNode }) => {
         sidebarVisible,
         setSidebarVisible,
         closeSidebarForNavigation,
-        reportsExpanded,
-        setReportsExpanded,
-        inventoryExpanded,
-        setInventoryExpanded,
+        expandedSubmenu,
+        toggleSubmenu,
         sidebarProgress,
-        toggleReports,
-        toggleInventory,
         toggleSidebar,
       }}
     >
