@@ -4,7 +4,7 @@ import { resourceArticles } from "@/data/resourceLibrary";
 import { resourceArticlesID } from "@/data/resourceLibraryID";
 import { resourceArticlesTH } from "@/data/resourceLibraryTH";
 import { resourceArticlesVI } from "@/data/resourceLibraryVI";
-import type { PublicLanguagePaths } from "@/components/landing/publicRoutes";
+import { isEnglishOnlyFeaturePage, type PublicLanguagePaths } from "@/components/landing/publicRoutes";
 
 export function resourceLanguagePaths(slug: string): PublicLanguagePaths {
   const path = `/resources/${slug}`;
@@ -60,9 +60,11 @@ export const seoMetadata = (page: Pick<SeoPage, "path" | "title" | "description"
     canonical: canonicalUrl(page.path),
     languages: {
       "en": canonicalUrl(page.path),
-      "id": canonicalUrl(toIdPath(page.path)),
-      "th": canonicalUrl(toThPath(page.path)),
-      "vi": canonicalUrl(toViPath(page.path)),
+      ...(!isEnglishOnlyFeaturePage(page.path) && {
+        "id": canonicalUrl(toIdPath(page.path)),
+        "th": canonicalUrl(toThPath(page.path)),
+        "vi": canonicalUrl(toViPath(page.path)),
+      }),
       "x-default": canonicalUrl(page.path),
     },
   },
@@ -105,6 +107,12 @@ export const seoMetadata = (page: Pick<SeoPage, "path" | "title" | "description"
 export const seoMetadataID = (
   idPage: Pick<SeoPage, "path" | "title" | "description">,
   enPath: string,
+  languagePaths: PublicLanguagePaths = {
+    en: enPath,
+    id: idPage.path,
+    th: toThPath(enPath),
+    vi: toViPath(enPath),
+  },
 ): Metadata => ({
   title: {
     absolute: idPage.title,
@@ -113,11 +121,10 @@ export const seoMetadataID = (
   alternates: {
     canonical: canonicalUrl(idPage.path),
     languages: {
-      "en": canonicalUrl(enPath),
-      "id": canonicalUrl(idPage.path),
-      "th": canonicalUrl(toThPath(enPath)),
-      "vi": canonicalUrl(toViPath(enPath)),
-      "x-default": canonicalUrl(enPath),
+      ...Object.fromEntries(Object.entries(languagePaths).flatMap(([locale, path]) =>
+        path ? [[locale, canonicalUrl(path)]] : []
+      )),
+      "x-default": canonicalUrl(languagePaths.en ?? idPage.path),
     },
   },
   openGraph: {
@@ -134,7 +141,9 @@ export const seoMetadataID = (
       },
     ],
     locale: "id_ID",
-    alternateLocale: ["en_US", "th_TH", "vi_VN"],
+    alternateLocale: ([ ["en", "en_US"], ["th", "th_TH"], ["vi", "vi_VN"] ] as const).flatMap(([language, locale]) =>
+      languagePaths[language] ? [locale] : []
+    ),
     type: "website",
   },
   twitter: {
@@ -542,7 +551,7 @@ export const featureSeoPages_id: SeoPage[] = [
 
 export const resourceSeoPages_id: SeoPage[] = resourceArticlesID.map(article => ({
   path: `/id/resources/${article.slug}`,
-  title: `${article.title} | Panduan Shrimply`,
+  title: article.seoTitle ?? `${article.title} | Panduan Shrimply`,
   description: article.description,
   priority: 0.72,
   changeFrequency: "monthly",

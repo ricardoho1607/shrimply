@@ -135,10 +135,11 @@ export async function generateMetadata({ params }: ResourcePageProps): Promise<M
   const metadata = seoMetadataID(
     {
       path: `/id/resources/${article.slug}`,
-      title: `${article.title} | Panduan Shrimply`,
+      title: article.seoTitle ?? `${article.title} | Panduan Shrimply`,
       description: article.description,
     },
-    `/resources/${article.slug}`
+    `/resources/${article.slug}`,
+    resourceLanguagePaths(article.slug),
   );
 
   if (!article.image) {
@@ -355,7 +356,7 @@ export default async function ResourceArticlePageID({ params }: ResourcePageProp
               {article.title}
             </h1>
             <p style={{ maxWidth: "760px", fontSize: "1.12rem", fontWeight: 500, color: "var(--ocean)" }}>
-              {article.description}
+              {article.quickAnswer ?? article.description}
             </p>
             <div style={{ display: "flex", flexWrap: "wrap", gap: "14px", marginTop: "34px", alignItems: "center" }}>
               <span className="eyebrow" style={{ color: "var(--blue)" }}>{article.readTime}</span>

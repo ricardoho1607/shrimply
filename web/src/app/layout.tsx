@@ -7,6 +7,7 @@ import PublicTheme from "@/components/landing/PublicTheme";
 import { SITE_CONFIG } from "@/config/site";
 import MetaPixel from "@/components/MetaPixel";
 import PortalProviders from "@/components/PortalProviders";
+import SiteDocument from "./SiteDocument";
 
 export const viewport: Viewport = {
   width: "device-width",
@@ -94,7 +95,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" data-scroll-behavior="smooth">
+    <SiteDocument>
       <body>
         <PortalProviders>
           <div className="main-container">
@@ -108,6 +109,6 @@ export default function RootLayout({
           }}
         />
       </body>
-    </html>
+    </SiteDocument>
   );
 }

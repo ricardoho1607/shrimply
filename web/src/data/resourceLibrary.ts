@@ -45,7 +45,9 @@ export type ResourceArticle = {
   section: string;
   label: string;
   title: string;
+  seoTitle?: string;
   description: string;
+  quickAnswer?: string;
   readTime: string;
   author?: ResourceAuthor;
   reviewer?: ResourceReviewer;

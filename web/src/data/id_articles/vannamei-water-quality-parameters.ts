@@ -234,6 +234,7 @@ export const article: ResourceArticle = {
         "Peningkatan TAN atau NH₃: Padukan data TAN dengan pH, suhu, dan salinitas; evaluasi sisa pakan di anco, endapan lumpur, padatan tersuspensi, dan sirkulasi air. Tunda penambahan pakan dan ikuti SOP tambak untuk penyesuaian pakan, pergantian air, atau penyiponan lumpur.",
         "Peningkatan nitrit: Pastikan satuan apakah dilaporkan sebagai NO₂-N atau NO₂, serta ukur kadar salinitas dan klorida. Evaluasi biofilter atau ekosistem mikrobial kolam, input pakan harian, dan beban organik; buat perhitungan terukur sebelum menambahkan garam atau bakteri pengurai.",
         "Mortalitas berlanjut atau udang tidak mau makan: Catat kronologi waktu dan riwayat kualitas air, amankan sampel udang yang representatif, dan segera hubungi dokter hewan tambak, tenaga ahli kesehatan hewan akuatik, laboratorium uji penyakit, atau konsultan teknis berpengalaman.",
+        "Jika pakan tersisa di anco, lihat panduan [Kenapa udang vaname tidak mau makan](/id/resources/udang-vaname-tidak-mau-makan) untuk memeriksa kualitas air dan menyesuaikan pakan.",
       ],
     },
     {

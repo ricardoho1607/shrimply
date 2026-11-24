@@ -74,6 +74,7 @@ export const article: ResourceArticle = {
       body: [
         "Anco (feed tray) adalah instrumen sederhana yang sangat krusial dalam budidaya udang vaname intensif untuk memastikan apakah udang mengonsumsi pakan sesuai takaran yang direncanakan. Anco bukanlah alat hitung biomassa absolut, melainkan jendela observasi biologis langsung bagi teknisi tambak untuk membaca nafsu makan riil, aktivitas gerak, dan kesehatan saluran pencernaan udang sebelum pakan telanjur menjadi limbah berbahaya di dasar kolam.",
         "Publikasi akuakultur FAO mengenai pengelolaan pakan udang menegaskan bahwa feeding tray berfungsi ganda: sebagai sarana penyaluran pakan terkontrol sekaligus instrumen pemantauan tingkat konsumsi dan laju pertumbuhan udang. Pada tambak komersial, pakan menyerap 50% hingga 70% dari total biaya operasional siklus budidaya. Pakan yang tidak terkonsumsi tidak hanya membakar modal tambak, tetapi juga cepat terurai menjadi amonia bebas (NH₃) dan nitrit (NO₂⁻), menguras oksigen terlarut (DO), memicu pembusukan anaerobik di dasar kolam, dan menyuburkan proliferasi bakteri patogen Vibrio.",
+        "Jika pakan terus tersisa di anco, periksa kemungkinan penyebabnya di panduan [Kenapa udang vaname tidak mau makan](/id/resources/udang-vaname-tidak-mau-makan).",
       ],
     },
     {

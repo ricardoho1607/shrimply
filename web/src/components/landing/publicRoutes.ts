@@ -1,6 +1,11 @@
 export const LANDING_LOCALES = ['en', 'id', 'th', 'vi'] as const;
 export type LandingLocale = typeof LANDING_LOCALES[number];
 
+export function localeFromPathname(pathname: string | null): LandingLocale {
+  const firstSegment = pathname?.split('/').find(Boolean);
+  return LANDING_LOCALES.find(locale => locale === firstSegment) ?? 'en';
+}
+
 export function authEntryPath(path: '/auth' | '/auth/join', language?: string | null, token?: string) {
   const params = new URLSearchParams();
   if (language) params.set('lang', language);
@@ -18,6 +23,11 @@ const ENGLISH_ONLY_FEATURES = new Map([
   ['/shrimp-water-quality-monitoring-software', '/features/water-quality-monitoring'],
   ['/shrimp-growth-sampling-software', '/features/growth-sampling'],
 ]);
+
+export function isEnglishOnlyFeaturePage(path: string) {
+  return ENGLISH_ONLY_FEATURES.has(path);
+}
+
 const FEATURES = new Set([
   'shrimp-harvest-tracking', 'disease-alerts', 'feed-inventory',
   'growth-sampling', 'water-quality-monitoring', 'shrimp-farm-finance',
@@ -25,15 +35,14 @@ const FEATURES = new Set([
 
 export function publicThemeRoute(pathname: string | null) {
   if (!pathname) return null;
-  const normalized = pathname.replace(/\/+$/, '') || '/';
-  const segments = normalized.split('/').filter(Boolean);
-  const locale: LandingLocale = ['id', 'th', 'vi'].includes(segments[0])
-    ? segments.shift() as LandingLocale : 'en';
+  const segments = pathname.split('/').filter(Boolean);
+  const locale = localeFromPathname(pathname);
+  if (locale !== 'en') segments.shift();
   const path = `/${segments.join('/')}`;
   const isPublic = (PUBLIC_PAGES.has(path) && (
     (path !== '/tools' && path !== '/pricing') || locale === 'en' || locale === 'id'
   ))
-    || (locale === 'en' && ENGLISH_ONLY_FEATURES.has(path))
+    || (locale === 'en' && isEnglishOnlyFeaturePage(path))
     || (segments.length === 2 && segments[0] === 'features' && FEATURES.has(segments[1]))
     || (path === '/resources' || (segments.length === 2 && segments[0] === 'resources'))
     || (locale === 'en' && (path === '/auth' || path === '/auth/join'));

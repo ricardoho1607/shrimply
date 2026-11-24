@@ -153,6 +153,7 @@ export const article: ResourceArticle = {
         "Suhu air: Respons metabolisme dan nafsu makan udang berubah drastis seiring fluktuasi suhu dan ukuran tubuh. Riset ilmiah membuktikan bahwa suhu optimal untuk pertumbuhan maksimal bersifat spesifik terhadap ukuran udang, sehingga formula pengali suhu tunggal tidak dapat dijadikan patokan mutlak di semua kolam.",
         "Hujan lebat, pergeseran fitoplankton, fluktuasi pH, dan perubahan salinitas: Bandingkan kondisi kolam dengan rentang normal harian dan respons anco sebelumnya. Lakukan penyesuaian pakan secara bertahap dan dapat dikembalikan, lalu konfirmasi pada kontrol anco berikutnya daripada memangkas pakan secara drastis dan membabi buta.",
         "Pakan alami dan mutu pelet pakan: Ketersediaan pakan alami di kolam, stabilitas pelet di air, palatabilitas (daya tarik aroma), dan kepadatan nutrisi memengaruhi nafsu makan udang terhadap pelet komersial. Ikuti spesifikasi label pabrik pakan dan periksa kualitas penyimpanan gudang jika respons anco mendadak anjlok.",
+        "Jika pakan mulai tersisa di anco, ikuti langkah pemeriksaan di panduan [Kenapa udang vaname tidak mau makan](/id/resources/udang-vaname-tidak-mau-makan).",
       ],
     },
     {

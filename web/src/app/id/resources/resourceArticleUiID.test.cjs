@@ -10,7 +10,7 @@ const footerID = fs.readFileSync(path.join(__dirname, '../../../components/Foote
 const resourceLibraryEN = fs.readFileSync(path.join(__dirname, '../../../data/resourceLibrary.ts'), 'utf8');
 const resourceLibraryID = fs.readFileSync(path.join(__dirname, '../../../data/resourceLibraryID.ts'), 'utf8');
 
-test('Indonesian resource library has exact slug parity with English resource library', () => {
+test('Indonesian resources include the English guides and the Indonesian-only appetite guide', () => {
   const enSlugs = [...resourceLibraryEN.matchAll(/slug:\s*"([^"]+)"/g)].map(m => m[1]);
   
   const idArticlesDir = path.join(__dirname, '../../../data/id_articles');
@@ -25,7 +25,10 @@ test('Indonesian resource library has exact slug parity with English resource li
   });
 
   assert.equal(enSlugs.length, 22, 'English resource library has 22 articles');
-  assert.equal(idSlugsMap.size, 22, 'Indonesian resource articles count is 22');
+  assert.deepEqual(
+    [...idSlugsMap.keys()].filter(slug => !enSlugs.includes(slug)),
+    ['udang-vaname-tidak-mau-makan'],
+  );
   
   enSlugs.forEach(slug => {
     assert.ok(idSlugsMap.has(slug), `Indonesian article for ${slug} must exist`);
