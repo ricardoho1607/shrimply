@@ -133,6 +133,7 @@ export const article: ResourceArticle = {
         "Ghi lại số con chết đơn thuần là chưa đủ để phân tích chuyên sâu. Dữ liệu có giá trị cao nhất khi được gắn kết với thông số môi trường, phản xạ ăn mồi và lịch sử xử lý ao.",
         "Mỗi khi phát hiện tôm chết hoặc có dấu hiệu bất thường, cần ghi vào [nhật ký ao nuôi tôm](/vi/resources/shrimp-farm-record-keeping): ngày và tuổi nuôi DOC, mã số ao, số lượng tôm đếm được thực tế (Confirmed count) hoặc trọng lượng xác (kg), phân định rõ ràng giữa số đếm thực tế và số ước tính.",
         "Bên cạnh đó, cần ghi chép bệnh tích lâm sàng: tình trạng gan tụy (teo nhỏ, nhợt nhạt, sưng hay đỏ bầm), độ đầy đường ruột (đầy, rỗng hay đứt khúc ziczac), độ cứng của vỏ tôm, tình trạng mang (sạch, bám rong hay thâm đen), cùng các chỉ số môi trường đo cùng ngày như DO rạng sáng, pH sáng chiều, TAN, NO₂⁻ và nhiệt độ nước.",
+        "Nếu số tôm chết tăng và nhá còn thức ăn, hãy làm theo các bước kiểm tra trong bài [Vì sao tôm thẻ chân trắng bỏ ăn?](/vi/resources/udang-vaname-tidak-mau-makan)",
       ],
     },
     {

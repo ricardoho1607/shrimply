@@ -75,6 +75,7 @@ export const article: ResourceArticle = {
       body: [
         "Nhá thức ăn (hay vó cho ăn, sàng ăn) là công cụ quan trắc thực địa đơn giản nhưng giữ vai trò quyết định trong các mô hình nuôi tôm thẻ chân trắng thâm canh và siêu thâm canh, nhằm xác nhận đàn tôm có tiêu thụ hết lượng thức ăn dự kiến hay không. Nhá không phải là công cụ tính toán chính xác tuyệt đối sinh khối tôm trong ao, mà đóng vai trò như một 'cửa sổ sinh học trực tiếp' giúp kỹ thuật viên đọc vị sức ăn, hành vi vận động và sức khỏe đường ruột của tôm trước khi lượng cám dư thừa kịp phân hủy thành chất độc hại ở nền đáy.",
         "Theo các tài liệu kỹ thuật nuôi trồng thủy sản của FAO (Tổ chức Lương thực và Nông nghiệp Liên Hợp Quốc), nhá cho ăn có hai chức năng song hành: vừa là nơi cung cấp thức ăn cục bộ, vừa là công cụ giám sát mức độ tiêu thụ dinh dưỡng và tốc độ tăng trưởng. Trong nuôi tôm thương phẩm, chi phí thức ăn chiếm từ 50% đến 70% tổng chi phí vận hành vụ nuôi. Thức ăn không được tôm ăn hết không chỉ làm lãng phí tiền của người nuôi mà còn nhanh chóng phân hủy tạo ra khí độc amoniac (NH₃) và nitrit (NO₂⁻), rút cạn nồng độ oxy hòa tan (DO), hình thành lớp bùn đen kỵ khí dưới đáy ao và kích thích vi khuẩn gây bệnh Vibrio bùng phát.",
+        "Nếu nhá liên tục còn thức ăn, xem [các nguyên nhân khiến tôm thẻ chân trắng bỏ ăn](/vi/resources/udang-vaname-tidak-mau-makan) để biết cần kiểm tra gì trước.",
       ],
     },
     {

@@ -24,12 +24,7 @@ test('Vietnamese resource library has exact slug parity with English resource li
     }
   });
 
-  assert.equal(enSlugs.length, 22, 'English resource library has 22 articles');
-  assert.equal(viSlugsMap.size, 22, 'Vietnamese resource articles count is 22');
-  
-  enSlugs.forEach(slug => {
-    assert.ok(viSlugsMap.has(slug), `Vietnamese article for ${slug} must exist`);
-  });
+  assert.deepEqual([...viSlugsMap.keys()].sort(), enSlugs.sort());
 
   assert.match(resourceLibraryVI, /export const resourceArticlesVI: ResourceArticle\[\] = \[/);
 });

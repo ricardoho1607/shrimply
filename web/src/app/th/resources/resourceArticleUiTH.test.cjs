@@ -24,12 +24,7 @@ test('Thai resource library has exact slug parity with English resource library'
     }
   });
 
-  assert.equal(enSlugs.length, 22, 'English resource library has 22 articles');
-  assert.equal(thSlugsMap.size, 22, 'Thai resource articles count is 22');
-  
-  enSlugs.forEach(slug => {
-    assert.ok(thSlugsMap.has(slug), `Thai article for ${slug} must exist`);
-  });
+  assert.deepEqual([...thSlugsMap.keys()].sort(), enSlugs.sort());
 
   assert.match(resourceLibraryTH, /export const resourceArticlesTH: ResourceArticle\[\] = \[/);
 });

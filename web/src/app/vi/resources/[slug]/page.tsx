@@ -129,7 +129,7 @@ export async function generateMetadata({ params }: ResourcePageProps): Promise<M
   const metadata = seoMetadataVI(
     {
       path: `/vi/resources/${article.slug}`,
-      title: `${article.title} | Cẩm nang Shrimply`,
+      title: article.seoTitle ?? `${article.title} | Cẩm nang Shrimply`,
       description: article.description,
     },
     `/resources/${article.slug}`
@@ -171,7 +171,8 @@ export default async function ResourceArticlePageVI({ params }: ResourcePageProp
   }
 
   const relatedArticles = resourceArticlesVI
-    .filter(item => item.section === article.section && item.slug !== article.slug)
+    .filter(item => item.slug !== article.slug
+      && (article.relatedArticleSlugs?.includes(item.slug) ?? item.section === article.section))
     .slice(0, 2);
   const primaryRelatedLabel = relatedFeatureLabelsVI[article.relatedFeature.href] ?? article.relatedFeature.label;
   const relatedInternalLinks = [
@@ -329,7 +330,7 @@ export default async function ResourceArticlePageVI({ params }: ResourcePageProp
               {article.title}
             </h1>
             <p style={{ maxWidth: "760px", fontSize: "1.12rem", fontWeight: 500, color: "var(--ocean)" }}>
-              {article.description}
+              {article.quickAnswer ?? article.description}
             </p>
             <div style={{ display: "flex", flexWrap: "wrap", gap: "14px", marginTop: "34px", alignItems: "center" }}>
               <span className="eyebrow" style={{ color: "var(--blue)" }}>{article.readTime}</span>

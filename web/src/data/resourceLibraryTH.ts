@@ -17,6 +17,7 @@ import { article as slowShrimpGrowthAdgTroubleshooting } from "./th_articles/slo
 import { article as fcrShrimpFarming } from "./th_articles/fcr-shrimp-farming";
 import { article as shrimpFeedIndexCalculation } from "./th_articles/shrimp-feed-index-calculation";
 import { article as vannameiFeedingRate } from "./th_articles/vannamei-feeding-rate";
+import { article as udangVanameTidakMauMakan } from "./th_articles/udang-vaname-tidak-mau-makan";
 import { article as feedInventoryControl } from "./th_articles/feed-inventory-control";
 import { article as feedTrayObservations } from "./th_articles/feed-tray-observations";
 import { article as waterQualityTrends } from "./th_articles/water-quality-trends";
@@ -48,6 +49,7 @@ export const resourceArticlesTH: ResourceArticle[] = [
   fcrShrimpFarming,
   shrimpFeedIndexCalculation,
   vannameiFeedingRate,
+  udangVanameTidakMauMakan,
   feedInventoryControl,
   feedTrayObservations,
   waterQualityTrends,

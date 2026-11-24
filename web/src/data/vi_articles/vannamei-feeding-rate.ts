@@ -152,6 +152,7 @@ export const article: ResourceArticle = {
         "Nhiệt độ nước: Cường độ bắt mồi thay đổi rõ rệt theo nhiệt độ và kích cỡ thân tôm. Các nghiên cứu khoa học chỉ ra rằng nhiệt độ tối ưu cho tốc độ tăng trưởng nhanh nhất có sự khác biệt theo từng cỡ tôm, do đó không thể áp dụng một hệ số điều chỉnh nhiệt độ cố định duy nhất cho mọi ao nuôi.",
         "Mưa lớn, biến động mật độ tảo, dao động pH và độ mặn: So sánh các chỉ số môi trường với dải dao động thông thường của ao và phản xạ ăn trên nhá gần nhất. Nên áp dụng các mức điều chỉnh thức ăn nhỏ, có tính chất thử nghiệm và dễ đảo ngược, sau đó quan sát phản ứng ở cữ kế tiếp thay vì tự động cắt giảm một tỷ lệ cứng nhắc.",
         "Thức ăn tự nhiên và chất lượng thức ăn viên: Độ phì nhiêu sinh học của ao, độ bền trong nước của viên cám, mùi vị dẫn dụ bắt mồi (palatability) và hàm lượng dinh dưỡng đều tác động đến lượng cám công nghiệp tôm ăn vào. Hãy tuân thủ hướng dẫn trên bao bì thức ăn và kiểm tra điều kiện bảo quản kho bãi hoặc phẩm chất cám khi thấy phản xạ bắt mồi tại nhá suy giảm đột ngột.",
+        "Nếu thức ăn bắt đầu còn lại trong nhá, hãy làm theo các bước kiểm tra trong bài [Vì sao tôm thẻ chân trắng bỏ ăn?](/vi/resources/udang-vaname-tidak-mau-makan)",
       ],
     },
     {

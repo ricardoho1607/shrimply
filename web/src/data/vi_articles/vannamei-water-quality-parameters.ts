@@ -227,6 +227,7 @@ export const article: ResourceArticle = {
       heading: "Biện pháp xử lý thực tế khi thông số lệch khỏi ngưỡng an toàn",
       body: [
         "Xác nhận lại kết quả đo, bảo vệ tôm khỏi mối nguy cấp bách trước mắt, sau đó theo dõi sát phản ứng của đàn tôm. Việc sử dụng các sản phẩm hóa học hay chế phẩm sinh học đòi hỏi phải tính toán liều lượng cụ thể theo thể tích ao và tuân thủ đăng ký lưu hành, quy định địa phương, tiêu chuẩn an toàn môi trường và SOP của trang trại.",
+        "Nếu nhá còn thức ăn, xem [cẩm nang xử lý khi tôm thẻ chân trắng bỏ ăn](/vi/resources/udang-vaname-tidak-mau-makan) để kiểm tra nước và điều chỉnh khẩu phần.",
       ],
       items: [
         "Oxy hòa tan (DO) thấp: Vận hành toàn bộ dàn quạt nước và hệ thống sục khí đáy an toàn sẵn có, ngừng việc tăng cữ thức ăn, kiểm tra mật độ phân bố của tôm và đo lại DO ở nhiều vị trí, độ sâu. Kích hoạt báo động khẩn cấp nếu tôm dạt mép bờ ao, nổi đầu mặt nước hoặc tụ quanh quạt nước, hoặc nếu chỉ số DO không thể hồi phục.",

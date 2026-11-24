@@ -420,7 +420,7 @@ export const featureSeoPages: SeoPage[] = [
 
 export const resourceSeoPages: SeoPage[] = resourceArticles.map(article => ({
   path: `/resources/${article.slug}`,
-  title: `${article.title} | Shrimply Resources`,
+  title: article.seoTitle ?? `${article.title} | Shrimply Resources`,
   description: article.description,
   priority: 0.72,
   changeFrequency: "monthly",
@@ -682,7 +682,7 @@ export const featureSeoPages_th: SeoPage[] = [
 
 export const resourceSeoPages_th: SeoPage[] = resourceArticlesTH.map(article => ({
   path: `/th/resources/${article.slug}`,
-  title: `${article.title} | คู่มือ Shrimply`,
+  title: article.seoTitle ?? `${article.title} | คู่มือ Shrimply`,
   description: article.description,
   priority: 0.72,
   changeFrequency: "monthly",
@@ -813,7 +813,7 @@ export const featureSeoPages_vi: SeoPage[] = [
 
 export const resourceSeoPages_vi: SeoPage[] = resourceArticlesVI.map(article => ({
   path: `/vi/resources/${article.slug}`,
-  title: `${article.title} | Cẩm nang Shrimply`,
+  title: article.seoTitle ?? `${article.title} | Cẩm nang Shrimply`,
   description: article.description,
   priority: 0.72,
   changeFrequency: "monthly",

@@ -131,7 +131,7 @@ export async function generateMetadata({ params }: ResourcePageProps): Promise<M
 
   const metadata = seoMetadata({
     path: `/resources/${article.slug}`,
-    title: `${article.title} | Shrimply Resources`,
+    title: article.seoTitle ?? `${article.title} | Shrimply Resources`,
     description: article.description,
   });
 
@@ -171,7 +171,8 @@ export default async function ResourceArticlePage({ params }: ResourcePageProps)
   }
 
   const relatedArticles = resourceArticles
-    .filter(item => item.section === article.section && item.slug !== article.slug)
+    .filter(item => item.slug !== article.slug
+      && (article.relatedArticleSlugs?.includes(item.slug) ?? item.section === article.section))
     .slice(0, 2);
   const primaryRelatedLabel = relatedFeatureLabels[article.relatedFeature.href] ?? article.relatedFeature.label;
   const relatedInternalLinks = [
@@ -347,7 +348,7 @@ export default async function ResourceArticlePage({ params }: ResourcePageProps)
               {article.title}
             </h1>
             <p style={{ maxWidth: "760px", fontSize: "1.12rem", fontWeight: 500, color: "var(--ocean)" }}>
-              {article.description}
+              {article.quickAnswer ?? article.description}
             </p>
             <div style={{ display: "flex", flexWrap: "wrap", gap: "14px", marginTop: "34px", alignItems: "center" }}>
               <span className="eyebrow" style={{ color: "var(--blue)" }}>{article.readTime}</span>

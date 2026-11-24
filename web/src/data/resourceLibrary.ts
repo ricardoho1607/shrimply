@@ -64,6 +64,7 @@ export type ResourceArticle = {
     label: string;
     href: string;
   };
+  relatedArticleSlugs?: string[];
   takeaways: string[];
   sections: {
     heading: string;
@@ -553,6 +554,7 @@ export const resourceArticles: ResourceArticle[] = [
         heading: "Practical response when a reading moves out of range",
         body: [
           "Confirm the reading, protect shrimp from the immediate hazard, and monitor the response. Chemical or biological products require a pond-specific calculation and must follow product approval, local rules, environmental safeguards, and the farm SOP.",
+          "If feed is left on the trays, the [guide to why vannamei shrimp stop eating](/resources/udang-vaname-tidak-mau-makan) explains how to check water quality and adjust feeding.",
         ],
         items: [
           "Low DO: Start available safe aeration, stop feed increases, inspect shrimp distribution, and recheck at several depths and locations. Escalate immediately if shrimp crowd edges, surface, or aerators, or if DO does not recover.",
@@ -1844,6 +1846,7 @@ export const resourceArticles: ResourceArticle[] = [
           "Temperature: Feeding response changes with temperature and shrimp size. Research shows that the temperature for fastest growth is size-specific, so a single temperature multiplier is not reliable for every pond.",
           "Rain, plankton change, pH movement, and salinity change: Compare conditions with the pond's normal range and recent tray response. Use smaller, reversible feed changes and confirm the next observation rather than applying an automatic fixed cut.",
           "Natural food and feed quality: Pond productivity, pellet stability, palatability, and nutrient density can change compound-feed intake. Follow the feed label and investigate storage or feed-quality problems when tray response changes suddenly.",
+          "If you start seeing leftover feed on the trays, follow the [checks for vannamei shrimp that stop eating](/resources/udang-vaname-tidak-mau-makan).",
         ],
       },
       {
@@ -1887,6 +1890,153 @@ export const resourceArticles: ResourceArticle[] = [
       sources.faoFeedManagement,
       sources.vannameiTemperatureFeedingStudy,
       sources.faoVannamei,
+    ],
+  },
+  {
+    slug: "udang-vaname-tidak-mau-makan",
+    section: "Feed and Inventory",
+    label: "Feed Management",
+    title: "Why are my vannamei shrimp not eating?",
+    seoTitle: "Why Vannamei Shrimp Stop Eating and What to Do",
+    description: "Vannamei shrimp not eating? Feed left in the tray after 2 hours signals poor appetite. Check DO above 4 mg/L, pH 7.5 to 8.5, and temperatures of 28 to 32°C.",
+    quickAnswer: "If feed is still left in the tray after 2 hours, vannamei shrimp are not eating and the most common cause is poor water quality.",
+    author: defaultResourceAuthor,
+    reviewer: defaultNutritionReviewer,
+    readTime: "4 min read",
+    publishedAt: "2026-11-25",
+    updatedAt: "2026-11-25",
+    image: {
+      src: "/resources/images/shrimp-feed-tray-observation-vannamei-pond.png",
+      alt: "Farmer checking for leftover feed in a vannamei shrimp pond feed tray",
+      width: 1448,
+      height: 1086,
+    },
+    relatedFeature: { label: "Feed Management Software", href: "/features/feed-inventory" },
+    relatedArticleSlugs: ["vannamei-feeding-rate", "feed-tray-observations"],
+    tags: ["vannamei shrimp not eating", "shrimp appetite", "leftover feed in trays"],
+    takeaways: [
+      "Check the feed tray for leftovers after 2 hours.",
+      "Measure dissolved oxygen (DO), pH, temperature, and ammonia.",
+      "Cut feed by 30 to 50 percent and maximise aeration.",
+    ],
+    sections: [
+      {
+        heading: "Quick answer",
+        body: [
+          "Feed left in the tray after 2 hours shows that vannamei shrimp are eating less, and water quality is the first thing to check.",
+        ],
+      },
+      {
+        heading: "Why are my vannamei shrimp not eating?",
+        body: [
+          "The most common cause is poor water quality, such as DO below 4 mg/L, pH outside 7.5 to 8.5, or water temperature outside 28 to 32°C.",
+        ],
+        ordered: true,
+        items: [
+          "Water quality. Measure DO, pH, temperature, and ammonia. Compare the readings with the [vannamei water quality guide](/resources/vannamei-water-quality-parameters) and past pond records.",
+          "Stress and sudden weather changes. Check whether appetite dropped after heavy rain or a sudden shift in temperature or salinity.",
+          "Disease. Look for other signs such as sluggish shrimp, white feces, or rising mortality. Consider EMS/AHPND, white feces disease (WFD), and white spot (WSSV).",
+          "Feed quality. Check for stale, damp, or damaged pellets and make sure the pellet size suits the shrimp.",
+        ],
+      },
+      {
+        heading: "How do I tell if my shrimp are eating?",
+        body: [
+          "Check the feed tray 2 hours after feeding. An empty tray shows normal feeding, while leftover feed shows a drop in appetite.",
+          "Compare several trays in the pond using the same portions and check times so the results are comparable from one meal to the next.",
+        ],
+        ordered: true,
+        items: [
+          "Lift the tray slowly to keep the remaining pellets from falling out.",
+          "Record whether the tray is empty, has a little feed left, or has a lot left.",
+          "Record the result at every meal. The [feed tray observation guide](/resources/feed-tray-observations) shows how to compare results across locations and meals.",
+        ],
+      },
+      {
+        heading: "What should I do when my shrimp stop eating?",
+        body: [
+          "Cut feed by 30 to 50 percent, maximise aeration, and hold off on increasing feed until the trays are empty again.",
+        ],
+        ordered: true,
+        items: [
+          "Measure DO, pH, and temperature. Bring the readings back toward the reference ranges gradually and recheck after making changes.",
+          "Siphon leftover feed and sediment from the pond bottom.",
+          "If ammonia is high, consider a partial water exchange under your farm procedure. Use tested water and avoid sudden temperature or salinity changes.",
+          "Hold off on increasing feed until the trays are empty again and water quality is stable. Use the [vannamei feeding chart](/resources/vannamei-feeding-rate) when adjusting portions again.",
+          "Check the trays at every meal to see if appetite recovers.",
+        ],
+      },
+      {
+        heading: "When is poor appetite a sign of disease?",
+        body: [
+          "Suspect EMS/AHPND, white feces disease, or white spot if shrimp stop eating for more than 2 days and become sluggish or start dying.",
+          "Compare the signs with the [EMS/AHPND](/resources/shrimp-disease-alerts), [white feces disease](/resources/white-feces-disease-shrimp), and [white spot](/resources/white-spot-syndrome-virus-shrimp) guides. Contact an aquatic animal health specialist or lab to determine the cause. Get help immediately if mortality rises suddenly.",
+          "Record daily shrimp deaths for each pond alongside tray observations and water readings. Use the [shrimp mortality tracking guide](/resources/shrimp-mortality-tracking) to see the trend.",
+        ],
+      },
+      {
+        heading: "Quick-check table when shrimp stop eating",
+        body: [
+          "Use these figures as a quick reference for grow-out ponds and compare them with your pond's normal conditions.",
+          "Check that the ammonia test reports un-ionised ammonia (NH₃). If the kit measures total ammonia nitrogen (TAN), use pH, temperature, and salinity to interpret the reading.",
+        ],
+        table: {
+          columns: ["What to check", "Quick reference"],
+          rows: [
+            ["Dissolved oxygen (DO)", "Above 4 mg/L, ideally 5 mg/L or more"],
+            ["pH", "7.5 to 8.5"],
+            ["Temperature", "28 to 32°C"],
+            ["Un-ionised ammonia (NH₃)", "Below 0.05 mg/L as a conservative reference"],
+            ["Feed left in the tray after 2 hours", "0 (empty)"],
+          ],
+        },
+      },
+    ],
+    checklist: [
+      "Record feeding time, the amount fed, and the tray result for each pond.",
+      "Measure water quality again after making corrections.",
+      "Record daily shrimp deaths and compare them with tray results.",
+    ],
+    faqs: [
+      {
+        question: "How long can vannamei shrimp go without feed?",
+        answer: "Healthy vannamei shrimp in grow-out can generally go without feed for 1 to 2 days. Look for the cause as soon as appetite falls, especially if it lasts more than 2 days.",
+      },
+      {
+        question: "Do shrimp stop eating when they moult?",
+        answer: "Yes, shrimp eat less for 3 to 5 days around moulting, including the time before and after they shed their shells.",
+      },
+      {
+        question: "Should I stop feeding completely if my shrimp are not eating?",
+        answer: "Cut feed by 30 to 50 percent first. Pause feeding if all the feed is still in the tray 2 hours after feeding for 2 meals in a row. Check pond conditions immediately.",
+      },
+    ],
+    sources: [
+      {
+        title: "Penaeus vannamei species fact sheet and farming guide",
+        publisher: "FAO",
+        url: "https://www.fao.org/fishery/docs/CDrom/aquaculture/I1129m/file/en/en_whitelegshrimp.htm",
+      },
+      {
+        title: "Shrimp farming manual on feed management and feed tray checks",
+        publisher: "ICAR-CIBA",
+        url: "https://ciba.res.in/wp-content/uploads/2022/12/Final-Training-Manual-shrimp-culture-and-disease-managment_c.pdf",
+      },
+      {
+        title: "Shrimp farm record book and water quality reference",
+        publisher: "ICAR-CIBA",
+        url: "https://ciba.res.in/wp-content/uploads/2024/11/Shrimp-crop-insurance-Farm-Record-Book.pdf",
+      },
+      {
+        title: "Field guide to signs of disease in brackishwater shrimp and fish",
+        publisher: "ICAR-CIBA",
+        url: "https://www.ciba.res.in/wp-content/uploads/2019/04/2017-Field-guide-for-diagnosis-prevention-and-control-of-diseases-of-shrimp-and-finfish-in-brackishwater-aquaculture.pdf",
+      },
+      {
+        title: "Study on vannamei feeding behaviour after short fasting and around moulting",
+        publisher: "Bardera et al., Aquaculture",
+        url: "https://research-portal.uws.ac.uk/en/publications/the-effect-of-short-term-feed-deprivation-and-moult-status-on-fee/",
+      },
     ],
   },
   {
@@ -1983,6 +2133,7 @@ export const resourceArticles: ResourceArticle[] = [
         body: [
           "Feed trays are simple tools for checking whether shrimp are consuming feed as expected. They are not perfect biomass calculators, but they give technicians a direct appetite signal that can guide feeding adjustments.",
           "FAO aquaculture methods describe feeding trays as tools used to supply feed and monitor feed consumption and growth. In shrimp farms, that observation is valuable because uneaten feed can quickly become a water-quality and cost problem.",
+          "If feed keeps showing up on the trays, see the [guide to why vannamei shrimp stop eating](/resources/udang-vaname-tidak-mau-makan) for what to check first.",
         ],
       },
       {
@@ -2186,6 +2337,7 @@ export const resourceArticles: ResourceArticle[] = [
         body: [
           "Record date, pond, count or estimated weight, condition, location, and any linked observation such as low appetite, poor DO, unusual color, or recent treatment. If mortality is estimated, mark it as estimated.",
           "The value is not only the number. The value is the connection between mortality, water quality, feeding, and disease-risk observations.",
+          "If deaths rise and feed remains on the trays, follow the [guide to poor appetite in vannamei shrimp](/resources/udang-vaname-tidak-mau-makan).",
         ],
       },
       {
