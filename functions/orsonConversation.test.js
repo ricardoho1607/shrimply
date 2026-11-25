@@ -560,6 +560,10 @@ function handlerHarness(options = {}) {
       error.webLookupUnsupported = true;
       throw error;
     }
+    if (options.minimumOutputTokens && args.prompt.includes('berdasarkan catatan kolam terakhir') &&
+        args.maxOutputTokens < options.minimumOutputTokens) {
+      return { text: '', finishReason: 'MAX_TOKENS', sources: [], outputTokens: args.maxOutputTokens };
+    }
     return { text: 'Safe reply.', finishReason: 'STOP', sources: [], doseSafety: 'no_application_guidance', inputTokens: 2, outputTokens: 3 };
   };
   const modules = {
@@ -577,7 +581,7 @@ function handlerHarness(options = {}) {
         return company;
       },
     },
-    './shared/orsonAppData': { createOrsonAppDataReader: () => {
+    './shared/orsonAppData': { ...localRequire('./shared/orsonAppData'), createOrsonAppDataReader: () => {
       now += 3;
       return { tools: [{ type: 'function', name: 'read_app_records' }], execute: async () => ({}) };
     } },
@@ -593,7 +597,8 @@ function handlerHarness(options = {}) {
       guardModelDosingAnswer: async ({ answer }) => answer,
     },
     './shared/orsonNitrogenSafety': { guardOrsonNitrogenAnswer: async ({ answer }) => { now += 13; return answer; } },
-    './shared/orsonAnswerGrounding': { generateGroundedOrsonResponse: (args) => args.generate({}) },
+    './shared/orsonAnswerGrounding': options.realGrounding ? localRequire('./shared/orsonAnswerGrounding')
+      : { generateGroundedOrsonResponse: (args) => args.generate({}) },
     './shared/geminiModelApi': { ...localRequire('./shared/geminiModelApi'), generateGeminiModelResponse: generate('gemini') },
     './shared/openaiModelApi': { ...localRequire('./shared/openaiModelApi'), generateOpenAiModelResponse: generate('openai') },
   };
@@ -620,6 +625,15 @@ test('actual handler uses Gemini for standard chat and OpenAI for both diagnosti
   assert.deepEqual(h.requests.map(({ provider, reasoningEffort }) => [provider, reasoningEffort]), [
     ['gemini', 'minimal'], ['openai', 'medium'], ['openai', 'medium'],
   ]);
+});
+
+test('standard farm answers get extra Gemini output budget through the grounding layer', async () => {
+  const h = handlerHarness({ realGrounding: true, minimumOutputTokens: 3000 });
+  const result = await h.run('Apa yang perlu saya periksa di tambak hari ini berdasarkan catatan kolam terakhir?');
+  await h.run('Hello', 'out_of_scope');
+  await h.run('Record pH pond 1 morning 7.8');
+  assert.equal(result.finishReason, 'STOP');
+  assert.deepEqual(h.requests.map(({ maxOutputTokens }) => maxOutputTokens), [5000, 2500, 2500]);
 });
 
 test('actual handler sends compact instructions only for new records and full context/tools for existing actions', async () => {

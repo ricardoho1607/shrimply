@@ -39,6 +39,9 @@ import type {
 
 const EXPLICIT_GENERAL = /\b(secara umum|pertanyaan umum|bukan analisis kolam|in general|general (?:question|guidance)|not (?:a |an )?(?:pond|farm)(?:-specific)? analysis)\b/i;
 const ALL_PONDS_REQUESTED = /\b(?:all|every)\s+(?:(?:my|the)\s+)?ponds?\b|\b(?:semua|seluruh)\s+(?:kolam|tambak)\b/i;
+const ALL_PONDS_FOLLOW_UP = /^\s*(?:all|semua)[?.!\s]*$/i;
+const SHORT_SCOPE_FOLLOW_UP = /^\s*(?:all|semua|where|mana|yang mana)[?.!\s]*$/i;
+const SAVED_WATER_RECORDS_PATTERN = /\b(?:catatan|data|hasil|pengukuran)\s+kualitas\s+air\b|\b(?:water\s+(?:quality\s+)?(?:readings?|records?))\b/i;
 
 const FARM_SPECIFIC_PATTERNS = [
   /\bcompare\s+(?:all\s+)?ponds\b/i,
@@ -155,6 +158,7 @@ const CONVERSATIONAL_PATTERNS = [
 const PURE_CONVERSATION_PATTERN = /^\s*(?:hi|hello|hey|thanks|thank you|good morning|good afternoon|good evening|halo|terima kasih)[!.?\s]*$/i;
 
 const FOLLOW_UP_PATTERNS = [
+  SHORT_SCOPE_FOLLOW_UP,
   /^\s*(what|how)\s+about\b/i,
   /^\s*(?:kalau|kalo|bagaimana dengan|gimana dengan)\b/i,
   /^\s*(and|also|then)\b/i,
@@ -235,7 +239,7 @@ const TOPIC_PATTERNS: { intent: OrsonQuestionIntent; patterns: RegExp[] }[] = [
   { intent: 'lab', patterns: [/\blab\b/i, /\blab\s+report\b/i, /\bplankton\b/i, /\bpathogen\b/i] },
   { intent: 'feed', patterns: [/\bfeed(ing)?\b/i, /\btray\b/i, /\bappetite\b/i, /\bleftover\b/i, /\bfcr\b/i, /\bration\b/i, /\bschedule\b/i, /\bincrease\s+feed\b/i, /\bdecrease\s+feed\b/i, /\bcut\s+feed\b/i, /\bpakan\b/i, /\bransum\b/i, /\banco\b/i, /\bnafsu makan\b/i, /\brespons pakan\b/i, /\bsisa pakan\b/i] },
   { intent: 'growth', patterns: [/\bgrowth\b/i, /\bmbw\b/i, /\babw\b/i, /\badg\b/i, /\bweight\b/i] },
-  { intent: 'water_quality', patterns: [/\bwater\b/i, /\bD\.?O\.?\b/, /\bdissolved\s+oxygen\b/i, /\boxygen\b/i, /\bph\b/i, /\bammonia\b/i, /\bnitrogen\b/i, /\bnitrite\b/i, /\bnitrate\b/i, /\bphosphate\b/i, /\bsalinity\b/i, /\balkalinity\b/i] },
+  { intent: 'water_quality', patterns: [/\b(?:water|kualitas\s+air)\b/i, /\bD\.?O\.?\b/, /\bdissolved\s+oxygen\b/i, /\boxygen\b/i, /\bph\b/i, /\bammonia\b/i, /\bnitrogen\b/i, /\bnitrite\b/i, /\bnitrate\b/i, /\bphosphate\b/i, /\bsalinity\b/i, /\balkalinity\b/i] },
   { intent: 'harvest', patterns: [/\bharvest\b/i, /\bmarket\s*size\b/i, /\bsell\b/i] },
   { intent: 'biomass', patterns: [/\bbiomass\b/i, /\bpopulation\b/i, /\bstock(ing)?\b/i] },
   { intent: 'survival', patterns: [/\bsurvival\b/i, /\bmortality\b/i, /\bdead\b/i] },
@@ -925,7 +929,9 @@ export const inferOrsonConversationRoute = (
   if (EXPLICIT_GENERAL.test(question) || PURE_CONVERSATION_PATTERN.test(question)) return inferStandaloneRoute(question);
   const normalizedHistory = normalizeConversationHistory(history);
   if (FOLLOW_UP_PATTERNS.some((pattern) => pattern.test(question))) {
-    const previousUserMessage = [...normalizedHistory].reverse().find((message) => message.role === 'user');
+    const previousUserMessage = normalizedHistory.findLast(message => (
+      message.role === 'user' && !SHORT_SCOPE_FOLLOW_UP.test(message.text)
+    ));
     if (previousUserMessage) {
       const previousRoute = inferStandaloneRoute(previousUserMessage.text);
       if (previousRoute !== 'out_of_scope') return previousRoute;
@@ -1115,10 +1121,14 @@ export const buildOrsonQuestionFocus = (
       includesSearchTerm(normalizedQuestion, payload.pondId);
   });
   const usesConversationHistory = conversationHistory.length > 0 && isConversationFollowUpQuestion(question);
+  const inferredRoute = inferOrsonConversationRoute(question, conversationHistory);
+  const allPondsRequested = ALL_PONDS_REQUESTED.test(question)
+    || (usesConversationHistory && inferredRoute === 'farm_analysis' && ALL_PONDS_FOLLOW_UP.test(question));
   const previousMentionedPayloads = usesConversationHistory
     ? (() => {
         for (const message of [...conversationHistory].reverse()) {
           if (message.role !== 'user') continue;
+          if (ALL_PONDS_FOLLOW_UP.test(message.text) || ALL_PONDS_REQUESTED.test(message.text)) return [];
           if (EXPLICIT_GENERAL.test(message.text) || CONVERSATIONAL_PATTERNS.some(pattern => pattern.test(message.text))) return [];
           const normalizedMessage = normalizeSearchText(message.text);
           const matches = payloads.filter((payload) => (
@@ -1136,8 +1146,8 @@ export const buildOrsonQuestionFocus = (
   const previousFocusedPayload = previousMentionedPayloads.length === 1 ? previousMentionedPayloads[0] : null;
   let intent = inferOrsonQuestionIntent(question);
   const isComparison = intent === 'comparison' || mentionedPayloads.length >= 2
-    || (mentionedPayloads.length === 0 && previousMentionedPayloads.length > 1);
-  let focusedPayload = ALL_PONDS_REQUESTED.test(question) || mentionedPayloads.length > 1
+    || (!allPondsRequested && mentionedPayloads.length === 0 && previousMentionedPayloads.length > 1);
+  let focusedPayload = allPondsRequested || mentionedPayloads.length > 1
     ? null : mentionedPayloads.length === 1 ? mentionedPayloads[0] : previousFocusedPayload;
   let requestedParameter = detectRequestedParameter(question);
   const requestedDirection = detectRequestedDirection(question);
@@ -1196,6 +1206,10 @@ export const buildOrsonQuestionFocus = (
     }
   }
 
+  const previousTopic = usesConversationHistory && SHORT_SCOPE_FOLLOW_UP.test(question)
+    ? conversationHistory.findLast(message => message.role === 'user' && !SHORT_SCOPE_FOLLOW_UP.test(message.text))
+    : undefined;
+  if (intent === 'general' && !requestedParameter && previousTopic) intent = inferOrsonQuestionIntent(previousTopic.text);
   if (intent === 'general' && requestedParameter) {
     if (requestedParameter === 'ph' || requestedParameter === 'dissolved_oxygen' || requestedParameter === 'ammonia' || requestedParameter === 'nitrite' || requestedParameter === 'nitrate' || requestedParameter === 'salinity' || requestedParameter === 'alkalinity' || requestedParameter === 'plankton_transparency') {
       intent = 'water_quality';
@@ -1204,10 +1218,9 @@ export const buildOrsonQuestionFocus = (
     }
   }
 
-  const inferredRoute = inferOrsonConversationRoute(question, conversationHistory);
   const containsUserReportedMeasurements = requestedDates.length === 0 && USER_REPORTED_MEASUREMENT_PATTERN.test(stripOrsonTimelineRanges(question));
   const route = !EXPLICIT_GENERAL.test(question)
-    && (mentionedPayloads.length > 0 || previousMentionedPayloads.length > 0 || ALL_PONDS_REQUESTED.test(question) || singlePondLookup || (containsUserReportedMeasurements && isPondDiagnosticQuestion(question)))
+    && (mentionedPayloads.length > 0 || previousMentionedPayloads.length > 0 || allPondsRequested || singlePondLookup || (containsUserReportedMeasurements && isPondDiagnosticQuestion(question)))
     && inferredRoute !== 'inventory_product'
     ? 'farm_analysis'
     : inferredRoute;
@@ -1233,7 +1246,7 @@ export const buildOrsonQuestionFocus = (
     suppressPondAnalysis: requestConstraints.suppressPondAnalysis,
     isPondSpecific: focusedPayload !== null,
     isComparison,
-    comparedPondNames: (ALL_PONDS_REQUESTED.test(question) ? [] : mentionedPayloads.length > 0
+    comparedPondNames: (allPondsRequested ? [] : mentionedPayloads.length > 0
       ? mentionedPayloads : previousMentionedPayloads.length > 1 ? previousMentionedPayloads : []).map(p => p.pondName),
     requiresDetailedHistory: analysisMode !== 'standard' || DETAILED_HISTORY_PATTERNS.some((pattern) => pattern.test(question))
       || (usesConversationHistory && /\b(?:day before|previous day|earlier|sehari sebelumnya|hari sebelumnya)\b/i.test(question)),
@@ -1281,6 +1294,7 @@ export const isFarmSpecificQuestion = (question: string): boolean => {
   if (!trimmed || EXPLICIT_GENERAL.test(trimmed)) return false;
 
   if (GENERAL_AQUACULTURE_PATTERNS.some((pattern) => pattern.test(trimmed))) return false;
+  if (SAVED_WATER_RECORDS_PATTERN.test(trimmed) && isSimpleRecordLookup(trimmed)) return true;
   if (FARM_SPECIFIC_PATTERNS.some((pattern) => pattern.test(trimmed))) return true;
 
   return trimmed.length > 120;
@@ -2337,8 +2351,7 @@ export const buildOrsonPromptPackage = (params: {
     systemInstruction: buildOrsonSystemInstruction(questionFocus.analysisMode),
     context: exactRecordAnswer && multiPondLookup
       ? `ORSON QUESTION FOCUS:\n${JSON.stringify({route:questionFocus.route,exact_record_lookup:true,requested_dates:questionFocus.requestedDates})}\n\nORSON EXACT RECORDS:\n${JSON.stringify({answer:exactRecordAnswer})}`
-      : farmOverview ? buildFarmOverviewContext(scopedPayloads, questionFocus, params.metrics.length,
-        questionFocus.usesConversationHistory ? relevantConversationHistory.filter(turn=>turn.role==='user').at(-1)?.text : undefined) : [
+      : farmOverview ? buildFarmOverviewContext(scopedPayloads, questionFocus, params.metrics.length, relevantConversationHistory) : [
       ...(questionFocus.containsUserReportedMeasurements ? [
         `ORSON USER-REPORTED COMPARISONS:\n${JSON.stringify(calculateUserReportedChanges(userMessage))}`,
       ] : []),

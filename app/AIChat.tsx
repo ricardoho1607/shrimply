@@ -24,6 +24,7 @@ import { isFarmCycleOpen, isPondCycleActive, usePondStore } from './store/pondSt
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { orsonIdentityKey, OrsonSessionChangedError } from '../orson/session';
+import { loadOrsonTranscript, saveOrsonTranscript } from '../orson/transcriptStorage';
 import { cleanOrsonResponse } from '../orson/promptBuilder';
 import { parseOrsonMessageBlocks } from '../orson/messageBlocks';
 import { OrsonIncompleteResponseError } from '../orson/responseCompletion';
@@ -41,6 +42,17 @@ interface ChatMessage {
   cycleId?: string;
   cycleName?: string;
 }
+
+const parseTranscript = (value: string | null): ChatMessage[] => {
+  const saved = value ? JSON.parse(value) : [];
+  if (!Array.isArray(saved)) return [];
+  return saved.flatMap((message) => {
+    if (!message || typeof message.id !== 'string' || typeof message.message !== 'string'
+      || (message.type !== 'user' && message.type !== 'ai') || typeof message.timestamp !== 'string') return [];
+    const timestamp = new Date(message.timestamp);
+    return Number.isFinite(timestamp.getTime()) ? [{ ...message, timestamp }] : [];
+  });
+};
 
 const starterQuestions = [
   {
@@ -109,13 +121,19 @@ export default function AIChat() {
   const identity = !loading && user?.companyId === company?.id && currentCompanyId === company?.id && farmCacheUserId === user?.uid
     ? orsonIdentityKey(user?.uid, company?.id) : null;
   if (!identity) return null;
-  return <AIChatSession key={identity} />;
+  return <AIChatSession key={identity} identity={identity} />;
 }
 
-function AIChatSession() {
+function AIChatSession({ identity }: { identity: string }) {
   const { currentLanguage } = useLanguage();
   const isIndonesian = currentLanguage === 'id';
   const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [transcriptReady, setTranscriptReady] = useState(false);
+  const [transcriptLoadFailed, setTranscriptLoadFailed] = useState(false);
+  const [transcriptLoadAttempt, setTranscriptLoadAttempt] = useState(0);
+  const messagesRef = useRef<ChatMessage[]>([]);
+  const pendingReply = useRef<ChatMessage | null>(null);
+  const transcriptKey = `orson_mobile_transcript_v1:${identity}`;
   const [inputText, setInputText] = useState('');
   const [conversationLanguage, setConversationLanguage] = useState<string>(currentLanguage);
   const [streamingReplyId, setStreamingReplyId] = useState<string | null>(null);
@@ -124,7 +142,44 @@ function AIChatSession() {
   const [chatMenuOpen, setChatMenuOpen] = useState(false);
   const [contextPickerOpen, setContextPickerOpen] = useState(false);
   const [selectedCycleId, setSelectedCycleId] = useState<string>();
-  
+
+  const persistMessages = useCallback(() => {
+    const messages = messagesRef.current;
+    const pending = pendingReply.current;
+    const saved = pending ? upsertReplyWithOperations(messages, {
+      ...pending,
+      message: messages.find(message => message.id === pending.id)?.message ?? '',
+    }) : messages;
+    saveOrsonTranscript(AsyncStorage, transcriptKey, saved.length ? JSON.stringify(saved) : null);
+  }, [transcriptKey]);
+
+  const updateMessages = useCallback((update: (previous: ChatMessage[]) => ChatMessage[], persist = true) => {
+    const updated = update(messagesRef.current);
+    messagesRef.current = updated;
+    setMessages(updated);
+    if (persist) persistMessages();
+  }, [persistMessages]);
+
+  useEffect(() => {
+    let active = true;
+    void loadOrsonTranscript(AsyncStorage, transcriptKey).then((stored) => {
+      if (!active) return;
+      const restored = parseTranscript(stored);
+      updateMessages(() => restored, false);
+      const lastQuestion = restored.findLast(message => message.type === 'user');
+      setSelectedCycleId(lastQuestion?.cycleId);
+      const lastLanguage = restored.findLast(message => message.type === 'user' && message.language && message.language !== 'en')?.language;
+      if (lastLanguage) setConversationLanguage(lastLanguage);
+      setTranscriptReady(true);
+    }).catch(() => {
+      if (active) setTranscriptLoadFailed(true);
+    });
+    return () => {
+      active = false;
+      if (pendingReply.current) persistMessages();
+    };
+  }, [persistMessages, transcriptKey, transcriptLoadAttempt, updateMessages]);
+
   const { sendMessage, loading, clearChat } = useGemini();
 
   useEffect(() => {
@@ -210,7 +265,8 @@ function AIChatSession() {
             setStreamingReplyId(null);
             setAnalyzingDots('.');
             setInputText('');
-            setMessages([]);
+            pendingReply.current = null;
+            updateMessages(() => []);
           } 
         }
       ]
@@ -219,7 +275,7 @@ function AIChatSession() {
 
   const handleSend = useCallback(async (retryPrompt?: string, retryId?: string) => {
     const userText = (retryPrompt || inputText).trim();
-    if (!userText || loading || agent.busy) return;
+    if (!userText || !transcriptReady || loading || agent.busy) return;
     const retryMessage = retryId ? messages.find(message => message.id === retryId) : undefined;
     const cycleId = retryMessage ? retryMessage.cycleId : selectedCycleId;
     const cycle = cycleContexts.find(context => context.id === cycleId);
@@ -238,8 +294,11 @@ function AIChatSession() {
       setConversationLanguage(detectedLang);
     }
     const replyTimestamp = new Date();
+    const turnId = `${replyTimestamp.getTime()}-${currentGeneration}`;
+    const replyId = retryId || `orson-${turnId}`;
+    pendingReply.current = { id: replyId, type: 'ai', message: '', timestamp: replyTimestamp, retryPrompt: userText, ...scope };
     const userMessage: ChatMessage = {
-      id: `user-${currentGeneration}`,
+      id: `user-${turnId}`,
       type: 'user',
       message: userText,
       timestamp: replyTimestamp,
@@ -247,18 +306,17 @@ function AIChatSession() {
       ...scope,
     };
     if (!retryId) {
-      setMessages(prev => [...prev, userMessage]);
+      updateMessages(prev => [...prev, userMessage]);
       setInputText('');
     }
     setAnalyzingDots('.');
     setPreview(null);
     let previewOpen = true;
-    const replyId = retryId || `orson-${currentGeneration}`;
     const upsertReply = (message: string, retryPrompt?: string) => {
       if (!isCurrent()) return;
-      setMessages((previous) => upsertReplyWithOperations(previous, {
+      updateMessages((previous) => upsertReplyWithOperations(previous, {
         id: replyId, type: 'ai', message, timestamp: replyTimestamp, ...scope, ...(retryPrompt ? { retryPrompt } : {}),
-      }));
+      }), false);
     };
     try {
       const aiResponse = await sendMessage(userText, scopedPonds, {
@@ -269,7 +327,7 @@ function AIChatSession() {
         onOperation: operation => {
           if (!isCurrent()) return;
           agent.receive(operation);
-          setMessages(previous => linkOperationToReply(previous, {
+          updateMessages(previous => linkOperationToReply(previous, {
             id: replyId, type: 'ai', message: '', timestamp: replyTimestamp, ...scope,
           }, operation.id));
         },
@@ -287,19 +345,27 @@ function AIChatSession() {
           upsertReply(partialResponse);
         },
       });
+      if (!isCurrent()) return;
       upsertReply(aiResponse);
+      pendingReply.current = null;
     } catch (error) {
       if (!isCurrent() || error instanceof OrsonSessionChangedError) return;
       upsertReply(error instanceof OrsonIncompleteResponseError ? error.partialText : '', userText);
+      pendingReply.current = null;
     } finally {
       previewOpen = false;
-      if (isCurrent()) { setPreview(null); setStreamingReplyId(null); agent.clearActivity(); }
+      if (isCurrent()) {
+        persistMessages();
+        setPreview(null);
+        setStreamingReplyId(null);
+        agent.clearActivity();
+      }
     }
-  }, [inputText, loading, selectedCycleId, cycleContexts, conversationLanguage, sendMessage, activePonds, company, messages, agent]);
+  }, [inputText, transcriptReady, loading, selectedCycleId, cycleContexts, conversationLanguage, sendMessage, activePonds, company, messages, agent, updateMessages, persistMessages]);
 
-  const busy = loading || agent.busy;
+  const busy = !transcriptReady || loading || agent.busy;
   const draftIds = unlinkedDraftOperationIds(messages, agent.operations);
-  const isEmpty = !messages.length && !draftIds.length && !loading;
+  const isEmpty = transcriptReady && !messages.length && !draftIds.length && !loading;
   const selectedCycle = cycleContexts.find(cycle => cycle.id === selectedCycleId);
   const scopeUnavailable = Boolean(selectedCycleId && !selectedCycle?.ponds.length);
   const sendDisabled = !inputText.trim() || busy || scopeUnavailable;
@@ -373,6 +439,21 @@ function AIChatSession() {
             userScrolling.current = false;
           }}
         >
+          {!transcriptReady && (
+            <View style={styles.emptyChat} accessibilityLiveRegion="polite">
+              <Text style={styles.emptyDescription}>{transcriptLoadFailed
+                ? (isIndonesian ? 'Riwayat percakapan tidak dapat dimuat.' : 'Could not load the chat history.')
+                : (isIndonesian ? 'Memuat riwayat percakapan…' : 'Loading chat history…')}</Text>
+              {transcriptLoadFailed && (
+                <TouchableOpacity accessibilityRole="button" onPress={() => {
+                  setTranscriptLoadFailed(false);
+                  setTranscriptLoadAttempt(attempt => attempt + 1);
+                }}>
+                  <Text style={styles.retryText}>{isIndonesian ? 'Coba lagi' : 'Retry'}</Text>
+                </TouchableOpacity>
+              )}
+            </View>
+          )}
           {isEmpty && (
             <View style={styles.emptyChat}>
               <Text accessibilityRole="header" style={styles.emptyTitle}>{isIndonesian ? 'Apa yang ingin Anda periksa?' : 'What would you like to check?'}</Text>
@@ -482,7 +563,7 @@ function AIChatSession() {
         <View style={styles.menuOverlay} accessibilityViewIsModal>
           <Pressable style={StyleSheet.absoluteFill} accessibilityRole="button" accessibilityLabel={isIndonesian ? 'Tutup opsi' : 'Close chat options'} onPress={() => setChatMenuOpen(false)} />
           <View style={[styles.menuPanel, { top: insets.top + 54, right: insets.right + 16 }]}>
-            <TouchableOpacity accessibilityRole="button" accessibilityLabel={isIndonesian ? 'Atur ulang percakapan' : 'Reset conversation'} disabled={isEmpty} onPress={confirmClearChat} style={[styles.menuAction, isEmpty && styles.disabled]}>
+            <TouchableOpacity accessibilityRole="button" accessibilityLabel={isIndonesian ? 'Atur ulang percakapan' : 'Reset conversation'} disabled={!transcriptReady || isEmpty} onPress={confirmClearChat} style={[styles.menuAction, (!transcriptReady || isEmpty) && styles.disabled]}>
               <Ionicons name="trash-outline" size={18} color={farmSurfaceColors.danger} />
               <Text style={styles.resetText}>{isIndonesian ? 'Atur ulang percakapan' : 'Reset chat'}</Text>
             </TouchableOpacity>

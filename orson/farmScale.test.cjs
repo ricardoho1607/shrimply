@@ -13,6 +13,34 @@ const farm = count => Array.from({length:count},(_,i) => {
 });
 const analyze = (ponds,question,history=[]) => buildOrsonAnalysis(ponds,question,new Date(base.asOf),null,undefined,'Asia/Jakarta',history).promptPackage;
 
+test('Indonesian starter and short follow-ups keep farm scope and both sides of the conversation', () => {
+  const ponds = farm(2);
+  const starter = 'Apa yang perlu saya periksa di tambak hari ini berdasarkan catatan kolam terakhir?';
+  const first = analyze(ponds, starter);
+  assert.equal(first.questionFocus.route, 'farm_analysis');
+  const where = analyze(ponds, 'Mana?', [{ role: 'user', text: starter }]);
+  assert.equal(where.questionFocus.route, 'farm_analysis');
+  assert.match(where.context, /ORSON RECENT CONVERSATION:/);
+  assert.match(where.context, /berdasarkan catatan kolam terakhir/);
+
+  const readings = 'Tampilkan catatan kualitas air terbaru beserta tanggalnya.';
+  const lookup = analyze(ponds, readings);
+  assert.equal(lookup.questionFocus.route, 'farm_analysis');
+  assert.equal(lookup.questionFocus.intent, 'water_quality');
+  const history = [
+    { role: 'user', text: readings },
+    { role: 'model', text: 'Kolam mana yang ingin Anda lihat?' },
+  ];
+  const all = analyze(ponds, 'Semua.', history);
+  assert.equal(all.questionFocus.route, 'farm_analysis');
+  assert.equal(all.questionFocus.intent, 'water_quality');
+  assert.match(all.context, /"requested_pond_count":2/);
+  assert.match(all.context, /Kolam mana yang ingin Anda lihat/);
+  const again = analyze(ponds, 'Mana?', [...history, { role: 'user', text: 'Semua.' }]);
+  assert.equal(again.questionFocus.route, 'farm_analysis');
+  assert.equal(again.questionFocus.intent, 'water_quality');
+});
+
 for (const count of [10,100]) {
   test(`${count}-pond farm overview fits without pretending detailed histories are present`, () => {
     const p=analyze(farm(count),'How is my farm today?');

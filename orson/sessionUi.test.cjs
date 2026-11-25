@@ -33,7 +33,13 @@ const setup = (kind = 'web', farm = {}) => {
       if (!(index in owner.hooks)) owner.hooks[index] = typeof initial === 'function' ? initial() : initial;
       return [owner.hooks[index], next => { owner.hooks[index] = typeof next === 'function' ? next(owner.hooks[index]) : next; }];
     },
-    useCallback: callback => callback,
+    useCallback: (callback, deps) => {
+      const owner = current, index = owner.cursor++, previous = owner.hooks[index];
+      if (!previous || deps.some((value, i) => !Object.is(value, previous.deps[i]))) {
+        owner.hooks[index] = { deps, callback };
+      }
+      return owner.hooks[index].callback;
+    },
     useMemo: factory => factory(),
     useRef: initial => { const owner = current, index = owner.cursor++; return owner.hooks[index] ||= { current: initial }; },
     useEffect: (effect, deps) => {
@@ -70,7 +76,12 @@ const setup = (kind = 'web', farm = {}) => {
     if (name === '@expo/vector-icons/Ionicons') return { __esModule: true, default: 'Icon' };
     if (name === 'expo-router') return { useRouter: () => ({ back() {} }) };
     if (name === 'react-native-safe-area-context') return { SafeAreaView: 'SafeAreaView', useSafeAreaInsets: () => ({ bottom: 0 }) };
-    if (name === '@react-native-async-storage/async-storage' || name === '@react-native-community/netinfo') return { __esModule: true, default: {} };
+    if (name === '@react-native-async-storage/async-storage') return { __esModule: true, default: {
+      getItem: async key => storage.get(key) ?? null,
+      setItem: async (key, value) => storage.set(key, value),
+      removeItem: async key => storage.delete(key),
+    } };
+    if (name === '@react-native-community/netinfo') return { __esModule: true, default: {} };
     if (name === './store/pondStore') return { isPondCycleActive: () => true, isFarmCycleOpen: cycle => cycle.status === 'active', usePondStore: select => select({
       currentCompanyId: authState.company?.id, farmCacheUserId: authState.user?.uid,
       ponds: [{ id: 'pond-1', pondName: 'A1' }], cycles: [], ...farm,
@@ -109,7 +120,7 @@ const setup = (kind = 'web', farm = {}) => {
         }));
       },
     }) };
-    if (name.endsWith('/orson/session')) return { OrsonSessionChangedError, orsonIdentityKey: (uid, companyId) => uid && companyId ? `${uid}:${companyId}` : null };
+    if (name.endsWith('/orson/session')) return { ...localRequire(name), OrsonSessionChangedError };
     if (name.endsWith('/orson/responseCompletion')) return { OrsonIncompleteResponseError };
     if (name === '@/hooks/useFarmPermissions') return { useFarmPermissions: () => () => true };
     return localRequire(name);
@@ -153,6 +164,7 @@ const setup = (kind = 'web', farm = {}) => {
     render();
   };
   const send = async message => {
+    if (kind === 'mobile') await settle();
     if (kind === 'mobile') elements().find(node => node.type === 'TextInput').props.onChangeText(message);
     else elements().find(node => node.type === 'textarea').props.onChange({ target: { value: message } });
     render();
@@ -161,7 +173,8 @@ const setup = (kind = 'web', farm = {}) => {
     render();
     await Promise.resolve();
   };
-  return { storage, signIn, render, send, requests, text, elements, OrsonIncompleteResponseError, reload: () => { cleanup(instance); instance = null; signIn(authState.user.uid, authState.company.id); }, flush: () => { [...timers].forEach(callback => callback()); timers.clear(); } };
+  const settle = async () => { await new Promise(setImmediate); render(); };
+  return { storage, signIn, render, send, requests, text, elements, settle, OrsonIncompleteResponseError, reload: () => { cleanup(instance); instance = null; signIn(authState.user.uid, authState.company.id); }, flush: () => { [...timers].forEach(callback => callback()); timers.clear(); } };
 };
 
 test('legacy unscoped chat is never displayed or sent by a new account', async () => {
@@ -364,6 +377,56 @@ test('real mobile screen replaces preview on text and rejects callbacks after re
   assert.ok(!ui.text().includes('Old company reply'));
 });
 
+test('mobile restores the chat on reopen and removes it after the user confirms reset', async () => {
+  const ui = setup('mobile');
+  ui.signIn('A', 'company-A');
+  await ui.send('My first question');
+  ui.requests[0].resolve('My first answer');
+  await Promise.resolve();
+  ui.reload();
+  await ui.settle();
+  assert.ok(ui.text().includes('My first question'));
+  assert.ok(ui.text().includes('My first answer'));
+  ui.signIn('A', 'company-B');
+  await ui.settle();
+  assert.ok(!ui.text().includes('My first'));
+  ui.signIn('A', 'company-A');
+  await ui.send('Follow-up question');
+  assert.deepEqual(ui.requests[1].options.conversationHistory, [
+    { role: 'user', text: 'My first question' }, { role: 'model', text: 'My first answer' },
+  ]);
+  ui.requests[1].resolve('Follow-up answer');
+  await Promise.resolve();
+  ui.render();
+  ui.elements().find(node => node.props.accessibilityLabel === 'Chat options').props.onPress();
+  ui.render();
+  ui.elements().find(node => node.props.accessibilityLabel === 'Reset conversation').props.onPress();
+  ui.reload();
+  await ui.settle();
+  assert.ok(!ui.text().includes('My first'));
+  assert.ok(!ui.text().includes('Follow-up'));
+});
+
+test('mobile reopens an in-flight turn with a retry and ignores the old request', async () => {
+  const ui = setup('mobile');
+  ui.signIn('A', 'company-A');
+  await ui.send('Show recent readings');
+  ui.requests[0].options.onPartialResponse('A partial reading');
+  ui.reload();
+  ui.requests[0].resolve('A delayed answer');
+  await ui.settle();
+  assert.ok(ui.text().includes('Show recent readings'));
+  assert.ok(ui.text().includes('A partial reading'));
+  assert.ok(!ui.text().includes('A delayed answer'));
+  const retry = ui.elements().find(node => node.props.onPress && ui.text(node).includes('Response interrupted. Retry'));
+  assert.ok(retry);
+  retry.props.onPress();
+  ui.requests[1].resolve('Recovered readings');
+  await ui.settle();
+  assert.ok(ui.text().includes('Recovered readings'));
+  assert.equal(ui.text().split('Show recent readings').length - 1, 1);
+});
+
 test('mobile starters draft a question and retry keeps the original cycle', async () => {
   const ui = setup('mobile', {
     cycles: [{ id: 'one', cycleName: 'Cycle 1', status: 'active' }, { id: 'two', cycleName: 'Cycle 2', status: 'active' }],
@@ -372,6 +435,7 @@ test('mobile starters draft a question and retry keeps the original cycle', asyn
   const button = label => ui.elements().find(node => node.props.accessibilityLabel === label);
   const cycleOption = label => ui.elements().find(node => node.props.accessibilityRole === 'radio' && ui.text(node).includes(label));
   ui.signIn('A', 'company-A');
+  await ui.settle();
   assert.ok(ui.text().includes('What would you like to check?'));
   ui.elements().find(node => node.props.onPress && ui.text(node).includes('Feed trends')).props.onPress(); ui.render();
   assert.match(ui.elements().find(node => node.type === 'TextInput').props.value, /feed totals over the last 7 days/);

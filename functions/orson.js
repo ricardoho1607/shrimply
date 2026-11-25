@@ -468,6 +468,7 @@ const buildServerOrsonSystemInstruction = (mode = "standard", aiFunction = "chat
     "- ORSON PRELOADED POND TIMELINE is the result of an authorized fresh read. Use it if its pond, date window and fields match the latest question. Fetch more only if it does not cover the request.",
     ...(questionRoute === "farm_analysis" ? [
       "- For a historical feed comparison, state the recorded trend in the opening. Put dated numeric feed amounts and any requested numerical change in a table, with units in the headers and a change row if needed.",
+      "- For a request for the latest saved water readings without a named pond, use all active ponds in the selected scope. Treat a reply of All or Semua as that selection. Show the readings with their dates and fetch missing coverage before asking the user to narrow the scope.",
     ] : []),
     "- Interpret casual wording, abbreviations and minor typos from context. For a pond-only follow-up, carry over the last explicitly requested metric and date when unambiguous. Respect the selected cycle and ask a short clarifying question if the intended pond, cycle or date cannot be resolved. Never copy a prior answer's value to another pond or date.",
     "- Decision tools disclose resultStatus, observation coverage, source consistency and warnings. Never turn partial or insufficient_data into a definitive total or recommendation. If sources_changed_during_read is returned, request one fresh evaluation within the existing tool limit; if still unavailable, explain the limitation.",
@@ -895,7 +896,10 @@ exports.generateOrsonResponse = onCall({ timeoutSeconds: 150, minInstances: 0, s
     const useMinimalReasoning = mode === "standard" && !farmEntryRequest && (
       questionRoute === "out_of_scope" || (questionRoute === "aquaculture_knowledge" && !useWebLookup)
     );
-    const maxOutputTokens = baseSettings.maxOutputTokens;
+    // Gemini counts thinking tokens against this limit. Farm context and tool
+    // results can exhaust the general chat budget before the answer is written.
+    const maxOutputTokens = useGeminiModel && aiFunction === "chat" && questionRoute === "farm_analysis" && !farmEntryRequest
+      ? 5000 : baseSettings.maxOutputTokens;
     const reasoningEffort = useGeminiModel
       ? (useMinimalReasoning ? "minimal" : baseSettings.reasoningEffort)
       : "medium";
@@ -966,6 +970,7 @@ exports.generateOrsonResponse = onCall({ timeoutSeconds: 150, minInstances: 0, s
       mode,
       questionRoute,
       reasoningEffort,
+      maxOutputTokens,
       onTextDelta: sendStreamChunk,
       guardFeedAmounts: !farmEntryRequest,
       reviewSafety: (answer) => guardModelDosingAnswer({ answer, question: userMessage }),
