@@ -65,6 +65,30 @@ function renderHeroTitle(fullTitle: string) {
 }
 
 function getHeroMockMetrics(path: string, eyebrow: string) {
+  if (path === "/features/feed-management") {
+    return {
+      badge: "Feeding-rate guide",
+      pill: "Worked example",
+      m1: { label: "Average Weight", value: "14", unit: "g per shrimp" },
+      m2: { label: "Starting Feed Rate", value: "3.3%", unit: "of biomass per day" },
+      m3: { label: "Starting Daily Ration", value: "33", unit: "kg per day" },
+      m4: { label: "Tray Check", value: "1.5 to 2", unit: "hours after feeding" },
+      footLeft: "Guide example: 1,000 kg of biomass",
+      footRight: "Split across scheduled meals",
+      orsonNote: "Use tray checks and water conditions to review the starting ration before the next meal.",
+      insightP1Label: "Starting Daily Ration",
+      insightP1Val: "33",
+      insightP1Unit: "kg/day",
+      insightP2Label: "Tray Check",
+      insightP2Val: "1.5 to 2",
+      insightP2Unit: "hours",
+      conversation: {
+        question: "How should I review the starting ration?",
+        label: "Feeding-rate guide example",
+        action: "Compare leftover feed across several trays before adjusting the next ration.",
+      },
+    };
+  }
   const p = path.toLowerCase();
   if (p.includes("feed")) {
     return {
@@ -407,7 +431,7 @@ export default function SeoLandingPage({
 
       {/* Core Capabilities */}
       <section id="features" className="section wrap">
-        <div className="section-heading">
+        <div id={workflow.length ? undefined : "workflow"} className="section-heading">
           <div>
             <div className="eyebrow">
               <span className="tiny-line" />
@@ -493,9 +517,9 @@ export default function SeoLandingPage({
               <span className="example">Live Farm Prompt</span>
             </div>
             <div className="conversation-body">
-              <div className="question">How is {eyebrow.toLowerCase()} trending in Pond A1?</div>
+              <div className="question">{heroMock.conversation?.question ?? `How is ${eyebrow.toLowerCase()} trending in Pond A1?`}</div>
               <div className="answer">
-                <span className="reply-label">Cross-referencing 5-day cycle logs</span>
+                <span className="reply-label">{heroMock.conversation?.label ?? "Cross-referencing 5-day cycle logs"}</span>
                 <p>{heroMock.orsonNote}</p>
                 <div className="insight-pair">
                   <div>
@@ -509,7 +533,8 @@ export default function SeoLandingPage({
                 </div>
                 <div className="next-check">
                   <span>
-                    <strong>Recommended action:</strong> Maintain planned protocol. Continue recording feed tray response and environmental parameters twice daily.
+                    <strong>Recommended action:</strong>{" "}
+                    {heroMock.conversation?.action ?? "Maintain planned protocol. Continue recording feed tray response and environmental parameters twice daily."}
                   </span>
                 </div>
               </div>

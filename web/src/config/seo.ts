@@ -369,6 +369,14 @@ export const featureSeoPages: SeoPage[] = [
     lastModified: "2026-09-12",
   },
   {
+    path: "/features/feed-management",
+    title: "Shrimp Feed Management Software | Shrimply",
+    description: "Plan shrimp feeding schedules and daily rations with Shrimply. Log feed by pond, review feed tray checks, track FCR, and check stock before your next order.",
+    priority: 0.85,
+    changeFrequency: "weekly",
+    lastModified: "2026-11-25",
+  },
+  {
     path: "/features/feed-inventory",
     title: "Shrimp Feed Inventory Tracking Software | Shrimply",
     description: "Track feed stock, feed brands, feeding activity, reorder needs, inventory movement, and farm consumption across shrimp ponds with Shrimply.",
@@ -498,6 +506,14 @@ export const featureSeoPages_id: SeoPage[] = [
     priority: 0.9,
     changeFrequency: "weekly",
     lastModified: ID_LAST_MODIFIED,
+  },
+  {
+    path: "/id/features/feed-management",
+    title: "Software Manajemen Pakan Udang | Shrimply",
+    description: "Atur jadwal dan ransum pakan udang dengan Shrimply. Catat pemberian pakan per kolam, tinjau hasil cek anco, pantau FCR, dan periksa stok sebelum pemesanan.",
+    priority: 0.85,
+    changeFrequency: "weekly",
+    lastModified: "2026-11-25",
   },
   {
     path: "/id/features/feed-inventory",
@@ -631,6 +647,14 @@ export const featureSeoPages_th: SeoPage[] = [
     lastModified: TH_LAST_MODIFIED,
   },
   {
+    path: "/th/features/feed-management",
+    title: "ซอฟต์แวร์จัดการอาหารกุ้ง | Shrimply",
+    description: "วางตารางและคำนวณปริมาณอาหารกุ้งรายวันด้วย Shrimply บันทึกอาหารที่ให้จริงแยกตามบ่อ ดูผลเช็กยอ ติดตามอัตราแลกเนื้อหรือ FCR และตรวจยอดสต็อกก่อนสั่งอาหารเพิ่ม",
+    priority: 0.85,
+    changeFrequency: "weekly",
+    lastModified: "2026-11-25",
+  },
+  {
     path: "/th/features/feed-inventory",
     title: "ซอฟต์แวร์ติดตามสต็อกอาหารกุ้ง | Shrimply",
     description: "ติดตามสต็อกอาหาร แบรนด์อาหาร บันทึกการให้อาหาร การสั่งซื้อล่วงหน้า และการเคลื่อนไหวของคลังสินค้าในทุกบ่อด้วย Shrimply",
@@ -760,6 +784,14 @@ export const featureSeoPages_vi: SeoPage[] = [
     priority: 0.9,
     changeFrequency: "weekly",
     lastModified: VI_LAST_MODIFIED,
+  },
+  {
+    path: "/vi/features/feed-management",
+    title: "Phần mềm quản lý cho tôm ăn | Shrimply",
+    description: "Lập lịch và tính khẩu phần cho tôm với Shrimply. Ghi lượng thức ăn theo ao, xem kết quả kiểm tra nhá/vó, theo dõi FCR và kiểm tra tồn kho trước khi đặt hàng.",
+    priority: 0.85,
+    changeFrequency: "weekly",
+    lastModified: "2026-11-25",
   },
   {
     path: "/vi/features/feed-inventory",

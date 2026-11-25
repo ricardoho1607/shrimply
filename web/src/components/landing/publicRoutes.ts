@@ -29,7 +29,7 @@ export function isEnglishOnlyFeaturePage(path: string) {
 }
 
 const FEATURES = new Set([
-  'shrimp-harvest-tracking', 'disease-alerts', 'feed-inventory',
+  'shrimp-harvest-tracking', 'disease-alerts', 'feed-inventory', 'feed-management',
   'growth-sampling', 'water-quality-monitoring', 'shrimp-farm-finance',
 ]);
 
