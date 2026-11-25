@@ -84,12 +84,12 @@ export const article: ResourceArticle = {
         columns: ["Sistem Budidaya", "Padat Tebar (PL/m²)", "Infrastruktur Kolam & Aerasi", "Target Biomassa (kg/m²)", "Tipikal Hasil Panen"],
         rows: [
           ["Ekstensif / Tradisional", "5 – 15 PL/m²", "Kolam tanah luas/mangrove; pasang surut air laut; aerasi 0 – 2 HP", "0,1 – 0,4 kg/m²", "1,0 – 3,5 Ton / ha"],
-          ["Semi-Intensif", "20 – 50 PL/m²", "Kolam tanah padat; kincir air mekanis (4 – 8 HP/ha); pakan pelet komersial penuh", "0,5 – 1,2 kg/m²", "5,0 – 11,0 Ton / ha"],
-          ["Intensif", "60 – 150 PL/m²", "Pelapis plastik HDPE penuh; central drain pembuang lumpur; aerasi kincir khusus (16 – 28 HP/ha)", "1,2 – 2,5 kg/m²", "12,0 – 25,0 Ton / ha"],
-          ["Super-Intensif", "150 – 300+ PL/m²", "Bak bundar beton/HDPE; injeksi O2 murni + micro-pore diffuser; central drain dibilas/siphon tiap hari", "3,0 – 8,0+ kg/m²", "30,0 – 80,0+ Ton / ha"],
+          ["Semi-Intensif", "20 – 50 PL/m²", "Kolam tanah padat; kincir air mekanis (20–96 HP/ha); pakan pelet komersial penuh", "0,5 – 1,2 kg/m²", "5,0 – 11,0 Ton / ha"],
+          ["Intensif", "60 – 150 PL/m²", "Pelapis plastik HDPE penuh; central drain pembuang lumpur; aerasi kincir khusus (48–200 HP/ha)", "1,2 – 2,5 kg/m²", "12,0 – 25,0 Ton / ha"],
+          ["Super-Intensif", "150 – 300+ PL/m²", "Bak bundar beton/HDPE; injeksi O2 murni + micro-pore diffuser; central drain dibilas/siphon tiap hari. Acuan aerasi mekanis: 120–640+ HP/ha", "3,0 – 8,0+ kg/m²", "30,0 – 80,0+ Ton / ha"],
         ],
       },
-      note: "Jangan pernah menentukan padat tebar hanya berdasarkan murahnya harga benur atau ambisi target omzet. Jika kolam belum dilapisi HDPE atau kekurangan aerasi mekanis kontinu, menebar di atas 50 PL/m² memicu penumpukan lumpur hitam beracun di dasar kolam dan risiko anjloknya oksigen terlarut (DO drop) yang tak terhindarkan setelah Day of Culture (DOC) 60.",
+      note: "Jangan pernah menentukan padat tebar hanya berdasarkan murahnya harga benur atau ambisi target omzet. Jika kolam belum dilapisi HDPE atau kekurangan aerasi mekanis kontinu, menebar di atas 50 PL/m² memicu penumpukan lumpur hitam beracun di dasar kolam dan risiko anjloknya oksigen terlarut (DO drop) yang tak terhindarkan setelah Day of Culture (DOC) 60. Untuk memperkirakan HP/ha, bagi batas bawah target biomassa puncak dalam kg/ha dengan 250 dan batas atasnya dengan 125. Kolam Ricardo seluas 2.000 m² menggunakan 16 HP dan menghasilkan panen 2 ton, setara dengan 1 kg/m² dan 80 HP/ha. Pada sistem super-intensif, angka HP/ha hanya menjadi acuan aerasi mekanis. Hitung kapasitas injeksi oksigen murni secara terpisah berdasarkan kebutuhan oksigen dan efisiensi transfernya.",
     },
     {
       heading: "Kaitan krusial: Mengapa padat tebar semata tidak menentukan keselamatan budidaya",

@@ -1043,12 +1043,12 @@ export const resourceArticles: ResourceArticle[] = [
           columns: ["Culture System", "Stocking Density (PL/m²)", "Pond Infrastructure & Aeration", "Target Biomass (kg/m²)", "Typical Harvest Yield"],
           rows: [
             ["Extensive", "5 – 15 PL/m²", "Large earthen/mangrove ponds; tidal water exchange; 0 – 2 HP aeration", "0.1 – 0.4 kg/m²", "1.0 – 3.5 MT / ha"],
-            ["Semi-Intensive", "20 – 50 PL/m²", "Compacted earthen ponds; mechanical paddlewheels (4 – 8 HP/ha); commercial pellet feed", "0.5 – 1.2 kg/m²", "5.0 – 11.0 MT / ha"],
-            ["Intensive", "60 – 150 PL/m²", "Full HDPE plastic lining; central sludge drain; dedicated aeration (16 – 28 HP/ha)", "1.2 – 2.5 kg/m²", "12.0 – 25.0 MT / ha"],
-            ["Super-Intensive", "150 – 300+ PL/m²", "Circular concrete/HDPE tanks; pure O2 injection + micro-pore diffusers; central toilet flushed daily", "3.0 – 8.0+ kg/m²", "30.0 – 80.0+ MT / ha"],
+            ["Semi-Intensive", "20 – 50 PL/m²", "Compacted earthen ponds; mechanical paddlewheels (20–96 HP/ha); commercial pellet feed", "0.5 – 1.2 kg/m²", "5.0 – 11.0 MT / ha"],
+            ["Intensive", "60 – 150 PL/m²", "Full HDPE plastic lining; central sludge drain; dedicated aeration (48–200 HP/ha)", "1.2 – 2.5 kg/m²", "12.0 – 25.0 MT / ha"],
+            ["Super-Intensive", "150 – 300+ PL/m²", "Circular concrete/HDPE tanks; pure O2 injection + micro-pore diffusers; central toilet flushed daily. Mechanical aeration reference: 120–640+ HP/ha", "3.0 – 8.0+ kg/m²", "30.0 – 80.0+ MT / ha"],
           ],
         },
-        note: "Treat the table as a planning reference. Pond design, water exchange, aeration and waste removal affect how much biomass each pond can support.",
+        note: "Treat the table as a planning reference. Pond design, water exchange, aeration and waste removal affect how much biomass each pond can support. To estimate HP/ha, divide the lower peak biomass target in kg/ha by 250 and the upper target by 125. Ricardo’s 2,000 m² pond used 16 HP and harvested 2 metric tons, equivalent to 1 kg/m² and 80 HP/ha. The super-intensive HP/ha range is a mechanical aeration reference. Size pure oxygen injection separately based on oxygen demand and transfer efficiency.",
       },
       {
         heading: "The critical link: Why density alone does not determine safe production",

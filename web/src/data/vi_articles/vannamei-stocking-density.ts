@@ -84,12 +84,12 @@ export const article: ResourceArticle = {
         columns: ["Mô hình nuôi", "Mật độ thả (PL/m²)", "Hạ tầng ao & Công suất quạt khí", "Sinh khối mục tiêu (kg/m²)", "Năng suất thu hoạch phổ biến"],
         rows: [
           ["Quảng canh cải tiến", "5 – 15 PL/m²", "Ao đất lớn/rừng ngập mặn; thay nước tự nhiên theo thủy triều; sục khí 0 – 2 HP", "0,1 – 0,4 kg/m²", "1,0 – 3,5 tấn / ha"],
-          ["Bán thâm canh", "20 – 50 PL/m²", "Ao đất đầm nén kỹ; quạt nước cơ học (4 – 8 HP/ha); thức ăn công nghiệp hoàn toàn", "0,5 – 1,2 kg/m²", "5,0 – 11,0 tấn / ha"],
-          ["Thâm canh (Intensive)", "60 – 150 PL/m²", "Lót bạt nhựa HDPE toàn phần; hố xi-phông đáy rốn ao; quạt nước chuyên dụng (16 – 28 HP/ha)", "1,2 – 2,5 kg/m²", "12,0 – 25,0 tấn / ha"],
-          ["Siêu thâm canh (Super-intensive)", "150 – 300+ PL/m²", "Bể tròn lót bạt HDPE/bê tông; sục khí oxy tinh khiết + đĩa sục khí micro-pore; xi-phông rốn ao xả đáy hàng ngày", "3,0 – 8,0+ kg/m²", "30,0 – 80,0+ tấn / ha"],
+          ["Bán thâm canh", "20 – 50 PL/m²", "Ao đất đầm nén kỹ; quạt nước cơ học (20–96 HP/ha); thức ăn công nghiệp hoàn toàn", "0,5 – 1,2 kg/m²", "5,0 – 11,0 tấn / ha"],
+          ["Thâm canh (Intensive)", "60 – 150 PL/m²", "Lót bạt nhựa HDPE toàn phần; hố xi-phông đáy rốn ao; quạt nước chuyên dụng (48–200 HP/ha)", "1,2 – 2,5 kg/m²", "12,0 – 25,0 tấn / ha"],
+          ["Siêu thâm canh (Super-intensive)", "150 – 300+ PL/m²", "Bể tròn lót bạt HDPE/bê tông; sục khí oxy tinh khiết + đĩa sục khí micro-pore; xi-phông rốn ao xả đáy hàng ngày. Mức tham chiếu cho sục khí cơ học: 120–640+ HP/ha", "3,0 – 8,0+ kg/m²", "30,0 – 80,0+ tấn / ha"],
         ],
       },
-      note: "Tuyệt đối không lựa chọn mật độ thả giống chỉ dựa vào giá tôm giống rẻ hay kỳ vọng doanh thu viển vông. Nếu ao nuôi chưa lót bạt HDPE hoặc thiếu hệ thống quạt khí cơ học vận hành liên tục, việc thả trên 50 PL/m² chắc chắn sẽ gây tích tụ bùn đen đáy ao độc hại và dẫn đến sự cố sụp đổ oxy hòa tan sau ngày nuôi thứ 60 (DOC 60).",
+      note: "Tuyệt đối không lựa chọn mật độ thả giống chỉ dựa vào giá tôm giống rẻ hay kỳ vọng doanh thu viển vông. Nếu ao nuôi chưa lót bạt HDPE hoặc thiếu hệ thống quạt khí cơ học vận hành liên tục, việc thả trên 50 PL/m² chắc chắn sẽ gây tích tụ bùn đen đáy ao độc hại và dẫn đến sự cố sụp đổ oxy hòa tan sau ngày nuôi thứ 60 (DOC 60). Để ước tính HP/ha, lấy cận dưới của khoảng sinh khối cực đại mục tiêu (kg/ha) chia cho 250 và cận trên chia cho 125. Ao 2.000 m² của Ricardo dùng 16 HP và thu hoạch 2 tấn, tương đương 1 kg/m² và 80 HP/ha. Khoảng HP/ha của mô hình siêu thâm canh là mức tham chiếu cho sục khí cơ học. Tính riêng công suất cấp oxy tinh khiết theo nhu cầu oxy và hiệu suất hòa tan.",
     },
     {
       heading: "Mối liên kết cốt lõi: Vì sao mật độ đơn thuần không quyết định sự an toàn của vụ nuôi",
