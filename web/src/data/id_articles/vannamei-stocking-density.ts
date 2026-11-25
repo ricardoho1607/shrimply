@@ -8,6 +8,8 @@ export const article: ResourceArticle = {
   author: defaultResourceAuthorID,
   reviewer: defaultOperationsReviewerID,
   title: "Padat Tebar Udang Vannamei per m²: Panduan Lengkap & Kalkulator Kebutuhan Benur",
+  seoTitle: "Kalkulator Padat Tebar Udang Vaname | Shrimply",
+  seoDescription: "Hitung kebutuhan benur udang vaname per m² dan perkirakan biomassa panen. Siapkan sekitar 1 HP aerasi per 125–250 kg biomassa puncak sesuai kapasitas kolam.",
   description: "Hitung padat tebar udang vaname per m², total kebutuhan benur (PL), kebutuhan daya kincir air (HP aerasi), serta daya dukung kolam (carrying capacity) dengan kalkulator interaktif dan panduan budidaya komersial.",
   readTime: "8 menit baca",
   tags: [
@@ -29,12 +31,12 @@ export const article: ResourceArticle = {
     width: 1376,
     height: 768,
   },
-  updatedAt: "2026-09-12",
+  updatedAt: "2026-11-25",
   relatedFeature: { label: "Software Sampling Pertumbuhan Udang", href: "/id/features/growth-sampling" },
   takeaways: [
     "Padat tebar semata tidak menentukan keselamatan kolam—biomassa puncak saat panen dan kapasitas daya kincir air (HP aerasi) yang menentukannya.",
     "Rentang standar padat tebar komersial: Ekstensif (5–15 PL/m²), Semi-Intensif (20–50 PL/m²), Intensif (60–150 PL/m²), dan Super-Intensif (150–300+ PL/m²).",
-    "Pertahankan standar minimum ketat 1 HP aerasi mekanis untuk setiap 400 hingga 500 kg total biomassa udang di kolam.",
+    "Untuk perencanaan, gunakan sekitar 1 HP aerasi mekanis per 125–250 kg biomassa udang puncak.",
     "Hitung mundur dari target panen: Daya Dukung Kolam → Kapasitas Aerasi Tersedia → Target Bobot Panen (ABW) → Estimasi Kelangsungan Hidup (SR) → Kebutuhan Padat Tebar Benur.",
   ],
   faqs: [
@@ -44,7 +46,7 @@ export const article: ResourceArticle = {
     },
     {
       question: "Berapa banyak benur udang (PL) yang ideal ditebar per meter persegi?",
-      answer: "Jumlah benur per meter persegi harus disesuaikan dengan kapasitas aerasi puncak dan sistem pembuangan limbah dasar kolam. Kolam intensif standar (tanah padat atau lapis terpal/HDPE) dengan aerasi 8–10 HP per hektar umumnya menebar 60 hingga 100 PL/m². Jika kapasitas kincir di bawah 1 HP per 500 kg estimasi biomassa, turunkan padat tebar untuk mencegah anjloknya oksigen terlarut (DO drop) menjelang fajar.",
+      answer: "Jumlah benur per meter persegi harus disesuaikan dengan kapasitas aerasi puncak dan sistem pembuangan limbah dasar kolam. Kolam intensif (tanah padat atau berlapis terpal/HDPE) umumnya menebar 60 hingga 100 PL/m². Jika daya aerasi yang tersedia tidak mencukupi untuk estimasi biomassa puncak, turunkan padat tebar untuk mengurangi risiko oksigen terlarut (DO) anjlok menjelang fajar.",
     },
     {
       question: "Bagaimana cara menghitung padat tebar dan total pesanan benur udang?",
@@ -52,11 +54,11 @@ export const article: ResourceArticle = {
     },
     {
       question: "Apa itu daya dukung kolam (carrying capacity) dan bagaimana pengaruhnya terhadap padat tebar?",
-      answer: "Daya dukung kolam (carrying capacity) adalah batas bobot biomassa udang maksimum yang mampu ditopang oleh ekosistem kolam tanpa mengalami penurunan kualitas air atau terhentinya pertumbuhan udang. Padat tebar benur semata tidak menentukan daya dukung—ketersediaan aerasi mekanis (1 HP per 400–500 kg biomassa) dan efisiensi pengeluaran lumpur dasar kolamlah yang menentukan batas aman tersebut.",
+      answer: "Daya dukung kolam (carrying capacity) adalah batas bobot biomassa udang maksimum yang mampu ditopang oleh ekosistem kolam tanpa mengalami penurunan kualitas air atau terhentinya pertumbuhan udang. Padat tebar benur semata tidak menentukan daya dukung—ketersediaan aerasi mekanis (1 HP per 125–250 kg biomassa) dan efisiensi pengeluaran lumpur dasar kolamlah yang menentukan batas aman tersebut.",
     },
     {
       question: "Berapa kebutuhan daya kincir air (HP aerasi) per kilogram biomassa udang?",
-      answer: "Tambak udang komersial membutuhkan minimal 1 horsepower (HP) kincir air atau aerasi difusi untuk setiap 400 hingga 500 kg total biomassa udang. Sebagai contoh, kolam dengan estimasi 4.000 kg udang menjelang panen memerlukan minimal 8 hingga 10 HP aerasi mekanis yang beroperasi penuh sepanjang malam.",
+      answer: "Untuk perencanaan, gunakan sekitar 1 HP aerasi mekanis per 125–250 kg biomassa udang puncak. Biomassa 4.000 kg memerlukan sekitar 16–32 HP, sedangkan 2.000 kg memerlukan sekitar 8–16 HP.",
     },
     {
       question: "Apakah padat tebar yang lebih tinggi menurunkan laju pertumbuhan dan ukuran akhir udang?",
@@ -104,7 +106,7 @@ export const article: ResourceArticle = {
       heading: "Kalkulator Padat Tebar Udang Vannamei",
       body: [
         "Gunakan panduan kalkulasi interaktif berikut untuk memodelkan siklus budidaya kolam Anda sebelum mengajukan pesanan benur ke hatchery. Simulasikan luas area kolam, target kepadatan tebar, proyeksi survival rate (SR), dan target bobot panen (ABW) guna memperkirakan kebutuhan total post-larvae (PL), daya kincir aerasi (HP), serta total beban biologis kolam.",
-        "Contoh perhitungan acuan standar: Kolam seluas 2.500 m² dengan padat tebar 100 PL/m² membutuhkan 250.000 ekor benur. Dengan asumsi kelangsungan hidup (SR) 75% dan target panen bobot 20 gram (Size 50), kolam diproyeksikan menghasilkan biomassa 3.750 kg (3,75 ton) udang. Untuk menopang biomassa puncak tersebut secara aman, kolam memerlukan minimal 8 hingga 10 HP kincir aerasi yang beroperasi aktif menjelang masa panen.",
+        "Contoh perhitungan acuan standar: Kolam seluas 2.500 m² dengan padat tebar 100 PL/m² membutuhkan 250.000 ekor benur. Dengan asumsi kelangsungan hidup (SR) 75% dan target panen bobot 20 gram (Size 50), kolam diproyeksikan menghasilkan biomassa 3.750 kg (3,75 ton) udang. Untuk biomassa puncak tersebut, perkirakan kebutuhan aerasi sekitar 15–30 HP.",
       ],
       note: "Selalu tambahkan margin cadangan aklimatisasi sebesar 5% hingga 10% saat memesan benur. Misalnya, jika perhitungan tebar kolam membutuhkan 250.000 PL, pesanlah 262.500 hingga 275.000 PL untuk mengantisipasi selisih hitung kemasan (packing count) dan stres selama proses transportasi serta aklimatisasi.",
     },
@@ -112,18 +114,19 @@ export const article: ResourceArticle = {
       heading: "Daya dukung biologis (carrying capacity) dan kaidah aerasi kolam",
       body: [
         "Daya dukung biologis (carrying capacity) adalah estimasi bobot total udang maksimum yang dapat ditopang oleh ekosistem kolam tanpa menyebabkan kemerosotan mutu air atau berhentinya pertumbuhan udang. Pada budidaya vaname modern, daya dukung kolam ditentukan hampir sepenuhnya oleh suplai oksigen terlarut dan pembuangan limbah organik dasar kolam.",
-        "Kaidah emas aerasi tambak udang komersial (yang dirumuskan oleh Dr. Claude Boyd dan ditegaskan dalam panduan FAO) menetapkan: 1 Horsepower (HP) aerasi mekanis mampu menopang 400 hingga 500 kg biomassa udang hidup di kolam.",
+        "Sebagai patokan awal, siapkan sekitar 1 HP aerasi mekanis per 125–250 kg biomassa udang puncak. Patokan lama hanya memperhitungkan udang. Respirasi alga dan bakteri serta penguraian lumpur dapat menghabiskan sebagian besar oksigen kolam, terutama pada malam hari. Sesuaikan daya aerasi dengan beban kolam dan hasil pengukuran oksigen terlarut menjelang fajar. Lihat [kajian aerasi kolam udang](https://doi.org/10.1111/jwas.12753).",
+        "Contoh dari tambak Ricardo. Kolam 2.000 m² dengan aerasi 16 HP menghasilkan panen 2 ton. Ini setara dengan 1 HP per 125 kg udang, atau 80 HP/ha untuk kolam tersebut.",
         "Pada awal siklus (DOC 1–30), fotosintesis fitoplankton alami serta putaran minimal kincir sudah cukup memenuhi kebutuhan respirasi benur berukuran kecil. Namun setelah DOC 60, kebutuhan oksigen melonjak secara eksponensial akibat kombinasi respirasi biomassa udang yang masif, aktivitas bakteri nitrifikasi, dan penguraian tumpukan lumpur organik di dasar kolam.",
         "Jika konsentrasi oksigen terlarut (DO) dini hari turun di bawah 4,0 mg/L, nafsu makan udang menurun drastis, laju pertambahan bobot harian (ADG) melambat atau terhenti, dan risiko infeksi bakteri Vibrio serta penyakit kotoran putih (White Feces Syndrome/WFS) meningkat berlipat ganda.",
       ],
       table: {
-        columns: ["Total Biomassa (kg)", "Kepadatan Biomassa (Kolam 2.500 m²)", "Aerasi Minimum (1 HP / 500 kg)", "Aerasi Direkomendasikan (1 HP / 400 kg)", "Manajemen Lumpur & Dasar Kolam"],
+        columns: ["Total Biomassa (kg)", "Kepadatan Biomassa (Kolam 2.500 m²)", "Aerasi Minimum (1 HP / 250 kg)", "Aerasi Direkomendasikan (1 HP / 125 kg)", "Manajemen Lumpur & Dasar Kolam"],
         rows: [
-          ["1.000 kg", "0,40 kg/m²", "2,0 HP", "2,5 HP", "Dasar kolam masih bersih; mineralisasi tanah aktif secara alami; operasional kincir ringan."],
-          ["2.000 kg", "0,80 kg/m²", "4,0 HP", "5,0 HP", "Mulai terbentuk akumulasi lumpur di tengah; kincir air wajib dinyalakan penuh sepanjang malam."],
-          ["3.500 kg", "1,40 kg/m²", "7,0 HP", "8,8 HP", "Beban organik tinggi; pembuangan central drain wajib dilakukan rutin; aerasi penuh mulai tengah malam."],
-          ["5.000 kg", "2,00 kg/m²", "10,0 HP", "12,5 HP", "Mendekati batas carrying capacity intensif; wajib kolam pelapis HDPE dan siphon lumpur harian."],
-          ["7.500 kg+", "3,00+ kg/m²", "15,0 HP", "18,8 HP+", "Beban super-intensif; wajib injeksi oksigen murni/venturi diffuser dan kesiapan genset otomatis tanpa jeda."],
+          ["1.000 kg", "0,40 kg/m²", "4 HP", "8 HP", "Dasar kolam masih bersih; mineralisasi tanah aktif secara alami; operasional kincir ringan."],
+          ["2.000 kg", "0,80 kg/m²", "8 HP", "16 HP", "Mulai terbentuk akumulasi lumpur di tengah; kincir air wajib dinyalakan penuh sepanjang malam."],
+          ["3.500 kg", "1,40 kg/m²", "14 HP", "28 HP", "Beban organik tinggi; pembuangan central drain wajib dilakukan rutin; aerasi penuh mulai tengah malam."],
+          ["5.000 kg", "2,00 kg/m²", "20 HP", "40 HP", "Mendekati batas carrying capacity intensif; wajib kolam pelapis HDPE dan siphon lumpur harian."],
+          ["7.500 kg+", "3,00+ kg/m²", "30+ HP", "60+ HP", "Beban super-intensif; wajib injeksi oksigen murni/venturi diffuser dan kesiapan genset otomatis tanpa jeda."],
         ],
       },
     },
@@ -153,7 +156,7 @@ export const article: ResourceArticle = {
     {
       heading: "Langkah darurat saat biomassa mendekati batas daya dukung kolam",
       body: [
-        "Jika data sampling mingguan menunjukkan bahwa standing biomass kolam mendekati atau telah melampaui kapasitas aerasi terpasang (lebih dari 500 kg biomassa per 1 HP kincir), segera ambil tindakan terukur untuk mencegah kolam kolaps:",
+        "Jika data sampling mingguan menunjukkan bahwa standing biomass kolam mendekati atau telah melampaui kapasitas aerasi terpasang (lebih dari 250 kg biomassa per 1 HP kincir), segera ambil tindakan terukur untuk mencegah kolam kolaps:",
         "1. Lakukan panen parsial (thinning): Kurangi 20% hingga 35% biomassa dengan menjala udang berukuran paling besar. Panen parsial seketika menurunkan konsumsi oksigen, mengurangi kebutuhan pakan harian, dan memberikan ruang gerak bagi udang yang tersisa untuk kembali tumbuh pesat.",
         "2. Atur ulang arah dan posisi kincir air: Sesuaikan sudut putaran kincir untuk menciptakan arus sirkulasi memutar yang kuat, sehingga kotoran dan endapan dasar tersapu bersih ke titik tengah central drain, menjaga area makan di pinggir pematang tetap bersih.",
         "3. Pangkas jatah pakan harian sebesar 15% hingga 25%: Jika DO subuh berada di bawah 4,0 mg/L atau kadar nitrit melampaui 0,5 mg/L, potong pakan segera. Udang di kolam yang padat tidak dapat mencerna pakan secara efisien dalam kondisi hipoksia, dan pelet yang tersisa hanya akan mempercepat pembusukan air.",
@@ -171,7 +174,7 @@ export const article: ResourceArticle = {
     },
   ],
   checklist: [
-    "Hitung mundur target padat tebar berdasarkan kapasitas aerasi kincir terpasang (1 HP untuk setiap 400–500 kg biomassa puncak).",
+    "Hitung mundur target padat tebar berdasarkan kapasitas aerasi kincir terpasang (1 HP untuk setiap 125–250 kg biomassa puncak).",
     "Pesan benur (PL) dengan margin cadangan aklimatisasi 5% hingga 10% guna menyerap stres transportasi.",
     "Audit nilai oksigen terlarut (DO) dini hari (04.00 – 05.30) setiap hari, pastikan DO dasar kolam selalu di atas 4,0 mg/L.",
     "Lakukan sampling jala mingguan untuk melacak perkembangan ABW, memverifikasi nilai ADG, dan memonitor estimasi biomassa riil.",

@@ -8,6 +8,8 @@ export const article: ResourceArticle = {
   author: defaultResourceAuthorVI,
   reviewer: defaultOperationsReviewerVI,
   title: "Mật độ Thả Giống Tôm Thẻ Chân Trắng (PL/m²): Hướng Dẫn Kỹ Thuật Toàn Diện & Công Cụ Tính",
+  seoTitle: "Tính Mật Độ Thả Tôm Thẻ Chân Trắng | Shrimply",
+  seoDescription: "Tính số tôm giống cần thả trên mỗi m² và ước tính sinh khối thu hoạch. Dự trù khoảng 1 HP sục khí cho mỗi 125–250 kg sinh khối tôm ở mức cao nhất trong ao.",
   description: "Tính toán mật độ thả giống tôm thẻ chân trắng (PL/m²), tổng lượng tôm giống (PL) cần thả, công suất quạt nước (HP) và sức tải sinh học của ao (Carrying capacity) với công cụ tính toán và cẩm nang kỹ thuật thực chiến.",
   readTime: "8 phút đọc",
   tags: [
@@ -29,12 +31,12 @@ export const article: ResourceArticle = {
     width: 1376,
     height: 768,
   },
-  updatedAt: "2026-09-12",
+  updatedAt: "2026-11-25",
   relatedFeature: { label: "Phần mềm Quản lý Tăng trưởng & Lấy mẫu Tôm", href: "/vi/features/growth-sampling" },
   takeaways: [
     "Mật độ thả giống đơn thuần không quyết định độ an toàn của ao nuôi—sinh khối cực đại tại thời điểm thu hoạch và công suất quạt khí (mã lực HP) mới là yếu tố then chốt.",
     "Khung mật độ thả giống thương phẩm chuẩn: Quảng canh cải tiến (5–15 PL/m²), Bán thâm canh (20–50 PL/m²), Thâm canh (60–150 PL/m²), và Siêu thâm canh (150–300+ PL/m²).",
-    "Duy trì quy chuẩn nghiêm ngặt tối thiểu 1 HP (mã lực) quạt khí cơ học cho mỗi 400 đến 500 kg sinh khối tôm hiện diện trong ao.",
+    "Khi lập kế hoạch, dự trù khoảng 1 HP sục khí cơ học cho mỗi 125–250 kg sinh khối tôm cực đại.",
     "Tính toán ngược từ mục tiêu thu hoạch: Sức tải sinh học ao nuôi (Carrying Capacity) → Công suất quạt khí hiện có → Trọng lượng bình quân mục tiêu (ABW) → Tỷ lệ sống dự kiến (SR) → Mật độ thả giống cần thiết.",
   ],
   faqs: [
@@ -44,7 +46,7 @@ export const article: ResourceArticle = {
     },
     {
       question: "Nên thả bao nhiêu con tôm post (PL) trên mỗi mét vuông ao nuôi?",
-      answer: "Số lượng tôm giống trên mỗi mét vuông phải tương thích với công suất quạt khí cực đại và khả năng gom xả chất thải đáy ao. Một ao thâm canh tiêu chuẩn (ao đất đầm chặt hoặc lót bạt) với hệ thống quạt nước 8–10 HP/ha thường thả từ 60 đến 100 PL/m². Nếu công suất sục khí dưới ngưỡng 1 HP cho mỗi 500 kg sinh khối dự kiến, bắt buộc phải giảm mật độ thả để tránh tình trạng sụp oxy hòa tan lúc rạng sáng.",
+      answer: "Số lượng tôm giống trên mỗi mét vuông phải tương thích với công suất quạt khí cực đại và khả năng gom xả chất thải đáy ao. Ao thâm canh (ao đất đầm chặt hoặc lót bạt) thường thả từ 60 đến 100 PL/m². Nếu công suất sục khí hiện có không đủ cho sinh khối cực đại dự kiến, hãy giảm mật độ thả để hạn chế nguy cơ tụt oxy hòa tan lúc rạng sáng.",
     },
     {
       question: "Cách tính toán mật độ thả giống và tổng số lượng tôm giống (PL) cần đặt mua như thế nào?",
@@ -52,11 +54,11 @@ export const article: ResourceArticle = {
     },
     {
       question: "Sức tải sinh học của ao nuôi (Carrying capacity) là gì và giới hạn mật độ thả giống ra sao?",
-      answer: "Sức tải sinh học (Carrying capacity) là tổng trọng lượng sinh khối tôm tối đa mà hệ sinh thái ao có thể duy trì mà không làm suy giảm chất lượng nước hoặc làm ngừng trệ sự tăng trưởng của tôm. Riêng mật độ thả không thể quyết định sức tải—công suất quạt khí cơ học hiện hữu (1 HP cho 400–500 kg sinh khối) cùng khả năng xi-phông, gom thải bùn đáy mới là yếu tố ấn định giới hạn an toàn này.",
+      answer: "Sức tải sinh học (Carrying capacity) là tổng trọng lượng sinh khối tôm tối đa mà hệ sinh thái ao có thể duy trì mà không làm suy giảm chất lượng nước hoặc làm ngừng trệ sự tăng trưởng của tôm. Riêng mật độ thả không thể quyết định sức tải—công suất quạt khí cơ học hiện hữu (1 HP cho 125–250 kg sinh khối) cùng khả năng xi-phông, gom thải bùn đáy mới là yếu tố ấn định giới hạn an toàn này.",
     },
     {
       question: "Cần bao nhiêu mã lực (HP) quạt nước cho mỗi kg sinh khối tôm?",
-      answer: "Các trang trại nuôi tôm thương phẩm yêu cầu tối thiểu 1 mã lực (HP) quạt lông nhím (cánh quạt nước) hoặc hệ thống sục khí đáy cho mỗi 400 đến 500 kg sinh khối tôm trong ao. Ví dụ, một ao chuẩn bị thu hoạch đạt 4.000 kg tôm đòi hỏi phải có 8 đến 10 HP máy quạt khí vận hành liên tục suốt đêm.",
+      answer: "Khi lập kế hoạch, dự trù khoảng 1 HP sục khí cơ học cho mỗi 125–250 kg sinh khối tôm cực đại. Với 4.000 kg, cần khoảng 16–32 HP. Với 2.000 kg, cần khoảng 8–16 HP.",
     },
     {
       question: "Mật độ thả giống cao có làm giảm tốc độ tăng trưởng và kích cỡ thu hoạch của tôm không?",
@@ -104,7 +106,7 @@ export const article: ResourceArticle = {
       heading: "Công cụ tính toán mật độ thả tôm thẻ chân trắng",
       body: [
         "Sử dụng công cụ tính toán dưới đây để lập mô hình mô phỏng vụ nuôi trước khi đặt hàng tôm giống từ trại sản xuất. Điều chỉnh diện tích mặt nước ao nuôi, mật độ mục tiêu, tỷ lệ sống dự kiến và trọng lượng thu hoạch bình quân (ABW) để dự toán tổng số lượng tôm post cần thả, tổng công suất quạt nước (HP) đòi hỏi và tải lượng sinh học tổng thể của ao.",
-        "Ví dụ tính toán định mức tiêu chuẩn: Một ao nuôi 2.500 m² thả mật độ 100 PL/m² cần 250.000 con post (PL). Với tỷ lệ sống dự kiến 75% và trọng lượng thu hoạch bình quân 20 gram (size 50 con/kg), ao sẽ tạo ra 3.750 kg (3,75 tấn) sinh khối tôm. Để duy trì sinh khối cực đại này một cách an toàn, ao bắt buộc phải có từ 8 đến 10 HP quạt nước vận hành ổn định tại giai đoạn về đích.",
+        "Ví dụ tính toán định mức tiêu chuẩn: Một ao nuôi 2.500 m² thả mật độ 100 PL/m² cần 250.000 con post (PL). Với tỷ lệ sống dự kiến 75% và trọng lượng thu hoạch bình quân 20 gram (size 50 con/kg), ao sẽ tạo ra 3.750 kg (3,75 tấn) sinh khối tôm. Với mức sinh khối cực đại này, dự trù công suất quạt nước khoảng 15–30 HP.",
       ],
       note: "Luôn dự phòng thêm 5% đến 10% lượng tôm giống hao hụt khi đặt hàng. Ví dụ, nếu kết quả tính toán ao cần 250.000 PL, hãy đặt mua từ 262.500 đến 275.000 PL để bù trừ sai số quy cách đóng bao đóng thùng và tỷ lệ hao hụt do sốc nhiệt, sốc độ mặn trong quá trình vận chuyển và thả giống.",
     },
@@ -112,18 +114,19 @@ export const article: ResourceArticle = {
       heading: "Sức tải sinh học (Carrying capacity) và quy tắc thiết kế công suất quạt khí",
       body: [
         "Sức tải sinh học (Carrying capacity) là trọng lượng sinh khối tôm tối đa mà hệ sinh thái ao nuôi có thể nâng đỡ mà không gây suy thoái phẩm chất nước hoặc làm sụt giảm tốc độ tăng trưởng. Trong kỹ thuật nuôi tôm thẻ chân trắng hiện đại, sức tải sinh học gần như bị chi phối tuyệt đối bởi nguồn cấp oxy hòa tan và năng lực thu gom, xử lý chất thải đáy ao.",
-        "Quy tắc vàng về sục khí trong nuôi tôm thương phẩm (được đúc kết bởi GS. Claude Boyd và khuyến cáo trong các cẩm nang FAO) là: 1 Mã lực (HP) sục khí cơ học nâng đỡ được từ 400 đến 500 kg sinh khối tôm sống.",
+        "Khi lập kế hoạch, dự trù khoảng 1 HP sục khí cơ học cho mỗi 125–250 kg sinh khối tôm cực đại. Quy tắc cũ chỉ tính đến tôm. Hô hấp của tảo và vi khuẩn cùng quá trình phân hủy bùn đáy có thể tiêu thụ phần lớn oxy trong ao, nhất là vào ban đêm. Điều chỉnh công suất theo tải của ao và kết quả đo oxy hòa tan lúc rạng sáng. Xem [nghiên cứu về sục khí ao tôm](https://doi.org/10.1111/jwas.12753).",
+        "Ví dụ thực tế từ trang trại của Ricardo. Ao rộng 2.000 m² dùng 16 HP sục khí và thu hoạch 2 tấn tôm. Tỷ lệ tương ứng là 1 HP cho 125 kg tôm, hay 80 HP/ha đối với ao này.",
         "Ở giai đoạn đầu vụ (DOC 1–30), quá trình quang hợp của tảo tự nhiên kết hợp vận hành quạt nước nhẹ nhàng đã đáp ứng dư giả nhu cầu hô hấp của tôm nhỏ. Tuy nhiên, sau ngày nuôi 60 (DOC 60), nhu cầu oxy tăng vọt theo hàm lũy thừa do tổng lượng tiêu thụ oxy cộng dồn của sinh khối tôm lớn, vi khuẩn nitrat hóa và quá trình phân hủy yếm khí của bùn bã hữu cơ đáy ao.",
         "Nếu chỉ số oxy hòa tan (DO) lúc rạng sáng giảm xuống dưới 4,0 mg/L, tôm sẽ lập tức giảm ăn, tốc độ tăng trọng hàng ngày (ADG) chững lại và nguy cơ bùng phát vi khuẩn Vibrio cũng như hội chứng phân trắng (WFS) tăng gấp nhiều lần.",
       ],
       table: {
-        columns: ["Tổng sinh khối tôm (kg)", "Mật độ sinh khối (Ao 2.500 m²)", "Công suất quạt tối thiểu (1 HP / 500 kg)", "Công suất quạt khuyến nghị (1 HP / 400 kg)", "Kiểm soát bùn đáy & Quy trình vận hành"],
+        columns: ["Tổng sinh khối tôm (kg)", "Mật độ sinh khối (Ao 2.500 m²)", "Công suất quạt tối thiểu (1 HP / 250 kg)", "Công suất quạt khuyến nghị (1 HP / 125 kg)", "Kiểm soát bùn đáy & Quy trình vận hành"],
         rows: [
-          ["1.000 kg", "0,40 kg/m²", "2,0 HP", "2,5 HP", "Đáy ao sạch; quá trình khoáng hóa tự nhiên diễn ra tốt; quạt nước chạy ngắt quãng."],
-          ["2.000 kg", "0,80 kg/m²", "4,0 HP", "5,0 HP", "Bắt đầu tích tụ chất thải hữu cơ ở tâm ao; quạt nước vận hành xuyên suốt đêm."],
-          ["3.500 kg", "1,40 kg/m²", "7,0 HP", "8,8 HP", "Tải lượng hữu cơ cao; bắt buộc xả hố xi-phông định kỳ; quạt nước chạy 100% công suất từ nửa đêm."],
-          ["5.000 kg", "2,00 kg/m²", "10,0 HP", "12,5 HP", "Tiệm cận giới hạn sức tải ao thâm canh; bắt buộc lót bạt HDPE và hút xi-phông đáy hàng ngày."],
-          ["7.500 kg+", "3,00+ kg/m²", "15,0 HP", "18,8 HP+", "Tải lượng siêu thâm canh; bắt buộc cấp oxy tinh khiết/ống sục venturi và hệ thống máy phát điện dự phòng tự động."],
+          ["1.000 kg", "0,40 kg/m²", "4 HP", "8 HP", "Đáy ao sạch; quá trình khoáng hóa tự nhiên diễn ra tốt; quạt nước chạy ngắt quãng."],
+          ["2.000 kg", "0,80 kg/m²", "8 HP", "16 HP", "Bắt đầu tích tụ chất thải hữu cơ ở tâm ao; quạt nước vận hành xuyên suốt đêm."],
+          ["3.500 kg", "1,40 kg/m²", "14 HP", "28 HP", "Tải lượng hữu cơ cao; bắt buộc xả hố xi-phông định kỳ; quạt nước chạy 100% công suất từ nửa đêm."],
+          ["5.000 kg", "2,00 kg/m²", "20 HP", "40 HP", "Tiệm cận giới hạn sức tải ao thâm canh; bắt buộc lót bạt HDPE và hút xi-phông đáy hàng ngày."],
+          ["7.500 kg+", "3,00+ kg/m²", "30+ HP", "60+ HP", "Tải lượng siêu thâm canh; bắt buộc cấp oxy tinh khiết/ống sục venturi và hệ thống máy phát điện dự phòng tự động."],
         ],
       },
     },
@@ -153,7 +156,7 @@ export const article: ResourceArticle = {
     {
       heading: "Hành động cấp bách khi sinh khối đe dọa vượt quá sức tải ao nuôi",
       body: [
-        "Nếu số liệu kiểm tra mẫu hàng tuần cho thấy tổng sinh khối đang tiệm cận hoặc vượt quá công suất của hệ thống quạt khí (vượt quá 500 kg sinh khối/1 HP), bà con cần hành động dứt khoát để bảo vệ đàn tôm:",
+        "Nếu số liệu kiểm tra mẫu hàng tuần cho thấy tổng sinh khối đang tiệm cận hoặc vượt quá công suất của hệ thống quạt khí (vượt quá 250 kg sinh khối/1 HP), bà con cần hành động dứt khoát để bảo vệ đàn tôm:",
         "1. Tiến hành thu tỉa (sang bớt sinh khối): Thu hoạch chọn lọc từ 20% đến 35% lượng tôm kích cỡ lớn nhất bằng lưới chài hoặc lú/bẫy thu tỉa. Thu tỉa giúp giải tỏa tức thì áp lực oxy, giảm chi phí thức ăn mỗi ngày và tạo không gian cho lượng tôm còn lại bứt phá trọng lượng.",
         "2. Điều chỉnh góc quay và vị trí dàn quạt nước: Căn chỉnh hướng dòng chảy của quạt lông nhím để tạo dòng xoáy tròn đủ mạnh, gom toàn bộ xác hữu cơ và bùn bã vào tâm hố xi-phông rốn ao, bảo vệ khu vực rìa chân bờ ao luôn sạch cho tôm ăn.",
         "3. Giảm ngay 15% đến 25% khẩu phần ăn hàng ngày: Khi chỉ số DO rạng sáng thấp hơn 4,0 mg/L hoặc nồng độ nitrit (NO2-N) vượt quá 0,5 mg/L, bắt buộc phải cắt giảm thức ăn ngay. Tôm trong điều kiện thiếu oxy sẽ tiêu hóa rất kém; lượng cám dư thừa sẽ phân hủy làm nước ô nhiễm cấp tính.",
@@ -171,7 +174,7 @@ export const article: ResourceArticle = {
     },
   ],
   checklist: [
-    "Tính toán ngược mật độ thả giống mục tiêu từ công suất hệ thống quạt khí (1 HP cho mỗi 400–500 kg sinh khối cực đại).",
+    "Tính toán ngược mật độ thả giống mục tiêu từ công suất hệ thống quạt khí (1 HP cho mỗi 125–250 kg sinh khối cực đại).",
     "Đặt tôm giống (PL) kèm tỷ lệ hao hụt dự phòng từ 5% đến 10% để bù đắp sốc vận chuyển và thuần hóa ban đầu.",
     "Đo đạc kiểm tra oxy hòa tan (DO) lúc rạng sáng (04:00 – 05:30) mỗi ngày, duy trì DO tầng đáy luôn trên mức 4,0 mg/L.",
     "Tiến hành chài kiểm tra mẫu định kỳ hàng tuần để theo dõi ABW, kiểm chứng ADG và giám sát sinh khối thực tế trong ao.",

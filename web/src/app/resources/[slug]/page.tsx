@@ -132,7 +132,7 @@ export async function generateMetadata({ params }: ResourcePageProps): Promise<M
   const metadata = seoMetadata({
     path: `/resources/${article.slug}`,
     title: article.seoTitle ?? `${article.title} | Shrimply Resources`,
-    description: article.description,
+    description: article.seoDescription ?? article.description,
   });
 
   if (!article.image) {
@@ -146,6 +146,7 @@ export async function generateMetadata({ params }: ResourcePageProps): Promise<M
     openGraph: {
       ...metadata.openGraph,
       type: "article",
+      ...(article.slug === "vannamei-stocking-density" && { alternateLocale: ["id_ID", "vi_VN", "th_TH"] }),
       images: [
         {
           url: imageUrl,
@@ -157,7 +158,7 @@ export async function generateMetadata({ params }: ResourcePageProps): Promise<M
     },
     twitter: {
       ...metadata.twitter,
-      images: [imageUrl],
+      images: [article.slug === "vannamei-stocking-density" ? { url: imageUrl, alt: article.image.alt } : imageUrl],
     },
   };
 }
@@ -204,6 +205,7 @@ export default async function ResourceArticlePage({ params }: ResourcePageProps)
     headline: article.title,
     description: article.description,
     url: canonicalUrl(`/resources/${article.slug}`),
+    ...(article.slug === "vannamei-stocking-density" && { inLanguage: "en" }),
     author: {
       "@type": "Person",
       name: article.author?.name ?? "Shrimply Technical Operations Team",

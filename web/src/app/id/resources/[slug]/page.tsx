@@ -136,7 +136,7 @@ export async function generateMetadata({ params }: ResourcePageProps): Promise<M
     {
       path: `/id/resources/${article.slug}`,
       title: article.seoTitle ?? `${article.title} | Panduan Shrimply`,
-      description: article.description,
+      description: article.seoDescription ?? article.description,
     },
     `/resources/${article.slug}`,
     resourceLanguagePaths(article.slug),
@@ -164,7 +164,7 @@ export async function generateMetadata({ params }: ResourcePageProps): Promise<M
     },
     twitter: {
       ...metadata.twitter,
-      images: [imageUrl],
+      images: [article.slug === "vannamei-stocking-density" ? { url: imageUrl, alt: article.image.alt } : imageUrl],
     },
   };
 }

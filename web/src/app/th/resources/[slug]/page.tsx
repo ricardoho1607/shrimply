@@ -130,7 +130,7 @@ export async function generateMetadata({ params }: ResourcePageProps): Promise<M
     {
       path: `/th/resources/${article.slug}`,
       title: article.seoTitle ?? `${article.title} | คู่มือ Shrimply`,
-      description: article.description,
+      description: article.seoDescription ?? article.description,
     },
     `/resources/${article.slug}`
   );
@@ -157,7 +157,7 @@ export async function generateMetadata({ params }: ResourcePageProps): Promise<M
     },
     twitter: {
       ...metadata.twitter,
-      images: [imageUrl],
+      images: [article.slug === "vannamei-stocking-density" ? { url: imageUrl, alt: article.image.alt } : imageUrl],
     },
   };
 }
@@ -270,6 +270,36 @@ export default async function ResourceArticlePageTH({ params }: ResourcePageProp
     ],
   };
 
+  const stockingDensityJsonLd = article.slug === "vannamei-stocking-density" ? [
+    {
+      "@context": "https://schema.org",
+      "@type": "ItemList",
+      name: "หน้า Shrimply ที่เกี่ยวข้อง",
+      itemListElement: relatedInternalLinks.map((link, index) => ({
+        "@type": "ListItem",
+        position: index + 1,
+        name: link.label,
+        description: link.description,
+        url: canonicalUrl(link.href),
+      })),
+    },
+    {
+      "@context": "https://schema.org",
+      "@type": "WebApplication",
+      name: "เครื่องคำนวณความหนาแน่นการปล่อยและชีวมวลกุ้งแวนนาไม",
+      applicationCategory: "BusinessApplication",
+      operatingSystem: "All",
+      browserRequirements: "ต้องใช้ JavaScript",
+      url: canonicalUrl(`/th/resources/${article.slug}#calculator`),
+      description: "เครื่องคำนวณฟรีสำหรับหาจำนวนลูกกุ้งที่ต้องปล่อย ประเมินชีวมวลก่อนจับ และกำลังตีน้ำที่ต้องใช้",
+      offers: {
+        "@type": "Offer",
+        price: "0",
+        priceCurrency: "USD",
+      },
+    },
+  ] : [];
+
   const articleImage = article.image ? (
     <Image
       src={article.image.src}
@@ -307,6 +337,13 @@ export default async function ResourceArticlePageTH({ params }: ResourcePageProp
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }}
       />
+      {stockingDensityJsonLd.map(block => (
+        <script
+          key={block["@type"]}
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(block) }}
+        />
+      ))}
 
       <article>
         <header className="section" style={{ minHeight: "68vh", display: "flex", alignItems: "center", background: "var(--off-white)" }}>

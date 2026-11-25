@@ -9,10 +9,14 @@ type CulturePreset = {
   description: string;
 };
 
+const KG_PER_HP_LOW_AERATION = 250;
+const KG_PER_HP_HIGH_AERATION = 125;
+const KG_PER_HP_RANGE = `${KG_PER_HP_HIGH_AERATION}–${KG_PER_HP_LOW_AERATION}`;
+
 const PRESETS: CulturePreset[] = [
   { name: "Extensive", density: 10, description: "Unlined earth pond, tidal / minimal aeration (5–15 PL/m²)" },
   { name: "Semi-Intensive", density: 40, description: "Earth pond with paddlewheels (20–50 PL/m²)" },
-  { name: "Intensive", density: 100, description: "HDPE lined pond, central drain, 1 HP/450 kg (60–150 PL/m²)" },
+  { name: "Intensive", density: 100, description: `HDPE lined pond, central drain, about 1 HP per ${KG_PER_HP_RANGE} kg peak biomass (60–150 PL/m²)` },
   { name: "Super-Intensive", density: 200, description: "Circular tank/RAS, continuous pure O2 + toilet drain (150–300+ PL/m²)" },
 ];
 
@@ -38,10 +42,9 @@ export default function StockingDensityCalculator({ locale = "en" }: { locale?: 
   const biomassDensityKgM2 = useMemo(() => (pondArea > 0 ? harvestBiomassKg / pondArea : 0), [harvestBiomassKg, pondArea]);
   const biomassDensityTonsHa = useMemo(() => biomassDensityKgM2 * 10, [biomassDensityKgM2]);
   
-  // Aeration rule of thumb: 1 HP per 400 - 500 kg biomass peak (midpoint ~450 kg)
   const recommendedHpRange = useMemo(() => {
-    const minHp = Math.ceil(harvestBiomassKg / 500);
-    const maxHp = Math.ceil(harvestBiomassKg / 400);
+    const minHp = Math.ceil(harvestBiomassKg / KG_PER_HP_LOW_AERATION);
+    const maxHp = Math.ceil(harvestBiomassKg / KG_PER_HP_HIGH_AERATION);
     return { minHp, maxHp };
   }, [harvestBiomassKg]);
 
@@ -68,7 +71,7 @@ export default function StockingDensityCalculator({ locale = "en" }: { locale?: 
         bgColor: "rgba(187, 225, 250, 0.2)",
         borderColor: "rgba(50, 130, 184, 0.28)",
         summary: "Suitable for firm-bottom earth ponds or hybrid lined ponds with dedicated paddlewheels.",
-        aerationTip: "Maintain at least 1 HP of aeration per 450 kg biomass during the final 30 days before harvest.",
+        aerationTip: `Plan for about 1 HP of aeration per ${KG_PER_HP_RANGE} kg of peak biomass.`,
       };
     }
     if (biomassDensityKgM2 <= 2.5) {
@@ -111,7 +114,7 @@ export default function StockingDensityCalculator({ locale = "en" }: { locale?: 
 - Projected Harvest Population: ${survivingPopulation.toLocaleString()} shrimp
 - Projected Harvest Biomass: ${harvestBiomassKg.toLocaleString(undefined, { maximumFractionDigits: 0 })} kg (${harvestBiomassTons.toFixed(2)} MT)
 - Biomass Density: ${biomassDensityKgM2.toFixed(2)} kg/m² (${biomassDensityTonsHa.toFixed(1)} MT/ha)
-- Required Aeration: ${recommendedHpRange.minHp}–${recommendedHpRange.maxHp} HP (based on ~450 kg/HP peak)
+- Required Aeration: ${recommendedHpRange.minHp}–${recommendedHpRange.maxHp} HP (about 1 HP per ${KG_PER_HP_RANGE} kg of peak biomass)
 - Estimated Feed Demand: ${projectedFeedKg.toLocaleString()} kg (~${feedBags25kg} bags of 25kg)
 - Feasibility: ${systemCheck.level}
 Calculated via Shrimply (shrimplytech.com/resources/vannamei-stocking-density)`;
@@ -501,13 +504,19 @@ Calculated via Shrimply (shrimplytech.com/resources/vannamei-stocking-density)`;
             }}
           >
             <div style={{ fontSize: "0.78rem", fontWeight: 700, color: "var(--muted)", textTransform: "uppercase", letterSpacing: "0.04em", marginBottom: "6px" }}>
-              4. Peak Aeration Needed
+              {isId ? "4. Perkiraan Kebutuhan Aerasi Puncak" : isVi ? "4. Công Suất Sục Khí Ước Tính Ở Mức Sinh Khối Cực Đại" : isTh ? "4. กำลังเติมอากาศโดยประมาณช่วงชีวมวลสูงสุด" : "4. Estimated Peak Aeration"}
             </div>
             <div style={{ fontSize: "1.75rem", fontWeight: 800, color: "var(--navy)", lineHeight: 1.1, marginBottom: "6px" }}>
               {recommendedHpRange.minHp} – {recommendedHpRange.maxHp} <span style={{ fontSize: "0.95rem", fontWeight: 600, color: "var(--blue)" }}>HP</span>
             </div>
             <div style={{ fontSize: "0.78rem", color: "var(--ocean)", fontWeight: 500 }}>
-              Based on 1 HP per 400–500 kg peak biomass
+              {isId
+                ? `Sekitar 1 HP per ${KG_PER_HP_RANGE} kg biomassa udang puncak`
+                : isVi
+                ? `Khoảng 1 HP cho mỗi ${KG_PER_HP_RANGE} kg sinh khối tôm cực đại`
+                : isTh
+                ? `ประมาณ 1 HP ต่อชีวมวลกุ้งสูงสุด ${KG_PER_HP_RANGE} กก.`
+                : `About 1 HP per ${KG_PER_HP_RANGE} kg of peak shrimp biomass`}
             </div>
           </div>
 

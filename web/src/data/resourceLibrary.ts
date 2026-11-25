@@ -48,6 +48,7 @@ export type ResourceArticle = {
   label: string;
   title: string;
   seoTitle?: string;
+  seoDescription?: string;
   description: string;
   quickAnswer?: string;
   readTime: string;
@@ -966,6 +967,8 @@ export const resourceArticles: ResourceArticle[] = [
     author: defaultResourceAuthor,
     reviewer: defaultTechnicalReviewer,
     title: "Vannamei Shrimp Stocking Density Calculator",
+    seoTitle: "Vannamei Shrimp Stocking Density Calculator | Shrimply",
+    seoDescription: "Plan how many shrimp to stock per square metre and how many post-larvae to order. Estimate peak biomass and allow about 1 HP per 125–250 kg for pond aeration.",
     description: "Plan how many shrimp to stock per square metre and how many post-larvae you need. Estimate harvest biomass and aeration for your pond.",
     readTime: "8 min read",
     tags: [
@@ -987,12 +990,12 @@ export const resourceArticles: ResourceArticle[] = [
       width: 1376,
       height: 768,
     },
-    updatedAt: "2026-11-10",
+    updatedAt: "2026-11-25",
     relatedFeature: { label: "Growth & Sampling Software", href: "/shrimp-growth-sampling-software" },
     takeaways: [
       "Stocking density alone does not dictate farm safety—peak harvest biomass and aerator horsepower do.",
       "Commercial baseline stocking ranges: Extensive (5–15 PL/m²), Semi-Intensive (20–50 PL/m²), Intensive (60–150 PL/m²), and Super-Intensive (150–300+ PL/m²).",
-      "Maintain a strict minimum of 1 HP mechanical aeration for every 400 to 500 kg of standing shrimp biomass.",
+      "For planning, allow about 1 HP of mechanical aeration per 125–250 kg of peak shrimp biomass.",
       "Calculate backward from harvest: Pond Carrying Capacity → Available Aeration → Target Harvest ABW → Expected Survival → Required Stocking Density.",
     ],
     faqs: [
@@ -1002,7 +1005,7 @@ export const resourceArticles: ResourceArticle[] = [
       },
       {
         question: "How many shrimp post-larvae (PL) should I stock per square meter?",
-        answer: "Stocking numbers per square meter depend on your pond's peak aeration and waste removal capacity. A standard intensive earthen or lined pond with 8–10 HP aeration per hectare typically stocks 60 to 100 PL/m². If pond aeration is below 1 HP per 500 kg expected biomass, reduce stocking density to prevent pre-dawn dissolved oxygen crashes.",
+        answer: "Stocking numbers per square meter depend on your pond's peak aeration and waste removal capacity. Intensive earthen or lined ponds typically stock 60 to 100 PL/m². If available aeration falls short for your expected peak biomass, reduce stocking density to lower the risk of a pre-dawn dissolved oxygen crash.",
       },
       {
         question: "How do you calculate shrimp stocking density and total PL order?",
@@ -1010,11 +1013,11 @@ export const resourceArticles: ResourceArticle[] = [
       },
       {
         question: "What is pond carrying capacity and how does it limit stocking density?",
-        answer: "Carrying capacity is the maximum total weight of shrimp biomass that a pond can sustain without water quality deteriorating or growth collapsing. Stocking density alone does not dictate carrying capacity—available mechanical aeration (1 HP per 400–500 kg biomass) and bottom sludge disposal determine the safe limit.",
+        answer: "Carrying capacity is the maximum total weight of shrimp biomass that a pond can sustain without water quality deteriorating or growth collapsing. Stocking density alone does not dictate carrying capacity—available mechanical aeration (1 HP per 125–250 kg biomass) and bottom sludge disposal determine the safe limit.",
       },
       {
         question: "How much aeration horsepower (HP) is needed per kg of shrimp biomass?",
-        answer: "Commercial shrimp farms require at least 1 horsepower (HP) of paddlewheel or diffused aeration for every 400 to 500 kg of standing biomass. For example, a pond with 4,000 kg of harvest-ready shrimp requires 8 to 10 HP of continuous mechanical aeration running overnight.",
+        answer: "For planning, allow about 1 HP of mechanical aeration per 125–250 kg of peak shrimp biomass. Allow about 16–32 HP for 4,000 kg and 8–16 HP for 2,000 kg.",
       },
       {
         question: "Does higher stocking density reduce individual shrimp growth rate and final size?",
@@ -1062,7 +1065,7 @@ export const resourceArticles: ResourceArticle[] = [
         heading: "Free Vannamei Stocking Density Calculator",
         body: [
           "Use the interactive calculator below to model your pond cycle before placing your hatchery seed order. Adjust pond surface area, target density, expected survival rate, and target harvest weight (ABW) to simulate total post-larvae needed, required aeration horsepower, and overall biological load.",
-          "Standard benchmark example: A 2,500 m² pond stocked at 100 PL/m² requires 250,000 post-larvae. At 75% survival and a 20-gram target harvest size (Count 50), the pond will produce 3,750 kg (3.75 metric tons) of shrimp. Supporting this standing crop safely requires 8 to 10 HP of operational aeration at peak harvest.",
+          "Standard benchmark example: A 2,500 m² pond stocked at 100 PL/m² requires 250,000 post-larvae. At 75% survival and a 20-gram target harvest size (Count 50), the pond will produce 3,750 kg (3.75 metric tons) of shrimp. At peak biomass, plan for about 15–30 HP of aeration.",
         ],
         note: "Always include a 5% to 10% acclimation buffer when ordering seed. For example, if your pond calculation calls for 250,000 PL, order 262,500 to 275,000 PL to account for packing count variances and post-transport acclimation stress.",
       },
@@ -1070,18 +1073,19 @@ export const resourceArticles: ResourceArticle[] = [
         heading: "Biological carrying capacity and aeration rules",
         body: [
           "Biological carrying capacity is the maximum total weight of shrimp that a pond ecosystem can sustain without water quality deteriorating or growth collapsing. In modern vannamei farming, carrying capacity is almost entirely dictated by oxygen supply and bottom waste disposal.",
-          "The golden rule of commercial shrimp aeration (established by Dr. Claude Boyd and reinforced by FAO guidelines) is: 1 Horsepower (HP) of mechanical aeration supports 400 to 500 kg of standing shrimp biomass.",
+          "For planning, allow about 1 HP of mechanical aeration per 125–250 kg of peak shrimp biomass. The old rule counted only the shrimp. Algal and bacterial respiration and the breakdown of sludge can account for most of the pond’s oxygen use, especially at night. Adjust aeration to the pond’s load and pre-dawn dissolved oxygen readings. See the [shrimp pond aeration study](https://doi.org/10.1111/jwas.12753).",
+          "Ricardo’s farm example. A 2,000 m² pond with 16 HP of aeration harvested 2 metric tons. That works out to 1 HP per 125 kg of shrimp, or 80 HP/ha for this pond.",
           "Early in the cycle (DOC 1–30), natural algal photosynthesis and minimal paddlewheel operation easily meet the oxygen demand of small postlarvae. But after DOC 60, oxygen demand rises exponentially due to the combined respiration of high shrimp biomass, nitrifying bacteria, and organic sludge decomposition.",
           "If pre-dawn dissolved oxygen (DO) drops below 4.0 mg/L, shrimp stop feeding efficiently, Average Daily Gain (ADG) flattens, and susceptibility to Vibrio and White Feces Syndrome multiplies.",
         ],
         table: {
-          columns: ["Standing Biomass (kg)", "Biomass Density (2,500 m² Pond)", "Minimum Aeration (1 HP / 500 kg)", "Recommended Aeration (1 HP / 400 kg)", "Pond Bottom & Sludge Management"],
+          columns: ["Standing Biomass (kg)", "Biomass Density (2,500 m² Pond)", "Minimum Aeration (1 HP / 250 kg)", "Recommended Aeration (1 HP / 125 kg)", "Pond Bottom & Sludge Management"],
           rows: [
-            ["1,000 kg", "0.40 kg/m²", "2.0 HP", "2.5 HP", "Clean pond bottom; natural soil mineralization active; light aerator operation."],
-            ["2,000 kg", "0.80 kg/m²", "4.0 HP", "5.0 HP", "Early sludge accumulation in center; paddlewheels running throughout night."],
-            ["3,500 kg", "1.40 kg/m²", "7.0 HP", "8.8 HP", "Heavy organic load; central drain flushing mandatory; continuous aeration from midnight."],
-            ["5,000 kg", "2.00 kg/m²", "10.0 HP", "12.5 HP", "Near intensive carrying capacity limit; requires HDPE lining and daily siphon extraction."],
-            ["7,500 kg+", "3.00+ kg/m²", "15.0 HP", "18.8 HP+", "Super-intensive load; pure oxygen/venturi diffusers and automatic generator backup mandatory."],
+            ["1,000 kg", "0.40 kg/m²", "4 HP", "8 HP", "Clean pond bottom; natural soil mineralization active; light aerator operation."],
+            ["2,000 kg", "0.80 kg/m²", "8 HP", "16 HP", "Early sludge accumulation in center; paddlewheels running throughout night."],
+            ["3,500 kg", "1.40 kg/m²", "14 HP", "28 HP", "Heavy organic load; central drain flushing mandatory; continuous aeration from midnight."],
+            ["5,000 kg", "2.00 kg/m²", "20 HP", "40 HP", "Near intensive carrying capacity limit; requires HDPE lining and daily siphon extraction."],
+            ["7,500 kg+", "3.00+ kg/m²", "30+ HP", "60+ HP", "Super-intensive load; pure oxygen/venturi diffusers and automatic generator backup mandatory."],
           ],
         },
       },
@@ -1111,7 +1115,7 @@ export const resourceArticles: ResourceArticle[] = [
       {
         heading: "What to do immediately when biomass threatens carrying capacity",
         body: [
-          "If your weekly sampling indicates that standing biomass is nearing or exceeding your aeration support capacity (more than 500 kg biomass per horsepower), act immediately to prevent an irreversible crop crash:",
+          "If your weekly sampling indicates that standing biomass is nearing or exceeding your aeration support capacity (more than 250 kg biomass per horsepower), act immediately to prevent an irreversible crop crash:",
           "1. Execute a partial harvest (crop thinning): Drain 20% to 35% of the largest shrimp using a cast net or trap harvest. Thinning instantly reduces oxygen consumption, cuts daily feed demand, and gives remaining shrimp space to resume rapid growth.",
           "2. Re-align and reposition aerators: Direct paddlewheel flow to create a strong circular current that sweeps bottom detritus tightly into the central drain pit, leaving clean feeding zones along the perimeter dikes.",
           "3. Trim daily feed rations by 15% to 25%: If pre-dawn DO is below 4.0 mg/L or nitrite exceeds 0.5 mg/L, cut feed immediately. Overstocked shrimp cannot digest feed efficiently in hypoxic water, and uneaten pellets will accelerate water degradation.",
@@ -1129,7 +1133,7 @@ export const resourceArticles: ResourceArticle[] = [
       },
     ],
     checklist: [
-      "Calculate target stocking density backward from your aerator capacity (1 HP per 400–500 kg peak biomass).",
+      "Calculate target stocking density backward from your aerator capacity (1 HP per 125–250 kg peak biomass).",
       "Order post-larvae with a 5% to 10% acclimation buffer to absorb transport stress.",
       "Audit pre-dawn dissolved oxygen (4:00 AM – 5:30 AM) daily, maintaining bottom DO strictly above 4.0 mg/L.",
       "Conduct weekly cast net sampling to track ABW, verify ADG, and monitor real standing biomass.",

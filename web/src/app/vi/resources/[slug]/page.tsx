@@ -130,7 +130,7 @@ export async function generateMetadata({ params }: ResourcePageProps): Promise<M
     {
       path: `/vi/resources/${article.slug}`,
       title: article.seoTitle ?? `${article.title} | Cẩm nang Shrimply`,
-      description: article.description,
+      description: article.seoDescription ?? article.description,
     },
     `/resources/${article.slug}`
   );
@@ -157,7 +157,7 @@ export async function generateMetadata({ params }: ResourcePageProps): Promise<M
     },
     twitter: {
       ...metadata.twitter,
-      images: [imageUrl],
+      images: [article.slug === "vannamei-stocking-density" ? { url: imageUrl, alt: article.image.alt } : imageUrl],
     },
   };
 }
@@ -270,6 +270,36 @@ export default async function ResourceArticlePageVI({ params }: ResourcePageProp
     ],
   };
 
+  const stockingDensityJsonLd = article.slug === "vannamei-stocking-density" ? [
+    {
+      "@context": "https://schema.org",
+      "@type": "ItemList",
+      name: "Trang Shrimply liên quan",
+      itemListElement: relatedInternalLinks.map((link, index) => ({
+        "@type": "ListItem",
+        position: index + 1,
+        name: link.label,
+        description: link.description,
+        url: canonicalUrl(link.href),
+      })),
+    },
+    {
+      "@context": "https://schema.org",
+      "@type": "WebApplication",
+      name: "Công cụ tính mật độ thả và sinh khối tôm thẻ chân trắng",
+      applicationCategory: "BusinessApplication",
+      operatingSystem: "All",
+      browserRequirements: "Cần JavaScript",
+      url: canonicalUrl(`/vi/resources/${article.slug}#calculator`),
+      description: "Công cụ miễn phí để tính số tôm giống cần thả, sinh khối thu hoạch và công suất quạt nước.",
+      offers: {
+        "@type": "Offer",
+        price: "0",
+        priceCurrency: "USD",
+      },
+    },
+  ] : [];
+
   const articleImage = article.image ? (
     <Image
       src={article.image.src}
@@ -307,6 +337,13 @@ export default async function ResourceArticlePageVI({ params }: ResourcePageProp
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }}
       />
+      {stockingDensityJsonLd.map(block => (
+        <script
+          key={block["@type"]}
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(block) }}
+        />
+      ))}
 
       <article>
         <header className="section" style={{ minHeight: "68vh", display: "flex", alignItems: "center", background: "var(--off-white)" }}>
