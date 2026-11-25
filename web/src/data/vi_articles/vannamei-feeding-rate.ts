@@ -149,6 +149,7 @@ export const article: ResourceArticle = {
     {
       heading: "Kiểm tra chất lượng nước và thời tiết trước khi cho ăn",
       body: [
+        "Nếu sàng còn thức ăn và kết quả đo cho thấy amoniac cao, hãy xem [cách giảm amoniac trong ao tôm](/vi/resources/cara-menurunkan-amonia-tambak-udang).",
         "Oxy hòa tan (DO): Kiểm tra chỉ số DO thực tế và xu hướng biến động trước mỗi cữ cho ăn, đặc biệt là cữ sáng sớm (pre-dawn) và sau các đợt thời tiết cực đoan. Nếu hàm lượng DO thấp hơn ngưỡng an toàn của trại (< 4–5 mg/L) hoặc đang trên đà sụt giảm, hãy ưu tiên vận hành tối đa dàn quạt khí, tạm hoãn hoặc giảm lượng thức ăn của cữ đó và đo lại DO trước khi tiếp tục cho ăn. Xem thêm các ngưỡng chuẩn tại [thông số chất lượng nước tôm thẻ chân trắng](/vi/resources/vannamei-water-quality-parameters).",
         "Nhiệt độ nước: Cường độ bắt mồi thay đổi rõ rệt theo nhiệt độ và kích cỡ thân tôm. Các nghiên cứu khoa học chỉ ra rằng nhiệt độ tối ưu cho tốc độ tăng trưởng nhanh nhất có sự khác biệt theo từng cỡ tôm, do đó không thể áp dụng một hệ số điều chỉnh nhiệt độ cố định duy nhất cho mọi ao nuôi.",
         "Mưa lớn, biến động mật độ tảo, dao động pH và độ mặn: So sánh các chỉ số môi trường với dải dao động thông thường của ao và phản xạ ăn trên nhá gần nhất. Nên áp dụng các mức điều chỉnh thức ăn nhỏ, có tính chất thử nghiệm và dễ đảo ngược, sau đó quan sát phản ứng ở cữ kế tiếp thay vì tự động cắt giảm một tỷ lệ cứng nhắc.",

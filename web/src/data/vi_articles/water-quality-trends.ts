@@ -73,6 +73,7 @@ export const article: ResourceArticle = {
     {
       heading: "Những hạng mục chất lượng nước cần giám sát và đánh giá hàng ngày",
       body: [
+        "Nếu amoniac tiếp tục tăng, hãy dùng [hướng dẫn xử lý amoniac trong ao tôm](/vi/resources/cara-menurunkan-amonia-tambak-udang) để biết khi nào cần can thiệp.",
         "Tối thiểu, trang trại cần theo dõi đều đặn các thông số vận hành cốt lõi và ghi chép chi tiết thời điểm đo (giờ, sáng hay chiều). Luôn so sánh kết quả đo hôm nay với chuỗi dữ liệu của vài ngày trước đó, thay vì chỉ đối chiếu máy móc xem con số có nằm trong ngưỡng quy định hay không. Một sự dịch chuyển đột ngột—ví dụ như pH giảm sâu hơn bình thường hoặc DO rạng sáng giảm dần 3 ngày liên tiếp—cần được khoanh vùng và xử lý ngay dù giá trị tuyệt đối vẫn chưa vượt qua ngưỡng cảnh báo đỏ.",
         "Để tra cứu các ngưỡng giá trị tham chiếu thực tế theo từng giai đoạn nuôi và ngữ cảnh ao nuôi thay đổi mức độ rủi ro, người nuôi có thể tham khảo thêm [Cẩm nang thông số chất lượng nước nuôi tôm thẻ chân trắng](/vi/resources/vannamei-water-quality-parameters).",
       ],

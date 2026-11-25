@@ -10,6 +10,7 @@ import StockingDensityCalculator from "@/components/StockingDensityCalculator";
 import ShrimpFeedCalculator from "@/components/ShrimpFeedCalculator";
 import { resourceLanguagePaths, canonicalUrl, seoMetadataID } from "@/config/seo";
 import { SITE_CONFIG } from "@/config/site";
+import { ammoniaSlug } from "@/data/shrimpPondAmmonia";
 import { getResourceArticleID, resourceArticlesID } from "@/data/resourceLibraryID";
 
 type ResourcePageProps = {
@@ -147,6 +148,7 @@ export async function generateMetadata({ params }: ResourcePageProps): Promise<M
   }
 
   const imageUrl = `${SITE_CONFIG.url}${article.image.src}`;
+  const includeImageAlt = article.slug === "vannamei-stocking-density" || article.slug === ammoniaSlug;
 
   return {
     ...metadata,
@@ -164,7 +166,7 @@ export async function generateMetadata({ params }: ResourcePageProps): Promise<M
     },
     twitter: {
       ...metadata.twitter,
-      images: [article.slug === "vannamei-stocking-density" ? { url: imageUrl, alt: article.image.alt } : imageUrl],
+      images: [includeImageAlt ? { url: imageUrl, alt: article.image.alt } : imageUrl],
     },
   };
 }
@@ -205,6 +207,7 @@ export default async function ResourceArticlePageID({ params }: ResourcePageProp
     });
   }
   const faqs = buildArticleFaqs(article);
+  const authorByline = `Ditulis oleh ${article.author?.name ?? "Tim Operasional Teknis Shrimply"}`;
 
   const jsonLd = {
     "@context": "https://schema.org",
@@ -472,14 +475,14 @@ export default async function ResourceArticlePageID({ params }: ResourcePageProp
                         ) : null}
                         {section.table ? (
                           <div className="resource-table-frame">
-                            <p className="resource-table-scroll-hint">Geser ke samping untuk melihat seluruh kolom.</p>
+                            {!section.table.compact && <p className="resource-table-scroll-hint">Geser ke samping untuk melihat seluruh kolom.</p>}
                             <div
                               className="resource-table-scroll"
                               role="region"
-                              tabIndex={0}
-                              aria-label={`Tabel ${section.heading}, gulir horizontal untuk melihat seluruh kolom`}
+                              tabIndex={section.table.compact ? undefined : 0}
+                              aria-label={section.table.compact ? section.table.caption : `Tabel ${section.heading}, gulir horizontal untuk melihat seluruh kolom`}
                             >
-                              <table style={{ width: "100%", minWidth: "720px", borderCollapse: "collapse", background: "var(--white)" }}>
+                              <table style={{ width: "100%", minWidth: section.table.compact ? undefined : "720px", borderCollapse: "collapse", background: "var(--white)" }}>
                                 {section.table.caption && (
                                   <caption className="resource-table-caption">{section.table.caption}</caption>
                                 )}
@@ -533,17 +536,26 @@ export default async function ResourceArticlePageID({ params }: ResourcePageProp
                   ))}
                 </div>
 
-                <section style={{ marginTop: "72px", background: "var(--off-white)", border: "1px solid var(--slate)", borderRadius: "18px", padding: "34px" }}>
-                  <div className="eyebrow" style={{ marginBottom: "18px" }}>Checklist Petambak</div>
-                  <h2 className="feature-title" style={{ fontSize: "1.7rem", marginBottom: "20px" }}>
-                    Penerapan di Lapangan
-                  </h2>
-                  <ul style={{ display: "grid", gap: "14px", paddingLeft: "20px" }}>
-                    {article.checklist.map(item => (
-                      <li key={item} style={{ color: "var(--ocean)", fontWeight: 500, paddingLeft: "6px" }}>{item}</li>
+                {article.example ? (
+                  <aside aria-label={article.example.title} className="resource-article-note" style={{ marginTop: "56px" }}>
+                    <strong>{article.example.title}</strong>
+                    {article.example.paragraphs.map(paragraph => (
+                      <p key={paragraph} style={{ marginTop: "12px", fontWeight: 500 }}>{paragraph}</p>
                     ))}
-                  </ul>
-                </section>
+                  </aside>
+                ) : (
+                  <section style={{ marginTop: "72px", background: "var(--off-white)", border: "1px solid var(--slate)", borderRadius: "18px", padding: "34px" }}>
+                    <div className="eyebrow" style={{ marginBottom: "18px" }}>Checklist Petambak</div>
+                    <h2 className="feature-title" style={{ fontSize: "1.7rem", marginBottom: "20px" }}>
+                      Penerapan di Lapangan
+                    </h2>
+                    <ul style={{ display: "grid", gap: "14px", paddingLeft: "20px" }}>
+                      {article.checklist.map(item => (
+                        <li key={item} style={{ color: "var(--ocean)", fontWeight: 500, paddingLeft: "6px" }}>{item}</li>
+                      ))}
+                    </ul>
+                  </section>
+                )}
 
                 <section style={{ marginTop: "56px" }}>
                   <div className="eyebrow" style={{ marginBottom: "18px" }}>Pertanyaan yang Sering Diajukan</div>
@@ -582,7 +594,7 @@ export default async function ResourceArticlePageID({ params }: ResourcePageProp
                 </section>
 
                 <section style={{ marginTop: "64px", background: "var(--off-white)", border: "1px solid var(--slate)", borderRadius: "18px", padding: "32px" }}>
-                  <div className="eyebrow" style={{ marginBottom: "20px" }}>Penulis & Peninjau Ahli</div>
+                  <div className="eyebrow" style={{ marginBottom: "20px" }}>{article.authorHref ? "Penulis dan Peninjau Ahli" : "Penulis & Peninjau Ahli"}</div>
                   <div style={{ display: "grid", gap: "24px" }}>
                     <div style={{ display: "flex", gap: "18px", alignItems: "flex-start" }}>
                       <div style={{ width: "50px", height: "50px", borderRadius: "50%", background: "var(--sky)", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 800, color: "var(--navy)", fontSize: "1.15rem", flexShrink: 0 }}>
@@ -591,7 +603,11 @@ export default async function ResourceArticlePageID({ params }: ResourcePageProp
                       <div>
                         <div style={{ display: "flex", flexWrap: "wrap", alignItems: "baseline", gap: "8px", marginBottom: "6px" }}>
                           <span style={{ fontSize: "1.1rem", fontWeight: 700, color: "var(--navy)" }}>
-                            Ditulis oleh {article.author?.name ?? "Tim Operasional Teknis Shrimply"}
+                            {article.authorHref ? (
+                              <Link href={article.authorHref} style={{ textDecoration: "underline" }}>
+                                {authorByline}
+                              </Link>
+                            ) : authorByline}
                           </span>
                           <span style={{ fontSize: "0.85rem", color: "var(--ocean)", fontWeight: 600 }}>
                             • {article.author?.role ?? "Spesialis Operasi & Data Akuakultur"}

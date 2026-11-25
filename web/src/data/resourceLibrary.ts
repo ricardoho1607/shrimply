@@ -1,3 +1,4 @@
+import { article as shrimpPondAmmonia } from "./en_articles/cara-menurunkan-amonia-tambak-udang";
 import { article as vannameiMolting } from "./en_articles/udang-vaname-moulting";
 
 export type ResourceSource = {
@@ -53,6 +54,7 @@ export type ResourceArticle = {
   quickAnswer?: string;
   readTime: string;
   author?: ResourceAuthor;
+  authorHref?: string;
   reviewer?: ResourceReviewer;
   tags?: string[];
   publishedAt?: string;
@@ -78,11 +80,13 @@ export type ResourceArticle = {
     note?: string;
     table?: {
       caption?: string;
+      compact?: boolean;
       columns: string[];
       rows: string[][];
     };
   }[];
   checklist: string[];
+  example?: { title: string; paragraphs: string[] };
   faqs?: {
     question: string;
     answer: string;
@@ -559,6 +563,7 @@ export const resourceArticles: ResourceArticle[] = [
       {
         heading: "Practical response when a reading moves out of range",
         body: [
+          "If the test confirms high ammonia, follow the [steps to lower ammonia in your shrimp pond](/resources/cara-menurunkan-amonia-tambak-udang).",
           "Confirm the reading, protect shrimp from the immediate hazard, and monitor the response. Chemical or biological products require a pond-specific calculation and must follow product approval, local rules, environmental safeguards, and the farm SOP.",
           "If feed is left on the trays, the [guide to why vannamei shrimp stop eating](/resources/udang-vaname-tidak-mau-makan) explains how to check water quality and adjust feeding.",
         ],
@@ -1853,6 +1858,7 @@ export const resourceArticles: ResourceArticle[] = [
       {
         heading: "Water and weather checks before feeding",
         body: [
+          "If trays show leftover feed and testing confirms high ammonia, follow the [steps to lower pond ammonia](/resources/cara-menurunkan-amonia-tambak-udang).",
           "Dissolved oxygen: Check the current reading and recent trend before feeding, especially around pre-dawn and after unstable weather. If DO is below the farm target or still falling, prioritise aeration, delay or reduce the meal, and recheck before resuming.",
           "Temperature: Feeding response changes with temperature and shrimp size. Research shows that the temperature for fastest growth is size-specific, so a single temperature multiplier is not reliable for every pond.",
           "Rain, plankton change, pH movement, and salinity change: Compare conditions with the pond's normal range and recent tray response. Use smaller, reversible feed changes and confirm the next observation rather than applying an automatic fixed cut.",
@@ -1904,6 +1910,7 @@ export const resourceArticles: ResourceArticle[] = [
     ],
   },
   { ...vannameiMolting, author: defaultResourceAuthor },
+  { ...shrimpPondAmmonia, author: defaultResourceAuthor },
   {
     slug: "udang-vaname-tidak-mau-makan",
     section: "Feed and Inventory",
@@ -2227,6 +2234,7 @@ export const resourceArticles: ResourceArticle[] = [
       {
         heading: "What to review daily",
         body: [
+          "If ammonia keeps climbing, use the [shrimp pond ammonia guide](/resources/cara-menurunkan-amonia-tambak-udang) to decide when to act.",
           "At minimum, track the farm's key operational parameters consistently and record time of measurement. Compare today with the previous several readings, not just the target range. Sudden movement deserves attention even if the number has not crossed an alarm threshold.",
           "For practical grow-out reference ranges and the pond context that changes risk, use the [Vannamei Water Quality Parameters guide](/resources/vannamei-water-quality-parameters).",
         ],

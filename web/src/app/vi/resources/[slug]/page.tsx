@@ -10,6 +10,7 @@ import StockingDensityCalculator from "@/components/StockingDensityCalculator";
 import ShrimpFeedCalculator from "@/components/ShrimpFeedCalculator";
 import { resourceLanguagePaths, canonicalUrl, seoMetadataVI } from "@/config/seo";
 import { SITE_CONFIG } from "@/config/site";
+import { ammoniaSlug } from "@/data/shrimpPondAmmonia";
 import { getResourceArticleVI, resourceArticlesVI } from "@/data/resourceLibraryVI";
 
 type ResourcePageProps = {
@@ -140,6 +141,7 @@ export async function generateMetadata({ params }: ResourcePageProps): Promise<M
   }
 
   const imageUrl = `${SITE_CONFIG.url}${article.image.src}`;
+  const includeImageAlt = article.slug === "vannamei-stocking-density" || article.slug === ammoniaSlug;
 
   return {
     ...metadata,
@@ -157,7 +159,7 @@ export async function generateMetadata({ params }: ResourcePageProps): Promise<M
     },
     twitter: {
       ...metadata.twitter,
-      images: [article.slug === "vannamei-stocking-density" ? { url: imageUrl, alt: article.image.alt } : imageUrl],
+      images: [includeImageAlt ? { url: imageUrl, alt: article.image.alt } : imageUrl],
     },
   };
 }
@@ -197,6 +199,7 @@ export default async function ResourceArticlePageVI({ params }: ResourcePageProp
     });
   }
   const faqs = buildArticleFaqs(article);
+  const authorByline = `Viết bởi ${article.author?.name ?? "Đội ngũ Kỹ thuật Shrimply"}`;
 
   const jsonLd = {
     "@context": "https://schema.org",
@@ -270,35 +273,34 @@ export default async function ResourceArticlePageVI({ params }: ResourcePageProp
     ],
   };
 
-  const stockingDensityJsonLd = article.slug === "vannamei-stocking-density" ? [
-    {
-      "@context": "https://schema.org",
-      "@type": "ItemList",
-      name: "Trang Shrimply liên quan",
-      itemListElement: relatedInternalLinks.map((link, index) => ({
-        "@type": "ListItem",
-        position: index + 1,
-        name: link.label,
-        description: link.description,
-        url: canonicalUrl(link.href),
-      })),
+  const isStockingDensity = article.slug === "vannamei-stocking-density";
+  const relatedPagesJsonLd = isStockingDensity || article.slug === ammoniaSlug ? {
+    "@context": "https://schema.org",
+    "@type": "ItemList",
+    name: "Trang Shrimply liên quan",
+    itemListElement: relatedInternalLinks.map((link, index) => ({
+      "@type": "ListItem",
+      position: index + 1,
+      name: link.label,
+      description: link.description,
+      url: canonicalUrl(link.href),
+    })),
+  } : null;
+  const stockingDensityJsonLd = isStockingDensity ? {
+    "@context": "https://schema.org",
+    "@type": "WebApplication",
+    name: "Công cụ tính mật độ thả và sinh khối tôm thẻ chân trắng",
+    applicationCategory: "BusinessApplication",
+    operatingSystem: "All",
+    browserRequirements: "Cần JavaScript",
+    url: canonicalUrl(`/vi/resources/${article.slug}#calculator`),
+    description: "Công cụ miễn phí để tính số tôm giống cần thả, sinh khối thu hoạch và công suất quạt nước.",
+    offers: {
+      "@type": "Offer",
+      price: "0",
+      priceCurrency: "USD",
     },
-    {
-      "@context": "https://schema.org",
-      "@type": "WebApplication",
-      name: "Công cụ tính mật độ thả và sinh khối tôm thẻ chân trắng",
-      applicationCategory: "BusinessApplication",
-      operatingSystem: "All",
-      browserRequirements: "Cần JavaScript",
-      url: canonicalUrl(`/vi/resources/${article.slug}#calculator`),
-      description: "Công cụ miễn phí để tính số tôm giống cần thả, sinh khối thu hoạch và công suất quạt nước.",
-      offers: {
-        "@type": "Offer",
-        price: "0",
-        priceCurrency: "USD",
-      },
-    },
-  ] : [];
+  } : null;
 
   const articleImage = article.image ? (
     <Image
@@ -337,13 +339,18 @@ export default async function ResourceArticlePageVI({ params }: ResourcePageProp
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }}
       />
-      {stockingDensityJsonLd.map(block => (
+      {relatedPagesJsonLd ? (
         <script
-          key={block["@type"]}
           type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(block) }}
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(relatedPagesJsonLd) }}
         />
-      ))}
+      ) : null}
+      {stockingDensityJsonLd ? (
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(stockingDensityJsonLd) }}
+        />
+      ) : null}
 
       <article>
         <header className="section" style={{ minHeight: "68vh", display: "flex", alignItems: "center", background: "var(--off-white)" }}>
@@ -502,14 +509,14 @@ export default async function ResourceArticlePageVI({ params }: ResourcePageProp
                         ) : null}
                         {section.table ? (
                           <div className="resource-table-frame">
-                            <p className="resource-table-scroll-hint">Cuộn ngang để xem toàn bộ các cột</p>
+                            {!section.table.compact && <p className="resource-table-scroll-hint">Cuộn ngang để xem toàn bộ các cột</p>}
                             <div
                               className="resource-table-scroll"
                               role="region"
-                              tabIndex={0}
-                              aria-label={`Bảng ${section.heading}, cuộn ngang để xem toàn bộ các cột`}
+                              tabIndex={section.table.compact ? undefined : 0}
+                              aria-label={section.table.compact ? section.table.caption : `Bảng ${section.heading}, cuộn ngang để xem toàn bộ các cột`}
                             >
-                              <table style={{ width: "100%", minWidth: "720px", borderCollapse: "collapse", background: "var(--white)" }}>
+                              <table style={{ width: "100%", minWidth: section.table.compact ? undefined : "720px", borderCollapse: "collapse", background: "var(--white)" }}>
                                 {section.table.caption && (
                                   <caption className="resource-table-caption">{section.table.caption}</caption>
                                 )}
@@ -563,17 +570,26 @@ export default async function ResourceArticlePageVI({ params }: ResourcePageProp
                   ))}
                 </div>
 
-                <section style={{ marginTop: "72px", background: "var(--off-white)", border: "1px solid var(--slate)", borderRadius: "18px", padding: "34px" }}>
-                  <div className="eyebrow" style={{ marginBottom: "18px" }}>Bảng kiểm cho trang trại</div>
-                  <h2 className="feature-title" style={{ fontSize: "1.7rem", marginBottom: "20px" }}>
-                    Áp dụng thực tế tại ao nuôi
-                  </h2>
-                  <ul style={{ display: "grid", gap: "14px", paddingLeft: "20px" }}>
-                    {article.checklist.map(item => (
-                      <li key={item} style={{ color: "var(--ocean)", fontWeight: 500, paddingLeft: "6px" }}>{item}</li>
+                {article.example ? (
+                  <aside aria-label={article.example.title} className="resource-article-note" style={{ marginTop: "56px" }}>
+                    <strong>{article.example.title}</strong>
+                    {article.example.paragraphs.map(paragraph => (
+                      <p key={paragraph} style={{ marginTop: "12px", fontWeight: 500 }}>{paragraph}</p>
                     ))}
-                  </ul>
-                </section>
+                  </aside>
+                ) : (
+                  <section style={{ marginTop: "72px", background: "var(--off-white)", border: "1px solid var(--slate)", borderRadius: "18px", padding: "34px" }}>
+                    <div className="eyebrow" style={{ marginBottom: "18px" }}>Bảng kiểm cho trang trại</div>
+                    <h2 className="feature-title" style={{ fontSize: "1.7rem", marginBottom: "20px" }}>
+                      Áp dụng thực tế tại ao nuôi
+                    </h2>
+                    <ul style={{ display: "grid", gap: "14px", paddingLeft: "20px" }}>
+                      {article.checklist.map(item => (
+                        <li key={item} style={{ color: "var(--ocean)", fontWeight: 500, paddingLeft: "6px" }}>{item}</li>
+                      ))}
+                    </ul>
+                  </section>
+                )}
 
                 <section style={{ marginTop: "56px" }}>
                   <div className="eyebrow" style={{ marginBottom: "18px" }}>Câu hỏi thường gặp</div>
@@ -621,7 +637,11 @@ export default async function ResourceArticlePageVI({ params }: ResourcePageProp
                       <div>
                         <div style={{ display: "flex", flexWrap: "wrap", alignItems: "baseline", gap: "8px", marginBottom: "6px" }}>
                           <span style={{ fontSize: "1.1rem", fontWeight: 700, color: "var(--navy)" }}>
-                            Viết bởi {article.author?.name ?? "Đội ngũ Kỹ thuật Shrimply"}
+                            {article.authorHref ? (
+                              <Link href={article.authorHref} style={{ textDecoration: "underline" }}>
+                                {authorByline}
+                              </Link>
+                            ) : authorByline}
                           </span>
                           <span style={{ fontSize: "0.85rem", color: "var(--ocean)", fontWeight: 600 }}>
                             • {article.author?.role ?? "Chuyên viên Dữ liệu & Vận hành Nuôi trồng Thủy sản"}

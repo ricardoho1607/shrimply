@@ -1,3 +1,4 @@
+import { article as shrimpPondAmmonia } from "./id_articles/cara-menurunkan-amonia-tambak-udang";
 import type { ResourceArticle, GlossarySection } from "./resourceLibrary";
 import {
   defaultResourceAuthorID,
@@ -40,6 +41,7 @@ export {
 
 export const resourceArticlesID: ResourceArticle[] = [
   vannameiWaterQualityParameters,
+  shrimpPondAmmonia,
   shrimpPondWaterColourAlgae,
   pondPerformance,
   vannameiStockingDensity,

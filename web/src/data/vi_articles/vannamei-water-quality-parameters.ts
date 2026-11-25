@@ -227,6 +227,7 @@ export const article: ResourceArticle = {
     {
       heading: "Biện pháp xử lý thực tế khi thông số lệch khỏi ngưỡng an toàn",
       body: [
+        "Nếu đo thấy amoniac cao, hãy làm theo [các bước giảm amoniac trong ao tôm](/vi/resources/cara-menurunkan-amonia-tambak-udang).",
         "Xác nhận lại kết quả đo, bảo vệ tôm khỏi mối nguy cấp bách trước mắt, sau đó theo dõi sát phản ứng của đàn tôm. Việc sử dụng các sản phẩm hóa học hay chế phẩm sinh học đòi hỏi phải tính toán liều lượng cụ thể theo thể tích ao và tuân thủ đăng ký lưu hành, quy định địa phương, tiêu chuẩn an toàn môi trường và SOP của trang trại.",
         "Nếu nhá còn thức ăn, xem [cẩm nang xử lý khi tôm thẻ chân trắng bỏ ăn](/vi/resources/udang-vaname-tidak-mau-makan) để kiểm tra nước và điều chỉnh khẩu phần.",
       ],

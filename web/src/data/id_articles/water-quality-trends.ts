@@ -72,6 +72,7 @@ export const article: ResourceArticle = {
     {
       heading: "Parameter yang wajib ditinjau setiap hari di tambak",
       body: [
+        "Kalau amonia naik dari hari ke hari, cek kapan dan bagaimana harus bertindak di panduan [Bagaimana cara menurunkan amonia di tambak udang?](/id/resources/cara-menurunkan-amonia-tambak-udang).",
         "Secara konsisten, pantau parameter operasional utama tambak dan catat waktu pengukuran dengan cermat. Bandingkan data hari ini dengan beberapa riwayat pengukuran sebelumnya, bukan sekadar melihat apakah angkanya masih berada di dalam rentang target nominal. Perubahan nilai yang mendadak patut segera diinvestigasi meskipun angkanya belum melampaui ambang batas bahaya.",
         "Untuk rentang acuan praktis fase pembesaran serta konteks kondisi kolam yang menentukan tingkat risiko, pelajari panduan lengkap di [Panduan Parameter Kualitas Air Vannamei](/id/resources/vannamei-water-quality-parameters).",
       ],
