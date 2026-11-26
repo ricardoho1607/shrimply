@@ -11,6 +11,7 @@ import {
   sendPasswordResetEmail,
   reload,
   GoogleAuthProvider,
+  getAdditionalUserInfo,
   signInWithPopup,
 } from 'firebase/auth';
 import {
@@ -25,6 +26,7 @@ import { requestVerificationEmail } from '../../../shared/verificationEmailClien
 import { syncPublicCompanyMemberCount, syncPublicCompanyProfile } from '@/lib/publicCompanyProfile';
 import { removeUndefinedFields } from '@/lib/firestoreData';
 import { getLocationTimeZone } from '@/lib/googlePlacesClient';
+import { trackSignUp } from '@/lib/googleTag';
 import { getSystemTimeZone, isValidTimeZone, resolveFarmTimeZone } from '../../../shared/farmDate';
 import { isCompanyProfileComplete, isUserOnboardingComplete } from '../../../shared/onboarding';
 import type { FarmPermissionOverrides } from '../../../shared/permissions';
@@ -606,6 +608,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       } else {
         setUser(newUser);
       }
+      trackSignUp('email');
     } finally {
       setLoading(false);
     }
@@ -632,6 +635,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         }, { merge: true });
       }
       await acceptInviteAfterAuth(inviteToken);
+      if (getAdditionalUserInfo(credential)?.isNewUser) trackSignUp('Google');
     } finally {
       setLoading(false);
     }

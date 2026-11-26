@@ -18,13 +18,7 @@ const portalProvidersPath = path.join(__dirname, '../components/PortalProviders.
 const portalProviders = fs.existsSync(portalProvidersPath)
   ? fs.readFileSync(portalProvidersPath, 'utf8')
   : '';
-const firestoreDataSource = fs.readFileSync(path.join(__dirname, '../lib/firestoreData.ts'), 'utf8');
-const compiledFirestoreData = ts.transpileModule(firestoreDataSource, {
-  compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
-}).outputText;
-const firestoreDataModule = { exports: {} };
-new Function('module', 'exports', 'require', compiledFirestoreData)(firestoreDataModule, firestoreDataModule.exports, require);
-const { removeUndefinedFields } = firestoreDataModule.exports;
+const { removeUndefinedFields } = require('../../../shared/firestoreData.ts');
 
 test('sign-in keeps its translated label in the same element while loading changes', () => {
   const React = require('react');
@@ -222,6 +216,7 @@ function createAuthHarness(initialFirebaseUser = null, optionsOrRuntime = null) 
   }
 
   let currentUser = initialFirebaseUser;
+  let googleIsNewUser = false;
   let authCallback = null;
   let rejectSignOut = false;
   let cacheClearCount = 0;
@@ -230,6 +225,7 @@ function createAuthHarness(initialFirebaseUser = null, optionsOrRuntime = null) 
   const docWrites = [];
   const updateWrites = [];
   const routerNavigations = [];
+  const signUpMethods = [];
 
   const mockDb = {};
   const mockAuth = {
@@ -345,7 +341,8 @@ function createAuthHarness(initialFirebaseUser = null, optionsOrRuntime = null) 
         sendPasswordResetEmail: async () => {},
         reload: async () => {},
         GoogleAuthProvider: class {},
-        signInWithPopup: async () => {},
+        signInWithPopup: async () => ({ user: { uid: 'google-uid' } }),
+        getAdditionalUserInfo: () => ({ isNewUser: googleIsNewUser }),
       };
     }
     if (id === 'firebase/firestore') {
@@ -422,6 +419,7 @@ function createAuthHarness(initialFirebaseUser = null, optionsOrRuntime = null) 
     if (id === '@/lib/googlePlacesClient') {
       return { getLocationTimeZone: async () => 'UTC' };
     }
+    if (id === '@/lib/googleTag') return { trackSignUp: (method) => signUpMethods.push(method) };
     if (id.endsWith('farmDate')) {
       return {
         getSystemTimeZone: () => 'UTC',
@@ -567,6 +565,8 @@ function createAuthHarness(initialFirebaseUser = null, optionsOrRuntime = null) 
 
   return {
     getContext: () => latestContextValue,
+    setGoogleIsNewUser: (value) => { googleIsNewUser = value; },
+    signUpMethods,
     getCacheClearCount: () => cacheClearCount,
     emitSnapshot,
     emitError,
@@ -587,6 +587,19 @@ function createAuthHarness(initialFirebaseUser = null, optionsOrRuntime = null) 
     getCapturedListeners: (docPath) => allCapturedListeners.filter((l) => !docPath || l.docRef === docPath),
   };
 }
+
+test('signup tracks email registration and first-time Google registration only', async () => {
+  const harness = createAuthHarness();
+  try {
+    await harness.getContext().signUp('new@example.test', 'test-password', 'New User');
+    await harness.getContext().signInWithGoogle();
+    harness.setGoogleIsNewUser(true);
+    await harness.getContext().signInWithGoogle();
+    assert.deepEqual(harness.signUpMethods, ['email', 'Google']);
+  } finally {
+    harness.unmount();
+  }
+});
 
 async function runAuthPageTest(authContextState, nextAuthContextState = null) {
   let formSubmitHandler = null;
@@ -733,7 +746,7 @@ async function runAuthPageTest(authContextState, nextAuthContextState = null) {
         getRequiredSetupRoute: () => '/setup',
       };
     }
-    if (id === '@/lib/userError') return require('../lib/userError.ts');
+    if (id === '@/lib/userError') return require('../../../shared/userError.ts');
     throw new Error(`Unhandled module: ${id}`);
   });
 

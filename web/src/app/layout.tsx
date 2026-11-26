@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import Script from "next/script";
 import "./homepage-base.css";
 import "./select-arrows.css";
 import "@/components/landing/public-theme.css";
@@ -7,6 +8,7 @@ import PublicTheme from "@/components/landing/PublicTheme";
 import { SITE_CONFIG } from "@/config/site";
 import MetaPixel from "@/components/MetaPixel";
 import PortalProviders from "@/components/PortalProviders";
+import { GOOGLE_TAG_ID } from "@/lib/googleTag";
 import SiteDocument from "./SiteDocument";
 
 export const viewport: Viewport = {
@@ -97,6 +99,16 @@ export default function RootLayout({
   return (
     <SiteDocument>
       <body>
+        <Script id="google-tag-init" strategy="afterInteractive">
+          {`window.dataLayer = window.dataLayer || [];
+            window.gtag = function () { window.dataLayer.push(arguments); };
+            window.gtag('js', new Date());
+            window.gtag('config', '${GOOGLE_TAG_ID}');`}
+        </Script>
+        <Script
+          src={`https://www.googletagmanager.com/gtag/js?id=${GOOGLE_TAG_ID}`}
+          strategy="afterInteractive"
+        />
         <PortalProviders>
           <div className="main-container">
             <PublicTheme>{children}</PublicTheme>
