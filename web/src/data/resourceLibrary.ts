@@ -1,3 +1,4 @@
+import { article as vannameiPondPreparation } from "./en_articles/persiapan-tambak-udang-vaname";
 import { article as shrimpPondAmmonia } from "./en_articles/cara-menurunkan-amonia-tambak-udang";
 import { article as vannameiMolting } from "./en_articles/udang-vaname-moulting";
 
@@ -344,6 +345,7 @@ const sources = {
 } satisfies Record<string, ResourceSource>;
 
 export const resourceArticles: ResourceArticle[] = [
+  { ...vannameiPondPreparation, author: defaultResourceAuthor },
   {
     slug: "vannamei-water-quality-parameters",
     section: "Water, Health, and Risk",
@@ -553,6 +555,7 @@ export const resourceArticles: ResourceArticle[] = [
         heading: "Water testing protocol by Day of Culture (DOC) stage",
         body: [
           "Monitoring priorities evolve as shrimp grow and organic load accumulates across the culture cycle:",
+          "To check the water before the grow-out cycle starts, follow the guide [How do you prepare a vannamei shrimp pond before stocking?](/resources/persiapan-tambak-udang-vaname)",
         ],
         items: [
           "Nursery and early culture: Prioritise stability, acclimation, morning and afternoon pH, DO, temperature, salinity, alkalinity, and careful observation after water changes.",
@@ -1134,6 +1137,7 @@ export const resourceArticles: ResourceArticle[] = [
           "Implement a dedicated nursery phase: Nursing post-larvae (PL10 to PL12) in small, high-aeration nursery tanks for 18 to 25 days until they reach 0.5 to 1.0 gram juvenile size improves overall survival by 15% to 20%. It also shortens grow-out pond residency by nearly a month, significantly lowering disease risk.",
           "Adjust density by season: Lower stocking density by 20% to 30% during the rainy season or cold months when photosynthetic oxygen generation is weak and sudden storms cause pond stratification.",
           "Track cycle metrics in real time: Use Shrimply to log weekly cast net sample weights, monitor MBW trends, and check standing biomass against your installed aerator horsepower before stocking each cycle.",
+          "Before deciding how many postlarvae to stock, check whether the pond bottom and water are ready in the guide [How do you prepare a vannamei shrimp pond before stocking?](/resources/persiapan-tambak-udang-vaname)",
         ],
       },
     ],

@@ -170,6 +170,7 @@ export const article: ResourceArticle = {
         "Ứng dụng giai đoạn ương vèo (nursery) tập trung: Ương tôm giống (từ PL10 đến PL12) trong bể vèo nhỏ có sục khí mạnh trong 18 đến 25 ngày cho tới khi đạt kích cỡ tôm giống lớn (0,5 đến 1,0 gram/con) giúp tăng tỷ lệ sống toàn vụ thêm 15% đến 20%. Mô hình này cũng rút ngắn thời gian nuôi trong ao lớn gần một tháng, giảm thiểu rõ rệt rủi ro bùng phát dịch bệnh.",
         "Điều chỉnh mật độ theo mùa vụ thời tiết: Giảm mật độ thả từ 20% đến 30% vào mùa mưa hoặc các tháng lạnh nhiệt độ thấp, khi khả năng tạo oxy từ quang hợp bị suy giảm và các cơn mưa dông lớn dễ gây phân tầng nước, sốc độ mặn.",
         "Theo dõi số liệu vụ nuôi theo thời gian thực: Ứng dụng Shrimply để ghi nhận trọng lượng mẫu chài hàng tuần, theo dõi xu hướng tăng trưởng MBW và đối chiếu sinh khối ao nuôi với công suất quạt khí thực tế trước khi thả giống cho vụ tiếp theo.",
+        "Trước khi quyết định số lượng tôm giống, hãy xem cách kiểm tra đáy ao và nước đã sẵn sàng chưa trong hướng dẫn [Chuẩn bị ao nuôi tôm thẻ chân trắng trước khi thả giống thế nào?](/vi/resources/persiapan-tambak-udang-vaname)",
       ],
     },
   ],

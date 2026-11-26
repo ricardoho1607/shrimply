@@ -170,6 +170,7 @@ export const article: ResourceArticle = {
         "Terapkan fase pendedahan (nursery): Memelihara benur (PL10–PL12) di bak nursery beraerasi tinggi selama 18 hingga 25 hari hingga mencapai ukuran gelondongan 0,5 hingga 1,0 gram dapat meningkatkan kelangsungan hidup (SR) akhir sebesar 15% hingga 20%. Langkah ini juga memangkas durasi pemeliharaan di kolam pembesaran hingga hampir satu bulan, sehingga meminimalkan risiko paparan patogen.",
         "Sesuaikan kepadatan menurut musim: Turunkan padat tebar sebesar 20% hingga 30% selama musim hujan atau bulan-bulan dingin ketika aktivitas fotosintesis fitoplankton melemah dan hujan deras sering memicu stratifikasi suhu serta penurunan salinitas secara mendadak.",
         "Pantau metrik siklus secara real-time: Manfaatkan Shrimply untuk mencatat bobot sampling jala mingguan, memonitor tren pertumbuhan MBW, dan membandingkan total biomassa kolam terhadap kapasitas daya kincir terpasang sebelum memulai tebar siklus baru.",
+        "Sebelum menentukan jumlah benur, cek kesiapan dasar dan air kolam di panduan [Bagaimana cara persiapan tambak udang vaname sebelum tebar?](/id/resources/persiapan-tambak-udang-vaname)",
       ],
     },
   ],

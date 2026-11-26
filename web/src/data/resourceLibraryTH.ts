@@ -1,3 +1,4 @@
+import { article as vannameiPondPreparation } from "./th_articles/persiapan-tambak-udang-vaname";
 import { article as shrimpPondAmmonia } from "./th_articles/cara-menurunkan-amonia-tambak-udang";
 import type { ResourceArticle, GlossarySection } from "./resourceLibrary";
 import {
@@ -40,6 +41,7 @@ export {
 };
 
 export const resourceArticlesTH: ResourceArticle[] = [
+  vannameiPondPreparation,
   vannameiWaterQualityParameters,
   shrimpPondAmmonia,
   shrimpPondWaterColourAlgae,

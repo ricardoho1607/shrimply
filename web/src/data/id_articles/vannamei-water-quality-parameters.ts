@@ -217,6 +217,7 @@ export const article: ResourceArticle = {
       heading: "Protokol pengujian kualitas air berdasarkan umur pemeliharaan (DOC)",
       body: [
         "Prioritas pemantauan terus berkembang seiring pertumbuhan udang dan akumulasi bahan organik sepanjang siklus budidaya:",
+        "Untuk cek air sebelum siklus pembesaran dimulai, ikuti panduan [Bagaimana cara persiapan tambak udang vaname sebelum tebar?](/id/resources/persiapan-tambak-udang-vaname)",
       ],
       items: [
         "Tahap nursery dan awal tebar (DOC 1–30): Prioritaskan stabilitas lingkungan, aklimatisasi benur, pengukuran pH pagi dan sore, DO, suhu, salinitas, alkalinitas, serta pengamatan cermat pasca pergantian atau penambahan air.",

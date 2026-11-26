@@ -217,6 +217,7 @@ export const article: ResourceArticle = {
       heading: "Quy trình kiểm tra chất lượng nước theo ngày tuổi nuôi (DOC)",
       body: [
         "Trọng tâm giám sát chất lượng nước liên tục biến chuyển theo sự phát triển của đàn tôm và mức tích lũy chất thải hữu cơ trong suốt chu kỳ nuôi:",
+        "Để kiểm tra nước trước khi bắt đầu vụ nuôi, hãy làm theo hướng dẫn [Chuẩn bị ao nuôi tôm thẻ chân trắng trước khi thả giống thế nào?](/vi/resources/persiapan-tambak-udang-vaname)",
       ],
       items: [
         "Giai đoạn ương vèo và đầu vụ (DOC 1–30): Ưu tiên tính ổn định môi trường, kỹ thuật thuần hóa giống, đo pH sáng - chiều, DO, nhiệt độ, độ mặn, độ kiềm và quan sát cẩn thận sau mỗi lần cấp/thay nước.",
