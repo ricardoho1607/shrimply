@@ -1,5 +1,5 @@
 export const GOOGLE_TAG_ID = "AW-18596022770";
-const SIGN_UP_CONVERSION_DESTINATION = `${GOOGLE_TAG_ID}/~niqCJbMw78dEPKTo6NF` as const;
+const SIGN_UP_CONVERSION_DESTINATION = `${GOOGLE_TAG_ID}/-niqCJbMw78dEPKTo6NF` as const;
 
 declare global {
   interface Window {
