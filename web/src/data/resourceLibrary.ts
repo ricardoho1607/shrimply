@@ -2,6 +2,7 @@ import { article as vannameiPondPreparation } from "./en_articles/persiapan-tamb
 import { article as shrimpPondAmmonia } from "./en_articles/cara-menurunkan-amonia-tambak-udang";
 import { article as vannameiMolting } from "./en_articles/udang-vaname-moulting";
 
+import { article as vannameiHarvest } from "./en_articles/kapan-panen-udang-vaname";
 export type ResourceSource = {
   title: string;
   publisher: string;
@@ -51,9 +52,11 @@ export type ResourceArticle = {
   title: string;
   seoTitle?: string;
   seoDescription?: string;
+  heading?: string;
   description: string;
   quickAnswer?: string;
   readTime: string;
+  quickAnswerLabel?: string;
   author?: ResourceAuthor;
   authorHref?: string;
   reviewer?: ResourceReviewer;
@@ -72,6 +75,7 @@ export type ResourceArticle = {
     href: string;
   };
   relatedArticleSlugs?: string[];
+  relatedLinks?: { href: string; label: string; description: string }[];
   takeaways: string[];
   sections: {
     heading: string;
@@ -79,6 +83,7 @@ export type ResourceArticle = {
     items?: string[];
     ordered?: boolean;
     note?: string;
+    noteLabel?: string;
     table?: {
       caption?: string;
       compact?: boolean;
@@ -1044,6 +1049,7 @@ export const resourceArticles: ResourceArticle[] = [
       {
         heading: "How many shrimp should I stock per square metre?",
         body: [
+        "If your pond is crowded and some shrimp have reached target size, consider a partial harvest. See [When should I harvest vannamei shrimp and at what size?](/resources/kapan-panen-udang-vaname)",
           "Enter your pond area and target number of shrimp per square metre in the [stocking calculator](#calculator) to estimate the total number of post-larvae (PL) to stock. For example, 2,500 m² × 100 PL/m² gives 250,000 PL at stocking.",
           "Use the table to compare culture systems. Check your expected peak biomass, aeration and waste removal capacity before choosing a density for your pond.",
         ],
@@ -1334,6 +1340,7 @@ export const resourceArticles: ResourceArticle[] = [
       {
         heading: "Quick answer: What normal shrimp growth looks like",
         body: [
+        "When average weight approaches your buyer's target, check shell hardness too. See [When should I harvest vannamei shrimp and at what size?](/resources/kapan-panen-udang-vaname)",
           "Healthy Pacific white shrimp (Litopenaeus vannamei) typically reach 10 to 12 grams by Day 60 (DOC 60) and 18 to 22 grams by Day 90 (DOC 90) in commercial semi-intensive and intensive ponds.",
           "Growth starts slowly during the first 30 days (gaining 0.10 to 0.15 g/day), accelerates past Day 40 (often exceeding 0.25 to 0.35 g/day), and naturally levels off as ponds near carrying capacity. If your shrimp gain less than 0.18 g/day after DOC 45, check overnight dissolved oxygen and feed tray clearance immediately.",
         ],
@@ -2702,6 +2709,7 @@ export const resourceArticles: ResourceArticle[] = [
       sources.worldfishDisease,
     ],
   },
+  vannameiHarvest,
   {
     slug: "shrimp-harvest-tracking",
     section: "Harvest and Finance",
@@ -2739,6 +2747,7 @@ export const resourceArticles: ResourceArticle[] = [
       {
         heading: "What harvest tracking should capture",
         body: [
+        "Before recording a harvest, use your samples to set a date. See [When should I harvest vannamei shrimp and at what size?](/resources/kapan-panen-udang-vaname)",
           "A harvest record should include pond, date, harvest type, gross weight, saleable weight where relevant, size, buyer, price, mortality or rejects, and notes on harvest conditions. Partial harvests should also update remaining population and biomass assumptions.",
           "Harvest is the moment where biological records become business records. If harvest data is incomplete, the farm loses the ability to explain cycle performance.",
         ],

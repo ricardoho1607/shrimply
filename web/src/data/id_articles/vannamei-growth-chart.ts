@@ -76,6 +76,7 @@ export const article: ResourceArticle = {
     {
       heading: "Ringkasan Cepat: Standar Laju Pertumbuhan Udang Normal",
       body: [
+        "Kalau ABW sudah mendekati target pembeli, cek juga cangkangnya. Baca [Kapan udang vaname panen dan size berapa?](/id/resources/kapan-panen-udang-vaname)",
         "Udang vaname (Litopenaeus vannamei) yang sehat umumnya mencapai bobot 10 hingga 12 gram pada hari ke-60 (DOC 60) dan 18 hingga 22 gram pada hari ke-90 (DOC 90) di kolam budidaya komersial semi-intensif dan intensif.",
         "Pertumbuhan bobot berjalan lambat pada 30 hari pertama (pertambahan 0,10 hingga 0,15 g/hari), meningkat pesat setelah hari ke-40 (sering kali melampaui 0,25 hingga 0,35 g/hari), lalu melandai secara alami saat biomassa kolam mendekati daya dukung lingkungan (carrying capacity). Jika pertambahan bobot udang Anda kurang dari 0,18 g/hari setelah DOC 45, segera periksa kadar oksigen terlarut (DO) dini hari dan tingkat konsumsi pakan di anco.",
       ],

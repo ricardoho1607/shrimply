@@ -1,5 +1,6 @@
 import { article as vannameiPondPreparation } from "./id_articles/persiapan-tambak-udang-vaname";
 import { article as shrimpPondAmmonia } from "./id_articles/cara-menurunkan-amonia-tambak-udang";
+import { article as vannameiHarvest } from "./id_articles/kapan-panen-udang-vaname";
 import type { ResourceArticle, GlossarySection } from "./resourceLibrary";
 import {
   defaultResourceAuthorID,
@@ -64,6 +65,7 @@ export const resourceArticlesID: ResourceArticle[] = [
   whiteFecesDiseaseShrimp,
   ehpShrimpDisease,
   whiteSpotSyndromeVirusShrimp,
+  vannameiHarvest,
   shrimpHarvestTracking,
   shrimpFarmCogs,
   shrimpFarmCashFlow,

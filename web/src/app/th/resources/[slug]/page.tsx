@@ -177,7 +177,7 @@ export default async function ResourceArticlePageTH({ params }: ResourcePageProp
       && (article.relatedArticleSlugs?.includes(item.slug) ?? item.section === article.section))
     .slice(0, 2);
   const primaryRelatedLabel = relatedFeatureLabelsTH[article.relatedFeature.href] ?? article.relatedFeature.label;
-  const relatedInternalLinks = [
+  const relatedInternalLinks = article.relatedLinks ?? [
     {
       href: article.relatedFeature.href,
       label: primaryRelatedLabel,
@@ -191,7 +191,7 @@ export default async function ResourceArticlePageTH({ params }: ResourcePageProp
       description: related.description,
     })),
   ];
-  if (!relatedInternalLinks.some(link => link.href === "/th/resources")) {
+  if (!article.relatedLinks && !relatedInternalLinks.some(link => link.href === "/th/resources")) {
     relatedInternalLinks.push({
       href: "/th/resources",
       label: "ศูนย์รวมคู่มือการเลี้ยงกุ้ง Shrimply",
@@ -392,12 +392,14 @@ export default async function ResourceArticlePageTH({ params }: ResourcePageProp
               {article.section}
             </div>
             <h1 className="animate-hero" style={{ animationDelay: "0.35s", fontSize: "clamp(2.4rem, 4.2vw, 4.4rem)", marginBottom: "28px" }}>
-              {article.title}
+              {article.heading ?? article.title}
             </h1>
             {article.imageBeforeQuickAnswer && articleImage}
-            <p style={{ maxWidth: "760px", fontSize: "1.12rem", fontWeight: 500, color: "var(--ocean)" }}>
-              {article.quickAnswer ?? article.description}
-            </p>
+            {!article.quickAnswerLabel ? (
+              <p style={{ maxWidth: "760px", fontSize: "1.12rem", fontWeight: 500, color: "var(--ocean)" }}>
+                {article.quickAnswer ?? article.description}
+              </p>
+            ) : null}
             <div style={{ display: "flex", flexWrap: "wrap", gap: "14px", marginTop: "34px", alignItems: "center" }}>
               <span className="eyebrow" style={{ color: "var(--blue)" }}>{article.readTime}</span>
               <span style={{ color: "var(--fog)" }}>/</span>
@@ -468,14 +470,23 @@ export default async function ResourceArticlePageTH({ params }: ResourcePageProp
             <div className="mobile-stack-grid resource-article-layout" style={{ display: "grid", gridTemplateColumns: "0.34fr 0.66fr", gap: "72px", alignItems: "start" }}>
               <aside className="resource-article-takeaways" style={{ position: "sticky", top: "110px" }}>
                 <div style={{ background: "var(--off-white)", border: "1px solid var(--slate)", borderRadius: "16px", padding: "28px" }}>
-                  <div className="eyebrow" style={{ marginBottom: "18px" }}>ประเด็นสำคัญ</div>
-                  <ul style={{ display: "grid", gap: "14px", listStyle: "none" }}>
-                    {article.takeaways.map(takeaway => (
-                      <li key={takeaway} style={{ color: "var(--ocean)", fontWeight: 500 }}>
-                        {takeaway}
-                      </li>
-                    ))}
-                  </ul>
+                  {article.quickAnswerLabel ? (
+                    <>
+                      <h2 className="eyebrow" style={{ marginBottom: "18px" }}>{article.quickAnswerLabel}</h2>
+                      <p style={{ color: "var(--ocean)", fontWeight: 500 }}>{article.takeaways[0]}</p>
+                    </>
+                  ) : (
+                    <>
+                      <div className="eyebrow" style={{ marginBottom: "18px" }}>ประเด็นสำคัญ</div>
+                      <ul style={{ display: "grid", gap: "14px", listStyle: "none" }}>
+                        {article.takeaways.map(takeaway => (
+                          <li key={takeaway} style={{ color: "var(--ocean)", fontWeight: 500 }}>
+                            {takeaway}
+                          </li>
+                        ))}
+                      </ul>
+                    </>
+                  )}
                 </div>
               </aside>
 
@@ -553,7 +564,7 @@ export default async function ResourceArticlePageTH({ params }: ResourcePageProp
                         ) : null}
                         {section.note ? (
                           <aside className="resource-article-note">
-                            <strong>ข้อควรระวัง: </strong>{renderInlineLinks(section.note)}
+                            <strong>{section.noteLabel ?? "ข้อควรระวัง:"}</strong>{" "}{renderInlineLinks(section.note)}
                           </aside>
                         ) : null}
                         {section.heading.toLowerCase().includes("เครื่องคำนวณ") || section.heading.toLowerCase().includes("calculator") ? (
@@ -577,7 +588,7 @@ export default async function ResourceArticlePageTH({ params }: ResourcePageProp
                       <p key={paragraph} style={{ marginTop: "12px", fontWeight: 500 }}>{paragraph}</p>
                     ))}
                   </aside>
-                ) : (
+                ) : article.checklist.length > 0 ? (
                   <section style={{ marginTop: "72px", background: "var(--off-white)", border: "1px solid var(--slate)", borderRadius: "18px", padding: "34px" }}>
                     <div className="eyebrow" style={{ marginBottom: "18px" }}>เช็กลิสต์สำหรับฟาร์ม</div>
                     <h2 className="feature-title" style={{ fontSize: "1.7rem", marginBottom: "20px" }}>
@@ -589,7 +600,7 @@ export default async function ResourceArticlePageTH({ params }: ResourcePageProp
                       ))}
                     </ul>
                   </section>
-                )}
+                ) : null}
 
                 <section style={{ marginTop: "56px" }}>
                   <div className="eyebrow" style={{ marginBottom: "18px" }}>คำถามที่พบบ่อย</div>

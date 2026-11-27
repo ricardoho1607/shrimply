@@ -8,10 +8,12 @@ const articlePageID = fs.readFileSync(path.join(__dirname, '[slug]/page.tsx'), '
 const navbarID = fs.readFileSync(path.join(__dirname, '../../../components/NavbarID.tsx'), 'utf8');
 const footerID = fs.readFileSync(path.join(__dirname, '../../../components/FooterID.tsx'), 'utf8');
 const resourceLibraryEN = fs.readFileSync(path.join(__dirname, '../../../data/resourceLibrary.ts'), 'utf8');
+const importedEnglishArticles = [...resourceLibraryEN.matchAll(/from "\.\/(en_articles\/[^"]+)"/g)]
+  .map(([, file]) => fs.readFileSync(path.join(__dirname, '../../../data', file + '.ts'), 'utf8'));
 const resourceLibraryID = fs.readFileSync(path.join(__dirname, '../../../data/resourceLibraryID.ts'), 'utf8');
 
 test('Indonesian resource library has exact slug parity with English resource library', () => {
-  const enSlugs = [...resourceLibraryEN.matchAll(/slug:\s*"([^"]+)"/g)].map(m => m[1]);
+  const enSlugs = [...[resourceLibraryEN, ...importedEnglishArticles].join("\n").matchAll(/slug:\s*"([^"]+)"/g)].map(m => m[1]);
   
   const idArticlesDir = path.join(__dirname, '../../../data/id_articles');
   const idArticleFiles = fs.readdirSync(idArticlesDir).filter(f => f.endsWith('.ts') && f !== 'metadata.ts');
@@ -35,8 +37,8 @@ test('Indonesian wide resource tables stay inside a labelled horizontal scroller
   assert.match(articlePageID, /className="resource-table-scroll-hint"/);
   assert.match(articlePageID, /className="resource-table-scroll"/);
   assert.match(articlePageID, /role="region"/);
-  assert.match(articlePageID, /tabIndex=\{0\}/);
-  assert.match(articlePageID, /aria-label=\{`Tabel \$\{section\.heading\}, gulir horizontal untuk melihat seluruh kolom`\}/);
+  assert.match(articlePageID, /tabIndex=\{section\.table\.compact \? undefined : 0\}/);
+  assert.match(articlePageID, /aria-label=\{section\.table\.compact \? section\.table\.caption : `Tabel \$\{section\.heading\}, gulir horizontal untuk melihat seluruh kolom`\}/);
 });
 
 test('Indonesian resource page supports inline markdown links in tables and content', () => {
@@ -48,7 +50,7 @@ test('Indonesian resource page supports inline markdown links in tables and cont
 
 test('Indonesian resource articles place author & editorial review at bottom of article before related pages', () => {
   const sourcesIdx = articlePageID.indexOf('Sumber dan Referensi Bacaan');
-  const authorIdx = articlePageID.indexOf('Penulis & Peninjau Ahli');
+  const authorIdx = articlePageID.indexOf('Penulis dan Peninjau Ahli');
   const relatedIdx = articlePageID.indexOf('Halaman Terkait Shrimply');
 
   assert.ok(sourcesIdx !== -1, 'Sources section exists in Indonesian article page');

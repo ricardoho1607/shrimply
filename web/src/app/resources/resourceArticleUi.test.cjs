@@ -14,8 +14,8 @@ test('wide resource tables stay inside a labelled horizontal scroller', () => {
   assert.match(articlePage, /className="resource-table-scroll-hint"/);
   assert.match(articlePage, /className="resource-table-scroll"/);
   assert.match(articlePage, /role="region"/);
-  assert.match(articlePage, /tabIndex=\{0\}/);
-  assert.match(articlePage, /aria-label=\{`\$\{section\.heading\} table, scroll horizontally to see all columns`\}/);
+  assert.match(articlePage, /tabIndex=\{section\.table\.compact \? undefined : 0\}/);
+  assert.match(articlePage, /aria-label=\{section\.table\.compact \? section\.table\.caption : `\$\{section\.heading\} table, scroll horizontally to see all columns`\}/);
 
   assert.match(globalStyles, /\.resource-article-content\s*\{[^}]*min-width:\s*0;/s);
   assert.match(globalStyles, /\.resource-table-frame\s*\{[^}]*min-width:\s*0;[^}]*max-width:\s*100%;/s);

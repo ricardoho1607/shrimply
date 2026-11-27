@@ -8,10 +8,12 @@ const articlePageVI = fs.readFileSync(path.join(__dirname, '[slug]/page.tsx'), '
 const navbarVI = fs.readFileSync(path.join(__dirname, '../../../components/NavbarVI.tsx'), 'utf8');
 const footerVI = fs.readFileSync(path.join(__dirname, '../../../components/FooterVI.tsx'), 'utf8');
 const resourceLibraryEN = fs.readFileSync(path.join(__dirname, '../../../data/resourceLibrary.ts'), 'utf8');
+const importedEnglishArticles = [...resourceLibraryEN.matchAll(/from "\.\/(en_articles\/[^"]+)"/g)]
+  .map(([, file]) => fs.readFileSync(path.join(__dirname, '../../../data', file + '.ts'), 'utf8'));
 const resourceLibraryVI = fs.readFileSync(path.join(__dirname, '../../../data/resourceLibraryVI.ts'), 'utf8');
 
 test('Vietnamese resource library has exact slug parity with English resource library', () => {
-  const enSlugs = [...resourceLibraryEN.matchAll(/slug:\s*"([^"]+)"/g)].map(m => m[1]);
+  const enSlugs = [...[resourceLibraryEN, ...importedEnglishArticles].join("\n").matchAll(/slug:\s*"([^"]+)"/g)].map(m => m[1]);
   
   const viArticlesDir = path.join(__dirname, '../../../data/vi_articles');
   const viArticleFiles = fs.readdirSync(viArticlesDir).filter(f => f.endsWith('.ts') && f !== 'metadata.ts');
@@ -35,8 +37,8 @@ test('Vietnamese wide resource tables stay inside a labelled horizontal scroller
   assert.match(articlePageVI, /className="resource-table-scroll-hint"/);
   assert.match(articlePageVI, /className="resource-table-scroll"/);
   assert.match(articlePageVI, /role="region"/);
-  assert.match(articlePageVI, /tabIndex=\{0\}/);
-  assert.match(articlePageVI, /aria-label=\{`Bảng \$\{section\.heading\}, cuộn ngang để xem toàn bộ các cột`\}/);
+  assert.match(articlePageVI, /tabIndex=\{section\.table\.compact \? undefined : 0\}/);
+  assert.match(articlePageVI, /aria-label=\{section\.table\.compact \? section\.table\.caption : `Bảng \$\{section\.heading\}, cuộn ngang để xem toàn bộ các cột`\}/);
 });
 
 test('Vietnamese resource page supports inline markdown links in tables and content', () => {

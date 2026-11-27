@@ -178,7 +178,7 @@ export default async function ResourceArticlePage({ params }: ResourcePageProps)
       && (article.relatedArticleSlugs?.includes(item.slug) ?? item.section === article.section))
     .slice(0, 2);
   const primaryRelatedLabel = relatedFeatureLabels[article.relatedFeature.href] ?? article.relatedFeature.label;
-  const relatedInternalLinks = [
+  const relatedInternalLinks = article.relatedLinks ?? [
     {
       href: article.relatedFeature.href,
       label: primaryRelatedLabel,
@@ -192,7 +192,7 @@ export default async function ResourceArticlePage({ params }: ResourcePageProps)
       description: related.description,
     })),
   ];
-  if (!relatedInternalLinks.some(link => link.href === "/resources")) {
+  if (!article.relatedLinks && !relatedInternalLinks.some(link => link.href === "/resources")) {
     relatedInternalLinks.push({
       href: "/resources",
       label: "Shrimp farming resources library",
@@ -371,12 +371,14 @@ export default async function ResourceArticlePage({ params }: ResourcePageProps)
               Shrimply Resources / {article.label}
             </Link>
             <h1 style={{ maxWidth: "980px", fontSize: "clamp(3rem, 5vw, 5.8rem)", lineHeight: 0.98, marginBottom: "30px" }}>
-              {article.title}
+              {article.heading ?? article.title}
             </h1>
             {article.imageBeforeQuickAnswer && articleImage}
-            <p style={{ maxWidth: "760px", fontSize: "1.12rem", fontWeight: 500, color: "var(--ocean)" }}>
-              {article.quickAnswer ?? article.description}
-            </p>
+            {!article.quickAnswerLabel ? (
+              <p style={{ maxWidth: "760px", fontSize: "1.12rem", fontWeight: 500, color: "var(--ocean)" }}>
+                {article.quickAnswer ?? article.description}
+              </p>
+            ) : null}
             <div style={{ display: "flex", flexWrap: "wrap", gap: "14px", marginTop: "34px", alignItems: "center" }}>
               <span className="eyebrow" style={{ color: "var(--blue)" }}>{article.readTime}</span>
               <span style={{ color: "var(--fog)" }}>/</span>
@@ -447,14 +449,23 @@ export default async function ResourceArticlePage({ params }: ResourcePageProps)
             <div className="mobile-stack-grid resource-article-layout" style={{ display: "grid", gridTemplateColumns: "0.34fr 0.66fr", gap: "72px", alignItems: "start" }}>
               <aside className="resource-article-takeaways" style={{ position: "sticky", top: "110px" }}>
                 <div style={{ background: "var(--off-white)", border: "1px solid var(--slate)", borderRadius: "16px", padding: "28px" }}>
-                  <div className="eyebrow" style={{ marginBottom: "18px" }}>Key Takeaways</div>
-                  <ul style={{ display: "grid", gap: "14px", listStyle: "none" }}>
-                    {article.takeaways.map(takeaway => (
-                      <li key={takeaway} style={{ color: "var(--ocean)", fontWeight: 500 }}>
-                        {takeaway}
-                      </li>
-                    ))}
-                  </ul>
+                  {article.quickAnswerLabel ? (
+                    <>
+                      <h2 className="eyebrow" style={{ marginBottom: "18px" }}>{article.quickAnswerLabel}</h2>
+                      <p style={{ color: "var(--ocean)", fontWeight: 500 }}>{article.takeaways[0]}</p>
+                    </>
+                  ) : (
+                    <>
+                      <div className="eyebrow" style={{ marginBottom: "18px" }}>Key Takeaways</div>
+                      <ul style={{ display: "grid", gap: "14px", listStyle: "none" }}>
+                        {article.takeaways.map(takeaway => (
+                          <li key={takeaway} style={{ color: "var(--ocean)", fontWeight: 500 }}>
+                            {takeaway}
+                          </li>
+                        ))}
+                      </ul>
+                    </>
+                  )}
                 </div>
               </aside>
 
@@ -532,7 +543,7 @@ export default async function ResourceArticlePage({ params }: ResourcePageProps)
                         ) : null}
                         {section.note ? (
                           <aside className="resource-article-note">
-                            <strong>Avoid: </strong>{renderInlineLinks(section.note)}
+                            <strong>{section.noteLabel ?? "Avoid:"}</strong>{" "}{renderInlineLinks(section.note)}
                           </aside>
                         ) : null}
                         {section.heading.toLowerCase().includes("calculator") ? (
@@ -556,7 +567,7 @@ export default async function ResourceArticlePage({ params }: ResourcePageProps)
                       <p key={paragraph} style={{ marginTop: "12px", fontWeight: 500 }}>{paragraph}</p>
                     ))}
                   </aside>
-                ) : (
+                ) : article.checklist.length > 0 ? (
                   <section style={{ marginTop: "72px", background: "var(--off-white)", border: "1px solid var(--slate)", borderRadius: "18px", padding: "34px" }}>
                     <div className="eyebrow" style={{ marginBottom: "18px" }}>Farmer Checklist</div>
                     <h2 className="feature-title" style={{ fontSize: "1.7rem", marginBottom: "20px" }}>
@@ -568,7 +579,7 @@ export default async function ResourceArticlePage({ params }: ResourcePageProps)
                       ))}
                     </ul>
                   </section>
-                )}
+                ) : null}
 
                 <section style={{ marginTop: "56px" }}>
                   <div className="eyebrow" style={{ marginBottom: "18px" }}>Common Questions</div>

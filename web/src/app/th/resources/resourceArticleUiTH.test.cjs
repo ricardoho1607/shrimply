@@ -8,10 +8,12 @@ const articlePageTH = fs.readFileSync(path.join(__dirname, '[slug]/page.tsx'), '
 const navbarTH = fs.readFileSync(path.join(__dirname, '../../../components/NavbarTH.tsx'), 'utf8');
 const footerTH = fs.readFileSync(path.join(__dirname, '../../../components/FooterTH.tsx'), 'utf8');
 const resourceLibraryEN = fs.readFileSync(path.join(__dirname, '../../../data/resourceLibrary.ts'), 'utf8');
+const importedEnglishArticles = [...resourceLibraryEN.matchAll(/from "\.\/(en_articles\/[^"]+)"/g)]
+  .map(([, file]) => fs.readFileSync(path.join(__dirname, '../../../data', file + '.ts'), 'utf8'));
 const resourceLibraryTH = fs.readFileSync(path.join(__dirname, '../../../data/resourceLibraryTH.ts'), 'utf8');
 
 test('Thai resource library has exact slug parity with English resource library', () => {
-  const enSlugs = [...resourceLibraryEN.matchAll(/slug:\s*"([^"]+)"/g)].map(m => m[1]);
+  const enSlugs = [...[resourceLibraryEN, ...importedEnglishArticles].join("\n").matchAll(/slug:\s*"([^"]+)"/g)].map(m => m[1]);
   
   const thArticlesDir = path.join(__dirname, '../../../data/th_articles');
   const thArticleFiles = fs.readdirSync(thArticlesDir).filter(f => f.endsWith('.ts') && f !== 'metadata.ts');
@@ -35,8 +37,8 @@ test('Thai wide resource tables stay inside a labelled horizontal scroller', () 
   assert.match(articlePageTH, /className="resource-table-scroll-hint"/);
   assert.match(articlePageTH, /className="resource-table-scroll"/);
   assert.match(articlePageTH, /role="region"/);
-  assert.match(articlePageTH, /tabIndex=\{0\}/);
-  assert.match(articlePageTH, /aria-label=\{`ตาราง \$\{section\.heading\}, เลื่อนในแนวนอนเพื่อดูคอลัมน์ทั้งหมด`\}/);
+  assert.match(articlePageTH, /tabIndex=\{section\.table\.compact \? undefined : 0\}/);
+  assert.match(articlePageTH, /aria-label=\{section\.table\.compact \? section\.table\.caption : `ตาราง \$\{section\.heading\}, เลื่อนในแนวนอนเพื่อดูคอลัมน์ทั้งหมด`\}/);
 });
 
 test('Thai resource page supports inline markdown links in tables and content', () => {

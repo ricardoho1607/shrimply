@@ -75,6 +75,7 @@ export const article: ResourceArticle = {
     {
       heading: "Tóm tắt nhanh: Tốc độ tăng trưởng chuẩn của tôm thẻ chân trắng",
       body: [
+        "Khi khối lượng trung bình gần cỡ bên mua cần, hãy kiểm tra thêm độ cứng của vỏ. Xem [Khi nào thu hoạch tôm thẻ chân trắng và nên thu cỡ nào?](/vi/resources/kapan-panen-udang-vaname)",
         "Tôm thẻ chân trắng (Litopenaeus vannamei) khỏe mạnh thường đạt trọng lượng 10 đến 12 gram ở ngày nuôi thứ 60 (DOC 60) và 18 đến 22 gram ở ngày nuôi thứ 90 (DOC 90) trong các mô hình ao nuôi thâm canh và bán thâm canh thương phẩm.",
         "Tốc độ tăng trưởng bắt đầu chậm trong 30 ngày đầu tiên (tăng khoảng 0,10 đến 0,15 g/ngày), bứt phá mạnh mẽ sau ngày 40 (thường vượt mức 0,25 đến 0,35 g/ngày), và chậm dần một cách tự nhiên khi sinh khối trong ao tiệm cận sức tải sinh học (carrying capacity). Nếu tôm của bạn tăng trưởng dưới 0,18 g/ngày sau ngày nuôi thứ 45 (DOC 45), hãy kiểm tra ngay nồng độ oxy hòa tan ban đêm và lượng thức ăn thừa trên nhá.",
       ],

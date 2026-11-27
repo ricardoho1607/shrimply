@@ -38,6 +38,21 @@
       ],
       "destination": "https://www.shrimplytech.com/$1",
       "statusCode": 301
+    },
+    {
+      "source": "/id/resources/harvest-tracking",
+      "destination": "/id/resources/shrimp-harvest-tracking",
+      "statusCode": 301
+    },
+    {
+      "source": "/id/resources/growth-chart",
+      "destination": "/id/resources/vannamei-growth-chart",
+      "statusCode": 301
+    },
+    {
+      "source": "/id/resources/stocking-density",
+      "destination": "/id/resources/vannamei-stocking-density",
+      "statusCode": 301
     }
   ],
   "headers": [
