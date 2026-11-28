@@ -148,7 +148,9 @@ export async function generateMetadata({ params }: ResourcePageProps): Promise<M
     openGraph: {
       ...metadata.openGraph,
       type: "article",
-      ...(includeLocalizedSocialMetadata && { alternateLocale: ["id_ID", "vi_VN", "th_TH"] }),
+      ...((includeLocalizedSocialMetadata || article.slug === "slow-shrimp-growth-adg-troubleshooting") && {
+        alternateLocale: ["id_ID", "vi_VN", "th_TH"],
+      }),
       images: [
         {
           url: imageUrl,
@@ -545,6 +547,11 @@ export default async function ResourceArticlePage({ params }: ResourcePageProps)
                           <aside className="resource-article-note">
                             <strong>{section.noteLabel ?? "Avoid:"}</strong>{" "}{renderInlineLinks(section.note)}
                           </aside>
+                        ) : null}
+                        {section.afterTable ? (
+                          <p style={{ color: "var(--ocean)", fontWeight: 500 }}>
+                            {renderInlineLinks(section.afterTable)}
+                          </p>
                         ) : null}
                         {section.heading.toLowerCase().includes("calculator") ? (
                           <div id="calculator" style={{ marginTop: "16px", scrollMarginTop: "100px" }}>

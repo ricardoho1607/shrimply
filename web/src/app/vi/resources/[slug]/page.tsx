@@ -567,6 +567,11 @@ export default async function ResourceArticlePageVI({ params }: ResourcePageProp
                             <strong>{section.noteLabel ?? "Lưu ý:"}</strong>{" "}{renderInlineLinks(section.note)}
                           </aside>
                         ) : null}
+                        {section.afterTable ? (
+                          <p style={{ color: "var(--ocean)", fontWeight: 500 }}>
+                            {renderInlineLinks(section.afterTable)}
+                          </p>
+                        ) : null}
                         {section.heading.toLowerCase().includes("công cụ tính") || section.heading.toLowerCase().includes("calculator") ? (
                           <div id="calculator" style={{ marginTop: "16px", scrollMarginTop: "100px" }}>
                             {article.slug === "vannamei-feeding-rate" ? (

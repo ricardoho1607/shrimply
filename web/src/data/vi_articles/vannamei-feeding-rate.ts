@@ -81,6 +81,7 @@ export const article: ResourceArticle = {
     {
       heading: "Tóm tắt nhanh: Tính toán khẩu phần cơ sở, sau đó kiểm chứng thực tế tại ao",
       body: [
+        "[Vì sao tôm thẻ trong ao của bạn chậm lớn?](/vi/resources/slow-shrimp-growth-adg-troubleshooting)",
         "Ước tính sinh khối tôm hiện diện trong ao, áp dụng tỷ lệ cho ăn (%) tương ứng với trọng lượng bình quân (ABW/MBW) hợp lệ gần nhất từ [bảng theo dõi tăng trưởng tôm thẻ chân trắng](/vi/resources/vannamei-growth-chart), sau đó chia đều tổng lượng thức ăn trong ngày theo số cữ ăn quy định của trang trại.",
         "Kết quả tính toán chỉ là khẩu phần xuất phát điểm (khẩu phần cơ sở). Sai số ước tính sinh khối, các đợt thu tỉa, mật độ thức ăn tự nhiên, chất lượng cám, nhiệt độ nước, nồng độ oxy hòa tan và sức khỏe đàn tôm đều có thể làm thay đổi khả năng tiêu thụ thức ăn thực tế của ao nuôi.",
         "Hãy kiểm tra nhiều nhá (vó) đại diện và rà soát lại nhật ký chài mẫu, số liệu tôm hao hụt, lịch sử thu tỉa và các thông số chất lượng nước trước khi quyết định tăng hoặc giữ nguyên lượng thức ăn tính toán.",

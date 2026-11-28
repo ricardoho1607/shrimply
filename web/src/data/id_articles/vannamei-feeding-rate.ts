@@ -81,6 +81,7 @@ export const article: ResourceArticle = {
     {
       heading: "Jawaban ringkas: Hitung takaran awal, lalu cek kondisi kolam",
       body: [
+        "[Kenapa udang vaname di kolam mu lambat tumbuh?](/id/resources/slow-shrimp-growth-adg-troubleshooting)",
         "Estimasi biomassa riil kolam, terapkan persentase pakan sesuai bobot rata-rata tubuh (ABW/MBW) valid terkini, lalu bagi total ransum harian ke dalam jadwal frekuensi pakan harian tambak.",
         "Hasil hitungan kalkulator hanyalah ransum acuan awal. Bias estimasi biomassa, panen parsial, ketersediaan pakan alami, mutu pakan, fluktuasi suhu, kadar oksigen terlarut (DO), dan status kesehatan udang semuanya dapat mengubah daya konsumsi pakan aktual di kolam.",
         "Periksa beberapa anco representatif dan tinjau riwayat data penimbangan, mortalitas harian, panen parsial, serta parameter kualitas air sebelum memutuskan untuk menaikkan atau mempertahankan dosis pakan yang dihitung.",

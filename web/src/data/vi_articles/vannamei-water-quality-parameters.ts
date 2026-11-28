@@ -75,6 +75,7 @@ export const article: ResourceArticle = {
     {
       heading: "Trả lời nhanh: Áp dụng các khoảng thông số theo ngữ cảnh ao nuôi",
       body: [
+        "[Vì sao tôm thẻ trong ao của bạn chậm lớn?](/vi/resources/slow-shrimp-growth-adg-troubleshooting)",
         "Các khoảng thông số chất lượng nước là điểm khởi đầu hữu ích, nhưng một kết quả đo đơn lẻ không thể khẳng định ao đang an toàn hay nguy hiểm. Luôn so sánh giá trị ghi nhận với các lần đo gần nhất, thời điểm và độ sâu lấy mẫu, tập tính của tôm, phản xạ bắt mồi tại nhá (vó), tổng sinh khối trong ao, thời tiết và dải chỉ số vận hành bình thường của trang trại.",
         "Hãy ưu tiên xử lý ngay các mối nguy cấp bách trước mắt như lượng oxy hòa tan sụt giảm đột ngột hoặc xuất hiện hiện tượng tôm rớt đáy, hao hụt. Đối với các can thiệp điều chỉnh hóa học, cần kiểm chứng lại kết quả thử nghiệm và tuân thủ SOP của trang trại hoặc tham vấn chuyên gia kỹ thuật trước khi tạt khoáng chất, nguồn carbon (mật rỉ), chế phẩm vi sinh, vôi, hóa chất oxy hóa hay bất kỳ sản phẩm xử lý nào.",
       ],

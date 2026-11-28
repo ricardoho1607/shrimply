@@ -533,6 +533,11 @@ export default async function ResourceArticlePageID({ params }: ResourcePageProp
                             <strong>{section.noteLabel ?? "Hindari:"}</strong>{" "}{renderInlineLinks(section.note)}
                           </aside>
                         ) : null}
+                        {section.afterTable ? (
+                          <p style={{ color: "var(--ocean)", fontWeight: 500 }}>
+                            {renderInlineLinks(section.afterTable)}
+                          </p>
+                        ) : null}
                         {section.heading.toLowerCase().includes("kalkulator") || section.heading.toLowerCase().includes("calculator") ? (
                           <div id="calculator" style={{ marginTop: "16px", scrollMarginTop: "100px" }}>
                             {article.slug === "vannamei-feeding-rate" ? (

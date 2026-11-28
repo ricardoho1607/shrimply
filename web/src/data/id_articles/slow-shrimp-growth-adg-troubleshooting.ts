@@ -7,9 +7,12 @@ export const article: ResourceArticle = {
   label: "Pertumbuhan dan Sampling",
   author: defaultResourceAuthorID,
   reviewer: defaultTechnicalReviewerID,
-  title: "Udang Tumbuh Lambat: Panduan Troubleshooting ADG Rendah pada Tambak Vaname",
-  description:
-    "Mengapa pertumbuhan udang lambat? Gunakan evaluasi MBW, ADG, respons anco, tren kualitas air, validasi kelangsungan hidup (SR), dan pengamatan kesehatan untuk menemukan penyebabnya sebelum target panen meleset.",
+  title: "Udang Vaname Lambat Tumbuh: Penyebab dan Cara Atasi",
+  seoTitle: "Udang Vaname Lambat Tumbuh: Penyebab dan Cara Atasi",
+  heading: "Kenapa udang vaname lambat tumbuh dan kerdil?",
+  description: "Udang vaname lambat tumbuh? Berat normal DOC 60 adalah 10-12 gram dan DOC 90 adalah 18-22 gram. Cek EHP, FCR, DO, dan kualitas pakan Anda. Hitung ADG udang mu.",
+  quickAnswer: "Udang vaname yang sehat mencapai 10-12 gram pada DOC 60 dan 18-22 gram pada DOC 90, di bawah itu berarti pertumbuhan terhambat dan penyebabnya harus dicek.",
+  imageBeforeQuickAnswer: true,
   readTime: "8 menit baca",
   tags: [
     "udang tumbuh lambat",
@@ -27,120 +30,143 @@ export const article: ResourceArticle = {
   publishedAt: "2026-07-10",
   image: {
     src: "/resources/images/slow-shrimp-growth-adg-troubleshooting-vannamei.png",
-    alt: "Infografis Shrimply untuk troubleshooting udang vaname tumbuh lambat menggunakan validasi sampling, biomassa dan kelangsungan hidup (SR), respons anco pakan, tren kualitas air, serta pemeriksaan kesehatan",
+    alt: "Infografis udang vaname lambat tumbuh dan kerdil, dengan langkah cek sampling, pakan, kualitas air, dan kesehatan udang",
     width: 1672,
     height: 941,
   },
-  updatedAt: "2026-09-12",
+  updatedAt: "2026-11-29",
   relatedFeature: { label: "Software Sampling Pertumbuhan Udang", href: "/id/features/growth-sampling" },
-  takeaways: [
-    "Pertumbuhan lambat adalah pola anomali kolam yang harus diinvestigasi secara komprehensif, bukan diagnosis penyakit yang berdiri sendiri.",
-    "Konfirmasi akurasi teknik sampling, estimasi biomassa, dan kelangsungan hidup (SR) sebelum mengubah pakan, memberikan perlakuan kimiawi, atau merevisi rencana panen.",
-    "Evaluasi tambak yang efektif menghubungkan tren MBW dan ADG dengan respons anco pakan, tren kualitas air, SR riil, daya dukung kolam (carrying capacity), dan pengamatan kesehatan udang.",
-  ],
+  takeaways: ["Penyebab utama adalah EHP, FCR yang memburuk, DO rendah, kualitas pakan buruk, dan padat tebar terlalu tinggi.", "Cek DO dan kualitas air, periksa FCR, dan lakukan tes PCR untuk EHP jika ukuran udang tidak merata."],
   faqs: [
     {
-      question: "Mengapa udang vaname di tambak saya tumbuh lambat?",
-      answer:
-        "Pertumbuhan udang yang lambat umumnya berkaitan dengan metode sampling yang bias atau tidak konsisten, kesalahan estimasi biomassa atau tingkat kelangsungan hidup (SR), distribusi pakan yang tidak merata di dasar kolam, penurunan nafsu makan akibat stres kualitas air (seperti DO rendah atau amonia tinggi), padat tebar yang melampaui carrying capacity, fluktuasi cuaca, serta infeksi patogen kronis seperti mikrosporidia EHP (Enterocytozoon hepatopenaei). Selalu evaluasi seluruh parameter ekosistem kolam secara menyeluruh sebelum menyimpulkan satu penyebab tunggal.",
+      question: "Apakah udang kerdil bisa mengejar pertumbuhan?",
+      answer: "Udang yang terhambat EHP sulit mengejar. Kalau penyebabnya air atau pakan, pertumbuhan bisa membaik setelah kamu memperbaiki penyebabnya."
     },
     {
-      question: "Bagaimana cara menghitung ADG (pertambahan bobot harian) pada tambak udang?",
-      answer:
-        "ADG (Average Daily Gain) dihitung dari perubahan bobot rata-rata udang (MBW) dibagi jumlah hari antar-dua sampling yang representatif: ADG = (MBW sampling terkini − MBW sampling sebelumnya) / interval hari antar-sampling. Jika kolam baru memiliki satu catatan sampling awal, Anda dapat memperkirakannya dengan rumus: (MBW terkini − bobot awal benur) / hari budidaya (DOC), namun perlu dicatat bahwa estimasi satu titik ini memiliki tingkat keakuratan yang lebih rendah.",
+      question: "Seberapa sering sampling pertumbuhan udang?",
+      answer: "Setiap 7-10 hari sekali. Pakai metode yang sama supaya kamu bisa membandingkan hasil dari kolam mu."
     },
     {
-      question: "Apa artinya jika pakan di anco selalu bersih habis tetapi MBW udang tetap stagnan?",
-      answer:
-        "Anco yang bersih hanya membuktikan bahwa pakan di titik anco tersebut habis terkonsumsi atau terbawa arus, bukan bukti bahwa jatah pakan harian sudah cukup atau estimasi biomassa sudah akurat. Jika anco selalu habis namun MBW tidak bertambah, periksa kemungkinan populasi riil udang (SR) jauh lebih tinggi dari perkiraan sehingga terjadi underfeeding per individu, distribusi pakan tidak merata, posisi anco kurang representatif, atau udang mengalami gangguan penyerapan nutrisi akibat infeksi EHP. Jangan langsung menaikkan pakan sebelum memeriksa usus, disparitas ukuran, kualitas air, dan kesehatan udang.",
+      question: "Apa beda ABW dan ADG?",
+      answer: "ABW adalah berat rata-rata per ekor. ADG adalah tambahan berat per hari sejak sampling sebelumnya."
     },
+    {
+      question: "Bagaimana cara menghitung ADG udang?",
+      answer: "ADG = (MBW kini dikurangi MBW sebelumnya) dibagi jumlah hari antar sampling. Dari 5 gram ke 10 gram dalam 20 hari, ADG = 0,25 gram per hari."
+    },
+    {
+      question: "Apa arti anco bersih saat MBW stagnan?",
+      answer: "Pakan di anco bisa dimakan atau terbawa arus. Cek SR, biomassa, sebaran pakan, posisi anco, isi usus, dan kualitas air sebelum kamu menaikkan pakan."
+    },
+    {
+      question: "Apa patokan berat udang vaname pada DOC 60 dan DOC 90?",
+      answer: "Pakai 10-12 gram pada DOC 60 dan 18-22 gram pada DOC 90 sebagai patokan awal, lalu lihat tren di kolam mu."
+    }
   ],
   sections: [
     {
-      heading: "Pertumbuhan lambat adalah sinyal peringatan—bertindak sebelum pakan terbuang sia-sia",
+      heading: "Berapa berat normal udang vaname DOC 60 dan DOC 90?",
       body: [
-        "Pertumbuhan lambat bukanlah satu masalah tunggal dengan satu obat instan. Ini adalah sinyal peringatan bahwa ekosistem kolam tidak mampu mengonversi pakan, kondisi lingkungan air, dan potensi genetik benur menjadi pertambahan bobot daging yang diharapkan. Perlakukan kondisi ini sebagai pola anomali operasional ketika kurva MBW (Mean Body Weight) atau nilai ADG (Average Daily Gain) berulang kali meleset dari target rencana budidaya (crop plan), variasi ukuran udang melebar tajam, atau akumulasi pakan terus naik tanpa diimbangi pertambahan biomassa yang sepadan.",
-        "Jangan langsung menaikkan pakan secara tergesa-gesa. Langkah pertama adalah mengonfirmasi validitas data lapangan, lalu mengidentifikasi faktor pembatas pertumbuhan yang sesungguhnya. Tidak ada target ADG tunggal yang berlaku untuk semua tambak vaname: [padat tebar](/id/resources/vannamei-stocking-density), sistem konstruksi kolam, musim dan cuaca, salinitas, mutu pakan, kapasitas aerasi kincir, tekanan penyakit, serta target ukuran panen akhir sangat memengaruhi laju pertumbuhan yang realistis.",
+        "Berat normal udang vaname adalah 10-12 gram pada DOC 60 dan 18-22 gram pada DOC 90."
       ],
+      table: {
+        caption: "Tabel target pertumbuhan udang vaname",
+        compact: true,
+        columns: [
+          "Patokan",
+          "Target atau catatan"
+        ],
+        rows: [
+          [
+            "DOC 60",
+            "10-12 gram"
+          ],
+          [
+            "DOC 90",
+            "18-22 gram"
+          ],
+          [
+            "Frekuensi sampling",
+            "Setiap 7-10 hari"
+          ],
+          [
+            "Yang dicatat",
+            "ABW, ADG, SR"
+          ]
+        ]
+      },
+      noteLabel: "Rumus ADG udang dan contoh hitung",
+      note: "ADG = (MBW kini dikurangi MBW sebelumnya) dibagi jumlah hari antar sampling. Kalau MBW naik dari 5 gram ke 10 gram dalam 20 hari, ADG = 0,25 gram per hari. Target DOC 60 adalah 10-12 gram. Kalau udang mu 8 gram pada DOC 60, bobotnya tertinggal 2-4 gram. Catat ABW di Shrimply tiap minggu dan lihat apakah trennya mendekati target sebelum kamu menaikkan pakan.",
+      afterTable: "DOC adalah hari budidaya. Pakai angka ini sebagai patokan awal. Padat tebar, musim, salinitas, pakan, dan kapasitas aerasi memengaruhi laju tumbuh, jadi tiap kolam punya target ADG sendiri. [Bagaimana membaca tabel pertumbuhan udang?](/id/resources/vannamei-growth-chart)"
     },
     {
-      heading: "Langkah 1: Pastikan bahwa pertumbuhan memang benar-benar lambat",
+      heading: "Apa penyebab udang vaname lambat tumbuh?",
       body: [
-        "Hitung pertambahan bobot harian udang dengan formula: ADG = (MBW sampling terkini − MBW sampling sebelumnya) / interval hari antar-sampling. Bandingkan minimal dua hingga tiga data sampling berkala yang konsisten dan catat parameter penting secara terperinci: DOC, jumlah sampel udang yang ditimbang, titik sebar jala sampling, nilai MBW, disparitas ukuran (size variation), total pakan harian, angka kematian, serta tren parameter kualitas air sepekan terakhir.",
-        "Satu hasil sampling yang rendah belum tentu mencerminkan penurunan pertumbuhan nyata; bisa saja terjadi bias sampling akibat titik lempar jala yang kurang representatif atau waktu sampling yang berbeda. Namun, jika nilai MBW dan ADG tetap stagnan atau melemah pada beberapa sampling berurutan dengan metode yang sama, tangani kondisi tersebut sebagai masalah performa kolam yang nyata. Jika satu data sampling meragukan atau hilang, tandai data tersebut sebagai tidak pasti (uncertain) dan jadwalkan sampling ulang sebelum mengambil keputusan besar terkait pakan atau panen.",
+        "Penyebab utama adalah EHP, FCR yang memburuk, DO rendah, kualitas pakan buruk, dan padat tebar terlalu tinggi.",
+        "Mulai dari cek yang paling murah. FCR adalah rasio konversi pakan dan DO adalah oksigen terlarut."
       ],
+      ordered: true,
+      items: [
+        "Cek DO dan kualitas air. DO yang rendah bikin nafsu makan turun. Lihat tren DO terutama menjelang pagi, juga pH pagi dan sore, suhu, salinitas, amonia, dan nitrit. Cek kincir, area yang kurang teraliri, dan endapan organik. [Parameter kualitas air apa yang perlu dicek?](/id/resources/vannamei-water-quality-parameters)",
+        "Cek catatan FCR. Kalau pakan yang kamu tebar naik tapi biomassa hampir tetap, cek log pakan, hasil sampling, dan estimasi SR (tingkat kelangsungan hidup). Salah menghitung populasi bisa membuat FCR terlihat berubah.",
+        "Cek kualitas dan dosis pakan. Periksa kondisi pakan, sebarannya, posisi anco, dan isi usus. Pakan yang rusak atau tidak tersebar merata bisa mengurangi asupan udang. Anco bersih cuma memberi tahu pakan di titik itu sudah hilang. Kalau ada sisa atau nafsu makan turun, tahan kenaikan ransum sesuai SOP kolam mu. [Berapa dosis pakan yang cocok untuk udang mu?](/id/resources/vannamei-feeding-rate)",
+        "Cek kepadatan riil. Hitung ulang populasi dan biomassa dari sampling dan catatan mortalitas. Kalau udang yang bertahan lebih banyak dari perkiraan, persaingan pakan dan kebutuhan oksigen meningkat. Kematian yang luput tercatat bisa bikin kamu memberi pakan untuk biomassa yang sudah berkurang.",
+        "Cek EHP (Enterocytozoon hepatopenaei) lewat tes PCR di lab kalau pertumbuhan terus tertahan dan ukuran makin timpang. Catat pola per kolam dan DOC. Batasi perpindahan jala, anco, dan air dari kolam yang dicurigai. EHP dapat mengganggu penyerapan nutrisi. Pertumbuhan lambat saja belum cukup untuk memastikan EHP."
+      ]
     },
     {
-      heading: "Langkah 2: Membaca kondisi anco bersih secara objektif",
+      heading: "Bagaimana cara sampling ABW dan ADG udang?",
       body: [
-        "Anco yang bersih hanya membuktikan bahwa pakan di atas anco tersebut telah habis. Kondisi ini tidak membuktikan bahwa seluruh populasi udang di kolam tumbuh optimal, bahwa ransum harian sudah tepat, atau bahwa kolam memerlukan tambahan pakan. Jika anco pakan konsisten bersih tandas namun MBW udang tetap mendatar, periksa terlebih dahulu apakah tingkat kelangsungan hidup (SR) dan biomassa riil kolam sebenarnya jauh lebih tinggi dari estimasi teknisi. Kesalahan meremehkan populasi udang dapat menyebabkan kolam mengalami kekurangan pakan (underfeeding) per unit biomassa, sehingga anco cepat bersih karena udang kelaparan, tetapi pertumbuhan individu terhambat.",
-        "Setelah itu, evaluasi distribusi pakan di sekeliling kolam, posisi penempatan anco, kepenuhan dan kondisi saluran pencernaan (usus) udang, disparitas ukuran, tren kualitas air, angka mortalitas harian, serta indikasi gejala penyakit. Sebaliknya, jika anco menyisakan pakan, nafsu makan melemah, atau udang pasif di dasar kolam, jangan pernah menaikkan pakan. Tahan atau kurangi jatah pakan secara bertahap sesuai SOP tambak sambil memeriksa [stabilitas kualitas air](/id/resources/vannamei-water-quality-parameters) dan kondisi kesehatan udang.",
-      ],
+        "Sampling berat rata-rata (ABW) dan pertumbuhan harian (ADG) dilakukan setiap minggu dan dibandingkan dengan tabel pertumbuhan.",
+        "ABW dan MBW sama-sama berarti berat rata-rata per ekor. Timbang sampel yang mewakili beberapa titik di kolam mu dan bagi berat totalnya dengan jumlah ekor. Gunakan cara dan waktu yang konsisten setiap 7-10 hari supaya perbedaan hasil mencerminkan pertumbuhan. Catat DOC, titik sampling, jumlah ekor, ABW, ADG, SR, dan variasi ukuran per kolam. Ulangi sampling yang meragukan sebelum mengubah pakan atau rencana panen."
+      ]
     },
     {
-      heading: "Langkah 3: Perbaiki stabilitas kualitas air sebelum memacu pakan",
+      heading: "Apa yang dilakukan jika udang di bawah kurva pertumbuhan?",
       body: [
-        "Stres kualitas air dapat melumpuhkan nafsu makan dan menghambat laju metabolisme udang jauh sebelum krisis kematian massal terlihat di permukaan. Tinjau tren historis beberapa hari terakhir untuk parameter oksigen terlarut (DO), pH pagi dan sore, suhu air, salinitas, amonia total (TAN), serta nitrit—jangan hanya mengandalkan satu kali angka pengukuran sesaat. Jika oksigen terlarut dini hari menurun (< 4,0 mg/L) atau nafsu makan anjlok, segera periksa kondisi kincir air, cek endapan kotoran di area mati (dead zones), akumulasi bahan organik dasar, [perubahan warna alga](/id/resources/shrimp-pond-water-colour-algae), serta riwayat kenaikan pakan sebelumnya. Jangan menaikkan pakan sampai nafsu makan udang dan kestabilan kualitas air benar-benar pulih.",
-        "Jika konsentrasi amonia atau nitrit terdeteksi meningkat, hentikan peningkatan ransum pakan, minimalkan pemborosan pakan yang tidak termakan untuk menjaga [efisiensi FCR](/id/resources/fcr-shrimp-farming), dan periksa kebersihan dasar kolam melalui pengurasan lumpur pipa tengah (central drain), maksimalkan aerasi, serta terapkan prosedur pengelolaan air tambak yang berlaku. Memperbaiki ekosistem lingkungan kolam sering kali jauh lebih mendesak dan efektif dibandingkan sekadar mengubah angka di tabel pakan.",
+        "Cek DO dan kualitas air, periksa FCR, dan lakukan tes PCR untuk EHP jika ukuran udang tidak merata.",
+        "Ikuti checklist 48 jam ini. Tahan kenaikan pakan karena pakan yang tidak termakan menambah beban organik saat kondisi air atau nafsu makan belum pulih."
       ],
+      items: [
+        "Hari pertama. Cek ulang MBW, ADG, cara sampling dan jumlah ekor. Cek anco, perilaku udang, mortalitas, dan kincir. Catat kualitas air dan cuaca.",
+        "Hari kedua. Bandingkan tren sampling, kualitas air, respons anco, pakan, dan mortalitas. Perbaiki masalah yang paling jelas secara bertahap dan catat tindakan kamu.",
+        "Sampling berikutnya. Hitung ulang ABW, ADG, SR, biomassa, dan FCR. Cari perbaikan nafsu makan, air yang stabil, dan kenaikan berat. Hubungi lab kalau pertumbuhan masih macet atau tanda gangguan kesehatan bertambah."
+      ]
     },
     {
-      heading: "Langkah 4: Hitung ulang tingkat kelangsungan hidup (SR) dan estimasi biomassa",
+      heading: "Catat dengan Shrimply",
       body: [
-        "Keputusan penyesuaian pakan wajib didasarkan pada biomassa riil yang ada di kolam, bukan hanya mengacu pada target tebar awal benur. Evaluasi angka mortalitas harian, hasil tebaran jala sampling, jumlah sampel udang per lemparan, serta kondisi fisik udang. Jika tingkat kelangsungan hidup (SR) di lapangan diremehkan (underestimated), kolam menampung lebih banyak ekor udang yang saling bersaing memperebutkan jatah pakan yang terlalu sedikit. Sebaliknya, jika ada kematian tersembunyi yang luput dari pengamatan, tambak justru mengalami overfeeding berat karena memberi pakan untuk biomassa yang sudah tidak ada.",
-        "Perbarui estimasi total populasi dan biomassa kolam sebelum menetapkan rencana pakan berikutnya melalui [fitur sampling pertumbuhan](/id/features/growth-sampling). Ketika biomassa terhitung lebih rendah atau lebih tinggi dari perkiraan, jangan mengubah jatah pakan secara drastis tanpa konfirmasi: pastikan terlebih dahulu berapa perkiraan sisa ekor udang di kolam, apakah udang aktif makan, dan apakah kapasitas lingkungan kolam masih memadai untuk mendukung pemacuan pertumbuhan.",
-      ],
-    },
-    {
-      heading: "Langkah 5: Identifikasi risiko penyakit dan infeksi patogen secara objektif",
-      body: [
-        "Pertumbuhan lambat yang berkepanjangan, disparitas ukuran yang tajam (size shooting), lonjakan FCR, usus pucat atau kosong di jam pakan, cangkang lembek pascamolting, munculnya kotoran putih (white feces), atau mortalitas kronis di dasar kolam dapat mengindikasikan masalah kesehatan serius di samping stres pakan dan lingkungan. Namun, pertumbuhan lambat saja tidak cukup untuk langsung mendiagnosis infeksi mikrosporidia EHP (Enterocytozoon hepatopenaei), sindrom kotoran putih (WFD), infeksi bakteri Vibrio sistemik, atau penyakit lainnya tanpa bukti pendukung.",
-        "Catat pola kejadian berdasarkan petak kolam dan DOC, kendalikan pergerakan jala sampling, anco, sepatu bot, peralatan kerja, air buangan, lumpur sedimen, dan lalu lintas teknisi antara kolam yang dicurigai dan kolam sehat, serta segera konsultasikan dengan laboratorium patologi akuakultur untuk pengujian PCR atau analisis mikroskopis. Jangan menggunakan antibiotik atau bahan kimia sembarangan tanpa bukti diagnostik yang jelas—pengobatan tidak dapat menggantikan bukti uji klinis, kestabilan kualitas air, maupun penerapan protokol biosekuriti yang disiplin.",
-      ],
-    },
-    {
-      heading: "Rencana aksi 48 jam yang praktis di lapangan",
-      body: [
-        "Hari Pertama (Hari Ini): Validasi ulang angka MBW, perhitungan ADG, metode sampling jala, dan jumlah sampel udang yang ditimbang; lakukan pemeriksaan fisik anco 2 jam pascapakan, amati perilaku berenang udang, cek sisa mortalitas di dasar kolam, dan audit ketersediaan aerasi kincir; catat seluruh parameter kualitas air serta kondisi cuaca; dan tahan jatah pakan (jangan menaikkan pakan) hingga seluruh tinjauan kolam selesai dilakukan.",
-        "Hari Kedua (Besok): Bandingkan catatan 3 hingga 5 sampling terakhir, tren parameter kualitas air, respons anco pakan, log pakan harian, dan mortalitas; identifikasi satu masalah operasional yang paling dominan; lalu lakukan tindakan koreksi secara bertahap sambil mendokumentasikan setiap tindakan. Pada jadwal sampling berikutnya, hitung ulang MBW, ADG, SR, biomassa, dan FCR. Jika laju pertumbuhan tetap jalan di tempat atau gejala penyakit bertambah, segera tingkatkan pengujian laboratorium diagnostik daripada mengulang tindakan coba-coba tanpa bukti.",
-      ],
-    },
-    {
-      heading: "Konfirmasi pemulihan pertumbuhan melalui catatan data yang terverifikasi",
-      body: [
-        "Kondisi kolam belum dapat dikatakan pulih hanya karena anco pakan tampak bersih atau air kolam terlihat lebih segar selama satu hari. Konfirmasi pemulihan pertumbuhan yang sesungguhnya harus dibuktikan lewat pulihnya nafsu makan yang konsisten, tren kualitas air yang stabil dan aman, catatan mortalitas harian yang kembali ke batas wajar, serta peningkatan nilai MBW dan ADG yang nyata pada jadwal sampling komparatif berikutnya.",
-        "Shrimply membantu tim teknis dan manajemen tambak menghubungkan data sampling pertumbuhan, log pemberian pakan harian, tren parameter kualitas air, catatan mortalitas, laporan gejala penyakit, dan kalkulasi rencana panen ke dalam satu [kartu performa kolam](/id/resources/pond-performance) terpadu—sehingga manajemen dapat memverifikasi secara langsung apakah tindakan korektif yang diambil benar-benar berhasil mengembalikan laju pertumbuhan udang.",
-      ],
-    },
+        "Catat pakan, DO, dan pertumbuhan udang mu per kolam di [Shrimply](https://www.shrimplytech.com/id/vannamei-shrimp-farming-app), dan Orson membantu membaca trennya. [Coba gratis hingga 10 kolam](https://www.shrimplytech.com/id/pricing)."
+      ]
+    }
   ],
-  checklist: [
-    "Konfirmasi nilai MBW, jumlah sampel ekor, metode penjalaan, dan interval hari antar-sampling sebelum mengambil tindakan berdasarkan angka ADG.",
-    "Validasi tingkat kelangsungan hidup (SR) dan estimasi biomassa sebelum menaikkan jatah pakan saat anco bersih namun MBW stagnan.",
-    "Evaluasi distribusi penebaran pakan, posisi penempatan anco, kepenuhan usus udang, tren kualitas air, mortalitas harian, dan disparitas ukuran secara terpadu.",
-    "Jangan menaikkan pakan saat nafsu makan udang melemah atau parameter kualitas air sedang mengalami fluktuasi labil.",
-    "Perbaiki masalah operasional yang paling jelas secara bertahap dan dokumentasikan seluruh tindakan yang diambil dalam catatan kolam.",
-    "Eskalasi masalah pertumbuhan lambat yang persisten atau gejala klinis abnormal melalui protokol biosekuriti ketat dan pengujian laboratorium diagnostik (PCR).",
-  ],
+  checklist: [],
   sources: [
     {
       title: "Cultured Aquatic Species Information Programme: Penaeus vannamei",
-      publisher: "Food and Agriculture Organization of the United Nations (FAO)",
-      url: "https://www.fao.org/fishery/docs/DOCUMENT/aquaculture/CulturedSpecies/file/en/en_whitelegshrimp.htm",
+      publisher: "FAO",
+      url: "https://www.fao.org/fishery/docs/CDrom/aquaculture/I1129m/file/en/en_whitelegshrimp.htm"
     },
     {
       title: "Shrimp Feed Management: Issues and Perspectives",
-      publisher: "Food and Agriculture Organization of the United Nations (FAO)",
-      url: "https://www.fao.org/fishery/docs/CDrom/T583/root/18.pdf",
+      publisher: "FAO",
+      url: "https://www.fao.org/fishery/docs/CDrom/T583/root/18.pdf"
     },
     {
       title: "Best Management Practices for a Mangrove-Friendly Shrimp Farming",
       publisher: "SEAFDEC Aquaculture Department",
-      url: "https://repository.seafdec.org/handle/20.500.12066/1947",
+      url: "https://repository.seafdec.org/handle/20.500.12066/1947"
     },
     {
-      title: "Infection with Enterocytozoon hepatopenaei (EHP)",
-      publisher: "World Organisation for Animal Health",
-      url: "https://www.woah.org/app/uploads/2022/11/a-woah-ehp-disease-card-sept-2022.pdf",
+      title: "Training Manual on Shrimp Culture and Disease Management in Inland Saline Areas",
+      publisher: "ICAR-CIBA",
+      url: "https://ciba.res.in/wp-content/uploads/2022/12/Final-Training-Manual-shrimp-culture-and-disease-managment_c.pdf"
     },
+    {
+      title: "Enterocytozoon hepatopenaei Infection in Shrimp: Diagnosis, Interventions, and Food Safety Guidelines",
+      publisher: "Microorganisms (MDPI)",
+      url: "https://www.mdpi.com/2076-2607/12/1/21"
+    }
   ],
+  authorHref: "/id/about",
 };

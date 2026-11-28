@@ -84,6 +84,7 @@ export type ResourceArticle = {
     ordered?: boolean;
     note?: string;
     noteLabel?: string;
+    afterTable?: string;
     table?: {
       caption?: string;
       compact?: boolean;
@@ -418,6 +419,7 @@ export const resourceArticles: ResourceArticle[] = [
       {
         heading: "Quick answer: Use ranges with pond context",
         body: [
+          "[Why are your vannamei shrimp growing slowly?](/resources/slow-shrimp-growth-adg-troubleshooting)",
           "Water quality ranges are useful starting points, but one reading cannot prove that a pond is safe or dangerous. Compare the value with recent readings, measurement time and depth, shrimp behaviour, feed response, biomass, weather, and the farm's normal operating range.",
           "Act first on immediate hazards such as falling dissolved oxygen or continuing mortality. For chemistry corrections, confirm the test and use the farm SOP or qualified local advice before dosing minerals, carbon sources, probiotics, lime, oxidisers, or other products.",
         ],
@@ -1340,6 +1342,7 @@ export const resourceArticles: ResourceArticle[] = [
       {
         heading: "Quick answer: What normal shrimp growth looks like",
         body: [
+          "[Why are your vannamei shrimp growing slowly?](/resources/slow-shrimp-growth-adg-troubleshooting)",
         "When average weight approaches your buyer's target, check shell hardness too. See [When should I harvest vannamei shrimp and at what size?](/resources/kapan-panen-udang-vaname)",
           "Healthy Pacific white shrimp (Litopenaeus vannamei) typically reach 10 to 12 grams by Day 60 (DOC 60) and 18 to 22 grams by Day 90 (DOC 90) in commercial semi-intensive and intensive ponds.",
           "Growth starts slowly during the first 30 days (gaining 0.10 to 0.15 g/day), accelerates past Day 40 (often exceeding 0.25 to 0.35 g/day), and naturally levels off as ponds near carrying capacity. If your shrimp gain less than 0.18 g/day after DOC 45, check overnight dissolved oxygen and feed tray clearance immediately.",
@@ -1430,105 +1433,155 @@ export const resourceArticles: ResourceArticle[] = [
     label: "Growth and Sampling",
     author: defaultResourceAuthor,
     reviewer: defaultTechnicalReviewer,
-    title: "Slow Shrimp Growth: An ADG Troubleshooting Guide for Vannamei Farms",
-    description: "Why is shrimp growth slow? Use MBW, ADG, feed-tray response, water-quality trends, survival, and health observations to find the reason before the harvest plan drifts.",
+    title: "Slow Vannamei Shrimp Growth: Causes and Fixes",
+    seoTitle: "Slow Vannamei Shrimp Growth: Causes and Fixes",
+    heading: "Why are your vannamei shrimp growing slowly and staying small?",
+    description: "Slow vannamei growth? Compare your shrimp with 10-12 grams at DOC 60 and 18-22 grams at DOC 90. Check oxygen, feed, FCR and EHP, and learn how to calculate ADG.",
+    quickAnswer: "Healthy vannamei shrimp reach 10-12 grams at DOC 60 and 18-22 grams at DOC 90. Below those benchmarks, check what is holding back growth.",
+    imageBeforeQuickAnswer: true,
     readTime: "8 min read",
     tags: ["slow shrimp growth", "ADG", "average daily growth", "MBW", "biomass", "survival", "vannamei growth", "size variation", "growth sampling"],
     publishedAt: "2026-07-10",
     image: {
       src: "/resources/images/slow-shrimp-growth-adg-troubleshooting-vannamei.png",
-      alt: "Shrimply infographic for troubleshooting slow vannamei shrimp growth using sampling, biomass and survival validation, feed-tray response, water-quality trends, and health checks",
+      alt: "Troubleshooting slow vannamei shrimp growth with sampling, feed, water quality and health checks",
       width: 1672,
       height: 941,
     },
-    updatedAt: "2026-09-12",
+    updatedAt: "2026-11-29",
     relatedFeature: { label: "Growth & Sampling Software", href: "/shrimp-growth-sampling-software" },
-    takeaways: [
-      "Slow growth is a pattern to investigate, not a diagnosis by itself.",
-      "Confirm sampling, biomass, and survival before changing feed, treatments, or the harvest plan.",
-      "The useful review connects MBW and ADG with feed response, water trends, survival, stocking pressure, and health observations.",
-    ],
+    takeaways: ["The main factors are EHP, worsening FCR, low DO, poor feed quality and excessive stocking density.", "Check DO and water quality, review FCR and arrange a PCR test for EHP if shrimp sizes are uneven."],
     faqs: [
       {
-        question: "Why are my shrimp growing slowly?",
-        answer: "Slow growth can be associated with inconsistent sampling, inaccurate biomass or survival estimates, feed distribution, weak appetite, water-quality stress, crowding, weather changes, and health problems such as EHP. Review the full pond pattern before assuming a single cause.",
+        question: "Can stunted shrimp catch up on growth?",
+        answer: "Shrimp affected by EHP have difficulty catching up. Growth can improve once you correct a water or feed problem."
       },
       {
-        question: "How do I calculate ADG in shrimp farming?",
-        answer: "ADG is the change in average body weight divided by the days between two comparable samplings: ADG = (latest MBW − previous MBW) / days between samples. If only one valid sampling exists, compare it with the stocking weight and elapsed days, while noting that this estimate is less reliable.",
+        question: "How often should you sample shrimp growth?",
+        answer: "Every 7-10 days. Use the same method so you can compare results from your pond."
       },
       {
-        question: "What does a clean feed tray mean when shrimp MBW is flat?",
-        answer: "A clean tray shows feed was removed from that tray, not that the ration or biomass estimate is correct. Verify survival and biomass, feed distribution, tray placement, shrimp condition, water trends, size variation, and health signs before increasing feed.",
+        question: "What is the difference between ABW and ADG?",
+        answer: "ABW is the average weight per shrimp. ADG is the weight gained per day since the previous sample."
       },
+      {
+        question: "How do you calculate shrimp ADG?",
+        answer: "ADG = (current MBW minus previous MBW) divided by the days between samples. From 5 grams to 10 grams in 20 days, ADG = 0.25 grams per day."
+      },
+      {
+        question: "What does a clean feed tray mean when MBW is flat?",
+        answer: "Feed may have been eaten or swept away. Check SR, biomass, feed distribution, tray placement, gut fullness and water quality before increasing feed."
+      },
+      {
+        question: "What should vannamei weigh at DOC 60 and DOC 90?",
+        answer: "Use 10-12 grams at DOC 60 and 18-22 grams at DOC 90 as starting benchmarks, then track the trend in your pond."
+      }
     ],
     sections: [
       {
-        heading: "Slow growth is a warning signal—act before feed becomes waste",
+        heading: "What should vannamei shrimp weigh at DOC 60 and DOC 90?",
         body: [
-          "Slow growth is not one problem with one cure. It is a warning that the pond is not converting feed, water conditions, and stock potential into expected weight gain. Treat it as a pattern when MBW or ADG repeatedly misses the farm's crop plan, size variation increases, or feed use rises without matching biomass gain.",
-          "Do not automatically increase feed. First confirm the data, then identify what is limiting growth. There is no universal ADG target that fits every vannamei farm: density, pond system, season, salinity, feed, aeration, disease pressure, and target harvest size all affect what is realistic.",
+          "The benchmark weight for vannamei shrimp is 10-12 grams at DOC 60 and 18-22 grams at DOC 90."
         ],
+        table: {
+          caption: "Vannamei shrimp growth targets",
+          compact: true,
+          columns: [
+            "Measure",
+            "Target or record"
+          ],
+          rows: [
+            [
+              "DOC 60",
+              "10-12 grams"
+            ],
+            [
+              "DOC 90",
+              "18-22 grams"
+            ],
+            [
+              "Sampling frequency",
+              "Every 7-10 days"
+            ],
+            [
+              "What to record",
+              "ABW, ADG, SR"
+            ]
+          ]
+        },
+        noteLabel: "Shrimp ADG formula and worked example",
+        note: "ADG = (current MBW minus previous MBW) divided by the days between samples. If MBW rises from 5 grams to 10 grams in 20 days, ADG = 0.25 grams per day. The DOC 60 target is 10-12 grams. At 8 grams on DOC 60, your shrimp are 2-4 grams behind. Record ABW in Shrimply each week and see if the trend is moving toward target before increasing feed.",
+        afterTable: "DOC means days of culture. Use these ranges as starting benchmarks. Stocking density, season, salinity, feed and aeration capacity affect growth, so ADG targets vary by pond. [How do you read a shrimp growth chart?](/resources/vannamei-growth-chart)"
       },
       {
-        heading: "Step 1: Confirm that growth is genuinely slow",
+        heading: "What causes slow vannamei shrimp growth?",
         body: [
-          "Calculate average daily growth as: ADG = (latest MBW − previous MBW) / days between samplings. Compare two or more consistent samplings and record DOC, sample count, sampling area, MBW, size variation, feed issued, mortality, and recent water-quality readings.",
-          "One low sample does not always mean a growth problem. If MBW and ADG remain weak over comparable samplings, treat it as a real pond-performance issue. If one reliable sampling is missing or uncertain, label it as uncertain and schedule the next sampling before making a major feed or harvest decision.",
+          "The main factors are EHP, worsening FCR, low DO, poor feed quality and excessive stocking density.",
+          "Start with the cheapest checks. FCR is the feed conversion ratio and DO is dissolved oxygen."
         ],
+        ordered: true,
+        items: [
+          "Check DO and water quality. Low DO reduces appetite. Review DO trends, especially before dawn, plus morning and evening pH, temperature, salinity, ammonia and nitrite. Check aerators, areas with poor circulation and organic deposits. [Which water quality parameters should you check?](/resources/vannamei-water-quality-parameters)",
+          "Review your FCR records. If feed use rises while biomass barely changes, verify the feed log, growth samples and estimated SR (survival rate). An inaccurate count can distort the FCR.",
+          "Check feed quality and ration. Inspect feed condition, distribution, tray placement and gut fullness. Spoiled feed or uneven distribution can reduce intake. A clean tray only tells you that feed disappeared from that spot. If you see leftovers or appetite drops, hold off on increasing the ration and follow your pond SOP. [How much feed should your shrimp get?](/resources/vannamei-feeding-rate)",
+          "Recheck actual density. Update population and biomass estimates using sampling and mortality records. Higher survival means more shrimp compete for feed and need oxygen. Missed mortality can leave you feeding for biomass that has already fallen.",
+          "Check for EHP (Enterocytozoon hepatopenaei) with a laboratory PCR test if growth stays slow and shrimp size becomes more uneven. Record the pattern by pond and DOC. Limit movement of nets, trays and water from suspect ponds. EHP can interfere with nutrient absorption. Slow growth alone cannot confirm EHP."
+        ]
       },
       {
-        heading: "Step 2: Read clean trays correctly",
+        heading: "How do you sample shrimp ABW and ADG?",
         body: [
-          "A clean tray means feed was removed from that tray. It does not prove that shrimp are growing well, that the ration is correct, or that the pond needs more feed. If trays are consistently clean but MBW is flat, first verify whether actual survival and biomass are higher than estimated. Underestimating shrimp numbers can leave the pond underfed per unit of biomass, so trays may clear quickly while individual growth slows.",
-          "Then review feed distribution across the full pond, tray placement, shrimp gut fullness and condition, size variation, water-quality trends, mortality, and health-risk signs. If trays have leftovers, appetite is weak, or shrimp are inactive, do not increase feed. Hold or adjust the ration gradually under the farm SOP while checking water quality and health.",
-        ],
+          "Sample average body weight (ABW) and average daily gain (ADG) each week and compare the results with your growth chart.",
+          "ABW and MBW both mean average weight per shrimp. Weigh a representative sample from several parts of your pond and divide total weight by the number of shrimp. Use consistent methods and timing every 7-10 days so the change reflects growth. Record DOC, sampling spots, sample count, ABW, ADG, SR and size variation by pond. Repeat questionable samples before changing feed or the harvest plan."
+        ]
       },
       {
-        heading: "Step 3: Correct water conditions before pushing feed",
+        heading: "What should you do if shrimp fall below the growth curve?",
         body: [
-          "Water stress can reduce appetite and growth before a visible crisis occurs. Review the recent trend for dissolved oxygen, pH, temperature, salinity, ammonia, and nitrite—not a single reading. If oxygen is falling or appetite drops, inspect aerators, check for dead zones, organic load, algae changes, and recent feed increases. Do not increase feed until appetite and water stability recover.",
-          "If ammonia or nitrite is rising, stop ration increases, reduce avoidable feed waste, and review pond-bottom condition, aeration, and the farm's approved water-management procedure. Recheck readings after corrective action. Fixing the pond environment is often more important than changing the feed table.",
+          "Check DO and water quality, review FCR and arrange a PCR test for EHP if shrimp sizes are uneven.",
+          "Follow this 48-hour checklist. Hold off on increasing feed because leftovers add organic load while water quality or appetite is poor."
         ],
+        items: [
+          "Day one. Recheck MBW, ADG, sampling method and sample count. Inspect feed trays, shrimp behaviour, mortality and aeration. Record water quality and weather.",
+          "Day two. Compare sampling, water quality, tray response, feed and mortality records. Correct the clearest issue gradually and document what you do.",
+          "Next sampling. Recalculate ABW, ADG, SR, biomass and FCR. Look for improved appetite, stable water and weight gain. Contact a lab if growth stays flat or health signs increase."
+        ]
       },
       {
-        heading: "Step 4: Recalculate survival and biomass",
+        heading: "Record it with Shrimply",
         body: [
-          "Feed decisions should be based on actual biomass, not only the original stocking plan. Review mortality, cast-net observations, sample counts, and shrimp condition. If survival has been underestimated, the pond may have more shrimp competing for the same ration than expected. If mortality has been missed, the farm may be overestimating biomass and issuing too much feed.",
-          "Update estimated population and biomass before setting the next feed plan. When biomass is lower or higher than expected, do not change feed automatically: first confirm how many shrimp remain, whether they are eating, and whether pond conditions can support growth.",
-        ],
-      },
-      {
-        heading: "Step 5: Rule out health problems without guessing",
-        body: [
-          "Persistent slow growth, uneven size, poor FCR, pale or empty gut, weak appetite, soft shell, white feces, or chronic mortality may point to a health issue as well as a feed or water problem. Slow growth alone cannot diagnose EHP, WFD, Vibrio-related disease, or another condition.",
-          "Record the pattern by pond and DOC, control movement of nets, boots, tools, water, sludge, and staff between suspect and unaffected ponds, and seek appropriate laboratory or veterinary support when the pattern persists. Do not use medication as a substitute for evidence, water stability, or a controlled response plan.",
-        ],
-      },
-      {
-        heading: "A practical 48-hour response plan",
-        body: [
-          "Today: validate MBW, ADG, sample method, and sample count; check feed trays, shrimp behaviour, mortality, and aeration; record water-quality readings and weather; and do not increase feed until the pond review is complete.",
-          "Tomorrow: compare the last three to five sampling, water-quality, appetite, feed, and mortality records; identify the clearest operational issue; and correct it gradually while documenting the action. At the next sampling, recalculate MBW, ADG, survival, biomass, and FCR. If growth remains weak or health signs increase, escalate diagnostics rather than repeating unproven actions.",
-        ],
-      },
-      {
-        heading: "Confirm recovery with records",
-        body: [
-          "A pond has not recovered just because trays are clean or water looks better for one day. Confirm recovery through improved appetite, stable water trends, realistic mortality records, and better MBW and ADG at the next comparable sampling.",
-          "Shrimply helps the team connect sampling, feed logs, water trends, mortality, disease notes, and harvest planning in one pond record—so the farm can see whether an action actually improved growth.",
-        ],
-      },
+          "Record feed, DO, and shrimp growth per pond in [Shrimply](https://www.shrimplytech.com/vannamei-shrimp-farming-app), and Orson helps you read the trend. [Try it free for up to 10 ponds](https://www.shrimplytech.com/pricing)."
+        ]
+      }
     ],
-    checklist: [
-      "Confirm MBW, sample count, sample method, and days between samplings before acting on ADG.",
-      "Validate survival and biomass before increasing feed when trays are clean but MBW is flat.",
-      "Review feed distribution, tray placement, shrimp condition, water trends, mortality, and size variation together.",
-      "Do not increase feed into weak appetite or unstable water.",
-      "Correct the clearest operational issue gradually and document the action.",
-      "Escalate persistent slow growth or abnormal signs through the farm's biosecurity, diagnostic, and veterinary process.",
+    checklist: [],
+    sources: [
+      {
+        title: "Cultured Aquatic Species Information Programme: Penaeus vannamei",
+        publisher: "FAO",
+        url: "https://www.fao.org/fishery/docs/CDrom/aquaculture/I1129m/file/en/en_whitelegshrimp.htm"
+      },
+      {
+        title: "Shrimp Feed Management: Issues and Perspectives",
+        publisher: "FAO",
+        url: "https://www.fao.org/fishery/docs/CDrom/T583/root/18.pdf"
+      },
+      {
+        title: "Best Management Practices for a Mangrove-Friendly Shrimp Farming",
+        publisher: "SEAFDEC Aquaculture Department",
+        url: "https://repository.seafdec.org/handle/20.500.12066/1947"
+      },
+      {
+        title: "Training Manual on Shrimp Culture and Disease Management in Inland Saline Areas",
+        publisher: "ICAR-CIBA",
+        url: "https://ciba.res.in/wp-content/uploads/2022/12/Final-Training-Manual-shrimp-culture-and-disease-managment_c.pdf"
+      },
+      {
+        title: "Enterocytozoon hepatopenaei Infection in Shrimp: Diagnosis, Interventions, and Food Safety Guidelines",
+        publisher: "Microorganisms (MDPI)",
+        url: "https://www.mdpi.com/2076-2607/12/1/21"
+      }
     ],
-    sources: [sources.faoVannamei, sources.faoFeedManagement, sources.seafdecBmp, sources.woahEhpDiseaseCard],
   },
   {
     slug: "fcr-shrimp-farming",
@@ -1800,6 +1853,7 @@ export const resourceArticles: ResourceArticle[] = [
       {
         heading: "Quick answer: calculate a baseline, then check the pond",
         body: [
+          "[Why are your vannamei shrimp growing slowly?](/resources/slow-shrimp-growth-adg-troubleshooting)",
           "Estimate standing biomass, apply the feeding-rate percentage for the latest valid average body weight (ABW), then divide the result into the farm's planned meals.",
           "The answer is only a starting ration. Biomass error, partial harvests, natural food, feed quality, temperature, dissolved oxygen, and shrimp health can all change the amount the pond can use.",
           "Check several trays and review recent sampling, mortality, harvest, and water-quality records before increasing or maintaining the calculated amount.",
