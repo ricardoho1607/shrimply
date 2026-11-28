@@ -204,6 +204,7 @@ const compiledAuthPage = ts.transpileModule(authPage, {
 }).outputText;
 
 function createAuthHarness(initialFirebaseUser = null, optionsOrRuntime = null) {
+  const requestVerificationEmail = optionsOrRuntime?.requestVerificationEmail ?? (async () => {});
   let existingRuntime = null;
   let delayAuthCallback = false;
   if (optionsOrRuntime) {
@@ -405,7 +406,7 @@ function createAuthHarness(initialFirebaseUser = null, optionsOrRuntime = null) 
       };
     }
     if (id.endsWith('verificationEmailClient')) {
-      return { requestVerificationEmail: async () => {} };
+      return { requestVerificationEmail };
     }
     if (id === '@/lib/publicCompanyProfile') {
       return {
@@ -596,6 +597,20 @@ test('signup tracks email registration and first-time Google registration only',
     harness.setGoogleIsNewUser(true);
     await harness.getContext().signInWithGoogle();
     assert.deepEqual(harness.signUpMethods, ['email', 'Google']);
+  } finally {
+    harness.unmount();
+  }
+});
+
+test('email signup tracks a created profile when sending the verification email fails', async () => {
+  const emailError = new Error('Verification email provider rejected the request');
+  const harness = createAuthHarness(null, {
+    requestVerificationEmail: async () => { throw emailError; },
+  });
+  try {
+    await assert.rejects(harness.getContext().signUp('new@example.test', 'test-password', 'New User'), emailError);
+    assert.equal(harness.docWrites[0].docRef, 'users/new-uid');
+    assert.deepEqual(harness.signUpMethods, ['email']);
   } finally {
     harness.unmount();
   }

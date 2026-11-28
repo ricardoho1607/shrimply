@@ -600,6 +600,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       };
 
       await setDoc(doc(db, 'users', userCredential.user.uid), newUser);
+      trackSignUp('email');
       await requestVerificationEmail(firebaseFunctions, currentLanguage);
       if (inviteToken) await acceptInviteAfterAuth(inviteToken);
       if (inviteToken) {
@@ -608,7 +609,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       } else {
         setUser(newUser);
       }
-      trackSignUp('email');
     } finally {
       setLoading(false);
     }
