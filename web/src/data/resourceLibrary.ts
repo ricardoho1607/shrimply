@@ -1432,7 +1432,6 @@ export const resourceArticles: ResourceArticle[] = [
     section: "Growth and Sampling",
     label: "Growth and Sampling",
     author: defaultResourceAuthor,
-    reviewer: defaultTechnicalReviewer,
     title: "Slow Vannamei Shrimp Growth: Causes and Fixes",
     seoTitle: "Slow Vannamei Shrimp Growth: Causes and Fixes",
     heading: "Why are your vannamei shrimp growing slowly and staying small?",

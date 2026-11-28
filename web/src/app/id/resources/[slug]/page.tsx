@@ -610,7 +610,7 @@ export default async function ResourceArticlePageID({ params }: ResourcePageProp
                 </section>
 
                 <section style={{ marginTop: "64px", background: "var(--off-white)", border: "1px solid var(--slate)", borderRadius: "18px", padding: "32px" }}>
-                  <div className="eyebrow" style={{ marginBottom: "20px" }}>{article.authorHref || article.quickAnswerLabel ? "Penulis dan Peninjau Ahli" : "Penulis & Peninjau Ahli"}</div>
+                  <div className="eyebrow" style={{ marginBottom: "20px" }}>{!article.reviewer ? "Penulis" : article.authorHref || article.quickAnswerLabel ? "Penulis dan Peninjau Ahli" : "Penulis & Peninjau Ahli"}</div>
                   <div style={{ display: "grid", gap: "24px" }}>
                     <div style={{ display: "flex", gap: "18px", alignItems: "flex-start" }}>
                       <div style={{ width: "50px", height: "50px", borderRadius: "50%", background: "var(--sky)", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 800, color: "var(--navy)", fontSize: "1.15rem", flexShrink: 0 }}>

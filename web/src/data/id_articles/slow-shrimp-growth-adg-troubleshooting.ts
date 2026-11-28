@@ -1,12 +1,11 @@
 import type { ResourceArticle } from "../resourceLibrary";
-import { defaultResourceAuthorID, defaultTechnicalReviewerID } from "./metadata";
+import { defaultResourceAuthorID } from "./metadata";
 
 export const article: ResourceArticle = {
   slug: "slow-shrimp-growth-adg-troubleshooting",
   section: "Pertumbuhan dan Sampling",
   label: "Pertumbuhan dan Sampling",
   author: defaultResourceAuthorID,
-  reviewer: defaultTechnicalReviewerID,
   title: "Udang Vaname Lambat Tumbuh: Penyebab dan Cara Atasi",
   seoTitle: "Udang Vaname Lambat Tumbuh: Penyebab dan Cara Atasi",
   heading: "Kenapa udang vaname lambat tumbuh dan kerdil?",

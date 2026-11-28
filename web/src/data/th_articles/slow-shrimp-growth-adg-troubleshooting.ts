@@ -1,12 +1,11 @@
 import type { ResourceArticle } from "../resourceLibrary";
-import { defaultResourceAuthorTH, defaultTechnicalReviewerTH } from "./metadata";
+import { defaultResourceAuthorTH } from "./metadata";
 
 export const article: ResourceArticle = {
   slug: "slow-shrimp-growth-adg-troubleshooting",
   section: "การเติบโตและการสุ่มตัวอย่าง",
   label: "การเติบโตและการสุ่มตัวอย่าง",
   author: defaultResourceAuthorTH,
-  reviewer: defaultTechnicalReviewerTH,
   title: "กุ้งขาวแวนนาไมโตช้า: สาเหตุและวิธีแก้",
   seoTitle: "กุ้งขาวแวนนาไมโตช้า: สาเหตุและวิธีแก้",
   heading: "ทำไมกุ้งขาวแวนนาไมของคุณโตช้าและตัวเล็ก?",

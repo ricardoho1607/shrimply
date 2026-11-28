@@ -1,12 +1,11 @@
 import type { ResourceArticle } from "../resourceLibrary";
-import { defaultResourceAuthorVI, defaultTechnicalReviewerVI } from "./metadata";
+import { defaultResourceAuthorVI } from "./metadata";
 
 export const article: ResourceArticle = {
   slug: "slow-shrimp-growth-adg-troubleshooting",
   section: "Tăng trưởng & Thu mẫu",
   label: "Xử lý chậm lớn & ADG",
   author: defaultResourceAuthorVI,
-  reviewer: defaultTechnicalReviewerVI,
   title: "Tôm thẻ chân trắng chậm lớn: Nguyên nhân và cách xử lý",
   seoTitle: "Tôm thẻ chân trắng chậm lớn: Nguyên nhân và cách xử lý",
   heading: "Vì sao tôm thẻ chân trắng của bạn chậm lớn và còi?",
