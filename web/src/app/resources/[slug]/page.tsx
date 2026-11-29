@@ -212,9 +212,10 @@ export default async function ResourceArticlePage({ params }: ResourcePageProps)
     url: canonicalUrl(`/resources/${article.slug}`),
     inLanguage: "en",
     author: {
-      "@type": "Person",
+      "@type": article.author?.type ?? "Person",
+      url: article.author?.type === "Organization" && article.authorHref ? canonicalUrl(article.authorHref) : undefined,
       name: article.author?.name ?? "Shrimply Technical Operations Team",
-      jobTitle: article.author?.role ?? "Aquaculture Specialists",
+      jobTitle: article.author?.type === "Organization" ? undefined : article.author?.role ?? "Aquaculture Specialists",
     },
     editor: article.reviewer ? {
       "@type": "Person",
@@ -625,7 +626,7 @@ export default async function ResourceArticlePage({ params }: ResourcePageProps)
                 </section>
 
                 <section style={{ marginTop: "64px", background: "var(--off-white)", border: "1px solid var(--slate)", borderRadius: "18px", padding: "32px" }}>
-                  <div className="eyebrow" style={{ marginBottom: "20px" }}>{article.reviewer ? "Author & Editorial Review" : "Author"}</div>
+                  <div className="eyebrow" style={{ marginBottom: "20px" }}>{article.authorBlockLabel ?? (article.reviewer ? "Author & Editorial Review" : "Author")}</div>
                   <div style={{ display: "grid", gap: "24px" }}>
                     <div style={{ display: "flex", gap: "18px", alignItems: "flex-start" }}>
                       <div style={{ width: "50px", height: "50px", borderRadius: "50%", background: "var(--sky)", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 800, color: "var(--navy)", fontSize: "1.15rem", flexShrink: 0 }}>

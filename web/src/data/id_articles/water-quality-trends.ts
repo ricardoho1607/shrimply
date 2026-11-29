@@ -58,6 +58,7 @@ export const article: ResourceArticle = {
     {
       heading: "Mengapa tren kualitas air jauh lebih penting daripada satu kali pengukuran",
       body: [
+        "Kalau warna dan kecerahan berubah dari hari ke hari, bandingkan dengan panduan [Warna air tambak udang yang bagus itu seperti apa?](/id/resources/shrimp-pond-water-colour-algae)",
         "Satu angka pengukuran kualitas air memang memberikan potret sesaat, namun pola pergerakan tren dari hari ke hari jauh lebih berharga bagi pengambilan keputusan operasional tambak. Oksigen terlarut (DO), pH, suhu, salinitas, amonia (TAN), dan nitrit dapat berfluktuasi secara diurnal (perbedaan fajar vs sore hari) maupun bergeser dinamis sepanjang siklus budidaya seiring meningkatnya biomassa udang.",
         "Penelitian terbuka mengenai air limbah dan kualitas air budidaya udang menyoroti senyawa nitrogen dan akumulasi bahan organik sebagai faktor risiko paling krusial dalam ekosistem tambak. Bagi para petambak, langkah praktis terpenting adalah melacak pergerakan tren parameter ini sedini mungkin sebelum berkembang menjadi krisis kualitas air atau kematian massal.",
       ],

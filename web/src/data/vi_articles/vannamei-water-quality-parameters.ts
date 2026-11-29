@@ -121,7 +121,7 @@ export const article: ResourceArticle = {
             "Biến động đột ngột, nhiều lần đo chạm ngưỡng < 7,0 hoặc > 9,0, hoặc tôm có biểu hiện bất thường",
             "Độ kiềm, mật độ tảo, hô hấp quần thể, mưa lớn, độ mặn, nhiệt độ và hiệu chuẩn máy đo",
             "Lúc mặt trời mọc và giữa buổi chiều tại các vị trí lấy mẫu cố định",
-            "Hiệu chuẩn lại máy đo, kiểm tra độ kiềm và mật độ tảo, áp dụng kế hoạch điều chỉnh riêng cho ao. Xem thêm [Màu Nước & Quản Lý Tảo Ao Tôm](/vi/resources/shrimp-pond-water-colour-algae).",
+            "Hiệu chuẩn lại máy đo, kiểm tra độ kiềm và mật độ tảo, áp dụng kế hoạch điều chỉnh riêng cho ao. Xem thêm [Nước ao nuôi tôm có màu gì là tốt?](/vi/resources/shrimp-pond-water-colour-algae)",
           ],
           [
             "Độ mặn",

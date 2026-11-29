@@ -209,9 +209,10 @@ export default async function ResourceArticlePageVI({ params }: ResourcePageProp
     url: canonicalUrl(`/vi/resources/${article.slug}`),
     inLanguage: "vi-VN",
     author: {
-      "@type": "Person",
+      "@type": article.author?.type ?? "Person",
+      url: article.author?.type === "Organization" && article.authorHref ? canonicalUrl(article.authorHref) : undefined,
       name: article.author?.name ?? "Đội ngũ Kỹ thuật Shrimply",
-      jobTitle: article.author?.role ?? "Chuyên viên Dữ liệu & Vận hành Nuôi trồng Thủy sản",
+      jobTitle: article.author?.type === "Organization" ? undefined : article.author?.role ?? "Chuyên viên Dữ liệu & Vận hành Nuôi trồng Thủy sản",
     },
     editor: article.reviewer ? {
       "@type": "Person",
@@ -644,7 +645,7 @@ export default async function ResourceArticlePageVI({ params }: ResourcePageProp
                 </section>
 
                 <section style={{ marginTop: "64px", background: "var(--off-white)", border: "1px solid var(--slate)", borderRadius: "18px", padding: "32px" }}>
-                  <div className="eyebrow" style={{ marginBottom: "20px" }}>{article.reviewer ? "Tác giả và Chuyên gia bình duyệt" : "Tác giả"}</div>
+                  <div className="eyebrow" style={{ marginBottom: "20px" }}>{article.authorBlockLabel ?? (article.reviewer ? "Tác giả và Chuyên gia bình duyệt" : "Tác giả")}</div>
                   <div style={{ display: "grid", gap: "24px" }}>
                     <div style={{ display: "flex", gap: "18px", alignItems: "flex-start" }}>
                       <div style={{ width: "50px", height: "50px", borderRadius: "50%", background: "var(--sky)", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 800, color: "var(--navy)", fontSize: "1.15rem", flexShrink: 0 }}>

@@ -10,6 +10,7 @@ export type ResourceSource = {
 };
 
 export type ResourceAuthor = {
+  type?: "Person" | "Organization";
   name: string;
   role: string;
   bio: string;
@@ -59,6 +60,7 @@ export type ResourceArticle = {
   quickAnswerLabel?: string;
   author?: ResourceAuthor;
   authorHref?: string;
+  authorBlockLabel?: string;
   reviewer?: ResourceReviewer;
   tags?: string[];
   publishedAt?: string;
@@ -288,11 +290,6 @@ const sources = {
     publisher: "Aquaculture",
     url: "https://doi.org/10.1016/j.aquaculture.2006.08.037",
   },
-  shrimpPhytoplanktonSuccession: {
-    title: "Phytoplankton Succession in Intensive Marine Shrimp Culture Ponds",
-    publisher: "Aquaculture Research",
-    url: "https://doi.org/10.1046/j.1355-557x.2002.00671.x",
-  },
   wasShrimpGrowth: {
     title: "Growth Dynamics and Feeding Management of Pacific White Shrimp in Commercial Ponds",
     publisher: "World Aquaculture Society",
@@ -465,7 +462,7 @@ export const resourceArticles: ResourceArticle[] = [
               "Rapid change, repeated values near < 7.0 or > 9.0, or abnormal shrimp behaviour",
               "Alkalinity, algae, respiration, rain, salinity, temperature, and test calibration",
               "Near sunrise and mid-afternoon at consistent locations",
-              "Confirm the test, check alkalinity and algae, and use a pond-specific correction plan. See [Pond Algae & Water Colour](/resources/shrimp-pond-water-colour-algae).",
+              "Confirm the test, check alkalinity and algae, and use a pond-specific correction plan. See [What colour should shrimp pond water be?](/resources/shrimp-pond-water-colour-algae)",
             ],
             [
               "Salinity",
@@ -623,10 +620,14 @@ export const resourceArticles: ResourceArticle[] = [
     slug: "shrimp-pond-water-colour-algae",
     section: "Water, Health, and Risk",
     label: "Water Quality",
-    author: defaultResourceAuthor,
-    reviewer: defaultTechnicalReviewer,
-    title: "Shrimp Pond Water Colour: Algae Types, Risks and Solutions",
-    description: "Learn what green, brown, blue-green, red, clear, or dark shrimp-pond water may indicate and how to monitor and manage algae safely.",
+    author: { ...defaultResourceAuthor, type: "Organization" },
+    authorHref: "/about",
+    authorBlockLabel: "Author and Expert Review",
+    title: "Shrimp Pond Water Colour: Green, Brown and Cloudy",
+    seoTitle: "Shrimp Pond Water Colour: Green, Brown and Cloudy",
+    heading: "What colour should shrimp pond water be?",
+    description: "Good shrimp pond water is plankton green with 30-40 cm of clarity. Red or black water is a warning. Learn what each colour means and how to respond safely.",
+    quickAnswer: "Good shrimp pond water is green from phytoplankton with a clarity of 30-40 cm.",
     readTime: "13 min read",
     tags: [
       "shrimp pond water colour",
@@ -643,7 +644,7 @@ export const resourceArticles: ResourceArticle[] = [
       width: 1672,
       height: 941,
     },
-    updatedAt: "2026-09-12",
+    updatedAt: "2026-11-30",
     relatedFeature: { label: "Water Quality Software", href: "/shrimp-water-quality-monitoring-software" },
     takeaways: [
       "Water colour is an early clue, not an algae identification or pond diagnosis.",
@@ -652,110 +653,96 @@ export const resourceArticles: ResourceArticle[] = [
     ],
     sections: [
       {
-        heading: "Quick answer",
+        heading: "What water colour is good for vannamei shrimp?",
         body: [
-          "Shrimp pond water colour can give you an early clue about plankton density and changing pond conditions. However, colour alone cannot identify an algae species or confirm whether a bloom is harmful.",
-          "When the colour changes quickly, first measure dissolved oxygen, pH, water transparency, ammonia, and nitrite. If shrimp are gathering near aerators, swimming at the surface, or dying, treat the situation as urgent.",
+          "Green water from phytoplankton with a clarity of 30-40 cm is a good condition for vannamei shrimp.",
+          "To check your pond, lower a Secchi disc slowly until it just disappears. Read the depth on the line from the water surface. Measure at the same spot each morning under similar light.",
+          "Here is how to read the result when plankton is the main source of colour. Below 30 cm, plankton may be too dense. Check dissolved oxygen (DO) before dawn and pH in the afternoon, run full aeration if DO falls, and reduce feed if any is left on the trays. At 30-40 cm, stay with your current routine if colour, DO, and feeding response are steady. Above 40 cm, plankton may be too sparse. If the pond suddenly clears, check DO, ammonia, and nitrite for signs of an algae crash. If the change is gradual and shrimp are behaving normally, track the daily trend and keep feed tied to appetite.",
+          "Phytoplankton are tiny algae suspended in the water. In daylight they produce oxygen and take up carbon dioxide, raising DO and pH. A steady bloom helps keep those daytime swings smaller. It also provides natural food for young shrimp and shades the pond bottom, slowing the growth of bottom algae. At night plankton use oxygen, so check DO before dawn, when it is usually lowest. Compare your readings with the [vannamei water quality guide](/resources/vannamei-water-quality-parameters).",
         ],
       },
       {
-        heading: "Why pond water colour matters",
+        heading: "What does tea-brown shrimp pond water mean?",
         body: [
-          "A stable phytoplankton community can help produce oxygen during daylight, absorb nutrients, and provide natural food for young shrimp. Brown diatom-rich blooms are often useful, but their presence cannot be confirmed by colour alone.",
-          "Dense or unstable blooms can produce high afternoon pH, consume oxygen at night, and increase the risk of an oxygen crash before sunrise. When algae die, bacteria decompose the dead cells and consume more oxygen. The water may become clear or milky while ammonia and organic waste increase.",
+          "Tea-brown water usually comes from diatoms and is generally safe if clarity stays at 30-40 cm.",
+          "Diatoms are algae that can provide natural food. An even, stable tea-brown colour can come from diatoms. Check a sample under a microscope if you need to confirm the type of plankton, since other algae can also turn water brown.",
+          "If the colour appeared after rain eroded a bank or paddlewheel currents disturbed the bottom, see whether soil particles settle out of a water sample. Fix the erosion and redirect the current away from the bottom. For a stable diatom bloom, keep monitoring DO, pH, and clarity.",
         ],
       },
       {
-        heading: "Quick shrimp pond water-colour guide",
+        heading: "Is red or black shrimp pond water dangerous?",
         body: [
-          "Use colour as a prompt for measurement, not as a diagnosis. Cyanobacteria, for example, may appear brown, yellow, or red as well as blue-green.",
+          "Yes, red or black water is a warning that needs prompt attention, as it often signals an algae crash or excess organic matter.",
+          "Reduce feed, maximise aeration, and siphon settled waste gently. Change part of the water if needed and only if the intake is safe. Check DO now and again before dawn. As bacteria break down dead plankton, they consume oxygen while the pond loses oxygen production from photosynthesis.",
+          "Red or reddish-brown water may also come from pigmented algae such as dinoflagellates. Check shrimp behaviour, smell, surface scum, and how quickly the colour changed. Get a microscope or lab check if shrimp are stressed or deaths are rising.",
+        ],
+      },
+      {
+        heading: "What should I do if my shrimp pond water is cloudy?",
+        body: [
+          "Check whether the cloudiness comes from stirred-up mud, dead plankton, or excess feed, then use siphoning, partial water exchange, or feed reduction as the cause calls for.",
+          "Record colour, clarity, and any changes each day so you can [read your water quality trend](/resources/water-quality-trends) alongside DO, pH, and feed. Match your response to the signs you find.",
+        ],
+        items: [
+          "Stirred-up mud. Check for rain, an eroded bank, or aerator flow hitting the bottom. Redirect the current while keeping aeration running and siphon any waste you can remove safely.",
+          "Algae crash. If a dense bloom suddenly goes clear or milky, check DO, ammonia, and nitrite. Maximise aeration, siphon organic waste, and consider partial exchange if the replacement water is safe.",
+          "Excess feed. Check for leftovers on feed trays and sludge near the drain. Adjust feed to recent biomass estimates and appetite. Siphon settled feed so its decay stops using pond oxygen.",
+        ],
+      },
+      {
+        heading: "What does each pond water colour mean?",
+        body: [
+          "Use colour to decide what to check next, since the same colour can have several causes.",
         ],
         table: {
           columns: ["Water colour", "What it may indicate", "Possible benefit or risk", "What to check next"],
           rows: [
-            ["Green", "Green algae or a mixed phytoplankton community", "A stable bloom can be useful; dense growth can reduce night-time oxygen", "Pre-dawn oxygen, afternoon pH, and Secchi depth"],
+            ["Stable green", "Green or mixed phytoplankton", "A good condition at 30-40 cm clarity with stable DO and pH", "Check pre-dawn DO, afternoon pH, and Secchi clarity"],
+            ["Greenish-brown", "Mixed phytoplankton or suspended soil", "Can occur in a stable pond", "Check pre-dawn DO, morning and afternoon pH, and the clarity trend"],
             ["Yellow-green", "Mixed green algae, cyanobacteria, or suspended material", "May be normal or may signal a changing bloom", "Compare colour over several days and examine under a microscope"],
-            ["Yellow-brown", "Possible diatoms or suspended soil", "Diatoms can support pond productivity, but colour is not proof", "Secchi depth, microscopy, and intake-water condition"],
+            ["Tea-brown", "Diatoms or suspended soil", "Generally safe if caused by diatoms, with stable conditions and 30-40 cm clarity", "Look for settling particles and use microscopy when needed"],
             ["Brown", "Possible diatoms, dinoflagellates, or mixed plankton", "Can be useful or harmful depending on species and density", "Microscopic identification, oxygen, and pH"],
             ["Blue-green", "Possible cyanobacteria", "Some species produce odours, poor water quality, or toxins", "Look for surface scum and arrange microscopic or laboratory testing"],
             ["Dark green", "Very dense phytoplankton bloom", "Greater risk of high afternoon pH, low pre-dawn oxygen, and bloom collapse", "Oxygen before sunrise, pH at sunrise and sunset, and Secchi depth"],
             ["Red or reddish-brown", "Pigmented algae, including possible dinoflagellates", "Some species may irritate or harm shrimp", "Identify the organism before choosing any treatment"],
+            ["Black", "Possible excess organic matter or decaying bottom sludge", "Decomposition consumes oxygen and may stress shrimp", "Check DO immediately, inspect sludge, and follow the emergency steps"],
             ["Clear", "Low plankton, an algae crash, or heavy settling", "Less natural productivity; a sudden change may precede oxygen or ammonia problems", "Oxygen, ammonia, nitrite, and recent colour history"],
             ["Milky or cloudy", "Algae die-off, bacteria, clay, or suspended organic matter", "Possible decomposition and oxygen demand", "Oxygen, ammonia, smell, sludge, and microscopy"],
+            ["Ideal Secchi clarity", "30-40 cm", "A practical target when plankton gives the water its colour", "Check what causes the cloudiness before judging plankton density"],
           ],
         },
       },
       {
-        heading: "Is algae good or bad for shrimp ponds?",
+        heading: "Which water quality readings should I check?",
         body: [
-          "Algae are not automatically harmful. The important question is whether the bloom is stable, appropriately dense, and supported by safe oxygen and pH trends.",
-          "A stable bloom may produce oxygen during daylight, absorb nutrients, shade the pond bottom, reduce filamentous algae growth, and provide natural food for post-larvae and zooplankton. A problematic bloom may consume too much oxygen at night, push afternoon pH too high, collapse after cloudy weather, or contain potentially harmful organisms.",
-        ],
-      },
-      {
-        heading: "Practical water-quality reference points",
-        body: [
-          "These figures are general pond-management references, not universal limits. Species, biomass, temperature, salinity, pond design, and local farm procedures all affect the safe working range.",
+          "Use 30-40 cm as a practical clarity target and check DO and pH to see whether your pond is staying stable.",
         ],
         table: {
           columns: ["Measurement", "Practical reference", "Warning sign", "Important context"],
           rows: [
-            ["Dissolved oxygen", "Aim to keep it above 4 mg/L", "Falling pre-dawn readings or shrimp showing stress", "Requirements vary with species, biomass, temperature, and salinity"],
-            ["pH", "Approximately 7.5–9.0 is commonly suitable", "Afternoon pH approaching or exceeding 9.5", "Compare sunrise and late-afternoon readings rather than relying on one result"],
-            ["Secchi depth", "Approximately 25–40 cm in many plankton-managed ponds", "Less than 25 cm may indicate a very dense bloom", "Only useful for algae density when clay or other particles are not causing turbidity"],
-            ["Water colour", "Stable from day to day", "Rapid change, clearing, scum, or unusual colour", "Use the same viewing place, depth, and time each day"],
+            ["Dissolved oxygen (DO)", "Above 4 mg/L", "Falling pre-dawn DO or stressed shrimp", "Oxygen needs vary with biomass, temperature, and salinity"],
+            ["pH", "7.5-9.0 with a daily change below 0.5", "Afternoon pH approaching or exceeding 9.5", "Compare morning and afternoon readings"],
+            ["Secchi clarity", "30-40 cm", "Below 30 cm may mean plankton is too dense. Above 40 cm may mean it is too sparse.", "Interpret this way when plankton gives the water its colour, since mud also reduces clarity"],
+            ["Water colour", "Stable from day to day", "Sudden change, clearing, or surface scum", "Check at the same place and time each day"],
           ],
         },
       },
       {
-        heading: "Green water",
+        heading: "What does blue-green water with surface scum mean?",
         body: [
-          "Green water commonly suggests green algae or a mixed phytoplankton community. A stable green bloom can support pond productivity, especially early in the production cycle.",
-          "Very dark green water may indicate excessive density. During the day the bloom can produce high oxygen and pH, but every organism continues using oxygen after sunset. The lowest oxygen level normally occurs shortly before sunrise.",
-        ],
-        items: [
-          "Measure dissolved oxygen before sunrise and late afternoon.",
-          "Measure pH at sunrise and late afternoon.",
-          "Track Secchi depth, feed-tray response, and shrimp behaviour.",
-        ],
-      },
-      {
-        heading: "Brown or yellow-brown water",
-        body: [
-          "Brown water may contain diatoms, which are often considered useful natural food organisms. However, brown colour can also come from dinoflagellates, suspended soil, or mixed plankton.",
-          "Do not label a brown pond as good diatoms without microscopic confirmation. Visually similar brown blooms can contain very different organisms.",
-        ],
-      },
-      {
-        heading: "Blue-green water",
-        body: [
-          "Blue-green colour, floating mats, surface scum, and earthy or unusual odours may suggest cyanobacteria. Warm water, sunlight, weak circulation, and available nitrogen or phosphorus can encourage these blooms.",
+          "Blue-green water, surface scum, or an earthy smell can point to cyanobacteria, often called blue-green algae. Warm water, strong light, weak circulation, and uneven nutrient supply can favour them.",
           "Some cyanobacteria can produce toxins, but visible colour does not prove that toxins are present. Arrange microscopic or laboratory confirmation when mortality or severe stress occurs.",
         ],
       },
       {
-        heading: "Red or reddish-brown water",
+        heading: "What warning signs should I watch for?",
         body: [
-          "Red water may be caused by dinoflagellates or other pigmented plankton. Some species are harmless, while others may produce toxins, mucus, or oxygen problems.",
-          "Check how quickly the colour appeared, whether streaks or surface patches form, shrimp behaviour, mortality, pre-dawn oxygen, and microscopic plankton identification. Avoid choosing a treatment based only on colour.",
-        ],
-      },
-      {
-        heading: "Clear or milky water and algae crashes",
-        body: [
-          "Gradual clearing may simply mean low plankton density. Sudden clearing after a dense bloom may mean the bloom has collapsed.",
-          "After a crash, photosynthetic oxygen production falls while bacteria use oxygen to decompose dead algae. Ammonia and organic waste may increase, and another algae or bacterial community may replace the original bloom.",
-        ],
-      },
-      {
-        heading: "Warning signs of a dangerous bloom",
-        body: [
-          "Shrimp movement can also be caused by temperature, disease, or other water-quality problems. Measure the pond before deciding on the cause.",
+          "Watch for sudden colour changes, foul smells, falling pre-dawn DO, or shrimp coming to the surface.",
         ],
         items: [
           "Water colour changes rapidly, clears suddenly, or forms thick surface scum.",
           "The pond develops a strong or unusual smell.",
-          "Secchi depth falls quickly or the difference between morning and afternoon pH grows.",
+          "Secchi clarity falls quickly or drops below 30 cm, or the morning-to-afternoon pH difference exceeds 0.5.",
           "Pre-dawn dissolved oxygen keeps falling.",
           "Feed-tray response weakens or shrimp gather near aerators and pond edges.",
           "Shrimp swim near the surface during daylight or mortality increases.",
@@ -763,9 +750,9 @@ export const resourceArticles: ResourceArticle[] = [
         ],
       },
       {
-        heading: "Likely causes and how to check them",
+        heading: "What should I check when pond water changes colour?",
         body: [
-          "Rank the possibilities using measurements and pond history instead of assuming that the colour reveals the cause.",
+          "Review recent feed, sludge, circulation, weather, and intake water for changes that came before the colour shift.",
         ],
         ordered: true,
         items: [
@@ -780,15 +767,15 @@ export const resourceArticles: ResourceArticle[] = [
         ],
       },
       {
-        heading: "What to do immediately",
+        heading: "What should I do when pond conditions worsen quickly?",
         body: [
-          "Prioritise oxygen and shrimp safety, then confirm what changed before choosing a corrective treatment.",
+          "Protect the oxygen supply first, then check what changed while monitoring your shrimp.",
         ],
         ordered: true,
         items: [
           "Measure dissolved oxygen before sunrise. Increase aeration when oxygen is falling or shrimp show stress, and continue checking until readings and behaviour stabilise.",
           "Measure morning and afternoon pH. A high afternoon result with dense water suggests strong photosynthetic activity; a widening daily swing warns that the pond is becoming unstable.",
-          "Check feed trays and biomass. Adjust the next feed from observed tray response, shrimp condition, and current biomass—not simply from the amount previously logged.",
+          "Check feed trays and biomass. Adjust the next feed from observed tray response, shrimp condition, and current biomass, not simply from the amount previously logged.",
           "Inspect sludge and dead algae. Safely remove concentrated dead material where the pond design allows, without spreading poor bottom sediment through the pond.",
           "Confirm the dominant plankton through microscopy or a qualified laboratory when colour changes quickly, scum appears, or shrimp are affected.",
           "Assess replacement water. Exchange only when the source is safe, screened, and biosecure, and avoid sudden temperature, salinity, or pH changes.",
@@ -797,9 +784,17 @@ export const resourceArticles: ResourceArticle[] = [
         note: "Avoid applying an algicide, disinfectant, pesticide, probiotic, mineral, or other chemical simply because of the pond's colour. Killing a dense bloom quickly can make oxygen conditions worse, and permitted products vary by location.",
       },
       {
-        heading: "Long-term algae management",
+        heading: "How do I get stable greenish-brown pond water?",
         body: [
-          "Stable ponds come from consistent control of feed, waste, circulation, intake water, and monitoring—not one universal algae treatment.",
+          "Feed to current biomass and tray checks, keep aeration adequate, siphon sludge, and track clarity towards 30-40 cm each day.",
+          "Feeding to appetite helps keep the nutrient supply steady. Uneaten feed and sludge use oxygen as they decay and release nutrients that can make plankton grow too fast. Aeration supplies oxygen after dark and can help move waste to the siphon point.",
+          "Exchange water only as needed, a portion at a time, using a safe, screened intake. Check temperature, salinity, and pH first so a sudden change does not stress your shrimp or crash the bloom. A steady trend in colour, clarity, and DO is a better guide than the shade alone.",
+        ],
+      },
+      {
+        heading: "How do I keep plankton stable throughout the crop?",
+        body: [
+          "Manage feed, aeration, sludge, and intake water routinely to keep oxygen and nutrients steadier.",
         ],
         items: [
           "Match feeding to biomass and verified feed-tray response.",
@@ -814,17 +809,17 @@ export const resourceArticles: ResourceArticle[] = [
         ],
       },
       {
-        heading: "Practical monitoring schedule",
+        heading: "When should I check colour and water quality?",
         body: [
-          "Frequency should increase when the bloom becomes dense, weather changes, feeding rises, or shrimp show stress.",
+          "Check colour and clarity every morning at the same spot, and check more often if the water changes quickly or shrimp show stress.",
         ],
         table: {
           columns: ["What to monitor", "Suggested timing", "When to check more often"],
           rows: [
             ["Dissolved oxygen", "Before sunrise and late afternoon, daily", "Dense bloom, cloudy weather, feed increase, or stressed shrimp"],
             ["pH", "Sunrise and late afternoon, daily", "Rapid colour change or a large daily movement"],
-            ["Water colour", "Same place and time each day", "Any sudden colour change"],
-            ["Secchi depth", "Daily under similar light conditions", "Darkening water or falling oxygen"],
+            ["Water colour", "Every morning at the same spot", "Sudden colour change"],
+            ["Secchi clarity", "Every morning under similar light", "Darkening water or falling pre-dawn DO"],
             ["Feed-tray response", "At every scheduled tray check", "Reduced response or unstable water"],
             ["Mortality and behaviour", "At least daily", "Any stress or suspected disease"],
             ["Alkalinity", "Under the farm's routine water-quality plan", "Heavy rainfall or unstable pH"],
@@ -834,23 +829,9 @@ export const resourceArticles: ResourceArticle[] = [
         },
       },
       {
-        heading: "Use Shrimply to monitor the pond",
+        heading: "When should I call a specialist or a lab?",
         body: [
-          "Shrimply helps organise and compare pond records. It does not identify algae or diagnose disease.",
-        ],
-        items: [
-          "Record dissolved oxygen, pH, alkalinity, ammonia, nitrite, salinity, and temperature in Water Quality.",
-          "Compare morning and afternoon pH and oxygen trends.",
-          "Review Feed History alongside current biomass and Sampling results.",
-          "Record deaths in Mortality History so the start and speed of the pattern are clear.",
-          "Compare current conditions with earlier Pond Production Cycles.",
-          "Export relevant records when sharing the case with a manager, technician, or laboratory.",
-        ],
-      },
-      {
-        heading: "When to get specialist help",
-        body: [
-          "Provide the laboratory with recent water-quality results, feed records, mortality history, weather changes, and representative water samples collected according to its instructions.",
+          "Call a specialist if deaths continue, shrimp stay at the surface despite full aeration, or the water keeps deteriorating. Bring recent water, feed, mortality, and weather records, and follow the lab's sampling instructions.",
         ],
         items: [
           "Mortality continues or rises.",
@@ -861,27 +842,26 @@ export const resourceArticles: ResourceArticle[] = [
           "You suspect toxins or infectious disease.",
         ],
       },
+      {
+        heading: "Record it with Shrimply",
+        body: [
+          "Record water colour, Secchi clarity, feed, and DO per pond in [Shrimply](https://www.shrimplytech.com/vannamei-shrimp-farming-app), and Orson helps you read the trend. [Try it free for up to 10 ponds](https://www.shrimplytech.com/pricing).",
+        ],
+      },
     ],
-    checklist: [
-      "Measure dissolved oxygen before sunrise and increase aeration if readings fall or shrimp show stress.",
-      "Compare sunrise and late-afternoon pH instead of relying on one reading.",
-      "Check Secchi depth, ammonia, nitrite, feed trays, sludge, and recent weather.",
-      "Confirm the dominant plankton before applying any chemical treatment.",
-      "Use only safe, screened, biosecure replacement water for controlled exchange.",
-      "Seek specialist help when mortality continues or disease is suspected.",
-    ],
+    checklist: [],
     faqs: [
       {
         question: "What is the best water colour for a shrimp pond?",
-        answer: "There is no single best colour. A stable green or brown bloom may be useful, but measurements and microscopic identification matter more than colour alone.",
+        answer: "Green water from phytoplankton with 30-40 cm clarity is a good target. Tea-brown diatom water is also generally safe at 30-40 cm when DO and pH stay steady.",
       },
       {
-        question: "Is green water good for vannamei shrimp?",
-        answer: "A moderate, stable green bloom can support pond productivity. Very dark or rapidly changing green water can signal excessive plankton and increased oxygen risk.",
+        question: "Is very dark green shrimp pond water good?",
+        answer: "No. Very dark green water can lead to a drop in DO before dawn because plankton also use oxygen at night.",
       },
       {
-        question: "Why does shrimp pond water turn dark green?",
-        answer: "Common possibilities include dense phytoplankton, increased nutrient availability, excess organic matter, and strong sunlight. Confirm this with Secchi depth, pH, oxygen, and microscopy.",
+        question: "How do I measure shrimp pond water clarity?",
+        answer: "Lower a Secchi disc until it just disappears, then record its depth below the surface. Aim for 30-40 cm.",
       },
       {
         question: "What causes blue-green algae in shrimp ponds?",
@@ -908,18 +888,27 @@ export const resourceArticles: ResourceArticle[] = [
         answer: "Use microscopic identification and, when toxins are possible, laboratory testing. Colour and smell are warning signs, not proof.",
       },
       {
-        question: "How often should pond water colour and plankton be checked?",
-        answer: "Observe colour every day under similar conditions. Check the plankton community whenever colour, transparency, smell, shrimp behaviour, or the water-quality trend changes.",
+        question: "When should I check shrimp pond water colour?",
+        answer: "Check colour and clarity every day, ideally in the morning, at the same spot and under similar light.",
       },
     ],
     sources: [
+      {
+        title: "Penaeus vannamei Species Fact Sheet",
+        publisher: "Food and Agriculture Organization of the United Nations",
+        url: "https://www.fao.org/fishery/docs/CDrom/aquaculture/I1129m/file/en/en_whitelegshrimp.htm",
+      },
+      {
+        title: "Better Management Practices for Shrimp Farming",
+        publisher: "Marine Products Export Development Authority",
+        url: "https://mpeda.gov.in/?page_id=728",
+      },
       sources.australianPrawnManual,
       sources.faoPondProblemGuide,
-      sources.faoShrimpWaterQuality,
+      { ...sources.faoShrimpWaterQuality, title: "Shrimp Culture: Pond Design, Operation and Management, Water Quality" },
       sources.australianCyanobacteria,
       sources.queenslandHarmfulAlgae,
       sources.shrimpMicrocystin,
-      sources.shrimpPhytoplanktonSuccession,
     ],
   },
   {
@@ -2284,6 +2273,7 @@ export const resourceArticles: ResourceArticle[] = [
       {
         heading: "Why trends matter more than single readings",
         body: [
+          "If colour and clarity shift from day to day, see [What colour should shrimp pond water be?](/resources/shrimp-pond-water-colour-algae)",
           "A single water-quality reading can be useful, but trend movement is usually more valuable for farm decisions. Dissolved oxygen, pH, temperature, salinity, ammonia, and nitrite can shift across the day and across the crop.",
           "Open research on shrimp wastewater and water quality highlights nitrogen compounds and organic load as important concerns in shrimp systems. For farmers, the practical lesson is to track movement before it becomes a crisis.",
         ],

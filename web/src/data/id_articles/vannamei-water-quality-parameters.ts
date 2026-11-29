@@ -121,7 +121,7 @@ export const article: ResourceArticle = {
             "Perubahan cepat, nilai berulang mendekati < 7,0 atau > 9,0, atau perilaku udang abnormal",
             "Alkalinitas, kepadatan alga, respirasi, hujan, salinitas, suhu, dan kalibrasi alat ukur",
             "Menjelang matahari terbit dan tengah sore di titik sampling yang konsisten",
-            "Konfirmasi hasil pengujian, periksa alkalinitas dan alga, lalu gunakan rencana koreksi spesifik kolam. Lihat [Warna Air & Alga Kolam](/id/resources/shrimp-pond-water-colour-algae).",
+            "Konfirmasi hasil pengujian, periksa alkalinitas dan alga, lalu gunakan rencana koreksi spesifik kolam. Lihat [Warna air tambak udang yang bagus itu seperti apa?](/id/resources/shrimp-pond-water-colour-algae)",
           ],
           [
             "Salinitas",
