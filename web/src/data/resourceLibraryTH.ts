@@ -1,3 +1,4 @@
+import { article as vannameiSeedSelection } from "./th_articles/cara-memilih-benur-vaname";
 import { article as vannameiPondPreparation } from "./th_articles/persiapan-tambak-udang-vaname";
 import { article as shrimpPondAmmonia } from "./th_articles/cara-menurunkan-amonia-tambak-udang";
 import { article as vannameiHarvest } from "./th_articles/kapan-panen-udang-vaname";
@@ -42,6 +43,7 @@ export {
 };
 
 export const resourceArticlesTH: ResourceArticle[] = [
+  vannameiSeedSelection,
   vannameiPondPreparation,
   vannameiWaterQualityParameters,
   shrimpPondAmmonia,

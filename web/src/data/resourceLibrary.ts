@@ -1,3 +1,4 @@
+import { article as vannameiSeedSelection } from "./en_articles/cara-memilih-benur-vaname";
 import { article as vannameiPondPreparation } from "./en_articles/persiapan-tambak-udang-vaname";
 import { article as shrimpPondAmmonia } from "./en_articles/cara-menurunkan-amonia-tambak-udang";
 import { article as vannameiMolting } from "./en_articles/udang-vaname-moulting";
@@ -56,6 +57,7 @@ export type ResourceArticle = {
   heading?: string;
   description: string;
   quickAnswer?: string;
+  intro?: string;
   readTime: string;
   quickAnswerLabel?: string;
   author?: ResourceAuthor;
@@ -348,6 +350,7 @@ const sources = {
 } satisfies Record<string, ResourceSource>;
 
 export const resourceArticles: ResourceArticle[] = [
+  { ...vannameiSeedSelection, author: { ...defaultResourceAuthor, type: "Organization" } },
   { ...vannameiPondPreparation, author: defaultResourceAuthor },
   {
     slug: "vannamei-water-quality-parameters",
@@ -419,6 +422,7 @@ export const resourceArticles: ResourceArticle[] = [
           "[Why are your vannamei shrimp growing slowly?](/resources/slow-shrimp-growth-adg-troubleshooting)",
           "Water quality ranges are useful starting points, but one reading cannot prove that a pond is safe or dangerous. Compare the value with recent readings, measurement time and depth, shrimp behaviour, feed response, biomass, weather, and the farm's normal operating range.",
           "Act first on immediate hazards such as falling dissolved oxygen or continuing mortality. For chemistry corrections, confirm the test and use the farm SOP or qualified local advice before dosing minerals, carbon sources, probiotics, lime, oxidisers, or other products.",
+          "Before stocking, check the seed as well as the pond water. [How do I choose good vannamei shrimp seed?](/resources/cara-memilih-benur-vaname)",
         ],
       },
       {
@@ -1043,6 +1047,7 @@ export const resourceArticles: ResourceArticle[] = [
         "If your pond is crowded and some shrimp have reached target size, consider a partial harvest. See [When should I harvest vannamei shrimp and at what size?](/resources/kapan-panen-udang-vaname)",
           "Enter your pond area and target number of shrimp per square metre in the [stocking calculator](#calculator) to estimate the total number of post-larvae (PL) to stock. For example, 2,500 m² × 100 PL/m² gives 250,000 PL at stocking.",
           "Use the table to compare culture systems. Check your expected peak biomass, aeration and waste removal capacity before choosing a density for your pond.",
+          "Once you know how much seed to order, check its quality with this guide. [How do I choose good vannamei shrimp seed?](/resources/cara-memilih-benur-vaname)",
         ],
         table: {
           columns: ["Culture System", "Stocking Density (PL/m²)", "Pond Infrastructure & Aeration", "Target Biomass (kg/m²)", "Typical Harvest Yield"],

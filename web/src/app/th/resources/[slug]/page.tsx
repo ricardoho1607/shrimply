@@ -11,6 +11,7 @@ import ShrimpFeedCalculator from "@/components/ShrimpFeedCalculator";
 import { resourceLanguagePaths, canonicalUrl, seoMetadataTH } from "@/config/seo";
 import { SITE_CONFIG } from "@/config/site";
 import { ammoniaSlug } from "@/data/shrimpPondAmmonia";
+import { vannameiSeedSelectionSlug } from "@/data/vannameiSeedSelection";
 import { getResourceArticleTH, resourceArticlesTH } from "@/data/resourceLibraryTH";
 
 type ResourcePageProps = {
@@ -141,7 +142,7 @@ export async function generateMetadata({ params }: ResourcePageProps): Promise<M
   }
 
   const imageUrl = `${SITE_CONFIG.url}${article.image.src}`;
-  const includeImageAlt = article.slug === "vannamei-stocking-density" || article.slug === ammoniaSlug;
+  const includeImageAlt = article.slug === "vannamei-stocking-density" || article.slug === ammoniaSlug || article.slug === vannameiSeedSelectionSlug;
 
   return {
     ...metadata,
@@ -401,6 +402,11 @@ export default async function ResourceArticlePageTH({ params }: ResourcePageProp
                 {article.quickAnswer ?? article.description}
               </p>
             ) : null}
+            {article.intro && (
+              <p style={{ maxWidth: "760px", marginTop: "16px", color: "var(--ocean)" }}>
+                {article.intro}
+              </p>
+            )}
             <div style={{ display: "flex", flexWrap: "wrap", gap: "14px", marginTop: "34px", alignItems: "center" }}>
               <span className="eyebrow" style={{ color: "var(--blue)" }}>{article.readTime}</span>
               <span style={{ color: "var(--fog)" }}>/</span>
@@ -700,21 +706,23 @@ export default async function ResourceArticlePageTH({ params }: ResourcePageProp
                   </div>
                 </section>
 
-                <section style={{ marginTop: "64px", borderTop: "1px solid var(--slate)", paddingTop: "34px" }}>
-                  <div className="eyebrow" style={{ marginBottom: "20px" }}>เนื้อหาที่เกี่ยวข้องใน Shrimply</div>
-                  <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: "16px" }}>
-                    {relatedInternalLinks.map(related => (
-                      <Link
-                        href={related.href}
-                        key={related.href}
-                        style={{ background: "var(--off-white)", border: "1px solid var(--slate)", borderRadius: "14px", padding: "22px" }}
-                      >
-                        <h3 className="feature-title" style={{ fontSize: "1.18rem", marginBottom: "10px" }}>{related.label}</h3>
-                        <p style={{ fontWeight: 500 }}>{related.description}</p>
-                      </Link>
-                    ))}
-                  </div>
-                </section>
+                {relatedInternalLinks.length > 0 && (
+                  <section style={{ marginTop: "64px", borderTop: "1px solid var(--slate)", paddingTop: "34px" }}>
+                    <div className="eyebrow" style={{ marginBottom: "20px" }}>เนื้อหาที่เกี่ยวข้องใน Shrimply</div>
+                    <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: "16px" }}>
+                      {relatedInternalLinks.map(related => (
+                        <Link
+                          href={related.href}
+                          key={related.href}
+                          style={{ background: "var(--off-white)", border: "1px solid var(--slate)", borderRadius: "14px", padding: "22px" }}
+                        >
+                          <h3 className="feature-title" style={{ fontSize: "1.18rem", marginBottom: "10px" }}>{related.label}</h3>
+                          <p style={{ fontWeight: 500 }}>{related.description}</p>
+                        </Link>
+                      ))}
+                    </div>
+                  </section>
+                )}
               </div>
             </div>
           </div>
