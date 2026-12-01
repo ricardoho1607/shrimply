@@ -33,7 +33,8 @@ import {
   serverTimestamp,
   Timestamp,
 } from 'firebase/firestore';
-import { db, storage } from '@/lib/firebase';
+import { db } from '@/lib/firebase';
+import { storage } from '@/lib/firebaseStorage';
 import { getDownloadURL, ref as storageRef } from 'firebase/storage';
 import { useCompanyId, useCompanyAssets, useCompanyCycles } from '@/hooks/useDashboardData';
 import { getFarmDateKey } from '../../../../../../shared/farmDate';

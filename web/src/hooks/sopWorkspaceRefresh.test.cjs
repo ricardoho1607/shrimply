@@ -27,17 +27,18 @@ function harness() {
   };
   const firestore = { collection: (_, ...parts) => ({ parts }), query: (ref, ...constraints) => ({ ref, constraints }), where: (...args) => args, orderBy: (...args) => args, limit: n => n,
     onSnapshot: (query, next) => { const entry = { query, next, stopped: false }; subscriptions.push(entry); return () => { entry.stopped = true; }; } };
-  const context = { module: { exports: {} }, exports: {}, console, setTimeout, clearTimeout, navigator: { onLine: true },
+  const context = { module: { exports: {} }, exports: {}, console, URLSearchParams, setTimeout, clearTimeout, navigator: { onLine: true },
     localStorage: { getItem: key => cache.get(key) || null, setItem: (key, value) => cache.set(key, value), removeItem: key => cache.delete(key) },
     document: { visibilityState: 'visible', addEventListener: (name, fn) => events.set(name, fn), removeEventListener: name => events.delete(name) },
-    window: { setInterval: fn => { events.set('poll', fn); return 1; }, clearInterval: () => events.delete('poll'), addEventListener: (name, fn) => events.set(name, fn), removeEventListener: name => events.delete(name) },
+    window: { location: { search: '' }, setInterval: fn => { events.set('poll', fn); return 1; }, clearInterval: () => events.delete('poll'), addEventListener: (name, fn) => events.set(name, fn), removeEventListener: name => events.delete(name) },
     require: name => {
       if (name === '@/lib/userError') return localRequire('../lib/userError.ts');
       if (name === 'react') return react;
       if (name === 'firebase/firestore') return firestore;
       if (name === 'firebase/functions') return { getFunctions: () => ({}) };
       if (name === 'firebase/storage') return {};
-      if (name === '@/lib/firebase') return { db: { app: {} }, storage: {} };
+      if (name === '@/lib/firebase') return { db: { app: {} } };
+      if (name === '@/lib/firebaseStorage') return { storage: {} };
       if (name === '@/contexts/AuthContext') return { useAuth: () => auth };
       if (name.includes('sop/callable')) return { callSopFunction: callable };
       if (name === '@/lib/sopOfflineFiles') return { resolveSopFiles: async () => [], removeSopFiles: async () => {} };

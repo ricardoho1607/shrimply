@@ -26,8 +26,7 @@ import {
   Minus,
   Building2,
   Wind,
-  Utensils,
-  Check
+  Utensils
 } from 'lucide-react';
 import Link from 'next/link';
 import { doc, deleteDoc } from 'firebase/firestore';
@@ -51,8 +50,9 @@ import {
 } from '../../../../shared/pondCalculations';
 import { calculateWebPondMetrics } from '../../../../shared/webPondOverview';
 import { useFarmDateKey } from '@/hooks/useFarmDateKey';
-import { FARM_OPERATIONAL_DAY_ROLLOVER_HOUR } from '../../../../shared/farmDate';
-import EnterpriseDashboard from '@/components/EnterpriseCycleDashboard';
+import { FARM_OPERATIONAL_DAY_ROLLOVER_HOUR, resolveFarmTimeZone } from '../../../../shared/farmDate';
+import dynamic from 'next/dynamic';
+import PondSummaryCard from '@/components/PondSummaryCard';
 import DashboardOnboardingCard from './DashboardOnboardingCard';
 import styles from './DashboardHome.module.css';
 import { hasWaterQualityHistory } from './water/WaterQualityModel';
@@ -62,6 +62,8 @@ import {
   isEnterpriseOwner,
   type FarmBlock,
 } from '../../../../shared/enterpriseBlocks';
+
+const EnterpriseDashboard = dynamic(() => import('@/components/EnterpriseCycleDashboard'));
 
 /* --- Types --------------------------------------------------- */
 interface FeedData {
@@ -218,95 +220,46 @@ function PondCard({ pond, calculateMetrics, timeZone }: { pond: Pond; calculateM
     normal: t.feed.feedingResponseNormal,
     weak: t.feed.feedingResponseWeak,
   };
-  const WaterStatusIcon = waterLogged ? Check : Minus;
-  const FeedStatusIcon = todayFeedRecord ? Check : Minus;
-
   return (
     <Link href={`/dashboard/ponds/detail?id=${pond.id}`} style={{ textDecoration: 'none' }}>
-      <div className="glass-card dashboard-pond-card" style={{
-        padding: '14px',
-        display: 'flex',
-        flexDirection: 'column',
-        gap: '12px',
-      }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
-            <div className="dashboard-pond-name-badge" title={pond.pondName}>
-              {pond.pondName}
-            </div>
-            <span className={styles.pondDay}>
-              {isHarvested ? copy('Harvested') : `DOC ${m.doc}`}
-            </span>
-          </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flex: '0 0 auto' }}>
-            {!isHarvested && pondStatus.risk !== 'stable' && (
-              <span
-                title={pondStatus.warnings[0]?.translationCode
-                  ? t.enterprise.warningMessages[pondStatus.warnings[0].translationCode]
-                  : copy(pondStatus.warnings[0]?.label || '')}
-                style={{
-                  padding: '4px 7px',
-                  borderRadius: '999px',
-                  background: pondStatus.risk === 'high-risk' ? '#FEE2E2' : '#FEF3C7',
-                  color: pondStatus.risk === 'high-risk' ? '#991B1B' : '#92400E',
-                  fontSize: '0.52rem',
-                  fontWeight: 800,
-                  letterSpacing: '0.04em',
-                  whiteSpace: 'nowrap',
-                }}
-              >
-                {pondStatus.risk === 'high-risk' ? copy('HIGH RISK') : copy('WARNING')}
-              </span>
-            )}
-            <div style={{ padding: '5px', borderRadius: '8px', background: 'var(--bg-mid)', color: 'var(--text-faint)' }}>
-              <ChevronRight size={16} />
-            </div>
-          </div>
-        </div>
-
-        <div className={styles.pondMetrics}>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
-            <span style={{ fontSize: '0.58rem', textTransform: 'uppercase', color: 'var(--text-muted)', letterSpacing: '0.08em', fontWeight: 600 }}>{copy('Avg Weight')}</span>
-            <span style={{ fontSize: '0.88rem', color: 'var(--text-primary)', fontWeight: 600, fontFamily: "var(--jakarta)" }}>
-              {m.mbw.toFixed(1)}<span style={{ fontSize: '0.7rem', fontWeight: 500, marginLeft: '2px' }}>g</span>
-            </span>
-          </div>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
-            <span style={{ fontSize: '0.58rem', textTransform: 'uppercase', color: 'var(--text-muted)', letterSpacing: '0.08em', fontWeight: 600 }}>{copy('Survival')}</span>
-            <span style={{ fontSize: '0.88rem', color: m.sr > 85 ? '#16a34a' : '#ef4444', fontWeight: 600, fontFamily: "var(--jakarta)" }}>
-              {m.sr.toFixed(1)}<span style={{ fontSize: '0.7rem', fontWeight: 500, marginLeft: '2px' }}>%</span>
-            </span>
-          </div>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
-            <span style={{ fontSize: '0.58rem', textTransform: 'uppercase', color: 'var(--text-muted)', letterSpacing: '0.08em', fontWeight: 600 }}>{copy('Biomass')}</span>
-            <span style={{ fontSize: '0.88rem', color: 'var(--text-primary)', fontWeight: 600, fontFamily: "var(--jakarta)" }}>
-              {m.biomass.toLocaleString(undefined, {maximumFractionDigits:0})}<span style={{ fontSize: '0.7rem', fontWeight: 500, marginLeft: '2px' }}>kg</span>
-            </span>
-          </div>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
-            <span style={{ fontSize: '0.58rem', textTransform: 'uppercase', color: 'var(--text-muted)', letterSpacing: '0.08em', fontWeight: 600 }}>ADG</span>
-            <span style={{ fontSize: '0.88rem', color: 'var(--text-primary)', fontWeight: 600, fontFamily: "var(--jakarta)" }}>
-              {m.adg.toFixed(2)}<span style={{ fontSize: '0.7rem', fontWeight: 500, marginLeft: '2px' }}>g/d</span>
-            </span>
-          </div>
-        </div>
-
-        <div className={styles.pondLogs}>
-          <span className={styles.pondLog} data-logged={waterLogged}>
-            <WaterStatusIcon size={14} aria-hidden="true" />
-            {copy(waterLogged ? 'Water logged' : 'Water not logged')}
+      <PondSummaryCard
+        className="glass-card dashboard-pond-card"
+        name={pond.pondName}
+        day={isHarvested ? copy('Harvested') : `DOC ${m.doc}`}
+        risk={!isHarvested && pondStatus.risk !== 'stable' && (
+          <span
+            title={pondStatus.warnings[0]?.translationCode
+              ? t.enterprise.warningMessages[pondStatus.warnings[0].translationCode]
+              : copy(pondStatus.warnings[0]?.label || '')}
+            style={{
+              padding: '4px 7px',
+              borderRadius: '999px',
+              background: pondStatus.risk === 'high-risk' ? '#FEE2E2' : '#FEF3C7',
+              color: pondStatus.risk === 'high-risk' ? '#991B1B' : '#92400E',
+              fontSize: '0.52rem',
+              fontWeight: 800,
+              letterSpacing: '0.04em',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            {pondStatus.risk === 'high-risk' ? copy('HIGH RISK') : copy('WARNING')}
           </span>
-          <span className={styles.pondLog} data-logged={Boolean(todayFeedRecord)}>
-            <FeedStatusIcon size={14} aria-hidden="true" />
-            <span>
-              {copy(feedFasted ? 'Fasting logged' : todayFeedRecord ? 'Feed logged' : 'Feed not logged')}
-              {todayFeedRecord && !feedFasted && todayFeedResponse && (
-                <small title={t.feed.feedingResponse}>{responseLabels[todayFeedResponse]}</small>
-              )}
-            </span>
-          </span>
-        </div>
-      </div>
+        )}
+        metrics={[
+          { label: copy('Avg Weight'), value: m.mbw.toFixed(1), unit: 'g' },
+          { label: copy('Survival'), value: m.sr.toFixed(1), unit: '%', color: m.sr > 85 ? '#16a34a' : '#ef4444' },
+          { label: copy('Biomass'), value: m.biomass.toLocaleString(undefined, { maximumFractionDigits: 0 }), unit: 'kg' },
+          { label: 'ADG', value: m.adg.toFixed(2), unit: 'g/d' },
+        ]}
+        water={{ logged: waterLogged, label: copy(waterLogged ? 'Water logged' : 'Water not logged') }}
+        feed={{
+          logged: Boolean(todayFeedRecord),
+          label: copy(feedFasted ? 'Fasting logged' : todayFeedRecord ? 'Feed logged' : 'Feed not logged'),
+          detail: todayFeedRecord && !feedFasted && todayFeedResponse && (
+            <small title={t.feed.feedingResponse}>{responseLabels[todayFeedResponse]}</small>
+          ),
+        }}
+      />
     </Link>
   );
 }
@@ -527,7 +480,7 @@ function BuyerDashboard({ t, user }: { t: ReturnType<typeof useLanguage>['t']; u
 
 export default function DashboardPage() {
   const copy = useDashboardCopy();
-  const { t } = useLanguage();
+  const { t, currentLanguage } = useLanguage();
   const { user, company, loading: authLoading, companyLoading } = useAuth();
   const operationalToday = useFarmDateKey(company?.timeZone, FARM_OPERATIONAL_DAY_ROLLOVER_HOUR);
   const today = useFarmDateKey(company?.timeZone);
@@ -539,7 +492,7 @@ export default function DashboardPage() {
   const needsOverviewData = needsPondData && !showEnterpriseDashboard;
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
   const [selectedCycleId, setSelectedCycleId] = useState('');
-  const { data: ponds, loading: pondsLoading, error: pondsError, retry: retryPonds, saved: savedPonds } = useWebPondOverview<Pond>(needsPondData);
+  const { data: ponds, loading: pondsLoading, error: pondsError, retry: retryPonds, savedAt, offline } = useWebPondOverview<Pond>(needsPondData);
   const { data: cycles, loading: cyclesLoading } = useCompanyCycles<FarmCycle>('desc', needsOverviewData);
   const { data: blocks } = useCompanyBlocks<FarmBlock>('asc', needsOverviewData);
   const userData = user;
@@ -698,14 +651,20 @@ export default function DashboardPage() {
 
   if (userData?.role === 'buyer') return <BuyerDashboard t={t} user={userData} />;
   if (pondsError) return <div role="alert" style={{ padding: 40 }}><p>Farm data could not be loaded.</p><button type="button" onClick={retryPonds}>Try again</button></div>;
+  const savedNotice = savedAt ? (
+    <p role="status">
+      {t.common.lastUpdated} <time dateTime={new Date(savedAt).toISOString()}>{new Date(savedAt).toLocaleString(currentLanguage, { timeZone: resolveFarmTimeZone(company?.timeZone), dateStyle: 'short', timeStyle: 'short' })}</time>
+      {' · '}{offline ? t.common.refreshFailed : t.common.refreshing}
+    </p>
+  ) : null;
   if (showEnterpriseDashboard) {
     const view = <EnterpriseDashboard ponds={ponds} timeZone={company?.timeZone} />;
-    return savedPonds ? <><p role="status">Unable to refresh. Showing saved farm data. Connect to refresh.</p>{view}</> : view;
+    return savedNotice ? <>{savedNotice}{view}</> : view;
   }
 
   return (
     <div className="dashboard-page">
-      {savedPonds && <p role="status">Unable to refresh. Showing saved farm data. Connect to refresh.</p>}
+      {savedNotice}
 
       {!companyLoading && (userData?.role === 'owner' || userData?.role === 'co-owner') ? (
         <DashboardOnboardingCard company={company} />

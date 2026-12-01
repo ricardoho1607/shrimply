@@ -7,7 +7,7 @@ function harness(file, hookName, initialArgs, shared = {}) {
   const cells = [], effects = [], timers = new Map(), calls = shared.calls ||= [];
   const cache = shared.cache ||= new Map();
   let cursor = 0, dirty = true, client, args = initialArgs, nextResponse, timerId = 0, day = '2026-11-03', operationalDay = '2026-11-03';
-  const auth = { currentUser: { uid: 'owner' } };
+  const auth = { currentUser: { uid: 'owner', metadata: { lastSignInTime: 'session-1' } } };
   const context = { user: { uid: 'owner', role: 'owner', companyId: 'farm' }, company: { id: 'farm', ownerId: 'owner', timeZone: 'UTC' } };
   const same = (a, b) => a && b && a.length === b.length && a.every((item, i) => item === b[i]);
   const memo = (fn, deps) => { const index = cursor++; if (!same(cells[index]?.deps, deps)) cells[index] = { value: fn(), deps }; return cells[index].value; };
@@ -21,7 +21,8 @@ function harness(file, hookName, initialArgs, shared = {}) {
   const sessionModule = shared.sessionModule ||= { exports: {} };
   const sessionCode = ts.transpileModule(fs.readFileSync(path.join(__dirname, '../lib/webSessionCache.ts'), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
   if (!sessionModule.loaded) { new Function('exports', 'module', 'window', sessionCode)(sessionModule.exports, sessionModule, {}); sessionModule.loaded = true; }
-  const modules = { react, '@/lib/webSessionCache': sessionModule.exports, '@/lib/webViewCache': { readWebView: async key => shared.read ? shared.read(key) : cache.get(key) || null, saveWebView: async (key, value) => { cache.set(key, value); }, removeWebView: async key => { cache.delete(key); }, isWebViewConnectionError: error => error.code === 'functions/unavailable' }, '@/lib/firebase': { app: {}, auth }, '@/contexts/AuthContext': { useAuth: () => context },
+  const snapshots = shared.snapshots ||= new Map();
+  const modules = { '../../../shared/permissions': require('../../../shared/permissions.ts'), react, '@/lib/webSessionCache': sessionModule.exports, '@/lib/webViewCache': { readWebView: async key => shared.read ? shared.read(key) : cache.get(key) || null, readWebViewSnapshot: async key => shared.readSnapshot ? shared.readSnapshot(key) : snapshots.get(key) || null, saveWebView: async (key, value, valid, signInTime) => { if (valid && !valid()) return; cache.set(key, value); snapshots.set(key, { signInTime, savedAt: Date.now(), value }); }, removeWebView: async key => { cache.delete(key); snapshots.delete(key); }, isWebViewConnectionError: error => error.code === 'functions/unavailable' }, '@/lib/firebase': { app: {}, auth }, '@/contexts/AuthContext': { useAuth: () => context },
     './useFarmDateKey': { useFarmDateKey: (_, hour) => hour ? operationalDay : day }, '../../../shared/farmDate': { FARM_OPERATIONAL_DAY_ROLLOVER_HOUR: 3 },
     'firebase/functions': { getFunctions: () => ({}), httpsCallable: (_, name) => async data => { calls.push({ name, data }); const result = nextResponse; nextResponse = undefined; return result || { data: name === 'getWebPondOverview' ? { ponds: [{ id: 'p' }] } : view() }; } },
   };
@@ -188,4 +189,60 @@ test('a shared denied request stops all finance consumers without retry loops', 
   await a.settle(); await b.settle();
   assert.equal(shared.calls.length, 1); assert.equal(a.client.error.message, 'Denied'); assert.equal(b.client.error.message, 'Denied');
   assert.equal(a.client.loading, false); assert.equal(b.client.loading, false);
+});
+
+
+test('returning pond cards use a confirmed member’s saved view and still request one live overview', async t => {
+  const shared = {};
+  const h = harness('useWebPondOverview.ts', 'useWebPondOverview', [true], shared);
+  t.after(h.cleanup);
+  await h.settle();
+  shared.sessionModule.exports.clearWebSessionCache('ponds');
+  h.remount();
+  h.context.companyLoading = true;
+  await h.settle(false);
+  assert.deepEqual(h.client.data, []);
+  h.context.companyLoading = false;
+  h.rerender();
+  await h.settle(false);
+  assert.equal(h.client.saved, true);
+  assert.ok(h.client.savedAt);
+  assert.equal(h.calls.length, 1);
+  h.response({ data: { ponds: [{ id: 'fresh' }] } });
+  await h.settle();
+  assert.equal(h.calls.length, 2);
+  assert.equal(h.client.saved, false);
+  assert.deepEqual(h.client.data, [{ id: 'fresh' }]);
+});
+
+test('late disk results cannot replace live pond cards or restore a denied view', async t => {
+  for (const deny of [false, true]) {
+    let complete;
+    const shared = { readSnapshot: () => new Promise(resolve => { complete = resolve; }) };
+    const h = harness('useWebPondOverview.ts', 'useWebPondOverview', [true], shared);
+    t.after(h.cleanup);
+    if (deny) h.response({ then(_, reject) { reject(Object.assign(new Error('Denied'), { code: 'functions/permission-denied' })); } });
+    await h.settle();
+    complete({ value: [{ id: 'old' }], savedAt: Date.now(), signInTime: 'session-1' });
+    await h.settle();
+    assert.deepEqual(h.client.data, deny ? [] : [{ id: 'p' }]);
+    assert.equal(Boolean(h.client.error), deny);
+  }
+});
+
+
+test('eager pond previews reject a new login, a removed team member, or revoked farm access', async t => {
+  for (const change of [
+    h => { h.auth.currentUser.metadata.lastSignInTime = 'new-session'; },
+    h => { h.context.company.ownerId = 'other'; h.context.company.teamMembers = []; },
+    h => { h.context.user.founderAccessSuspended = true; },
+  ]) {
+    const shared = { readSnapshot: async () => ({ value: [{ id: 'private' }], savedAt: Date.now(), signInTime: 'session-1' }) };
+    const h = harness('useWebPondOverview.ts', 'useWebPondOverview', [true], shared);
+    t.after(h.cleanup);
+    change(h);
+    await h.settle(false);
+    assert.deepEqual(h.client.data, []);
+    assert.equal(h.client.saved, false);
+  }
 });

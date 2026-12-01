@@ -1421,6 +1421,9 @@ companySetup: {
   clearAllMessage: "Apakah Anda yakin ingin menghapus semua notifikasi? Tindakan ini tidak dapat dibatalkan.",
 },
   common: {
+    lastUpdated: "Terakhir diperbarui",
+    refreshing: "Memperbarui",
+    refreshFailed: "Gagal memperbarui",
     cancel: "Batal",
     confirm: "Konfirmasi",
     delete: "Hapus",

@@ -41,7 +41,8 @@ function render(role, businessSize, canManage = false, farm = {}) {
     '../../../../shared/pondCalculations': { isBaselineSampling: sampling => Boolean(sampling.isBaselineEstimate) || sampling.source === 'midcycle_onboarding', calculatePondMetricsWithHarvest: () => { throw Error('Unused overview calculation executed'); } },
     '@/hooks/useFarmDateKey': { useFarmDateKey: () => '2026-10-28' },
     '../../../../shared/farmDate': { FARM_OPERATIONAL_DAY_ROLLOVER_HOUR: 3 },
-    '@/components/EnterpriseCycleDashboard': enterprise,
+    'next/dynamic': () => enterprise,
+    '@/components/PondSummaryCard': function PondSummaryCard() {},
     './DashboardOnboardingCard': function Onboarding() {}, './DashboardHome.module.css': {},
     '../../../../shared/enterpriseBlocks': { filterEnterpriseRecordsForUser: ponds => ponds, isEnterpriseOwner: (size, userRole) => size === 'enterprise' && userRole === 'owner' },
   };

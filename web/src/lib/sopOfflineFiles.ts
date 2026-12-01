@@ -1,5 +1,5 @@
 import { ref, uploadBytes, getMetadata } from "firebase/storage";
-import { storage } from "@/lib/firebase";
+import { storage } from '@/lib/firebaseStorage';
 import type { SopAttachment } from "../../../shared/sop/contracts";
 function database(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {

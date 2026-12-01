@@ -1,5 +1,5 @@
 import { runTransaction, type DocumentData, type DocumentReference, type Firestore, type UpdateData } from 'firebase/firestore';
-import { uploadBytesResumable, type StorageReference, type UploadMetadata } from 'firebase/storage';
+import type { StorageReference, UploadMetadata } from 'firebase/storage';
 import { removeUndefinedFields } from './firestoreData';
 
 /** Validate plain input data while preserving Firestore timestamps and transforms. */
@@ -32,6 +32,7 @@ export const updateRecordOnline = async (db: Firestore, reference: DocumentRefer
 
 /** Cancel the actual upload on timeout; never leave a hidden upload writing later. */
 export const uploadSaveFile = async (reference: StorageReference, data: Blob | Uint8Array | ArrayBuffer, metadata?: UploadMetadata, timeoutMs = 120000) => {
+  const { uploadBytesResumable } = await import('firebase/storage');
   const upload = uploadBytesResumable(reference, data, metadata);
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {

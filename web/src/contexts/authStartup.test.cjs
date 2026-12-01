@@ -99,7 +99,7 @@ test('production Firebase Auth always uses the same-origin network path', () => 
 });
 
 test('auth page explains an installed-app network failure without blaming credentials', () => {
-  assert.match(authPage, /auth\/network-request-failed'\) setError\(t\.auth\.networkError\)/);
+  assert.match(authPage, /auth\/network-request-failed'\) setLoginError\('networkError'\)/);
   for (const locale of ['en', 'id', 'th', 'vi', 'zh']) {
     const { auth } = require(`../translations/${locale}.ts`)[locale];
     assert.ok(auth.networkError);
@@ -616,7 +616,7 @@ test('email signup tracks a created profile when sending the verification email 
   }
 });
 
-async function runAuthPageTest(authContextState, nextAuthContextState = null) {
+async function runAuthPageTest(authContextState, nextAuthContextState = null, { search = '', credentials = new FormData() } = {}) {
   let formSubmitHandler = null;
   const routerNavigations = [];
   const mockRouter = {
@@ -678,8 +678,8 @@ async function runAuthPageTest(authContextState, nextAuthContextState = null) {
       effectSlots[idx] = { effect, deps };
     },
     createElement: (type, props) => {
-      if (props && typeof props.onSubmit === 'function') {
-        formSubmitHandler = props.onSubmit;
+      if (props && typeof props.action === 'function') {
+        formSubmitHandler = props.action;
       }
       return { type, props };
     },
@@ -755,6 +755,7 @@ async function runAuthPageTest(authContextState, nextAuthContextState = null) {
     }
     if (id === 'next/link') return ({ children }) => children;
     if (id === 'next/image') return () => null;
+    if (id === './sign-in.css') return {};
     if (id === '@/config/routes') {
       return {
         ROUTES: { join: '/auth/join', dashboard: '/dashboard', roleSelection: '/roleselection', setup: '/setup' },
@@ -771,11 +772,17 @@ async function runAuthPageTest(authContextState, nextAuthContextState = null) {
   scheduleRender();
 
   // Form submit handler must exist
-  assert(typeof formSubmitHandler === 'function', 'AuthPage form onSubmit handler must exist');
+  assert(typeof formSubmitHandler === 'function', 'AuthPage form action must exist');
 
   // Simulate submitting login form and wait for async completion
-  const fakeEvent = { preventDefault: () => {} };
-  await formSubmitHandler(fakeEvent);
+  const previousWindow = global.window;
+  try {
+    global.window = { location: { search } };
+    await formSubmitHandler(credentials);
+  } finally {
+    if (previousWindow === undefined) delete global.window;
+    else global.window = previousWindow;
+  }
 
   // If a nextAuthState transition is provided, transition context and trigger routing
   if (nextAuthContextState) {
@@ -788,6 +795,17 @@ async function runAuthPageTest(authContextState, nextAuthContextState = null) {
 
   return routerNavigations.map((nav) => nav.route);
 }
+
+test('a queued login keeps the submitted credentials and URL invite before the query effect runs', async () => {
+  const credentials = new FormData();
+  credentials.set('email', 'member@example.test');
+  credentials.set('password', 'local-test-password');
+  const calls = [];
+  await runAuthPageTest({ signIn: async (...args) => calls.push(args) }, null, {
+    credentials, search: '?lang=id&token=invite%2Bcode',
+  });
+  assert.deepEqual(calls, [['member@example.test', 'local-test-password', 'invite+code']]);
+});
 
 test('technician UID -> signed out -> different owner UID never redirects owner to setup', async () => {
   const harness = createAuthHarness({ uid: 'u-technician', email: 'tech@farm.com', emailVerified: true });

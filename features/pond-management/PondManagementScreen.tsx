@@ -1,13 +1,12 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useRef } from 'react';
+import { lazy, Suspense, useRef } from 'react';
 import {
-  FlatList,
+  ActivityIndicator, FlatList,
   ScrollView, StatusBar,
   Text, TextInput, TouchableOpacity,
   View
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import EnterpriseDashboard from "../../app/components/enterprise/EnterpriseCycleDashboard";
 import { farmEdgeStyles } from '../../app/components/FarmEdgeGradient';
 import FarmTopBar from '../../app/components/FarmTopBar';
 import FarmCompactFilter from '../../app/components/FarmCompactFilter';
@@ -21,6 +20,8 @@ import { PondDashboardModeSwitch } from './PondDashboardModeSwitch';
 import { PondDataEntryModal } from './PondDataEntryModal';
 import { styles } from './pondManagementStyles';
 import { usePondManagement } from './usePondManagement';
+const EnterpriseDashboard = lazy(() => import('../../app/components/enterprise/EnterpriseCycleDashboard'));
+
 export default function PondManagementScreen() {
   const model = usePondManagement();
   const pondList = useRef<FlatList<Pond>>(null);
@@ -104,28 +105,30 @@ export default function PondManagementScreen() {
     return (
       <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
         {topBar}
-        <EnterpriseDashboard
-          ponds={ponds}
-          physicalPonds={physicalPonds}
-          blocks={enterpriseBlocks.blocks}
-          technicians={enterpriseBlocks.technicians}
-          cycles={cycles}
-          timeZone={company?.timeZone}
-          loading={enterpriseBlocks.loading}
-          error={enterpriseBlocks.error}
-          bottomTabSpace={bottomTabSpace}
-          dashboardModeSwitch={dashboardModeSwitch}
-          onSaveProductionCycle={handleSaveEnterpriseProductionCycle}
-          onCreatePond={handleCreateEnterprisePhysicalPond}
-          onEditCycle={handleEditEnterpriseCycle}
-          onCloseCycle={handleCloseEnterpriseBlockCycle}
-          onAddSampling={() => openModal('sampling')}
-          onAddMortality={() => openModal('mortality')}
-          createBlock={enterpriseBlocks.createBlock}
-          updateBlock={enterpriseBlocks.updateBlock}
-          deleteBlock={enterpriseBlocks.deleteBlock}
-          assignBlockTechnician={enterpriseBlocks.assignBlockTechnician}
-        />
+        <Suspense fallback={<ActivityIndicator />}>
+          <EnterpriseDashboard
+            ponds={ponds}
+            physicalPonds={physicalPonds}
+            blocks={enterpriseBlocks.blocks}
+            technicians={enterpriseBlocks.technicians}
+            cycles={cycles}
+            timeZone={company?.timeZone}
+            loading={enterpriseBlocks.loading}
+            error={enterpriseBlocks.error}
+            bottomTabSpace={bottomTabSpace}
+            dashboardModeSwitch={dashboardModeSwitch}
+            onSaveProductionCycle={handleSaveEnterpriseProductionCycle}
+            onCreatePond={handleCreateEnterprisePhysicalPond}
+            onEditCycle={handleEditEnterpriseCycle}
+            onCloseCycle={handleCloseEnterpriseBlockCycle}
+            onAddSampling={() => openModal('sampling')}
+            onAddMortality={() => openModal('mortality')}
+            createBlock={enterpriseBlocks.createBlock}
+            updateBlock={enterpriseBlocks.updateBlock}
+            deleteBlock={enterpriseBlocks.deleteBlock}
+            assignBlockTechnician={enterpriseBlocks.assignBlockTechnician}
+          />
+        </Suspense>
         {dataEntryModal}
       </SafeAreaView>
     );

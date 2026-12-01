@@ -6,12 +6,11 @@ import { getUserErrorMessage } from '@/lib/userError';
 
 import { ADAPTIVE_SOPS_ENABLED } from "@/lib/sopFeature";
 import { parseObservationTimes } from "../../../../../shared/sop/observationTimes";
-import { app, db, storage } from '@/lib/firebase';
+import { app, db } from '@/lib/firebase';
 import { getManualLabColumns } from '@/lib/manualLabColumns';
 import { createRecordOnce, prepareSaveData as removeUndefinedFields, updateRecordOnline, uploadSaveFile } from '@/lib/saveData';
 import { doc, runTransaction, serverTimestamp } from 'firebase/firestore';
 import { getFunctions, httpsCallable } from 'firebase/functions';
-import { getDownloadURL, ref } from 'firebase/storage';
 import React, { useMemo, useRef, useState } from 'react';
 import { validateLabRow } from "../../../../../functions/shared/labMeasurementContract";
 import { getFarmDateKey } from "../../../../../shared/farmDate";
@@ -476,6 +475,9 @@ export function useWaterQualityActions(context: Context) {
       });
 
       const sourcePdfPath = `companies/${companyId}/labReports/${reportRef.id}/source.pdf`;
+      const [{ storage }, { ref, getDownloadURL }] = await Promise.all([
+        import('@/lib/firebaseStorage'), import('firebase/storage'),
+      ]);
       const sourceRef = ref(storage, sourcePdfPath);
       await uploadSaveFile(sourceRef, labPdfFile, {
         contentType: 'application/pdf',

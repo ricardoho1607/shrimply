@@ -4,9 +4,8 @@ import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
 import { fromByteArray, toByteArray } from 'base64-js';
 import {
-  decryptStorageValue,
+  decryptStorageValueIfProtected,
   encryptStorageValue,
-  isProtectedStorageEnvelope,
   utf8ToBytes,
 } from '../../shared/protectedStorage';
 import { isUserScopedCacheKey, isUserPendingWorkKey } from '../../shared/farmCache';
@@ -133,8 +132,8 @@ export const readProtectedItem = async (userId: string, storageKey: string): Pro
 
   const raw = await AsyncStorage.getItem(storageKey);
   if (!raw || !isCurrentOperation(userId, generation)) return null;
-  if (isProtectedStorageEnvelope(raw)) {
-    const value = decryptStorageValue(raw, key, storageKey);
+  const value = decryptStorageValueIfProtected(raw, key, storageKey);
+  if (value !== null) {
     return isCurrentOperation(userId, generation) ? value : null;
   }
 

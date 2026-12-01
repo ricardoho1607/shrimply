@@ -4,7 +4,8 @@ import { getUserErrorMessage } from '@/lib/userError';
 import { useEffect, useRef, useState } from "react";
 import { getFunctions, httpsCallable } from "firebase/functions";
 import { ref, uploadBytes, deleteObject } from "firebase/storage";
-import { app, storage, auth } from "@/lib/firebase";
+import { app, auth } from '@/lib/firebase';
+import { storage } from '@/lib/firebaseStorage';
 import {
   consumeOrsonCallableStream,
   type OrsonTextStreamChunk,

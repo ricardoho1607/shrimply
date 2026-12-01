@@ -20,7 +20,7 @@ esbuild.build({stdin:{contents:entry,resolveDir:source,loader:'tsx'},bundle:true
   if(['@/contexts/AuthContext','@/hooks/useDashboardData','@/hooks/useFarmDateKey'].includes(args.path))return {path:path.join(fixtures,'data.ts')};
   if(args.path==='@/lib/mobilePdfExport' && process.env.PERF_REAL_PDF !== '1')return {path:path.join(fixtures,'pdf.ts')};
   if(args.path==='@/contexts/CurrencyContext')return {path:'currency',namespace:'fixture'};
-  if(args.path==='@/lib/firebase'||args.path.startsWith('firebase/'))return {path:path.join(fixtures,'firebase.ts')};
+  if(args.path==='@/lib/firebase'||args.path==='@/lib/firebaseStorage'||args.path.startsWith('firebase/'))return {path:path.join(fixtures,'firebase.ts')};
   if(args.path==='next/link'||args.path==='next/navigation')return {path:path.join(fixtures,'next.tsx')};
   if(args.path==='next/image')return {path:'image',namespace:'fixture'};
   if(args.path.startsWith('@/')) return {path:path.join(source,'web/src',args.path.slice(2))+(/\.[a-z]+$/.test(args.path)?'':fs.existsSync(path.join(source,'web/src',args.path.slice(2)+'.tsx'))?'.tsx':'.ts')};

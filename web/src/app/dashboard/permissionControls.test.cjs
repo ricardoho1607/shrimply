@@ -76,3 +76,14 @@ test('admin role changes are audited and both clients receive the user update li
     assert.match(authContext, /setUser\(userData\)/);
   }
 });
+
+test('projection listeners mount only for a matching company with report and finance access', () => {
+  const source = read('projections/page.tsx');
+  const entry = source.slice(source.indexOf('export default function HarvestProjectionsPage'), source.indexOf('function ProjectionWorkspace'));
+  assert.match(entry, /hasPermission\('viewFinance'\) && hasPermission\('viewReports'\)/);
+  assert.match(entry, /if \(!canViewProjection\) return/);
+  assert.match(entry, /company\.id !== user\.companyId/);
+  assert.match(entry, /return <ProjectionWorkspace key=/);
+  assert.doesNotMatch(entry, /onSnapshot\(/);
+  assert.doesNotMatch(source, /onAuthStateChanged\(/);
+});

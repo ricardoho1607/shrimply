@@ -52,14 +52,20 @@ export const utf8ToBytes = (value: string): Uint8Array => {
 const bytesToUtf8 = (bytes: Uint8Array): string => {
   let value = '';
   for (let index = 0; index < bytes.length;) {
+    // Farm snapshots are mostly JSON keys, numbers and dates. Decode ASCII in
+    // bounded runs without allocating a separate string for each byte.
+    if (bytes[index] < 0x80) {
+      const start = index;
+      const end = Math.min(start + 2048, bytes.length);
+      while (index < end && bytes[index] < 0x80) index++;
+      value += Reflect.apply(String.fromCharCode, null, bytes.subarray(start, index));
+      continue;
+    }
     const first = bytes[index];
     let codePoint: number;
     let continuationCount: number;
 
-    if (first <= 0x7f) {
-      codePoint = first;
-      continuationCount = 0;
-    } else if (first >= 0xc2 && first <= 0xdf) {
+    if (first >= 0xc2 && first <= 0xdf) {
       codePoint = first & 0x1f;
       continuationCount = 1;
     } else if (first >= 0xe0 && first <= 0xef) {
@@ -98,31 +104,16 @@ const bytesToUtf8 = (bytes: Uint8Array): string => {
   return value;
 };
 
-const parseEnvelope = (raw: string): ProtectedStorageEnvelope | null => {
+const parseMarkedEnvelope = (raw: string): Partial<ProtectedStorageEnvelope> | null => {
   try {
-    const parsed: unknown = JSON.parse(raw);
-    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
-    const envelope = parsed as Partial<ProtectedStorageEnvelope>;
-    if (envelope.protectedStorage !== true
-      || envelope.version !== PROTECTED_STORAGE_VERSION
-      || envelope.algorithm !== 'xchacha20-poly1305'
-      || typeof envelope.nonce !== 'string'
-      || typeof envelope.ciphertext !== 'string') return null;
-    return envelope as ProtectedStorageEnvelope;
+    const parsed = JSON.parse(raw);
+    return parsed?.protectedStorage === true ? parsed : null;
   } catch {
     return null;
   }
 };
 
-export const isProtectedStorageEnvelope = (raw: string): boolean => {
-  try {
-    const parsed: unknown = JSON.parse(raw);
-    return Boolean(parsed && typeof parsed === 'object' && !Array.isArray(parsed)
-      && (parsed as { protectedStorage?: unknown }).protectedStorage === true);
-  } catch {
-    return false;
-  }
-};
+export const isProtectedStorageEnvelope = (raw: string): boolean => parseMarkedEnvelope(raw) !== null;
 
 export const encryptStorageValue = (
   value: string,
@@ -141,15 +132,25 @@ export const encryptStorageValue = (
   return JSON.stringify(envelope);
 };
 
-export const decryptStorageValue = (
+export const decryptStorageValueIfProtected = (
   raw: string,
   key: Uint8Array,
   storageKey: string,
-): string => {
-  const envelope = parseEnvelope(raw);
-  if (!envelope) throw new Error('Invalid protected storage envelope');
+): string | null => {
+  const envelope = parseMarkedEnvelope(raw);
+  if (!envelope) return null;
+  if (envelope.version !== PROTECTED_STORAGE_VERSION || envelope.algorithm !== 'xchacha20-poly1305'
+    || typeof envelope.nonce !== 'string' || typeof envelope.ciphertext !== 'string') {
+    throw new Error('Invalid protected storage envelope');
+  }
   const nonce = toByteArray(envelope.nonce);
   const ciphertext = toByteArray(envelope.ciphertext);
   const cipher = xchacha20poly1305(key, nonce, utf8ToBytes(storageKey));
   return bytesToUtf8(cipher.decrypt(ciphertext));
+};
+
+export const decryptStorageValue = (raw: string, key: Uint8Array, storageKey: string): string => {
+  const value = decryptStorageValueIfProtected(raw, key, storageKey);
+  if (value === null) throw new Error('Invalid protected storage envelope');
+  return value;
 };

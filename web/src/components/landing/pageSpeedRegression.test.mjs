@@ -8,15 +8,12 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const webRoot = path.resolve(__dirname, '../../..');
 const read = relativePath => fs.readFileSync(path.join(webRoot, relativePath), 'utf8');
 
-test('the water scene animates on demand without expensive canvas blur filters', () => {
-  const source = read('src/components/landing/WaterScene.tsx');
+test('the hero background is static and offscreen sections defer interaction', () => {
+  const hero = read('src/components/landing/UnderwaterHero.tsx');
   const showcase = read('src/components/landing/FeatureShowcase.tsx');
   const conversation = read('src/components/landing/ScrollConversation.tsx');
 
-  assert.doesNotMatch(source, /ctx\.filter\s*=/);
-  assert.doesNotMatch(source, /frame\s*=\s*requestAnimationFrame\(animate\)/);
-  assert.match(source, /addEventListener\('shrimply:water-progress',\s*schedulePaint\)/);
-  assert.match(source, /Math\.abs\(target\s*-\s*travel\)/);
+  assert.doesNotMatch(hero, /<canvas|<video|WaterScene|shrimply:water-progress/);
   assert.match(showcase, /rootMargin:\s*'600px 0px'/);
   assert.match(showcase, /if\s*\(!interactive\)\s*return/);
   assert.match(conversation, /rootMargin:\s*'600px 0px'/);

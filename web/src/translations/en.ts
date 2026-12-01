@@ -1432,6 +1432,9 @@ notifications: {
   clearAllMessage: "Are you sure you want to clear all notifications? This action cannot be undone.",
 },
 common: {
+    lastUpdated: "Last updated",
+    refreshing: "Refreshing",
+    refreshFailed: "Unable to refresh",
     cancel: "Cancel",
     confirm: "Confirm",
     delete: "Delete",

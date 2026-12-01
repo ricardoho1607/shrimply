@@ -1622,6 +1622,9 @@ companySetup: {
     loginError: 'Đã xảy ra lỗi trong quá trình đăng nhập. Vui lòng thử lại.'
   },
   common: {
+    lastUpdated: "Cập nhật lần cuối",
+    refreshing: "Đang cập nhật",
+    refreshFailed: "Không thể cập nhật",
     cancel: "Hủy",
     confirm: "Xác nhận",
     delete: "Xóa",

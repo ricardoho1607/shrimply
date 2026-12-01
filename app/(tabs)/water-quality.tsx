@@ -2,7 +2,7 @@ import { useShallow } from 'zustand/react/shallow';
 import { getUserErrorMessage } from '../../shared/userError';
 import { AppAlert as Alert } from '../../components/alerts/appAlert';
 import { filterPondRecordsForUser } from '../../shared/pondAssignments';
-import { SopObservationTimes } from '../components/SopObservationTimes';
+import { useFarmDateKey } from '../hooks/useFarmDateKey';
 import { parseObservationTimes } from '../../shared/sop/observationTimes';
 import { labMeasurementLabel, validateLabRow } from '../../functions/shared/labMeasurementContract';
 import React, { useState, useMemo, useCallback, useRef } from "react";
@@ -34,6 +34,10 @@ import {
   requestOfflineMutationFlush,
   saveDurableMutation,
 } from '../services/offlineWorkspace';
+
+const SopObservationTimes = React.lazy(() =>
+  import('../components/SopObservationTimes').then(module => ({ default: module.SopObservationTimes }))
+);
 
 interface MobileLabReport {
   id: string;
@@ -161,6 +165,46 @@ const Parameter = React.memo(function Parameter({ icon, label, value, color, uni
   );
 });
 
+function getColor(type: string, value: string) {
+  const num = parseFloat(value);
+  if (isNaN(num)) return "#315f57";
+  if (type === "do") return num < 3.5 ? "#e74c3c" : num <= 4.5 ? "#f39c12" : "#0d2137";
+  if (type === "ph") return num < 7.5 || num > 8.5 ? "#e74c3c" : "#0d2137";
+  if (type === "transparency") return num < 30 || num > 40 ? "#e74c3c" : "#0d2137";
+  return "#0d2137";
+}
+
+const DailyWaterCard = React.memo(function DailyWaterCard({ pond, today }: { pond: Pond; today: string }) {
+  const { t } = useLanguage();
+  const router = useRouter();
+  const record = useMemo(() => pond.samplings.find(sampling =>
+    sampling.date === today && hasWaterQualityData(sampling)
+  ), [pond.samplings, today]);
+  return (
+    <TouchableOpacity style={styles.recordCard} accessibilityRole="link"
+      onPress={() => router.navigate({ pathname: '/water-quality-history', params: { pondId: pond.id, pondName: pond.pondName }})}>
+      <View style={styles.cardHeader}>
+        <Text style={styles.pondName}>{pond.pondName}</Text>
+        <Text style={styles.dateText}>{new Date(today).toLocaleDateString()}</Text>
+      </View>
+      <View style={styles.parametersContainer}>
+        <View style={styles.parameterRow}>
+          <Parameter icon="sunny-outline" label={t.waterQuality.phMorning} value={record?.phMorning ?? ""} color={getColor("ph", record?.phMorning ?? "")} />
+          <Parameter icon="moon-outline" label={t.waterQuality.phEvening} value={record?.phEvening ?? ""} color={getColor("ph", record?.phEvening ?? "")} />
+        </View>
+        <View style={styles.parameterRow}>
+          <Parameter icon="sunny-outline" label={t.waterQuality.doMorning} value={record?.doMorning ?? ""} color={getColor("do", record?.doMorning ?? "")} />
+          <Parameter icon="moon-outline" label={t.waterQuality.doEvening} value={record?.doEvening ?? ""} color={getColor("do", record?.doEvening ?? "")} />
+        </View>
+        <View style={styles.parameterRow}>
+          <Parameter icon="eye-outline" label={t.waterQuality.transparency} value={record?.transparency} unit="cm" color={getColor("transparency", record?.transparency ?? "")} />
+          <Parameter icon="water-outline" label={t.waterQuality.salinity} value={record?.salinity} unit="ppt" color="#0d2137" />
+        </View>
+      </View>
+    </TouchableOpacity>
+  );
+});
+
 export default function WaterQualityScreen() {
   const router = useRouter();
   const { pondId: requestedPondId } = useLocalSearchParams<{ pondId?: string }>();
@@ -260,7 +304,7 @@ export default function WaterQualityScreen() {
   }, [company?.id, hasOpenedLabReports, user?.uid]);
 
   React.useEffect(() => {
-    if (!hasOpenedLabReports || !company?.id) {
+    if (!hasOpenedLabReports || !canManageLabReports || !company?.id) {
       return undefined;
     }
 
@@ -269,7 +313,7 @@ export default function WaterQualityScreen() {
     }, (error) => {
       console.error('Error loading lab PDF usage:', error);
     });
-  }, [company?.id, hasOpenedLabReports]);
+  }, [company?.id, hasOpenedLabReports, canManageLabReports]);
 
   React.useEffect(() => {
     if (!isLabActionModalVisible) return;
@@ -286,15 +330,6 @@ export default function WaterQualityScreen() {
   if (historyPondId !== selectedLabPond?.id) {
     setHistoryPondId(selectedLabPond?.id); setExpandedLabHistoryDates({});
   }
-
-  const getColor = useCallback((type: string, value: string) => {
-    const num = parseFloat(value);
-    if (isNaN(num)) return "#315f57";
-    if (type === "do") return num < 3.5 ? "#e74c3c" : num <= 4.5 ? "#f39c12" : "#0d2137";
-    if (type === "ph") return num < 7.5 || num > 8.5 ? "#e74c3c" : "#0d2137";
-    if (type === "transparency") return num < 30 || num > 40 ? "#e74c3c" : "#0d2137";
-    return "#0d2137";
-  }, []);
 
   const getLabStatusStyle = useCallback((status?: string) => {
     if (status === 'critical') return { label: t.waterQuality.statusCritical, bg: '#fee2e2', color: '#991b1b', icon: 'warning-outline' as const };
@@ -366,21 +401,7 @@ export default function WaterQualityScreen() {
     }
   }, [t.waterQuality.labUploadFailedTitle, t.waterQuality.noLabReports, t.waterQuality.openPdfFailedMessage, t.waterQuality.originalPdfUnavailableMessage]);
 
-  const allWaterRecords = useMemo(() => {
-    const today = getFarmDateKey(new Date(), company?.timeZone);
-    return activePonds.map((p) => {
-      const todayWQRecord = p.samplings.find(s => s.date === today && hasWaterQualityData(s));
-      return {
-        ...(todayWQRecord ?? {
-          id: `temp-${p.id}`, date: today, mbw: 0, mortality: 0, feed: 0,
-          phMorning: undefined, phEvening: undefined, doMorning: undefined,
-          doEvening: undefined, transparency: undefined, salinity: undefined,
-        }),
-        pondId: p.id,
-        pondName: p.pondName,
-      };
-    });
-  }, [activePonds, company?.timeZone]);
+  const today = useFarmDateKey(company?.timeZone);
 
   const handleSave = useCallback(() => {
     if (submitLockRef.current) return;
@@ -877,8 +898,9 @@ export default function WaterQualityScreen() {
           style={farmEdgeStyles.underHeaderScroll}
           ListHeaderComponent={waterQualityControls}
           ListHeaderComponentStyle={styles.listHeader}
-          data={allWaterRecords}
-          keyExtractor={(item) => item.pondId}
+          data={activePonds}
+          extraData={today}
+          keyExtractor={(item) => item.id}
           contentContainerStyle={[
             styles.scrollContent,
             { paddingBottom: canEditPonds ? addButtonBottom + 70 : bottomTabSpace + 16 }
@@ -892,29 +914,7 @@ export default function WaterQualityScreen() {
               </Text>
             </View>
           }
-          renderItem={({ item: rec }) => (
-              <TouchableOpacity style={styles.recordCard} accessibilityRole="link"
-                onPress={() => router.navigate({ pathname: '/water-quality-history', params: { pondId: rec.pondId, pondName: rec.pondName }})}>
-                <View style={styles.cardHeader}>
-                  <Text style={styles.pondName}>{rec.pondName}</Text>
-                  <Text style={styles.dateText}>{rec.date ? new Date(rec.date).toLocaleDateString() : "N/A"}</Text>
-                </View>
-                <View style={styles.parametersContainer}>
-                  <View style={styles.parameterRow}>
-                    <Parameter icon="sunny-outline" label={t.waterQuality.phMorning} value={rec.phMorning ?? ""} color={getColor("ph", rec.phMorning ?? "")} />
-                    <Parameter icon="moon-outline" label={t.waterQuality.phEvening} value={rec.phEvening ?? ""} color={getColor("ph", rec.phEvening ?? "")} />
-                  </View>
-                  <View style={styles.parameterRow}>
-                    <Parameter icon="sunny-outline" label={t.waterQuality.doMorning} value={rec.doMorning ?? ""} color={getColor("do", rec.doMorning ?? "")} />
-                    <Parameter icon="moon-outline" label={t.waterQuality.doEvening} value={rec.doEvening ?? ""} color={getColor("do", rec.doEvening ?? "")} />
-                  </View>
-                  <View style={styles.parameterRow}>
-                    <Parameter icon="eye-outline" label={t.waterQuality.transparency} value={rec.transparency} unit="cm" color={getColor("transparency", rec.transparency ?? "")} />
-                    <Parameter icon="water-outline" label={t.waterQuality.salinity} value={rec.salinity} unit="ppt" color="#0d2137" />
-                  </View>
-                </View>
-              </TouchableOpacity>
-          )}
+          renderItem={({ item }) => <DailyWaterCard pond={item} today={today} />}
         />
         )
         ) : (
@@ -1203,7 +1203,9 @@ export default function WaterQualityScreen() {
                 keyboardShouldPersistTaps="handled"
                 nestedScrollEnabled={true}
               >
-                <SopObservationTimes values={{...values}} times={sopTimes} onChange={setSopTimes} />
+                <React.Suspense fallback={<ActivityIndicator />}>
+                  <SopObservationTimes values={{...values}} times={sopTimes} onChange={setSopTimes} />
+                </React.Suspense>
                 <View style={styles.inputContainer}>
                   <Text style={styles.inputLabel}>{t.waterQuality.selectPond}</Text>
                   <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.pondSelector}>

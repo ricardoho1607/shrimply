@@ -20,10 +20,9 @@ import {
   persistentMultipleTabManager,
   type Firestore,
 } from "firebase/firestore";
-import { connectStorageEmulator, getStorage } from "firebase/storage";
 import { connectFunctionsEmulator, getFunctions } from "firebase/functions";
 
-const useLocalOrsonEmulators = process.env.NODE_ENV !== "production"
+export const useLocalOrsonEmulators = process.env.NODE_ENV !== "production"
   && process.env.NEXT_PUBLIC_ORSON_LOCAL_EMULATORS === "true";
 const firebaseConfig = {
   apiKey: useLocalOrsonEmulators ? "demo-api-key" : "AIzaSyCNo5RXCHLOIXJM_meJWXNPUV7gjxXhZkc",
@@ -103,7 +102,6 @@ const db = existingFirestore ?? (
 );
 if (useLocalOrsonEmulators) firebaseRuntime.__shrimplyOrsonLocalFirestore = db;
 else firebaseRuntime.__shrimplyFirestore = db;
-const storage = getStorage(app);
 
 type EmulatorRuntime = FirebaseRuntime & { __shrimplyOrsonEmulatorsConnected?: boolean };
 if (useLocalOrsonEmulators && typeof window !== "undefined") {
@@ -112,9 +110,8 @@ if (useLocalOrsonEmulators && typeof window !== "undefined") {
     connectAuthEmulator(auth, "http://127.0.0.1:9099", { disableWarnings: true });
     connectFirestoreEmulator(db, "127.0.0.1", 8187);
     connectFunctionsEmulator(getFunctions(app), "127.0.0.1", 5001);
-    connectStorageEmulator(storage, "127.0.0.1", 9297);
     emulatorRuntime.__shrimplyOrsonEmulatorsConnected = true;
   }
 }
 
-export { app, appCheck, auth, db, storage };
+export { app, appCheck, auth, db };

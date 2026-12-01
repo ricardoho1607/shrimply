@@ -6,7 +6,8 @@ import { collection, onSnapshot, query, where, orderBy, limit } from "firebase/f
 import { getFunctions } from "firebase/functions";
 import { callSopFunction } from "../../../shared/sop/callable";
 import { ref, uploadBytes, getBlob, getDownloadURL } from "firebase/storage";
-import { db, storage } from "@/lib/firebase";
+import { db } from '@/lib/firebase';
+import { storage } from '@/lib/firebaseStorage';
 import { useAuth } from "@/contexts/AuthContext";
 import {
   emptySopWorkspace,

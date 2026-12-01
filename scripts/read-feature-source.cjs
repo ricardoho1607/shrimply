@@ -23,10 +23,17 @@ function readFeatureSource(file) {
     seen.add(current);
     const text = fs.readFileSync(current, 'utf8');
     const source = ts.createSourceFile(current, text, ts.ScriptTarget.Latest, true);
-    const dependencies = source.statements.flatMap(statement => {
-      if ((!ts.isImportDeclaration(statement) && !ts.isExportDeclaration(statement)) || !statement.moduleSpecifier) return [];
-      if (ts.isImportDeclaration(statement) && statement.importClause?.isTypeOnly) return [];
-      const name = statement.moduleSpecifier.text;
+    const imports = [];
+    function collect(node) {
+      if ((ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) && node.moduleSpecifier && !node.importClause?.isTypeOnly && !node.isTypeOnly) {
+        imports.push(node.moduleSpecifier.text);
+      } else if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword && node.arguments[0] && ts.isStringLiteral(node.arguments[0])) {
+        imports.push(node.arguments[0].text);
+      }
+      ts.forEachChild(node, collect);
+    }
+    collect(source);
+    const dependencies = imports.flatMap(name => {
       if (!name.startsWith('.')) return [];
       const base = path.resolve(path.dirname(current), name);
       if (!base.startsWith(directory + path.sep)) return [];

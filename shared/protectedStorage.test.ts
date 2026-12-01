@@ -3,6 +3,7 @@ import test from 'node:test';
 import { fromByteArray, toByteArray } from 'base64-js';
 import {
   decryptStorageValue,
+  decryptStorageValueIfProtected,
   encryptStorageValue,
   isProtectedStorageEnvelope,
 } from './protectedStorage.ts';
@@ -39,4 +40,16 @@ test('binds encrypted values to their AsyncStorage key', () => {
 test('does not mistake legacy plaintext snapshots for encrypted envelopes', () => {
   assert.equal(isProtectedStorageEnvelope(JSON.stringify({ version: 1, data: {} })), false);
   assert.equal(isProtectedStorageEnvelope('{broken'), false);
+});
+
+
+test('restores mixed scripts across long ASCII runs without changing existing cache values', () => {
+  const raw = 'a'.repeat(2047) + '池🦐' + 'b'.repeat(8192) + 'ฟาร์ม' + '\uFEFF' + 'c';
+  assert.equal(decryptStorageValueIfProtected(encryptStorageValue(raw, key, nonce, storageKey), key, storageKey), raw);
+  assert.equal(decryptStorageValueIfProtected(encryptStorageValue('', key, nonce, storageKey), key, storageKey), '');
+});
+
+test('only unmarked values can use the legacy plaintext migration', () => {
+  assert.equal(decryptStorageValueIfProtected('{"version":1}', key, storageKey), null);
+  assert.throws(() => decryptStorageValueIfProtected('{"protectedStorage":true,"version":99}', key, storageKey));
 });

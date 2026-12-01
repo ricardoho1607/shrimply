@@ -39,7 +39,8 @@ test('pond cards show daily logging status below growth metrics and retain the l
   assert.match(source, /feedFasted \? 'Fasting logged' : todayFeedRecord \? 'Feed logged' : 'Feed not logged'/);
   assert.match(source, /todayFeedRecord && !feedFasted && todayFeedResponse/);
   assert.match(source, /responseLabels\[todayFeedResponse\]/);
-  assert.ok(source.indexOf('className={styles.pondMetrics}') < source.indexOf('className={styles.pondLogs}'));
+  const card = fs.readFileSync(path.join(__dirname, '../../components/PondSummaryCard.tsx'), 'utf8');
+  assert.match(card, /className=\{styles\.pondMetrics\}[\s\S]*className=\{styles\.pondLogs\}/);
 });
 
 test('pond cards show deterministic pond risk beside posted status', () => {

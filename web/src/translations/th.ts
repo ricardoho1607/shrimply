@@ -1629,6 +1629,9 @@ companySetup: {
     loginError: 'เกิดข้อผิดพลาดระหว่างการเข้าสู่ระบบ โปรดลองอีกครั้ง'
   },
   common: {
+    lastUpdated: "อัปเดตล่าสุด",
+    refreshing: "กำลังอัปเดต",
+    refreshFailed: "อัปเดตไม่ได้",
     cancel: "ยกเลิก",
     confirm: "ยืนยัน",
     delete: "ลบ",

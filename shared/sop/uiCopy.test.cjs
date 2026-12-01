@@ -6,9 +6,10 @@ const ts = require("typescript");
 const { sopText, sopTaskTitle } = require("./uiCopy.ts");
 const root = path.resolve(__dirname, "../..");
 const languages = ["id", "vi", "th", "zh"];
-const dictionary = fs
+const { waterReadingRows } = require("./waterReadingCopy.ts");
+const dictionary = (fs
   .readFileSync(path.join(__dirname, "uiCopy.ts"), "utf8")
-  .match(/const rows = `([\s\S]*?)`;/)[1]
+  .match(/const rows = `([\s\S]*?)`;/)[1] + waterReadingRows)
   .trim()
   .split("\n")
   .filter(Boolean);

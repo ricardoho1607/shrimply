@@ -1,5 +1,4 @@
-import { useEffect, useRef } from 'react';
-import type { MutableRefObject } from 'react';
+import { useEffect } from 'react';
 import { collection, doc, onSnapshot, query, where } from 'firebase/firestore';
 import { getFunctions, httpsCallable } from 'firebase/functions';
 import { app, db } from '@/lib/firebase';
@@ -17,15 +16,13 @@ type NotificationSources = {
   assets: AssetCandidateSource[];
 };
 
-const setupLegacyNotificationChecker = (
-  companyId: string,
-  sourceRef: MutableRefObject<NotificationSources>,
-) => {
+const setupLegacyNotificationChecker = (companyId: string) => {
+  const sources: NotificationSources = { feeds: [], additives: [], assets: [] };
   let debounce: ReturnType<typeof setTimeout> | undefined;
   const check = () => {
     if (debounce) clearTimeout(debounce);
     debounce = setTimeout(() => {
-      const candidates = getNotificationCandidates(sourceRef.current);
+      const candidates = getNotificationCandidates(sources);
       void Promise.all([
         ...candidates.lowStock.map((item) => NotificationService.createLowStockNotification(
           companyId, item.itemName, item.itemType, item.currentStock, item.reorderLevel, item.unit, item.itemId
@@ -38,7 +35,7 @@ const setupLegacyNotificationChecker = (
   };
   const subscribe = <K extends keyof NotificationSources>(key: K, source: ReturnType<typeof collection> | ReturnType<typeof query>) => (
     onSnapshot(source, (snapshot) => {
-      sourceRef.current[key] = snapshot.docs.map((item) => ({
+      sources[key] = snapshot.docs.map((item) => ({
         id: item.id,
         ...(item.data() as Record<string, unknown>),
       })) as NotificationSources[K];
@@ -59,16 +56,16 @@ const setupLegacyNotificationChecker = (
 };
 
 export const useNotificationChecker = (companyId?: string, role?: string) => {
-  const sourceRef = useRef<NotificationSources>({ feeds: [], additives: [], assets: [] });
-
   useEffect(() => {
     if (!companyId || role === 'buyer') return;
 
     let legacyCleanup: (() => void) | undefined;
     let fallbackTimer: ReturnType<typeof setTimeout> | undefined;
     let refreshRequested = false;
+    let active = true;
+    let summaryFresh = false;
     const startLegacyChecker = () => {
-      if (!legacyCleanup) legacyCleanup = setupLegacyNotificationChecker(companyId, sourceRef);
+      if (active && !summaryFresh && !legacyCleanup) legacyCleanup = setupLegacyNotificationChecker(companyId);
     };
     const stopLegacyChecker = () => {
       legacyCleanup?.();
@@ -93,7 +90,8 @@ export const useNotificationChecker = (companyId?: string, role?: string) => {
       doc(db, 'companies', companyId, 'summaries', 'dashboard'),
       { includeMetadataChanges: true },
       (snapshot) => {
-        if (snapshot.exists() && isOperationalSummaryFresh(snapshot.data())) {
+        summaryFresh = snapshot.exists() && isOperationalSummaryFresh(snapshot.data());
+        if (summaryFresh) {
           if (fallbackTimer) clearTimeout(fallbackTimer);
           fallbackTimer = undefined;
           stopLegacyChecker();
@@ -101,10 +99,14 @@ export const useNotificationChecker = (companyId?: string, role?: string) => {
         }
         if (!snapshot.metadata.fromCache) requestSummaryRefresh();
       },
-      () => requestSummaryRefresh(),
+      () => {
+        summaryFresh = false;
+        requestSummaryRefresh();
+      },
     );
 
     return () => {
+      active = false;
       unsubscribeSummary();
       if (fallbackTimer) clearTimeout(fallbackTimer);
       stopLegacyChecker();

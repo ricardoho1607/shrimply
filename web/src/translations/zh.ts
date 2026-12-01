@@ -338,6 +338,9 @@ companySetup: {
   required: '*',
 },
   common: {
+    lastUpdated: "上次更新",
+    refreshing: "正在刷新",
+    refreshFailed: "无法刷新",
     home: '主页',
     ponds: '养殖池',
     finance: '财务',

@@ -3,7 +3,7 @@ const DATABASE = 'shrimply-web-views-v1';
 const STORE = 'views';
 const MAX_AGE = 7 * 24 * 60 * 60 * 1000;
 const MAX_VIEWS = 100;
-type SavedView<T> = { key: string; savedAt: number; value: T };
+type SavedView<T> = { key: string; savedAt: number; signInTime?: string; value: T };
 
 async function database(): Promise<IDBDatabase | null> {
   if (typeof indexedDB === 'undefined') return null;
@@ -19,7 +19,7 @@ async function database(): Promise<IDBDatabase | null> {
     } catch { resolve(null); }
   });
 }
-export async function readWebView<T>(key: string): Promise<T | null> {
+export async function readWebViewSnapshot<T>(key: string): Promise<SavedView<T> | null> {
   const db = await database();
   if (!db) return null;
   try {
@@ -27,20 +27,23 @@ export async function readWebView<T>(key: string): Promise<T | null> {
       const request = db.transaction(STORE).objectStore(STORE).get(key);
       request.onsuccess = () => {
         const saved = request.result as SavedView<T> | undefined;
-        resolve(saved && Date.now() - saved.savedAt < MAX_AGE ? saved.value : null);
+        resolve(saved && Date.now() - saved.savedAt < MAX_AGE ? saved : null);
       };
       request.onerror = () => resolve(null);
     });
   } catch { return null; } finally { db.close(); }
 }
-export async function saveWebView<T>(key: string, value: T, valid: () => boolean = () => true): Promise<void> {
+export async function readWebView<T>(key: string): Promise<T | null> {
+  return (await readWebViewSnapshot<T>(key))?.value ?? null;
+}
+export async function saveWebView<T>(key: string, value: T, valid: () => boolean = () => true, signInTime?: string): Promise<void> {
   const db = await database();
   if (!db) return;
   try {
     if (!valid()) return;
     await new Promise<void>(resolve => {
       const transaction = db.transaction(STORE, 'readwrite'), store = transaction.objectStore(STORE);
-      store.put({ key, savedAt: Date.now(), value });
+      store.put({ key, savedAt: Date.now(), signInTime, value });
       const count = store.count();
       count.onsuccess = () => {
         let excess = Math.max(0, count.result - MAX_VIEWS);

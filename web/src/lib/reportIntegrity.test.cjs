@@ -102,11 +102,9 @@ test('transaction PDF includes source detail and confirmed/outstanding payments 
 });
 test('projection template escapes untrusted report text before DOM insertion', () => {
   const source = fs.readFileSync(root + '/web/src/app/dashboard/projections/page.tsx', 'utf8');
-  const code = source.slice(source.indexOf('  const generateProjectionHTML ='), source.indexOf('  const handleExport ='));
-  const i18n = load(root + '/shared/pdfReportI18n.ts');
-  const fn = new Function('PDF_REPORT_STYLES', 'currentLanguage', 'formatPdfDate', 'localizePdfHtml', 'formatCurrency', 'escapeReportText', 'formatNullableCurrency', ts.transpileModule(code, { compilerOptions: { target: ts.ScriptTarget.ES2020 } }).outputText + '\nreturn generateProjectionHTML;')(load(root + '/shared/pdfReportStyles.ts').PDF_REPORT_STYLES, 'en', i18n.formatPdfDate, i18n.localizePdfHtml, String, integrity.escapeReportText, value => value === null || value === undefined ? 'N/A' : String(value));
+  const { generateProjectionHTML } = load(root + '/web/src/app/dashboard/projections/projectionReport.ts');
   const costs = { feed: 1, additives: 1, generalExpenses: 1 };
-  const html = fn({ pondName: '<Farm>', companyName: '<Company>', insight: '<img src=x onerror=alert(1)>', operatingComparison: { decision: 'review_data', decisionReason: '<Reason>', costsToDate: costs, futureCosts: costs, feedDailyIncreaseRatePercent: 1, dailyMortalityRatePercent: 0.01 } });
+  const html = generateProjectionHTML({ pondName: '<Farm>', companyName: '<Company>', insight: '<img src=x onerror=alert(1)>', operatingComparison: { decision: 'review_data', decisionReason: '<Reason>', costsToDate: costs, futureCosts: costs, feedDailyIncreaseRatePercent: 1, dailyMortalityRatePercent: 0.01 } }, 'en', value => value == null ? 'N/A' : String(value));
   assert.doesNotMatch(html, /<img src=x/); assert.match(html, /&lt;img src=x/); assert.match(html, /&lt;Farm&gt;/);
   assert.match(source, /if \(!canExportReports \|\| !selectedPond/);
 });

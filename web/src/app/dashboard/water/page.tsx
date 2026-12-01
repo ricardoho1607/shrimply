@@ -1,16 +1,19 @@
 "use client";
 import Link from 'next/link';
+import { lazy, Suspense } from 'react';
 import { useCompanyId } from '@/hooks/useDashboardData';
 
-import { LabReportActionsDialog } from './LabReportActionsDialog';
-import { LabReportDialog } from './LabReportDialog';
 import { useWaterQuality } from './useWaterQuality';
-import { WaterHistoryDrawer } from './WaterHistoryDrawer';
 import { WaterQualityOverview } from './WaterQualityOverview';
 import { WaterQualityStyles } from './WaterQualityStyles';
+import { WaterReadingDialog } from './WaterReadingDialog';
 import { WaterQualityTabs } from './WaterQualityTabs';
 import { WaterQualityToolbar } from './WaterQualityToolbar';
-import { WaterReadingDialog } from './WaterReadingDialog';
+
+const WaterHistoryDrawer = lazy(() => import('./WaterHistoryDrawer').then(module => ({ default: module.WaterHistoryDrawer })));
+const LabReportActionsDialog = lazy(() => import('./LabReportActionsDialog').then(module => ({ default: module.LabReportActionsDialog })));
+const LabReportDialog = lazy(() => import('./LabReportDialog').then(module => ({ default: module.LabReportDialog })));
+
 export default function WaterQualityPage() {
   const { scope } = useCompanyId();
   return <WaterQualityContent key={scope || 'signed-out'} />;
@@ -32,17 +35,12 @@ function WaterQualityContent() {
       {/* Daily Pond Grid */}
       <WaterQualityOverview {...model} />
 
-      {/* -- HISTORY DRAWER ------------------------------ */}
-      <WaterHistoryDrawer {...model} />
-
-      {/* -- LAB REPORT ACTION MODAL --------------------- */}
-      <LabReportActionsDialog {...model} />
-
-      {/* -- LAB REPORT MODAL --------------------------------- */}
-      <LabReportDialog {...model} />
-
-      {/* -- LOG MODAL ------------------------------------------ */}
-      <WaterReadingDialog {...model} />
+      <Suspense fallback={<p role="status">{model.t.common.loading}</p>}>
+        {model.selectedPondForHistory && <WaterHistoryDrawer {...model} />}
+        {model.isLabActionModalOpen && <LabReportActionsDialog {...model} />}
+        {model.isLabModalOpen && <LabReportDialog {...model} />}
+        {model.isModalOpen && <WaterReadingDialog {...model} />}
+      </Suspense>
 
       <WaterQualityStyles />
     </div>

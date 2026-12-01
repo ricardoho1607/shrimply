@@ -3,7 +3,6 @@ import Script from "next/script";
 import "./homepage-base.css";
 import "./select-arrows.css";
 import "@/components/landing/public-theme.css";
-import "@/components/landing/ocean-home.css";
 import PublicTheme from "@/components/landing/PublicTheme";
 import { SITE_CONFIG } from "@/config/site";
 import MetaPixel from "@/components/MetaPixel";

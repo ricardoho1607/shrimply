@@ -1,15 +1,11 @@
+import { makeUiText, waterReadingRows } from "./waterReadingCopy.ts";
+
 /** Interface text only. Farm instructions and approved rules retain their original language. */
 const rows = `
 When was this reading taken?|Kapan pengukuran ini dilakukan?|Số đo này được lấy lúc nào?|วัดค่านี้เมื่อใด|何时进行此测量？
-Other readings (optional)|Pengukuran lain (opsional)|Số đo khác (không bắt buộc)|ค่าอื่นๆ (ไม่บังคับ)|其他测量值（可选）
-Enter the readings you measured.|Masukkan hasil pengukuran Anda.|Nhập các số đo đã đo.|กรอกค่าที่คุณวัดได้|输入实际测得的数值。
 Reading needed|Pengukuran yang diperlukan|Số đo cần ghi|ค่าที่ต้องวัด|所需测量值
 Reading window|Rentang waktu pengukuran|Khoảng thời gian đo|ช่วงเวลาที่วัด|测量时间范围
 Back to task|Kembali ke tugas|Quay lại công việc|กลับไปที่งาน|返回任务
-Ammonia test-kit unit|Satuan alat uji amonia|Đơn vị bộ thử amoniac|หน่วยชุดทดสอบแอมโมเนีย|氨测试盒单位
-Nitrite (mg/L)|Nitrit (mg/L)|Nitrit (mg/L)|ไนไตรต์ (mg/L)|亚硝酸盐 (mg/L)
-Nitrite test-kit unit|Satuan alat uji nitrit|Đơn vị bộ thử nitrit|หน่วยชุดทดสอบไนไตรต์|亚硝酸盐测试盒单位
-Check the test-kit label|Periksa label alat uji|Kiểm tra nhãn bộ thử|ตรวจฉลากชุดทดสอบ|查看测试盒标签
 Document reviewed|Dokumen ditinjau|Đã duyệt tài liệu|ตรวจเอกสารแล้ว|文档已审核
 Some checks only confirm a record exists. They do not check water limits.|Sebagian pemeriksaan hanya memastikan ada catatan, bukan memeriksa batas kualitas air.|Một số kiểm tra chỉ xác nhận có bản ghi, không kiểm tra giới hạn nước.|บางการตรวจยืนยันว่ามีบันทึกเท่านั้น ไม่ได้ตรวจขีดจำกัดคุณภาพน้ำ|部分检查仅确认已记录，不检查水质限值。
 Open my tasks|Buka tugas saya|Mở công việc của tôi|เปิดงานของฉัน|打开我的任务
@@ -754,22 +750,7 @@ Tap Just now if you have just finished.|Tekan Baru saja jika Anda baru selesai.|
 What did you do?|Apa yang Anda kerjakan?|Bạn đã làm gì?|คุณทำอะไร|您做了什么？
 Add a photo or file|Tambah foto atau berkas|Thêm ảnh hoặc tệp|เพิ่มรูปหรือไฟล์|添加照片或文件
 `;
-const text: Record<string, string[]> = Object.fromEntries(
-  rows
-    .trim()
-    .split("\n")
-    .filter(Boolean)
-    .map((row) => {
-      const [key, ...translations] = row.split("|");
-      return [key, translations];
-    }),
-);
-export function sopText(value: string, language: string): string {
-  const index = ["id", "vi", "th", "zh"].indexOf(language);
-  return index < 0
-    ? value.replace(/_/g, " ")
-    : text[value]?.[index] || value.replace(/_/g, " ");
-}
+export const sopText = makeUiText(rows + waterReadingRows);
 
 export function sopFieldLabel(key: string, language: string): string {
   const labels: Record<string, string> = {

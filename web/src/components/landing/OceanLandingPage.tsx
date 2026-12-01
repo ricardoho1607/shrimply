@@ -1,3 +1,4 @@
+import "@/components/landing/ocean-home.css";
 import Link from 'next/link';
 import Navbar from '@/components/Navbar';
 import NavbarID from '@/components/NavbarID';

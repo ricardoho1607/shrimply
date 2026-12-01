@@ -1719,22 +1719,20 @@
   --journey-progress: 0%
 }
 
-.ocean-home .journey-stage .water-scene {
-  border-radius: 0;
-  z-index: -3;
-  background: linear-gradient(150deg,#d5edfc,#bbe1fa 45%,#78b5df)
+/* Wash the photo behind the copy, keeping the pond layout visible on the right. */
+.ocean-home .journey-stage {
+  background:
+    linear-gradient(90deg, #f1f7f6fa 2%, #edf5f5ed 27%, #e8f3f4ad 50%, transparent 78%),
+    linear-gradient(0deg, #e9f3f2f2, transparent 23%, transparent 78%, #edf5f4bd),
+    #d6e8e7 url("/assets/paddlewheel-pond.webp") 60% 12% / cover no-repeat
 }
 
-.ocean-home .journey-stage .water-scene canvas {
-  cursor: auto
-}
-
-.ocean-home .journey-shade {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background: linear-gradient(90deg,#d9f0fc70 0%,#bbe1fa10 48%,transparent 75%),linear-gradient(0deg,#bbe1fa85,transparent 20%,transparent 85%,#e5f4fc25);
-  pointer-events: none
+@media (max-width: 800px) {
+  .ocean-home .journey-stage {
+    background:
+      linear-gradient(180deg, #eff6f5f5 3%, #eff6f5e8 28%, #eff6f58f 54%, #edf5f42e 72%, #edf5f4ed 100%),
+      #d6e8e7 url("/assets/paddlewheel-pond-mobile.webp") 64% 12% / cover no-repeat
+  }
 }
 
 .ocean-home .journey-top {
@@ -1814,8 +1812,7 @@
   min-width: 0;
   max-width: 480px;
   width: 100%;
-  justify-self: end;
-  perspective: 1000px
+  justify-self: end
 }
 
 .ocean-home .pond-window-label {
@@ -1835,96 +1832,36 @@
   color: #96bccf
 }
 
+.ocean-home .pond-window-label,
+.ocean-home .journey-orson {
+  padding: 4px 9px;
+  border-radius: 5px;
+  background: #f1f7f6ed
+}
+
+.ocean-home .journey-orson {
+  width: fit-content
+}
+
 .ocean-home .pond-window-label .status-dot {
   background: #9fd7df
 }
 
-.ocean-home .pond-depth-stage {
-  position: relative;
-  height: 348px;
-  perspective: 1000px;
-  transform-style: preserve-3d
-}
-
-.ocean-home .journey-pond {
-  position: absolute;
-  inset: 0;
-  border: 1px solid #c2e8f34a;
-  border-radius: 13px;
-  background: linear-gradient(130deg,#f2fbff20,#d3f1ff09);
-  box-shadow: 0 24px 70px #01152222;
-  backdrop-filter: blur(18px);
-  padding: 25px 30px;
-  color: #fff;
-  will-change: transform,opacity;
-  transform-origin: 50% 50%;
-  pointer-events: none
-}
-
-.ocean-home .journey-pond-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px
-}
-
-.ocean-home .journey-pond-head>div>span {
-  font-size: 12px;
-  color: #a5cbdc;
-  letter-spacing: 1.8px
-}
-
-.ocean-home .journey-pond-head h2 {
-  font-family: var(--font-cormorant),Georgia,serif;
-  font-size: 45px;
-  font-weight: 400;
-  margin: 7px 0 0;
-  line-height: 1
-}
-
-.ocean-home .pond-day {
-  font-size: 12px;
-  color: #c4e6f5;
-  border: 1px solid #b8dfed40;
-  border-radius: 5px;
-  padding: 6px 10px
-}
-
-.ocean-home .journey-metrics {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 21px 28px;
-  margin: 28px 0 20px
-}
-
-.ocean-home .journey-metrics dt {
-  font-size: 12px;
-  color: #b2d4e4;
-  margin-bottom: 6px
-}
-
-.ocean-home .journey-metrics dd {
-  font-family: var(--font-dm-mono),monospace;
-  font-size: 28px;
-  font-weight: 400;
-  margin: 0;
-  white-space: nowrap
-}
-
-.ocean-home .journey-metrics small {
-  font-family: var(--font-dm-sans),sans-serif;
-  font-size: 13px;
-  color: #a8cada
-}
-
-.ocean-home .journey-pond-foot {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  color: #b7d8e6;
-  font-size: 12px;
-  border-top: 1px solid #b4d8e62e;
-  padding-top: 14px
+.ocean-home .example-pond-card {
+  --pond-log-divider: none;
+  --primary: #0f4c75;
+  --text-primary: #1b262c;
+  --text-muted: #45586a;
+  --text-faint: #526575;
+  --bg-mid: #f1f5f9;
+  --border: #0f4c751a;
+  --weight-semibold: 600;
+  --gradient-dim: linear-gradient(135deg, #0f4c751f, #3282b80f);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  background: rgb(242 248 249 / 64%);
+  box-shadow: 0 10px 30px #0f4c7514;
+  font-family: var(--jakarta);
 }
 
 .ocean-home .journey-orson {
@@ -2042,13 +1979,7 @@
   font-size: 16px
 }
 
-.ocean-home .journey-pond {
-  padding: 24px
-}
 
-.ocean-home .journey-metrics dd {
-  font-size: 25px
-}
 
 .ocean-home .pond-navigation {
   gap: 21px
@@ -2127,54 +2058,15 @@
   margin-bottom: 10px
 }
 
-.ocean-home .pond-depth-stage {
-  height: 217px
-}
 
-.ocean-home .journey-pond {
-  padding: 17px 20px
-}
 
-.ocean-home .journey-pond-head h2 {
-  font-size: 34px;
-  margin: 0
-}
 
-.ocean-home .journey-pond-head>div {
-  display: flex;
-  align-items: center;
-  gap: 15px;
-  flex-direction: row-reverse
-}
 
-.ocean-home .journey-pond-head>div>span {
-  font-size: 12px;
-  letter-spacing: 1px
-}
 
-.ocean-home .journey-metrics {
-  grid-template-columns: repeat(4,1fr);
-  gap: 12px;
-  margin: 24px 0 17px
-}
 
-.ocean-home .journey-metrics dt {
-  font-size: 12px;
-  line-height: 1.4;
-  min-height: 34px
-}
 
-.ocean-home .journey-metrics dd {
-  font-size: 22px
-}
 
-.ocean-home .journey-metrics small {
-  font-size: 12px
-}
 
-.ocean-home .journey-pond-foot {
-  padding-top: 12px
-}
 
 .ocean-home .journey-orson {
   display: none
@@ -2225,54 +2117,15 @@
   padding-block: 15px
 }
 
-.ocean-home .pond-depth-stage {
-  height: 232px
-}
 
-.ocean-home .journey-pond {
-  padding: 16px 18px
-}
 
-.ocean-home .journey-pond-head>div>span {
-  display: none
-}
 
-.ocean-home .journey-metrics {
-  grid-template-columns: 1fr 1fr;
-  gap: 12px 22px;
-  margin: 17px 0 12px
-}
 
-.ocean-home .journey-metrics>div {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px
-}
 
-.ocean-home .journey-metrics dt {
-  min-height: 0;
-  margin: 0;
-  font-size: 12px;
-  max-width: 64px
-}
 
-.ocean-home .journey-metrics dd {
-  font-size: 21px
-}
 
-.ocean-home .journey-metrics small {
-  font-size: 12px
-}
 
-.ocean-home .journey-pond-foot {
-  font-size: 12px;
-  line-height: 1.4
-}
 
-.ocean-home .journey-pond-head h2 {
-  font-size: 35px
-}
 
 .ocean-home .pond-navigation {
   gap: 22px
@@ -2318,18 +2171,8 @@
   margin-top: 20px
 }
 
-.ocean-home .pond-depth-stage {
-  height: 315px
-}
 
-.ocean-home .journey-metrics {
-  gap: 15px;
-  margin-top: 20px
-}
 
-.ocean-home .journey-pond {
-  padding: 20px 24px
-}
 
 .ocean-home .journey-bottom {
   padding-bottom: 20px
@@ -2340,9 +2183,6 @@
 }}
 @media(prefers-reduced-motion:reduce){
 
-.ocean-home .journey-pond {
-  will-change: auto
-}
 
 .ocean-home .scroll-invitation>svg {
   animation: none
@@ -2379,29 +2219,24 @@
   color: #0f4c75
 }
 
+.ocean-home .pond-window-label,
+.ocean-home .journey-orson {
+  padding: 4px 9px;
+  border-radius: 5px;
+  background: #f1f7f6ed
+}
+
+.ocean-home .journey-orson {
+  width: fit-content
+}
+
 .ocean-home .pond-window-label .status-dot {
   background: #3282b8
 }
 
-.ocean-home .journey-pond {
-  color: #0f4c75;
-  border-color: #edf8ffb8;
-  background: linear-gradient(130deg,#f7fcffc9,#e4f4ff96);
-  box-shadow: 0 24px 70px #0f4c7514
-}
 
-.ocean-home .journey-pond-head>div>span,.ocean-home .pond-day,.ocean-home .journey-metrics dt,.ocean-home .journey-metrics small,.ocean-home .journey-pond-foot {
-  color: #365f7c
-}
 
-.ocean-home .pond-day {
-  background: #bbe1fa66;
-  border-color: #3282b830
-}
 
-.ocean-home .journey-pond-foot {
-  border-color: #3282b830
-}
 
 .ocean-home .pond-navigation button {
   color: #365f7c
@@ -2456,7 +2291,6 @@
 .ocean-home .capabilities a { min-width: 0; }
 .ocean-home .feature-tabs { overflow-x: auto; }
 .ocean-home .feature-tab { white-space: nowrap; }
-.ocean-theme[lang="th"] :is(h1, h2, h3) { line-height: 1.35; letter-spacing: 0; }
 .ocean-theme[lang="th"] .journey-copy h1 { font-size: clamp(38px, 4.2vw, 64px); }
 @media (max-width: 800px) {
   .ocean-home .journey-content { gap: 20px; }
@@ -2468,9 +2302,9 @@
 .ocean-home .pond-navigation { position: static; inset: auto; padding: 0; z-index: auto; background: transparent; backdrop-filter: none; box-shadow: none; justify-content: flex-start; }
 .ocean-home .hero-actions { flex-direction: row; justify-content: flex-start; align-items: center; text-align: left; }
 @media (max-width: 500px) {
-  .ocean-home .journey-metrics > div { display: block; }
-  .ocean-home .journey-metrics dt { max-width: none; font-size: 11px; line-height: 1.3; margin-bottom: 4px; }
-  .ocean-home .journey-metrics dd { line-height: 1.2; }
+
+
+
   .ocean-home .journey-copy h1 { font-size: clamp(38px, 12vw, 47px); }
 }
 
