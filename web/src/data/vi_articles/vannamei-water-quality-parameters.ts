@@ -248,6 +248,7 @@ export const article: ResourceArticle = {
         "Ghi chép các kết quả đo chất lượng nước theo từng ao nuôi và mốc thời gian thực tế, giúp các chủ trang trại và quản lý kỹ thuật dễ dàng đối chiếu xu hướng biến động thay vì dựa vào trí nhớ hay một lần đo đơn lẻ.",
         "Nhập đồng thời các chỉ số pH, nhiệt độ, độ mặn và amoniac khi được lấy từ cùng một đợt kiểm tra mẫu nước. Shrimply lưu trữ và đồng bộ hóa các dữ liệu này; người dùng có thể sử dụng phương pháp tính toán tiêu chuẩn bên ngoài để suy ra nồng độ NH₃ và ghi lại công thức tính cùng đơn vị vào phần ghi chú ao nuôi.",
         "Đối chiếu lịch sử chất lượng nước với nhật ký cho ăn, số liệu chài tôm kiểm tra định kỳ, ước tính sinh khối và tỷ lệ hao hụt. Các dữ liệu này cung cấp bức tranh toàn cảnh để phục vụ điều tra phân tích vận hành; không tự động đưa ra kết luận chẩn đoán nguyên nhân tôm chậm lớn hay bùng phát dịch bệnh.",
+        "Nếu dùng men vi sinh, hãy ghi ngày sử dụng để so sánh DO và amoniac trước và sau khi dùng. Xem hướng dẫn [Dùng men vi sinh cho tôm thẻ chân trắng thế nào?](/vi/resources/probiotik-udang-vaname).",
       ],
     },
     {

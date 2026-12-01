@@ -248,6 +248,7 @@ export const article: ResourceArticle = {
         "Catat hasil pengukuran kualitas air per kolam dan waktu sampling secara konsisten, sehingga manajer tambak dapat memantau pergerakan tren terkini alih-alih mengandalkan ingatan atau satu kali pengujian sesaat.",
         "Catat pH, suhu, salinitas, dan amonia secara bersamaan jika berasal dari sesi pengukuran yang sama. Shrimply menyimpan dan menyinkronkan data tersebut; gunakan metode kalkulasi baku untuk menghitung fraksi NH₃ dan cantumkan metode kalkulasi serta satuan pada catatan kolam.",
         "Bandingkan riwayat kualitas air dengan catatan pakan harian, sampling mingguan, estimasi biomassa, dan angka mortalitas. Data ini memberikan konteks berharga untuk investigasi operasional, bukan sebagai penentu otomatis penyebab pertumbuhan lambat atau penyakit.",
+        "Kalau kamu pakai probiotik, catat juga tanggal pemakaian supaya kamu bisa membandingkan DO dan amonia sebelum dan sesudahnya. Lihat panduan [Bagaimana cara pakai probiotik untuk udang vaname?](/id/resources/probiotik-udang-vaname).",
       ],
     },
     {

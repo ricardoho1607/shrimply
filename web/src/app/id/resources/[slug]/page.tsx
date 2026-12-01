@@ -12,6 +12,7 @@ import { resourceLanguagePaths, canonicalUrl, seoMetadataID } from "@/config/seo
 import { SITE_CONFIG } from "@/config/site";
 import { ammoniaSlug } from "@/data/shrimpPondAmmonia";
 import { vannameiSeedSelectionSlug } from "@/data/vannameiSeedSelection";
+import { vannameiProbioticsSlug } from "@/data/vannameiProbiotics";
 import { getResourceArticleID, resourceArticlesID } from "@/data/resourceLibraryID";
 
 type ResourcePageProps = {
@@ -149,7 +150,7 @@ export async function generateMetadata({ params }: ResourcePageProps): Promise<M
   }
 
   const imageUrl = `${SITE_CONFIG.url}${article.image.src}`;
-  const includeImageAlt = article.slug === "vannamei-stocking-density" || article.slug === ammoniaSlug || article.slug === vannameiSeedSelectionSlug;
+  const includeImageAlt = article.slug === "vannamei-stocking-density" || article.slug === ammoniaSlug || article.slug === vannameiSeedSelectionSlug || article.slug === vannameiProbioticsSlug;
 
   return {
     ...metadata,
@@ -336,6 +337,7 @@ export default async function ResourceArticlePageID({ params }: ResourcePageProp
         width: "100%",
         aspectRatio: "16 / 9",
         height: "auto",
+        maxHeight: article.slug === vannameiProbioticsSlug ? "340px" : undefined,
         objectFit: "cover",
         border: "1px solid var(--slate)",
         borderRadius: "18px",

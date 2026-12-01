@@ -1,3 +1,4 @@
+import { article as vannameiProbiotics } from "./en_articles/probiotik-udang-vaname";
 import { article as vannameiSeedSelection } from "./en_articles/cara-memilih-benur-vaname";
 import { article as vannameiPondPreparation } from "./en_articles/persiapan-tambak-udang-vaname";
 import { article as shrimpPondAmmonia } from "./en_articles/cara-menurunkan-amonia-tambak-udang";
@@ -350,6 +351,7 @@ const sources = {
 } satisfies Record<string, ResourceSource>;
 
 export const resourceArticles: ResourceArticle[] = [
+  { ...vannameiProbiotics, author: { ...defaultResourceAuthor, type: "Organization" } },
   { ...vannameiSeedSelection, author: { ...defaultResourceAuthor, type: "Organization" } },
   { ...vannameiPondPreparation, author: defaultResourceAuthor },
   {
@@ -592,6 +594,7 @@ export const resourceArticles: ResourceArticle[] = [
           "Record water-quality readings by pond and time so managers can compare recent movement instead of relying on memory or one result.",
           "Log pH, temperature, salinity, and ammonia together when they come from the same sampling event. Shrimply stores the records; use a recognised method outside the current water module to calculate NH₃ and record the calculation method and units in the pond notes.",
           "Compare the water-quality history with feed, sampling, biomass, and mortality records. The records provide context for investigation; they do not diagnose the cause of poor growth or disease.",
+          "If you use probiotics, log each application so you can compare DO and ammonia readings before and after. See [How do I use probiotics for vannamei shrimp?](/resources/probiotik-udang-vaname).",
         ],
       },
       {
@@ -1922,6 +1925,7 @@ export const resourceArticles: ResourceArticle[] = [
           "Rain, plankton change, pH movement, and salinity change: Compare conditions with the pond's normal range and recent tray response. Use smaller, reversible feed changes and confirm the next observation rather than applying an automatic fixed cut.",
           "Natural food and feed quality: Pond productivity, pellet stability, palatability, and nutrient density can change compound-feed intake. Follow the feed label and investigate storage or feed-quality problems when tray response changes suddenly.",
           "If you start seeing leftover feed on the trays, follow the [checks for vannamei shrimp that stop eating](/resources/udang-vaname-tidak-mau-makan).",
+          "If you add a probiotic to feed, check the label for mixing instructions and the dose. See [How do I use probiotics for vannamei shrimp?](/resources/probiotik-udang-vaname).",
         ],
       },
       {
