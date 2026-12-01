@@ -106,7 +106,7 @@ export const article: ResourceArticle = {
         columns: ["Chỉ tiêu đo đạc", "Ngưỡng tham chiếu thực tế", "Dấu hiệu cảnh báo nguy hiểm", "Bối cảnh kỹ thuật quan trọng"],
         rows: [
           ["Oxy hòa tan (DO)", "Trên 4 mg/L", "DO trước bình minh giảm hoặc tôm bị stress", "Nhu cầu oxy thay đổi theo sinh khối, nhiệt độ và độ mặn"],
-          ["pH", "7,5-9,0, dao động trong ngày dưới 0,5", "pH buổi chiều gần hoặc vượt 9,5", "So sánh số đo buổi sáng và buổi chiều"],
+          ["pH", "7,5-8,5, dao động trong ngày dưới 0,5", "pH buổi chiều gần 9,0 hoặc vượt 9,5", "So sánh số đo buổi sáng và buổi chiều"],
           ["Độ trong Secchi", "30-40 cm", "Dưới 30 cm có thể là tảo quá dày. Trên 40 cm có thể là tảo quá thưa.", "Diễn giải như vậy khi màu nước chủ yếu do tảo, vì bùn cũng làm giảm độ trong"],
           ["Màu nước", "Ổn định qua từng ngày", "Đổi màu đột ngột, nước trong nhanh hoặc nổi váng", "Kiểm tra cùng một vị trí và thời điểm mỗi ngày"],
         ],

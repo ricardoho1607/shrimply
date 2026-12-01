@@ -106,7 +106,7 @@ export const article: ResourceArticle = {
         columns: ["Parameter", "Acuan praktis", "Tanda peringatan / bahaya", "Konteks penting"],
         rows: [
           ["Oksigen terlarut (DO)", "Di atas 4 mg/L", "DO sebelum fajar turun atau udang stres", "Kebutuhan berubah sesuai biomassa, suhu, dan salinitas"],
-          ["pH", "7,5-9,0 dengan perubahan harian kurang dari 0,5", "pH sore mendekati atau melebihi 9,5", "Bandingkan hasil pagi dan sore"],
+          ["pH", "7,5-8,5 dengan perubahan harian kurang dari 0,5", "pH sore mendekati 9,0 atau melebihi 9,5", "Bandingkan hasil pagi dan sore"],
           ["Kecerahan Secchi", "30-40 cm", "Kurang dari 30 cm bisa berarti plankton terlalu padat. Di atas 40 cm bisa berarti plankton terlalu tipis.", "Tafsir ini berlaku saat plankton memberi warna air, karena lumpur juga mengurangi kecerahan"],
           ["Warna air", "Stabil dari hari ke hari", "Warna mendadak berubah, bening, atau berbuih", "Cek di titik dan waktu yang sama setiap hari"],
         ],

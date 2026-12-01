@@ -725,7 +725,7 @@ export const resourceArticles: ResourceArticle[] = [
           columns: ["Measurement", "Practical reference", "Warning sign", "Important context"],
           rows: [
             ["Dissolved oxygen (DO)", "Above 4 mg/L", "Falling pre-dawn DO or stressed shrimp", "Oxygen needs vary with biomass, temperature, and salinity"],
-            ["pH", "7.5-9.0 with a daily change below 0.5", "Afternoon pH approaching or exceeding 9.5", "Compare morning and afternoon readings"],
+            ["pH", "7.5-8.5 with a daily change below 0.5", "Afternoon pH approaching 9.0 or exceeding 9.5", "Compare morning and afternoon readings"],
             ["Secchi clarity", "30-40 cm", "Below 30 cm may mean plankton is too dense. Above 40 cm may mean it is too sparse.", "Interpret this way when plankton gives the water its colour, since mud also reduces clarity"],
             ["Water colour", "Stable from day to day", "Sudden change, clearing, or surface scum", "Check at the same place and time each day"],
           ],
