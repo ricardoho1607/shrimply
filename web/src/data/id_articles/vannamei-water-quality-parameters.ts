@@ -76,6 +76,7 @@ export const article: ResourceArticle = {
       heading: "Jawaban singkat: Gunakan rentang parameter sesuai konteks kolam",
       body: [
         "[Kenapa udang vaname di kolam mu lambat tumbuh?](/id/resources/slow-shrimp-growth-adg-troubleshooting)",
+        "Kalau kolam mu pakai bioflok, catat juga volume flok saat cek DO dan amonia. Lihat [Bagaimana budidaya bioflok udang vaname di tambak bundar HDPE?](/id/resources/bioflok-udang-vaname-tambak-bundar)",
         "Rentang parameter kualitas air adalah titik awal yang berguna, namun satu angka pengukuran saja tidak dapat membuktikan apakah kolam berada dalam kondisi aman atau berbahaya. Bandingkan selalu hasil pengukuran dengan catatan tren sebelumnya, waktu dan kedalaman pengukuran, perilaku udang, respons pakan di anco, biomassa, cuaca, serta rentang operasional normal tambak.",
         "Ambil tindakan terlebih dahulu pada bahaya langsung yang kritis seperti penurunan oksigen terlarut atau mortalitas udang. Untuk koreksi kimiawi air, konfirmasi ulang hasil tes dan ikuti SOP tambak atau saran ahli sebelum mengaplikasikan mineral, sumber karbon, probiotik, kapur, oksidator, atau produk lainnya.",
         "Sebelum tebar, cek juga kondisi benur yang akan masuk ke kolam mu. [Bagaimana cara memilih benur vaname yang bagus?](/id/resources/cara-memilih-benur-vaname)",

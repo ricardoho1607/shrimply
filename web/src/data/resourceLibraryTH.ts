@@ -1,3 +1,4 @@
+import { article as bioflocRoundTank } from "./th_articles/bioflok-udang-vaname-tambak-bundar";
 import { article as vannameiProbiotics } from "./th_articles/probiotik-udang-vaname";
 import { article as vannameiSeedSelection } from "./th_articles/cara-memilih-benur-vaname";
 import { article as vannameiPondPreparation } from "./th_articles/persiapan-tambak-udang-vaname";
@@ -44,6 +45,7 @@ export {
 };
 
 export const resourceArticlesTH: ResourceArticle[] = [
+  bioflocRoundTank,
   vannameiProbiotics,
   vannameiSeedSelection,
   vannameiPondPreparation,

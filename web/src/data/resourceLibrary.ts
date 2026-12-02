@@ -1,3 +1,4 @@
+import { article as bioflocRoundTank } from "./en_articles/bioflok-udang-vaname-tambak-bundar";
 import { article as vannameiProbiotics } from "./en_articles/probiotik-udang-vaname";
 import { article as vannameiSeedSelection } from "./en_articles/cara-memilih-benur-vaname";
 import { article as vannameiPondPreparation } from "./en_articles/persiapan-tambak-udang-vaname";
@@ -97,6 +98,12 @@ export type ResourceArticle = {
       rows: string[][];
     };
   }[];
+  recordWithShrimply?: {
+    heading: string;
+    body: string;
+    app: { href: string; label: string };
+    pricing: { href: string; label: string };
+  };
   checklist: string[];
   example?: { title: string; paragraphs: string[] };
   faqs?: {
@@ -351,6 +358,7 @@ const sources = {
 } satisfies Record<string, ResourceSource>;
 
 export const resourceArticles: ResourceArticle[] = [
+  bioflocRoundTank,
   { ...vannameiProbiotics, author: { ...defaultResourceAuthor, type: "Organization" } },
   { ...vannameiSeedSelection, author: { ...defaultResourceAuthor, type: "Organization" } },
   { ...vannameiPondPreparation, author: defaultResourceAuthor },
@@ -422,6 +430,7 @@ export const resourceArticles: ResourceArticle[] = [
         heading: "Quick answer: Use ranges with pond context",
         body: [
           "[Why are your vannamei shrimp growing slowly?](/resources/slow-shrimp-growth-adg-troubleshooting)",
+          "In a biofloc tank, track floc volume alongside DO and ammonia. See [How do you farm vannamei shrimp in a round HDPE biofloc tank?](/resources/bioflok-udang-vaname-tambak-bundar)",
           "Water quality ranges are useful starting points, but one reading cannot prove that a pond is safe or dangerous. Compare the value with recent readings, measurement time and depth, shrimp behaviour, feed response, biomass, weather, and the farm's normal operating range.",
           "Act first on immediate hazards such as falling dissolved oxygen or continuing mortality. For chemistry corrections, confirm the test and use the farm SOP or qualified local advice before dosing minerals, carbon sources, probiotics, lime, oxidisers, or other products.",
           "Before stocking, check the seed as well as the pond water. [How do I choose good vannamei shrimp seed?](/resources/cara-memilih-benur-vaname)",
@@ -1048,6 +1057,7 @@ export const resourceArticles: ResourceArticle[] = [
         heading: "How many shrimp should I stock per square metre?",
         body: [
         "If your pond is crowded and some shrimp have reached target size, consider a partial harvest. See [When should I harvest vannamei shrimp and at what size?](/resources/kapan-panen-udang-vaname)",
+          "If you use a round tank, see [How do you farm vannamei shrimp in a round HDPE biofloc tank?](/resources/bioflok-udang-vaname-tambak-bundar) for a stocking example based on water volume.",
           "Enter your pond area and target number of shrimp per square metre in the [stocking calculator](#calculator) to estimate the total number of post-larvae (PL) to stock. For example, 2,500 m² × 100 PL/m² gives 250,000 PL at stocking.",
           "Use the table to compare culture systems. Check your expected peak biomass, aeration and waste removal capacity before choosing a density for your pond.",
           "Once you know how much seed to order, check its quality with this guide. [How do I choose good vannamei shrimp seed?](/resources/cara-memilih-benur-vaname)",

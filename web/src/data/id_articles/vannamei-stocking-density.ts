@@ -78,6 +78,7 @@ export const article: ResourceArticle = {
       heading: "Jawaban ringkas: Target padat tebar berdasarkan sistem budidaya",
       body: [
         "Kalau kolam mu mulai padat dan sebagian udang sudah masuk size target, pertimbangkan panen parsial. Baca [Kapan udang vaname panen dan size berapa?](/id/resources/kapan-panen-udang-vaname)",
+        "Kalau kamu pakai kolam bundar, lihat juga [Bagaimana budidaya bioflok udang vaname di tambak bundar HDPE?](/id/resources/bioflok-udang-vaname-tambak-bundar) untuk menghitung tebar dari volume air.",
         "Udang vaname (Litopenaeus vannamei) dikenal memiliki sifat berkelompok (schooling) dan toleransi yang lebih tinggi terhadap kepadatan tinggi dibandingkan udang windu (Penaeus monodon). Kendati demikian, batas aman padat tebar tetap dibatasi secara ketat oleh infrastruktur kolam, kapasitas pergantian air, dan ketersediaan aerasi mekanis.",
         "Sebelum memesan benur (post-larvae/PL) dari hatchery, sesuaikan target padat tebar dengan tingkatan sistem budidaya kolam Anda:",
         "Setelah hitung kebutuhan tebar, cek kualitas benur sebelum pesan. [Bagaimana cara memilih benur vaname yang bagus?](/id/resources/cara-memilih-benur-vaname)",

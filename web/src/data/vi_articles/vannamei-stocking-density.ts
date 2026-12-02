@@ -78,6 +78,7 @@ export const article: ResourceArticle = {
       heading: "Câu trả lời nhanh: Khung mật độ thả giống mục tiêu theo từng mô hình nuôi",
       body: [
         "Nếu ao nuôi chật và một phần tôm đã đạt cỡ, bạn có thể cân nhắc thu tỉa. Xem [Khi nào thu hoạch tôm thẻ chân trắng và nên thu cỡ nào?](/vi/resources/kapan-panen-udang-vaname)",
+        "Nếu bạn nuôi trong bể tròn, xem [Nuôi tôm thẻ chân trắng bằng biofloc trong bể tròn HDPE thế nào?](/vi/resources/bioflok-udang-vaname-tambak-bundar) để tính số tôm giống theo thể tích nước.",
         "Tôm thẻ chân trắng (Litopenaeus vannamei) nổi tiếng với tập tính bầy đàn và khả năng chịu đựng mật độ cao vượt trội hơn hẳn so với tôm sú (Penaeus monodon). Dẫu vậy, ngưỡng mật độ thả an toàn vẫn bị giới hạn nghiêm ngặt bởi hạ tầng ao nuôi, khả năng tuần hoàn/thay nước và công suất hệ thống quạt khí cơ học.",
         "Trước khi đặt mua tôm giống (Post-larvae/PL) từ trại giống (hatchery), bà con cần cân đối mật độ mục tiêu tương thích với cấp độ mô hình canh tác:",
         "Khi đã tính số lượng cần thả, kiểm tra chất lượng giống trước khi đặt mua. [Làm sao chọn tôm giống thẻ chân trắng tốt?](/vi/resources/cara-memilih-benur-vaname)",

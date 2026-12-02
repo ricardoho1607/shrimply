@@ -1,3 +1,5 @@
+import RecordResourceWithShrimply from "@/components/RecordResourceWithShrimply";
+import { bioflocRoundTankSlug } from "@/data/bioflocRoundTank";
 import "@/app/globals.css";
 import type { Metadata } from "next";
 import Image from "@/components/ResourceImage";
@@ -143,7 +145,7 @@ export async function generateMetadata({ params }: ResourcePageProps): Promise<M
   }
 
   const imageUrl = `${SITE_CONFIG.url}${article.image.src}`;
-  const includeLocalizedSocialMetadata = article.slug === "vannamei-stocking-density" || article.slug === ammoniaSlug || article.slug === vannameiSeedSelectionSlug || article.slug === vannameiProbioticsSlug;
+  const includeLocalizedSocialMetadata = article.slug === bioflocRoundTankSlug || article.slug === "vannamei-stocking-density" || article.slug === ammoniaSlug || article.slug === vannameiSeedSelectionSlug || article.slug === vannameiProbioticsSlug;
 
   return {
     ...metadata,
@@ -598,6 +600,8 @@ export default async function ResourceArticlePage({ params }: ResourcePageProps)
                     </ul>
                   </section>
                 ) : null}
+
+                {article.recordWithShrimply ? <RecordResourceWithShrimply record={article.recordWithShrimply} /> : null}
 
                 <section style={{ marginTop: "56px" }}>
                   <div className="eyebrow" style={{ marginBottom: "18px" }}>Common Questions</div>
