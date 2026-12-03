@@ -35,6 +35,12 @@ export const article: ResourceArticle = {
     "Tingkat mortalitas, panen parsial, akurasi sampling pertumbuhan, dan selisih stok pakan di gudang sangat memengaruhi kalkulasi FCR riil.",
     "Angka FCR wajib dievaluasi bersamaan dengan laju pertumbuhan (ADG), kestabilan kualitas air, tingkat kelangsungan hidup (SR), dan respons pakan di anco.",
   ],
+  keyTakeaways: [
+    "Untuk hitung FCR udang vaname, bagi total pakan yang kamu berikan dengan kenaikan biomassa pada periode yang sama.",
+    "Masukkan semua panen parsial saat menghitung kenaikan biomassa supaya udang yang sudah keluar dari kolam tetap terhitung.",
+    "Ambil angka pakan dari catatan jumlah yang benar-benar masuk ke kolam mu.",
+    "Kalau FCR naik, cek sisa pakan di anco untuk lihat apakah udang mu makan lebih sedikit.",
+  ],
   faqs: [
     {
       question: "Bagaimana cara menghitung FCR pada tambak udang?",

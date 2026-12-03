@@ -83,6 +83,7 @@ export type ResourceArticle = {
   relatedArticleSlugs?: string[];
   relatedLinks?: { href: string; label: string; description: string }[];
   takeaways: string[];
+  keyTakeaways?: string[];
   sections: {
     heading: string;
     body: string[];
@@ -398,6 +399,11 @@ export const resourceArticles: ResourceArticle[] = [
       "Use the ranges as practical references, not universal pass-or-fail limits; life stage, salinity, temperature, stocking, acclimation, and pond system change the risk.",
       "For salinity, 10–20 ppt is a useful growth-favourable reference supported by juvenile studies, while properly acclimated Vannamei can be cultured across a broader range.",
       "Interpret TAN with pH and temperature, and interpret nitrite with salinity and chloride; nitrate is a separate, generally longer-term accumulation concern.",
+    ],
+    keyTakeaways: [
+      "When checking vannamei water quality parameters, use salinity of 10–20 ppt as a growth reference if it suits your stock and water source.",
+      "Measure dissolved oxygen before dawn and in the afternoon at the same spots and depths so you can compare the readings.",
+      "Read total ammonia nitrogen (TAN) alongside pH and temperature because higher pH and temperature increase the share of toxic ammonia.",
     ],
     faqs: [
       {
@@ -1018,6 +1024,11 @@ export const resourceArticles: ResourceArticle[] = [
       "For planning, allow about 1 HP of mechanical aeration per 125–250 kg of peak shrimp biomass.",
       "Calculate backward from harvest: Pond Carrying Capacity → Available Aeration → Target Harvest ABW → Expected Survival → Required Stocking Density.",
     ],
+    keyTakeaways: [
+      "When planning vannamei stocking density, allow about 1 HP of mechanical aeration per 125–250 kg of peak biomass.",
+      "Ricardo’s 2,000 m² pond used 16 HP of aeration and harvested 2 metric tons, equivalent to 1 HP per 125 kg of shrimp.",
+      "Use 60–150 post-larvae/m² as a reference for intensive HDPE-lined ponds with paddlewheel aeration.",
+    ],
     faqs: [
       {
         question: "What is the recommended stocking density for Vannamei shrimp per m²?",
@@ -1613,6 +1624,12 @@ export const resourceArticles: ResourceArticle[] = [
       "Mortality, partial harvests, sampling quality, and feed stock errors all affect FCR.",
       "FCR should be reviewed with growth, water quality, survival, and feed behavior.",
     ],
+    keyTakeaways: [
+      "To calculate FCR in shrimp farming, divide the total feed given by the biomass gained in the same period.",
+      "Include every partial harvest in the biomass gain so shrimp already taken out of the pond still count.",
+      "Use records of how much feed actually went into your pond.",
+      "If FCR rises, check for leftovers in the feed trays to see whether your shrimp are eating less.",
+    ],
     faqs: [
       {
         question: "How do I calculate FCR in shrimp farming?",
@@ -1824,6 +1841,11 @@ export const resourceArticles: ResourceArticle[] = [
       "Daily feed (kg) = standing biomass (kg) × feeding rate (%) ÷ 100.",
       "If biomass is estimated from stocking, subtract cumulative partial harvests after applying the survival estimate.",
       "Confirm every calculated ration with several trays, recent MBW and mortality records, water quality, and the feed manufacturer's label.",
+    ],
+    keyTakeaways: [
+      "Use the vannamei feeding rate chart to set a starting ration. For example, 3,000 kg of biomass at 3.3% gives 99 kg of feed per day.",
+      "The chart starts shrimp averaging 1.65–3.0 g at 6.5% of biomass per day.",
+      "Check several feed trays before changing the ration because the calculation may differ from what your shrimp actually eat.",
     ],
     faqs: [
       {

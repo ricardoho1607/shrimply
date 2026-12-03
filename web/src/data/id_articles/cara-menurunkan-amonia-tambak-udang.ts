@@ -19,6 +19,13 @@ export const article: ResourceArticle = {
     "Kurangi pakan dan maksimalkan aerasi segera saat salah satu angka mencapai batas.",
     "Ukur amonia, pH, dan suhu bersamaan agar perubahan dari hari ke hari bisa dibandingkan.",
   ],
+  keyTakeaways: [
+    "Cara menurunkan amonia di tambak udang dimulai dengan mengurangi atau menghentikan pakan sementara supaya bahan organik yang masuk ke kolam mu berkurang.",
+    "Pakai kadar amonia bebas (NH₃) di bawah 0,05 mg/L sebagai acuan untuk kolam mu.",
+    "Pakai kadar nitrit di bawah 1 mg/L sebagai acuan untuk kolam mu.",
+    "Saat amonia tinggi, tambah aerasi sampai batas aman supaya udang mu dapat oksigen dan bakteri bisa mengurai limbah.",
+    "Ganti air 10–20% secara bertahap kalau air pengganti layak, supaya amonia encer tanpa perubahan kondisi air yang mendadak.",
+  ],
   sections: [
     {
       heading: "Berapa batas aman amonia dan nitrit di tambak udang?",

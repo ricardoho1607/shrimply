@@ -17,6 +17,13 @@ export const article: ResourceArticle = {
     "Giảm thức ăn và tăng sục khí tối đa ngay khi một trong hai chỉ số chạm ngưỡng.",
     "Đo amoniac, pH và nhiệt độ cùng lúc để so sánh kết quả giữa các ngày.",
   ],
+  keyTakeaways: [
+    "Để hạ amoniac trong ao nuôi tôm, trước tiên giảm hoặc tạm ngừng cho ăn để bớt chất hữu cơ đi vào ao.",
+    "Lấy mức amoniac tự do (NH₃) dưới 0,05 mg/L làm mốc cho ao của bạn.",
+    "Lấy mức nitrit dưới 1 mg/L làm mốc cho ao của bạn.",
+    "Khi amoniac tăng cao, tăng sục khí tối đa trong mức an toàn để cấp oxy cho tôm và giúp vi khuẩn phân hủy chất thải.",
+    "Thay 10–20% nước từng đợt nếu nước cấp đạt yêu cầu để pha loãng amoniac mà không làm chất lượng nước thay đổi đột ngột.",
+  ],
   sections: [
     {
       heading: "Amoniac và nitrit trong ao tôm bao nhiêu là an toàn?",

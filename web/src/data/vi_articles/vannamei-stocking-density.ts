@@ -39,6 +39,11 @@ export const article: ResourceArticle = {
     "Khi lập kế hoạch, dự trù khoảng 1 HP sục khí cơ học cho mỗi 125–250 kg sinh khối tôm cực đại.",
     "Tính toán ngược từ mục tiêu thu hoạch: Sức tải sinh học ao nuôi (Carrying Capacity) → Công suất quạt khí hiện có → Trọng lượng bình quân mục tiêu (ABW) → Tỷ lệ sống dự kiến (SR) → Mật độ thả giống cần thiết.",
   ],
+  keyTakeaways: [
+    "Khi lên kế hoạch mật độ thả giống tôm thẻ chân trắng, dự trù khoảng 1 HP sục khí cơ học cho mỗi 125–250 kg sinh khối cực đại.",
+    "Ao 2.000 m² của Ricardo dùng 16 HP sục khí và thu 2 tấn tôm, tương đương 1 HP cho mỗi 125 kg tôm.",
+    "Lấy 60–150 con giống/m² làm mốc cho ao thâm canh lót bạt HDPE có quạt nước.",
+  ],
   faqs: [
     {
       question: "Mật độ thả giống tôm thẻ chân trắng khuyến nghị trên mỗi m² là bao nhiêu?",

@@ -37,6 +37,12 @@ export const article: ResourceArticle = {
     "Tỷ lệ hao hụt ngầm, các đợt thu tỉa, chất lượng chài mẫu và sai số tồn kho thức ăn đều tác động trực tiếp đến tính chính xác của FCR.",
     "FCR cần được đánh giá đồng bộ cùng tốc độ tăng trưởng (ADG), chất lượng nước, tỷ lệ sống (SR) và phản xạ ăn của tôm trên nhá/vó.",
   ],
+  keyTakeaways: [
+    "Để tính FCR trong nuôi tôm, lấy tổng lượng thức ăn đã cho chia cho sinh khối tăng thêm trong cùng kỳ.",
+    "Tính cả các đợt thu tỉa vào sinh khối tăng thêm để không bỏ sót số tôm đã bắt khỏi ao.",
+    "Lấy số liệu từ sổ ghi lượng thức ăn thực tế đã cho xuống ao.",
+    "Nếu FCR tăng, kiểm tra thức ăn thừa trên nhá để xem tôm có ăn ít đi không.",
+  ],
   faqs: [
     {
       question: "Công thức tính hệ số FCR trong nuôi tôm như thế nào?",

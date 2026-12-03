@@ -39,6 +39,11 @@ export const article: ResourceArticle = {
     "Về độ mặn, dải 10–20 ppt là mốc tham chiếu thuận lợi cho tăng trưởng được chứng minh qua các nghiên cứu tôm giống/thiếu niên, trong khi tôm thẻ được thuần hóa chuẩn xác có thể nuôi thành công trên dải độ mặn rộng hơn nhiều.",
     "Phân tích TAN luôn phải đối chiếu đồng thời với pH và nhiệt độ; phân tích nitrit (NO₂⁻) phải xét kèm độ mặn và nồng độ ion clorua; còn nitrat (NO₃⁻) là yếu tố tích lũy dài hạn riêng biệt.",
   ],
+  keyTakeaways: [
+    "Khi kiểm tra các chỉ tiêu chất lượng nước ao nuôi tôm thẻ chân trắng, lấy độ mặn 10–20 ppt làm mốc cho tăng trưởng nếu phù hợp với tôm giống và nguồn nước.",
+    "Đo oxy hòa tan lúc rạng sáng và buổi chiều tại cùng vị trí và độ sâu để so sánh kết quả.",
+    "Đọc chỉ số đạm amoni tổng (TAN) cùng với pH và nhiệt độ vì pH và nhiệt độ càng cao thì tỷ lệ amoniac độc càng lớn.",
+  ],
   faqs: [
     {
       question: "Các thông số chất lượng nước lý tưởng cho tôm thẻ chân trắng là bao nhiêu?",

@@ -17,6 +17,13 @@ export const article: ResourceArticle = {
     "Cut feed and maximise aeration as soon as either reading reaches its limit.",
     "Measure ammonia, pH, and temperature together for comparable daily readings.",
   ],
+  keyTakeaways: [
+    "To lower ammonia in a shrimp pond, start by reducing or pausing feeding so less organic matter enters your pond.",
+    "Use un-ionised ammonia (NH₃) below 0.05 mg/L as a reference for your pond.",
+    "Use nitrite below 1 mg/L as a reference for your pond.",
+    "When ammonia is high, increase aeration as much as you safely can to supply oxygen to your shrimp and help bacteria break down waste.",
+    "Exchange 10–20% of the water in stages if the replacement water is suitable, so you dilute ammonia without a sudden change in water conditions.",
+  ],
   sections: [
     {
       heading: "What ammonia and nitrite levels are safe for shrimp ponds?",

@@ -39,6 +39,11 @@ export const article: ResourceArticle = {
     "Untuk perencanaan, gunakan sekitar 1 HP aerasi mekanis per 125–250 kg biomassa udang puncak.",
     "Hitung mundur dari target panen: Daya Dukung Kolam → Kapasitas Aerasi Tersedia → Target Bobot Panen (ABW) → Estimasi Kelangsungan Hidup (SR) → Kebutuhan Padat Tebar Benur.",
   ],
+  keyTakeaways: [
+    "Saat merencanakan padat tebar udang vaname, pakai patokan sekitar 1 HP aerasi mekanis per 125–250 kg biomassa puncak.",
+    "Kolam Ricardo seluas 2.000 m² memakai 16 HP aerasi dan menghasilkan panen 2 ton, setara dengan 1 HP per 125 kg udang.",
+    "Pakai 60–150 benur/m² sebagai acuan untuk kolam intensif berlapis HDPE dengan kincir.",
+  ],
   faqs: [
     {
       question: "Berapa rekomendasi padat tebar udang vaname per m²?",

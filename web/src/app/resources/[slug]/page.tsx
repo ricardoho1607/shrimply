@@ -1,4 +1,5 @@
 import RecordResourceWithShrimply from "@/components/RecordResourceWithShrimply";
+import ResourceKeyTakeaways from "@/components/ResourceKeyTakeaways";
 import { bioflocRoundTankSlug } from "@/data/bioflocRoundTank";
 import "@/app/globals.css";
 import type { Metadata } from "next";
@@ -601,6 +602,7 @@ export default async function ResourceArticlePage({ params }: ResourcePageProps)
                   </section>
                 ) : null}
 
+                <ResourceKeyTakeaways locale="en" items={article.keyTakeaways} />
                 {article.recordWithShrimply ? <RecordResourceWithShrimply record={article.recordWithShrimply} /> : null}
 
                 <section style={{ marginTop: "56px" }}>

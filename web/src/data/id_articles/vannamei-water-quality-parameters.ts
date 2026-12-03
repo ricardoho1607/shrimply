@@ -39,6 +39,11 @@ export const article: ResourceArticle = {
     "Untuk salinitas, 10–20 ppt merupakan acuan optimal pertumbuhan yang didukung oleh berbagai studi juvenil, meskipun udang vaname yang diaklimatisasi dengan baik dapat dibudidayakan pada rentang yang lebih luas.",
     "Interpretasikan TAN bersamaan dengan pH dan suhu, serta interpretasikan nitrit bersamaan dengan salinitas dan klorida; nitrat adalah parameter akumulasi jangka panjang yang terpisah.",
   ],
+  keyTakeaways: [
+    "Saat cek parameter kualitas air udang vaname, pakai salinitas 10–20 ppt sebagai acuan pertumbuhan kalau cocok dengan benur dan sumber air mu.",
+    "Ukur oksigen terlarut sebelum fajar dan sore hari di titik dan kedalaman yang sama supaya hasilnya bisa dibandingkan.",
+    "Baca amonia total (TAN) bareng pH dan suhu karena pH dan suhu yang lebih tinggi memperbesar bagian amonia yang beracun.",
+  ],
   faqs: [
     {
       question: "Apa saja parameter kualitas air yang ideal untuk udang vaname?",

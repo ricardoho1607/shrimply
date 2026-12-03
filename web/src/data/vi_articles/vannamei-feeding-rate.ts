@@ -40,6 +40,11 @@ export const article: ResourceArticle = {
     "Nếu ước tính sinh khối từ số lượng post thả ban đầu, hãy lấy số lượng tôm sống ước tính trừ đi tổng số tôm đã thu tỉa lũy kế trước khi nhân với trọng lượng bình quân.",
     "Luôn kiểm chứng lại mọi khẩu phần tính toán bằng cách kiểm tra nhiều nhá (vó), đối chiếu số liệu chài mẫu (MBW), nhật ký tôm hao hụt, các chỉ số chất lượng nước và bảng khuyến nghị của nhà sản xuất thức ăn.",
   ],
+  keyTakeaways: [
+    "Dùng bảng tỷ lệ cho ăn tôm thẻ chân trắng để tính khẩu phần ban đầu. Ví dụ, sinh khối 3.000 kg với tỷ lệ 3,3% cho ra 99 kg thức ăn mỗi ngày.",
+    "Trong bảng, mức khởi điểm cho tôm nặng trung bình 1,65–3,0 g là 6,5% sinh khối mỗi ngày.",
+    "Kiểm tra vài nhá trước khi chỉnh khẩu phần vì lượng tính ra có thể chênh với lượng tôm thực ăn.",
+  ],
   faqs: [
     {
       question: "Tỷ lệ cho ăn khuyến nghị cho tôm thẻ chân trắng là bao nhiêu?",

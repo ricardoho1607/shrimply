@@ -40,6 +40,11 @@ export const article: ResourceArticle = {
     "Jika biomassa diestimasi dari tebar benur, kurangi total panen parsial kumulatif setelah menerapkan estimasi tingkat kelangsungan hidup (SR).",
     "Konfirmasikan setiap hasil perhitungan ransum dengan pemeriksaan beberapa anco, data penimbangan bobot rata-rata dan mortalitas terkini, parameter kualitas air, serta tabel pakan dari produsen.",
   ],
+  keyTakeaways: [
+    "Pakai tabel pakan udang vaname untuk hitung jatah awal di kolam mu. Contohnya, biomassa 3.000 kg dengan takaran 3,3% menghasilkan 99 kg pakan per hari.",
+    "Di tabel, patokan awal untuk udang dengan bobot rata-rata 1,65–3,0 g adalah 6,5% dari biomassa per hari.",
+    "Sebelum kamu ubah jatah, cek beberapa anco karena hasil hitung belum tentu sama dengan nafsu makan udang mu.",
+  ],
   faqs: [
     {
       question: "Berapa persentase pakan yang direkomendasikan untuk udang vaname?",
