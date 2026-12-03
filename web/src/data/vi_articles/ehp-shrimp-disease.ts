@@ -39,6 +39,12 @@ export const article: ResourceArticle = {
     "Không thể chẩn đoán chính xác EHP chỉ bằng mắt thường. Nghi ngờ ao nhiễm EHP bắt buộc phải được xét nghiệm khẳng định bằng phương pháp sinh học phân tử (PCR / qPCR) kết hợp đối soát xu hướng MBW, ADG, FCR và sức ăn trên nhá.",
     "Hiện chưa có bất kỳ loại thuốc hay kháng sinh nào có thể tiêu diệt hoặc chữa khỏi hoàn toàn bào tử EHP trong cơ thể tôm sống. Kiểm soát EHP phụ thuộc 100% vào phòng bệnh: giống sạch bệnh PCR (SPF), kích nổ và triệt tiêu bào tử đáy ao bằng vôi nóng CaO (pH > 12) và an toàn sinh học khép kín.",
   ],
+  keyTakeaways: [
+    "EHP trên tôm có thể làm tôm chậm lớn và không đều cỡ vì ký sinh trùng cản trở quá trình hấp thu dinh dưỡng.",
+    "So sánh mức tăng trọng qua vài lần lấy mẫu để xem tình trạng chậm lớn có kéo dài không.",
+    "Nhờ phòng xét nghiệm xác nhận nghi nhiễm EHP bằng PCR vì tôm không đều cỡ chưa đủ để kết luận nhiễm EHP.",
+    "Chọn tôm giống đã được sàng lọc EHP bằng PCR trước khi thả.",
+  ],
   faqs: [
     {
       question: "Vi bào tử trùng EHP là gì và gây thiệt hại kinh tế như thế nào cho trang trại nuôi tôm?",

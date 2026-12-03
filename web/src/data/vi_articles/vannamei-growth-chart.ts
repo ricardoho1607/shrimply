@@ -39,6 +39,12 @@ export const article: ResourceArticle = {
     "Đàn tôm khỏe mạnh đạt mức tăng trọng từ 0,25 g đến 0,35 g mỗi ngày (ADG) trong giai đoạn tăng trưởng bứt phá cao điểm từ ngày nuôi 45 đến ngày 80.",
     "Tuyệt đối không tăng lượng thức ăn chỉ vì thấy tôm chậm lớn; luôn kiểm tra nồng độ oxy hòa tan lúc rạng sáng và lượng thức ăn thừa trên nhá (sàn ăn) trước tiên.",
   ],
+  keyTakeaways: [
+    "Trong ví dụ của bảng tăng trưởng tôm thẻ chân trắng, trọng lượng trung bình tăng từ 5,4 g lên 7,2 g trong 7 ngày, tương đương mức tăng trọng bình quân (ADG) khoảng 0,26 g/ngày.",
+    "Lấy 0,10–0,15 g/ngày làm mốc tăng trọng trong 30 ngày đầu.",
+    "Ghi trọng lượng mẫu hằng tuần vào Shrimply để biết khi nào tôm bắt đầu chậm lớn.",
+    "Nếu mức tăng trọng xuống dưới 0,18 g/ngày sau DOC 45, kiểm tra ngay oxy hòa tan ban đêm và thức ăn thừa trên nhá.",
+  ],
   faqs: [
     {
       question: "Trọng lượng chuẩn của tôm thẻ chân trắng ở ngày nuôi thứ 30, 60 và 90 (DOC) là bao nhiêu?",

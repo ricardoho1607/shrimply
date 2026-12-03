@@ -37,6 +37,12 @@ export const article: ResourceArticle = {
     "Tải lượng hữu cơ cao, thức ăn thừa thối rữa đáy ao, biến thiên pH/độ kiềm, oxy hòa tan DO sụt giảm, tích tụ amonia/nitrit và sự đồng nhiễm giữa bào tử EHP với vi khuẩn Vibrio độc lực cao tạo nên tác động cộng hưởng bùng phát bệnh.",
     "Phòng ngừa dài hạn phụ thuộc vào quy trình cải tạo ao triệt để, kiểm tra giống sạch bệnh (SPF/PCR), duy trì ổn định môi trường hóa lý, kiểm soát nhá ăn nghiêm ngặt và bổ sung chủng vi sinh Bacillus chất lượng cao thường xuyên.",
   ],
+  keyTakeaways: [
+    "Nếu nghi bệnh phân trắng trên tôm, kiểm tra mặt ao và nhá ăn xem có sợi phân trắng không.",
+    "Giảm khẩu phần khi tôm ăn ít để thức ăn thừa không tích tụ dưới đáy ao.",
+    "Kiểm tra oxy hòa tan, pH, amoniac và nitrit để tìm dấu hiệu tôm bị stress do chất lượng nước.",
+    "Khi thấy dấu hiệu phân trắng, nhờ phòng xét nghiệm kiểm tra EHP và Vibrio nếu có dịch vụ, vì chỉ nhìn phân trắng thì chưa biết được nguyên nhân.",
+  ],
   faqs: [
     {
       question: "Dấu hiệu cảnh báo sớm nhất của bệnh phân trắng (WFD) trên tôm thẻ là gì?",

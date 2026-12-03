@@ -36,6 +36,11 @@ export const article: ResourceArticle = {
     "Hasil kontrol anco wajib dihubungkan secara menyeluruh dengan parameter kualitas air (DO, pH, suhu), cuaca, siklus molting, dan indikasi awal gangguan penyakit.",
     "Pencatatan evaluasi anco yang konsisten mencegah penumpukan sisa pakan di dasar kolam, menekan FCR, serta memandu penyesuaian ransum pakan harian secara presisi.",
   ],
+  keyTakeaways: [
+    "Saat cek anco pakan udang, bandingkan beberapa anco karena hasil dari satu titik belum tentu mewakili nafsu makan udang di seluruh kolam mu.",
+    "Catat sisa pakan di anco secara rutin supaya kamu bisa lihat apakah hasilnya berulang.",
+    "Cek oksigen terlarut, pH, dan suhu bareng hasil anco karena kondisi air bisa bikin udang mu makan lebih sedikit.",
+  ],
   faqs: [
     {
       question: "Berapa banyak pakan yang harus diberikan kepada udang setiap hari?",

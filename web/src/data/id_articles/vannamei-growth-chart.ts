@@ -40,6 +40,12 @@ export const article: ResourceArticle = {
     "Udang yang sehat mencatatkan pertambahan bobot harian (ADG) antara 0,25 gram hingga 0,35 gram per hari pada fase pertumbuhan puncak antara DOC 45 hingga DOC 80.",
     "Jangan pernah menaikkan jatah pakan hanya karena pertumbuhan melambat; periksa selalu kadar oksigen terlarut (DO) dini hari dan kontrol sisa pakan di anco terlebih dahulu.",
   ],
+  keyTakeaways: [
+    "Di tabel pertumbuhan udang vaname, contoh kenaikan bobot rata-rata dari 5,4 g ke 7,2 g dalam 7 hari menghasilkan ADG sekitar 0,26 g/hari.",
+    "Pakai 0,10–0,15 g/hari sebagai acuan pertambahan bobot selama 30 hari pertama.",
+    "Catat bobot sampel mingguan di Shrimply supaya kamu bisa lihat kapan pertumbuhan udang mu mulai melambat.",
+    "Kalau pertambahan bobot turun di bawah 0,18 g/hari setelah DOC 45, segera cek oksigen terlarut malam hari dan sisa pakan di anco.",
+  ],
   faqs: [
     {
       question: "Berapa standar bobot rata-rata (ABW/MBW) udang vaname pada umur 30, 60, dan 90 hari (DOC)?",

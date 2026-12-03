@@ -39,6 +39,12 @@ export const article: ResourceArticle = {
     "Pengamatan tanda fisik visual saja tidak cukup untuk diagnosis definitif. Dugaan infeksi EHP wajib dikonfirmasi melalui pengujian laboratorium terakreditasi (PCR, qPCR, atau histopatologi) dengan memadukan evaluasi data tren MBW, ADG, FCR, respons pakan di anco, dan riwayat kolam.",
     "Hingga saat ini belum ada pengobatan kimiawi atau antibiotik yang terbukti efektif menyembuhkan EHP di dalam kolam aktif; pengendalian bertumpu mutlak pada pencegahan melalui benur SPF bersertifikat PCR, inaktivasi spora dasar kolam dengan pengapuran CaO (pH > 12), desinfeksi air tandon, serta disiplin biosekuriti ketat.",
   ],
+  keyTakeaways: [
+    "EHP pada udang bisa bikin udang mu tumbuh lambat dan ukurannya tidak seragam karena parasit ini mengganggu penyerapan nutrisi.",
+    "Bandingkan catatan pertambahan bobot dari beberapa kali sampling supaya kamu tahu apakah masalahnya berulang.",
+    "Minta lab mengonfirmasi dugaan EHP dengan tes PCR karena ukuran udang yang tidak seragam saja belum cukup untuk memastikan EHP.",
+    "Pilih benur yang sudah diperiksa dengan PCR untuk EHP sebelum kamu tebar.",
+  ],
   faqs: [
     {
       question: "Apa itu EHP pada budidaya udang vaname dan bagaimana gejalanya di tambak?",

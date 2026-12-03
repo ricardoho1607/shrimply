@@ -37,6 +37,11 @@ export const article: ResourceArticle = {
     "Kết quả kiểm tra nhá phải luôn được đối chiếu đồng bộ với chất lượng nước (DO, pH, nhiệt độ), thời tiết, chu kỳ lột xác và dấu hiệu sức khỏe của tôm trước khi quyết định can thiệp.",
     "Cố định tỷ lệ thức ăn bỏ nhá (0,8%–1,5%), canh dỡ nhá đúng thời gian quy định (1–2,5 giờ theo cỡ tôm) và ghi chép nhật ký chuẩn xác giúp loại bỏ thức ăn thừa, giảm thiểu FCR và bảo vệ nền đáy ao.",
   ],
+  keyTakeaways: [
+    "Khi kiểm tra nhá thức ăn cho tôm, hãy so sánh vài nhá vì kết quả ở một vị trí có thể không phản ánh sức ăn của cả ao.",
+    "Ghi lại lượng thức ăn thừa trên nhá đều đặn để xem tình trạng đó có lặp lại không.",
+    "Kiểm tra oxy hòa tan, pH và nhiệt độ cùng với kết quả kiểm tra nhá vì điều kiện nước có thể làm tôm ăn ít đi.",
+  ],
   faqs: [
     {
       question: "Nên cho tôm ăn bao nhiêu thức ăn mỗi ngày là hợp lý?",

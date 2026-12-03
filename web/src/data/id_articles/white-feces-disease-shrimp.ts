@@ -37,6 +37,12 @@ export const article: ResourceArticle = {
     "Beban bahan organik tinggi, sisa pakan membusuk, alkalinitas atau pH yang tidak stabil, defisit oksigen terlarut (DO), akumulasi amonia/nitrit, mikrosporidia EHP, dan bakteri Vibrio patogenik bekerja secara sinergis merusak hepatopankreas serta mikrobioma usus udang.",
     "Pencegahan jangka panjang bertumpu pada persiapan kolam yang higienis, skrining benur bebas patogen (SPF/PCR), kestabilan kualitas air, kontrol pakan presisi di anco, biosekuriti ketat, dan aplikasi rutin probiotik unggul seperti galur Bacillus.",
   ],
+  keyTakeaways: [
+    "Kalau kamu curiga penyakit berak putih pada udang, cek permukaan kolam dan anco untuk melihat apakah ada untaian kotoran putih.",
+    "Kurangi jatah saat udang mu kurang makan supaya sisa pakan tidak menumpuk di dasar kolam.",
+    "Cek oksigen terlarut, pH, amonia, dan nitrit untuk mencari tanda stres dari air kolam mu.",
+    "Kalau ada tanda berak putih, minta lab memeriksa EHP dan Vibrio jika layanan tersedia karena kotoran putih saja belum menunjukkan penyebabnya.",
+  ],
   faqs: [
     {
       question: "Apa saja tanda-tanda awal timbulnya penyakit berak putih (WFD) pada udang vaname?",

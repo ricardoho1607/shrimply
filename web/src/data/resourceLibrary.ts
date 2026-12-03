@@ -1330,6 +1330,12 @@ export const resourceArticles: ResourceArticle[] = [
       "Healthy shrimp gain between 0.25 g and 0.35 g every day (ADG) during their peak growing period between Day 45 and Day 80.",
       "Never increase feed just because growth slows down; always check morning oxygen levels and feed trays first.",
     ],
+    keyTakeaways: [
+      "In the vannamei growth chart example, a rise in average weight from 5.4 g to 7.2 g over 7 days gives an average daily gain (ADG) of about 0.26 g/day.",
+      "Use 0.10–0.15 g/day as a weight-gain reference for the first 30 days.",
+      "Log weekly sample weights in Shrimply so you can see when your shrimp start growing more slowly.",
+      "If weight gain drops below 0.18 g/day after DOC 45, check overnight dissolved oxygen and feed tray leftovers right away.",
+    ],
     faqs: [
       {
         question: "What is the expected weight of Vannamei shrimp at 30, 60, and 90 days?",
@@ -2230,6 +2236,11 @@ export const resourceArticles: ResourceArticle[] = [
       "Tray results should be connected to water quality, weather, molting, and disease signals.",
       "Consistent tray records can reduce waste and improve feed decisions.",
     ],
+    keyTakeaways: [
+      "For shrimp feed tray observations, compare several trays because one tray may not reflect appetite across your pond.",
+      "Record feed tray leftovers regularly so you can see whether the pattern repeats.",
+      "Check dissolved oxygen, pH, and temperature alongside tray results because water conditions can make your shrimp eat less.",
+    ],
     faqs: [
       {
         question: "How much should I feed shrimp each day?",
@@ -2493,6 +2504,12 @@ export const resourceArticles: ResourceArticle[] = [
       "High organic load, feed waste, unstable pH or alkalinity, low dissolved oxygen, ammonia or nutrient buildup, EHP, Vibrio, and gut dysbiosis can work together.",
       "Long-term prevention depends on clean pond preparation, strong seed screening, stable water quality, careful feeding, biosecurity, and routine use of proven probiotics or feed additives.",
     ],
+    keyTakeaways: [
+      "If you suspect white feces disease in shrimp, check the pond surface and feed trays for white fecal strings.",
+      "Reduce the ration when your shrimp eat less so uneaten feed does not build up on the pond bottom.",
+      "Check dissolved oxygen, pH, ammonia, and nitrite for signs of water-quality stress in your pond.",
+      "If you see signs of white feces disease, ask a lab to test for EHP and Vibrio where testing is available, since white feces alone cannot tell you the cause.",
+    ],
     sections: [
       {
         heading: "What WFD actually is",
@@ -2599,6 +2616,12 @@ export const resourceArticles: ResourceArticle[] = [
       "EHP is a microsporidian parasite of the hepatopancreas that usually causes chronic growth loss, uneven size, poor FCR, and weaker harvest value rather than sudden mass mortality.",
       "Visual signs are not enough. Suspected EHP should be confirmed with PCR, histology, or qualified lab testing while the farm reviews MBW, ADG, FCR, feed response, and pond history.",
       "There is no reliable in-pond cure once EHP is established, so prevention depends on screened PL, pond-bottom hygiene, sludge control, clean water movement, dedicated tools, and strict biosecurity.",
+    ],
+    keyTakeaways: [
+      "EHP in shrimp can cause slow growth and uneven sizes because the parasite interferes with nutrient absorption.",
+      "Compare weight gains across several samples to see whether the growth problem persists.",
+      "Ask a lab to confirm suspected EHP with a PCR test because uneven shrimp sizes alone cannot confirm EHP.",
+      "Choose post-larvae that have been screened for EHP by PCR before stocking.",
     ],
     sections: [
       {
@@ -2707,6 +2730,12 @@ export const resourceArticles: ResourceArticle[] = [
       "WSSV is one of the fastest-moving viral diseases in shrimp farming and can cause severe pond losses if response is delayed.",
       "White spots may appear, but farms should not wait for perfect visual signs. Sudden appetite drop, abnormal swimming, rising mortality, and PCR confirmation matter more.",
       "There is no reliable in-pond cure for WSSV, so the correct response is rapid containment, movement control, lab testing, emergency harvest review, and strict prevention for future cycles.",
+    ],
+    keyTakeaways: [
+      "If feed suddenly goes uneaten and deaths rise, report suspected white spot syndrome virus (WSSV) in shrimp to the farm lead right away.",
+      "Isolate the suspect pond immediately to keep its water, shrimp, and equipment from moving to healthy ponds.",
+      "Ask a lab to confirm suspected WSSV with a PCR test because white spots alone cannot identify the cause.",
+      "Choose post-larvae that have been screened for WSSV by PCR before stocking.",
     ],
     sections: [
       {

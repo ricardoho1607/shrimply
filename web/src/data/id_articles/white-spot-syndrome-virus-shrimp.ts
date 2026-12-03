@@ -38,6 +38,12 @@ export const article: ResourceArticle = {
     "Bintik putih pada karapas dapat muncul, namun petambak tidak boleh menunggu tanda visual tersebut; penurunan drastis nafsu makan di anco, udang berenang lesu di tepi pematang, lonjakan kematian, dan konfirmasi uji PCR jauh lebih krusial untuk tindakan darurat.",
     "Tidak ada obat kimiawi maupun antibiotik yang dapat menyembuhkan WSSV di kolam; respons yang tepat adalah isolasi operasional dan karantina air seketika, pembatasan pergerakan tambak, pengujian laboratorium, evaluasi panen darurat rasional, serta pencegahan biosekuriti ketat untuk siklus berikutnya.",
   ],
+  keyTakeaways: [
+    "Kalau pakan mendadak tersisa dan kematian naik, segera laporkan dugaan virus bintik putih (WSSV) pada udang ke penanggung jawab tambak.",
+    "Segera isolasi kolam yang dicurigai supaya air, udang, dan peralatan dari kolam itu tidak pindah ke kolam sehat.",
+    "Minta lab mengonfirmasi dugaan WSSV dengan tes PCR karena bintik putih saja belum bisa memastikan penyebabnya.",
+    "Pilih benur yang sudah diperiksa dengan PCR untuk WSSV sebelum kamu tebar.",
+  ],
   faqs: [
     {
       question: "Apa tanda-tanda klinis paling awal dari serangan virus WSSV pada udang vaname?",

@@ -39,6 +39,12 @@ export const article: ResourceArticle = {
     "Mặc dù các đốm trắng dưới giáp đầu ngực là dấu hiệu điển hình, người nuôi tuyệt đối không được chờ đến khi đốm trắng xuất hiện rõ mới hành động. Tôm bỏ ăn đột ngột trên nhá, bơi lờ đờ tấp mé, tỷ lệ chết tăng vọt và xét nghiệm PCR là những chỉ báo quyết định.",
     "Không có bất kỳ loại hóa chất, kháng sinh hay phương thuốc nào có thể chữa khỏi virus WSSV trong ao nuôi. Biện pháp duy nhất là cô lập tức thì ao bệnh và nguồn nước, ngưng cho ăn, xét nghiệm PCR khẩn cấp, đánh giá thu hoạch chạy dịch hoặc xử lý chlorine triệt để trước khi lây lan toàn trại.",
   ],
+  keyTakeaways: [
+    "Nếu thức ăn đột ngột còn thừa và tôm chết nhiều hơn, báo ngay cho người phụ trách trại khi nghi tôm nhiễm virus đốm trắng (WSSV).",
+    "Cách ly ngay ao nghi nhiễm để nước, tôm và dụng cụ từ ao đó không chuyển sang ao khỏe.",
+    "Nhờ phòng xét nghiệm xác nhận nghi nhiễm WSSV bằng PCR vì chỉ nhìn đốm trắng thì chưa xác định được nguyên nhân.",
+    "Chọn tôm giống đã được sàng lọc WSSV bằng PCR trước khi thả.",
+  ],
   faqs: [
     {
       question: "Dấu hiệu cảnh báo lâm sàng sớm nhất của tôm thẻ chân trắng khi nhiễm virus đốm trắng (WSSV) là gì?",
