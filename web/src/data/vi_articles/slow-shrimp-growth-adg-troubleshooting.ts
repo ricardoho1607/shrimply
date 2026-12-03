@@ -37,6 +37,13 @@ export const article: ResourceArticle = {
   updatedAt: "2026-11-29",
   relatedFeature: { label: "Phần Mềm Quản Lý Tăng Trưởng & Thu Mẫu", href: "/vi/features/growth-sampling" },
   takeaways: ["Các yếu tố chính gồm EHP, FCR xấu đi, DO thấp, thức ăn kém chất lượng và mật độ thả quá cao.", "Kiểm tra DO và chất lượng nước, xem lại FCR và xét nghiệm PCR tìm EHP nếu tôm không đồng đều về kích cỡ."],
+  keyTakeaways: [
+    "Nếu tôm thẻ chân trắng chậm lớn, tính mức tăng trọng bình quân ngày (ADG). Ví dụ, trọng lượng trung bình tăng từ 5 lên 10 gam trong 20 ngày thì ADG là 0,25 gam mỗi ngày.",
+    "Lấy 10–12 gam ở DOC 60 và 18–22 gam ở DOC 90 làm mốc trọng lượng ban đầu.",
+    "Lấy mẫu mỗi 7–10 ngày theo cùng một cách để có thể so sánh kết quả.",
+    "Kiểm tra oxy hòa tan, nhất là gần sáng, vì oxy thấp có thể làm tôm ăn ít đi.",
+    "Nếu tôm vẫn chậm lớn và kích cỡ ngày càng chênh lệch, nhờ phòng xét nghiệm kiểm tra EHP bằng PCR.",
+  ],
   faqs: [
     {
       question: "Tôm còi có thể bắt kịp đà tăng trưởng không?",
@@ -135,6 +142,7 @@ export const article: ResourceArticle = {
     },
     {
       heading: "Ghi chép với Shrimply",
+      keyTakeawaysBefore: true,
       body: [
         "Ghi thức ăn, DO và tăng trưởng của tôm theo từng ao trong [Shrimply](https://www.shrimplytech.com/vi/vannamei-shrimp-farming-app), và Orson giúp bạn đọc xu hướng. [Dùng thử miễn phí cho tối đa 10 ao](https://www.shrimplytech.com/pricing)."
       ]

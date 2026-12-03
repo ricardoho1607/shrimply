@@ -41,6 +41,12 @@ export const article: ResourceArticle = {
     }
   ],
   takeaways: [quickAnswer],
+  keyTakeaways: [
+    "Để biết khi nào thu hoạch tôm thẻ chân trắng, kiểm tra cỡ tôm từ trọng lượng mẫu. Ví dụ, tôm 20 g là cỡ 50 vì lấy 1.000 g chia cho 20 g được 50 con/kg.",
+    "Lấy mốc 90–120 ngày nuôi và trọng lượng trung bình 16–20 g mỗi con để chọn ngày thu hoạch.",
+    "Chọn thu tỉa nếu một phần tôm đã đạt cỡ mục tiêu và cần giảm mật độ.",
+    "Hoãn thu hoạch khi tôm lột xác đồng loạt vì vỏ còn mềm và dễ hư hỏng.",
+  ],
   sections: [
     {
       heading: "Khi nào tôm thẻ chân trắng sẵn sàng thu hoạch?",

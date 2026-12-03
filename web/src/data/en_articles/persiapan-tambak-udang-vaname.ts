@@ -16,6 +16,12 @@ export const article: ResourceArticle = {
     "Clear black sludge before drying, then spread dolomite evenly over the dry bottom.",
     "Test the water on stocking day and gradually acclimate the postlarvae.",
   ],
+  keyTakeaways: [
+    `For vannamei shrimp pond preparation, allow ${preparationDays} days for drying and waiting for the water to be ready, excluding liming, disinfection, and filling.`,
+    `Dry your pond bottom for ${dryingDays} days until the soil cracks after removing excess black sludge.`,
+    "Spread dolomite evenly over the dry bottom to help stabilize pH.",
+    `Allow ${waterDays} days after filling as a guide, then stock once plankton has grown and salinity, pH, and dissolved oxygen checks pass.`,
+  ],
   sections: [
     {
       heading: "How long should you dry the pond before stocking?",

@@ -28,6 +28,12 @@ export const article: ResourceArticle = {
     "Đo oxy trước bình minh và cố gắng giữ pH ổn định ở 8,0–8,3.",
     "Kiểm tra hàm lượng khoáng nếu vỏ chậm cứng, nhất là khi độ mặn dưới 15 ppt.",
   ],
+  keyTakeaways: [
+    "Vào ngày tôm thẻ chân trắng lột xác đồng loạt, giảm 30–50% lượng thức ăn vì tôm ăn ít hơn trong 3–5 ngày quanh thời điểm lột.",
+    "Đo oxy hòa tan trước bình minh sau đêm tôm lột đồng loạt vì đây thường là lúc oxy thấp nhất.",
+    "Lấy pH 8,0–8,3 làm khoảng tham chiếu khi tôm lột xác.",
+    "Nếu vỏ vẫn mềm sau thời gian đáng lẽ đã cứng lại, kiểm tra kali và magiê, nhất là khi độ mặn trong ao dưới 15 ppt.",
+  ],
   sections: [
     {
       heading: "Lột xác ở tôm thẻ chân trắng là gì?",

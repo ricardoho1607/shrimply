@@ -32,6 +32,12 @@ export const article: ResourceArticle = {
     "Đo oxy hòa tan (DO), pH, nhiệt độ và amoniac.",
     "Giảm lượng thức ăn từ 30 đến 50 phần trăm và tăng sục khí tối đa.",
   ],
+  keyTakeaways: [
+    "Nếu tôm thẻ chân trắng bỏ ăn, kiểm tra vài nhá sau khi cho ăn 2 giờ để xem thức ăn còn dư không.",
+    "Đo oxy hòa tan (DO), pH, nhiệt độ và amoniac vì chất lượng nước kém có thể làm tôm ăn ít đi.",
+    "Giảm 30–50% lượng thức ăn khi tôm ăn ít đi để thức ăn thừa không tích tụ dưới đáy ao.",
+    "Chờ đến khi nhá sạch trở lại và chất lượng nước ổn định rồi mới tăng khẩu phần.",
+  ],
   sections: [
     {
       heading: "Trả lời nhanh",

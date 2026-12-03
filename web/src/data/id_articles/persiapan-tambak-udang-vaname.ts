@@ -20,6 +20,12 @@ export const article: ResourceArticle = {
     "Bersihkan lumpur hitam sebelum jemur, lalu tebar dolomit merata di dasar yang kering.",
     "Cek air di hari tebar dan sesuaikan benur secara bertahap dengan air kolam.",
   ],
+  keyTakeaways: [
+    `Untuk persiapan tambak udang vaname, rencanakan ${preparationDays} hari untuk pengeringan dan menunggu air siap, di luar waktu pengapuran, sterilisasi, dan pengisian.`,
+    `Keringkan dasar kolam mu ${dryingDays} hari sampai tanah retak setelah lumpur hitam berlebih diangkat.`,
+    "Tebar dolomit merata di dasar yang kering untuk membantu menstabilkan pH.",
+    `Pakai ${waterDays} hari setelah isi air sebagai patokan, lalu tebar benur kalau plankton sudah tumbuh dan cek salinitas, pH, serta oksigen terlarut sudah aman.`,
+  ],
   sections: [
     {
       heading: "Berapa lama pengeringan tambak sebelum tebar?",

@@ -36,6 +36,13 @@ export const article: ResourceArticle = {
   updatedAt: "2026-11-29",
   relatedFeature: { label: "Software Sampling Pertumbuhan Udang", href: "/id/features/growth-sampling" },
   takeaways: ["Penyebab utama adalah EHP, FCR yang memburuk, DO rendah, kualitas pakan buruk, dan padat tebar terlalu tinggi.", "Cek DO dan kualitas air, periksa FCR, dan lakukan tes PCR untuk EHP jika ukuran udang tidak merata."],
+  keyTakeaways: [
+    "Kalau udang vaname lambat tumbuh, hitung pertambahan bobot harian (ADG). Contohnya, kenaikan bobot rata-rata dari 5 ke 10 gram dalam 20 hari menghasilkan ADG 0,25 gram per hari.",
+    "Pakai 10–12 gram pada DOC 60 dan 18–22 gram pada DOC 90 sebagai patokan awal berat udang mu.",
+    "Ambil sampel tiap 7–10 hari dengan cara yang sama supaya hasilnya bisa dibandingkan.",
+    "Cek oksigen terlarut, terutama menjelang pagi, karena oksigen rendah bisa menurunkan nafsu makan udang mu.",
+    "Kalau pertumbuhan tetap lambat dan ukuran makin timpang, minta lab cek EHP dengan tes PCR.",
+  ],
   faqs: [
     {
       question: "Apakah udang kerdil bisa mengejar pertumbuhan?",
@@ -134,6 +141,7 @@ export const article: ResourceArticle = {
     },
     {
       heading: "Catat dengan Shrimply",
+      keyTakeawaysBefore: true,
       body: [
         "Catat pakan, DO, dan pertumbuhan udang mu per kolam di [Shrimply](https://www.shrimplytech.com/id/vannamei-shrimp-farming-app), dan Orson membantu membaca trennya. [Coba gratis hingga 10 kolam](https://www.shrimplytech.com/id/pricing)."
       ]

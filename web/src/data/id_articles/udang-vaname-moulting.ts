@@ -28,6 +28,12 @@ export const article: ResourceArticle = {
     "Pantau oksigen menjelang subuh dan usahakan pH 8,0–8,3 tetap stabil.",
     "Cek kadar mineral jika cangkang tetap lunak, terutama di bawah 15 ppt.",
   ],
+  keyTakeaways: [
+    "Saat moulting massal pada udang vaname, kurangi pakan 30–50% karena udang mu makan lebih sedikit selama 3–5 hari di sekitar waktu ganti kulit.",
+    "Ukur oksigen terlarut sebelum subuh pada malam moulting massal karena kadarnya sering paling rendah saat itu.",
+    "Pakai pH 8,0–8,3 sebagai acuan saat udang mu ganti kulit.",
+    "Kalau cangkang tetap lunak setelah waktunya mengeras, cek kadar kalium dan magnesium, terutama kalau salinitas kolam mu di bawah 15 ppt.",
+  ],
   sections: [
     {
       heading: "Apa itu moulting pada udang vaname?",

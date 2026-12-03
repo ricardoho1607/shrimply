@@ -29,6 +29,12 @@ export const article: ResourceArticle = {
     "Ukur oksigen terlarut (DO), pH, suhu, dan amonia.",
     "Kurangi pakan 30 sampai 50 persen dan maksimalkan aerasi.",
   ],
+  keyTakeaways: [
+    "Kalau udang vaname tidak mau makan, cek beberapa anco 2 jam setelah tebar pakan untuk melihat apakah pakan masih tersisa.",
+    "Ukur oksigen terlarut (DO), pH, suhu, dan amonia karena air yang kurang baik bisa menurunkan nafsu makan udang mu.",
+    "Kurangi pakan 30–50% saat nafsu makan turun supaya sisa pakan tidak menumpuk di dasar kolam mu.",
+    "Tahan kenaikan pakan sampai anco kembali habis dan kualitas air stabil.",
+  ],
   sections: [
     {
       heading: "Jawaban singkat",

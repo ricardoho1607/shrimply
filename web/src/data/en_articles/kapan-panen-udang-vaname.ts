@@ -40,6 +40,12 @@ export const article: ResourceArticle = {
     }
   ],
   takeaways: [quickAnswer],
+  keyTakeaways: [
+    "To decide when to harvest vannamei shrimp, check size from your sample weights. For example, 20 g shrimp are size 50 because 1,000 g divided by 20 g gives 50 shrimp per kg.",
+    "Use 90–120 days and an average weight of 16–20 g per shrimp as a guide before choosing a harvest date.",
+    "Choose partial harvest if some shrimp have reached your target size and you need to reduce crowding.",
+    "Delay harvest during mass moulting because the shells are still soft and easily damaged.",
+  ],
   sections: [
     {
       heading: "When are vannamei shrimp ready to harvest?",

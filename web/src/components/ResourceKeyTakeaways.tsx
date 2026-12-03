@@ -8,14 +8,16 @@ const headings = {
 export default function ResourceKeyTakeaways({
   locale,
   items,
+  withinSections = false,
 }: {
   locale: keyof typeof headings;
   items?: string[];
+  withinSections?: boolean;
 }) {
   if (!items?.length) return null;
 
   return (
-    <section aria-labelledby="resource-key-takeaways" style={{ marginTop: "56px" }}>
+    <section aria-labelledby="resource-key-takeaways" style={withinSections ? undefined : { marginTop: "56px" }}>
       <h2 id="resource-key-takeaways" className="feature-title" style={{ fontSize: "1.7rem", marginBottom: "20px" }}>
         {headings[locale]}
       </h2>

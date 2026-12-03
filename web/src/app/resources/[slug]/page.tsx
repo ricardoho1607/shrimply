@@ -487,7 +487,10 @@ export default async function ResourceArticlePage({ params }: ResourcePageProps)
 
               <div className="resource-article-content">
                 <div style={{ display: "grid", gap: "54px" }}>
-                  {article.sections.map(section => (
+                  {article.sections.flatMap(section => [
+                    section.keyTakeawaysBefore ? (
+                      <ResourceKeyTakeaways key="key-takeaways" locale="en" items={article.keyTakeaways} withinSections />
+                    ) : null,
                     <section key={section.heading}>
                       <h2 className="section-title" style={{ fontSize: "clamp(2rem, 3vw, 3rem)", marginBottom: "24px" }}>
                         {section.heading}
@@ -577,8 +580,8 @@ export default async function ResourceArticlePage({ params }: ResourcePageProps)
                           </div>
                         ) : null}
                       </div>
-                    </section>
-                  ))}
+                    </section>,
+                  ])}
                 </div>
 
                 {article.example ? (
@@ -602,7 +605,9 @@ export default async function ResourceArticlePage({ params }: ResourcePageProps)
                   </section>
                 ) : null}
 
-                <ResourceKeyTakeaways locale="en" items={article.keyTakeaways} />
+                {article.sections.some(section => section.keyTakeawaysBefore) ? null : (
+                  <ResourceKeyTakeaways locale="en" items={article.keyTakeaways} />
+                )}
                 {article.recordWithShrimply ? <RecordResourceWithShrimply record={article.recordWithShrimply} /> : null}
 
                 <section style={{ marginTop: "56px" }}>

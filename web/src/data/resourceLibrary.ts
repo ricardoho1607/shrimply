@@ -86,6 +86,7 @@ export type ResourceArticle = {
   keyTakeaways?: string[];
   sections: {
     heading: string;
+    keyTakeawaysBefore?: boolean;
     body: string[];
     items?: string[];
     ordered?: boolean;
@@ -1474,6 +1475,13 @@ export const resourceArticles: ResourceArticle[] = [
     updatedAt: "2026-11-29",
     relatedFeature: { label: "Growth & Sampling Software", href: "/shrimp-growth-sampling-software" },
     takeaways: ["The main factors are EHP, worsening FCR, low DO, poor feed quality and excessive stocking density.", "Check DO and water quality, review FCR and arrange a PCR test for EHP if shrimp sizes are uneven."],
+    keyTakeaways: [
+      "If you see slow vannamei shrimp growth, calculate average daily gain (ADG). For example, average weight rising from 5 to 10 grams in 20 days gives an ADG of 0.25 grams per day.",
+      "Use 10–12 grams at DOC 60 and 18–22 grams at DOC 90 as starting weight benchmarks.",
+      "Sample every 7–10 days using the same method so the results are comparable.",
+      "Check dissolved oxygen, especially before dawn, because low oxygen can reduce your shrimp’s appetite.",
+      "If growth stays slow and shrimp sizes become more uneven, ask a lab to test for EHP by PCR.",
+    ],
     faqs: [
       {
         question: "Can stunted shrimp catch up on growth?",
@@ -1572,6 +1580,7 @@ export const resourceArticles: ResourceArticle[] = [
       },
       {
         heading: "Record it with Shrimply",
+        keyTakeawaysBefore: true,
         body: [
           "Record feed, DO, and shrimp growth per pond in [Shrimply](https://www.shrimplytech.com/vannamei-shrimp-farming-app), and Orson helps you read the trend. [Try it free for up to 10 ponds](https://www.shrimplytech.com/pricing)."
         ]
@@ -2037,6 +2046,12 @@ export const resourceArticles: ResourceArticle[] = [
       "Check the feed tray for leftovers after 2 hours.",
       "Measure dissolved oxygen (DO), pH, temperature, and ammonia.",
       "Cut feed by 30 to 50 percent and maximise aeration.",
+    ],
+    keyTakeaways: [
+      "If your vannamei shrimp are not eating, check several trays 2 hours after feeding to see whether feed is still left.",
+      "Measure dissolved oxygen (DO), pH, temperature, and ammonia because poor water quality can reduce your shrimp’s appetite.",
+      "Cut feed by 30–50% when appetite drops so uneaten feed does not build up on the pond bottom.",
+      "Hold off on increasing the ration until the trays are empty again and water quality is stable.",
     ],
     sections: [
       {

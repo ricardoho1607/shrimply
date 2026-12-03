@@ -41,6 +41,12 @@ export const article: ResourceArticle = {
     }
   ],
   takeaways: [quickAnswer],
+  keyTakeaways: [
+    "Untuk menentukan kapan panen udang vaname, cek size dari berat sampel. Contohnya, udang 20 gram berarti size 50 karena 1.000 gram dibagi 20 gram hasilnya 50 ekor per kg.",
+    "Pakai umur 90–120 hari dan berat rata-rata 16–20 gram per ekor sebagai patokan sebelum memilih tanggal panen.",
+    "Pilih panen parsial kalau sebagian udang mu sudah masuk size target dan kepadatan perlu dikurangi.",
+    "Tunda panen saat moulting massal karena cangkang udang mu masih lunak dan mudah rusak.",
+  ],
   sections: [
     {
       heading: "Kapan udang vaname siap panen?",

@@ -26,6 +26,12 @@ export const article: ResourceArticle = {
     "Check oxygen before dawn and aim to keep pH stable at 8.0–8.3.",
     "Test mineral levels if shells stay soft, especially below 15 ppt.",
   ],
+  keyTakeaways: [
+    "On vannamei shrimp mass molting day, cut feed by 30–50% because your shrimp eat less for 3–5 days around the molt.",
+    "Measure dissolved oxygen before dawn on a mass molting night because it is often lowest then.",
+    "Use pH 8.0–8.3 as a working target during molting.",
+    "If shells stay soft past the hardening period, test potassium and magnesium, especially if your pond salinity is below 15 ppt.",
+  ],
   sections: [
     {
       heading: "What is molting in vannamei shrimp?",

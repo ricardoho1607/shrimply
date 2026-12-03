@@ -18,6 +18,12 @@ export const article: ResourceArticle = {
     "Vét bùn đen trước khi phơi ao, rồi rải đều dolomite trên đáy ao khô.",
     "Đo nước vào ngày thả và cho tôm giống làm quen dần với nước ao.",
   ],
+  keyTakeaways: [
+    `Khi chuẩn bị ao nuôi tôm thẻ chân trắng, dự trù ${preparationDays} ngày để phơi đáy và chờ nước đạt yêu cầu, chưa tính thời gian bón vôi, khử trùng và cấp nước.`,
+    `Sau khi vét bùn đen dư thừa, phơi đáy ao ${dryingDays} ngày đến khi đất nứt.`,
+    "Rải đều vôi dolomite trên đáy ao khô để giúp ổn định pH.",
+    `Dự trù ${waterDays} ngày sau khi cấp nước, rồi thả giống khi sinh vật phù du đã phát triển và kết quả đo độ mặn, pH và oxy hòa tan đạt yêu cầu.`,
+  ],
   sections: [
     {
       heading: "Phơi đáy ao bao lâu trước khi thả giống?",
