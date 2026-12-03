@@ -36,6 +36,12 @@ export const article: ResourceArticle = {
     "Tình trạng đứt cám (stockout) làm gián đoạn nhịp cho ăn và chu kỳ lột xác, trong khi tồn kho quá mức (overstocking) gia tăng nguy cơ ẩm mốc, nhiễm độc tố mycotoxin và thoái hóa các dưỡng chất thiết yếu.",
     "Ghi chép đầy đủ số lô (batch), hạn sử dụng và kiểm kê đối soát tồn kho thực tế hàng tuần giúp trang trại truy tìm ngay nguyên nhân gốc rễ khi tôm giảm ăn bất thường trên nhá hoặc FCR tăng cao.",
   ],
+  keyTakeaways: [
+    "Khi kiểm soát tồn kho thức ăn nuôi tôm, ghi số lượng nhập, loại thức ăn, số lô nếu có và nhà cung cấp.",
+    "Chỉ trừ tồn kho khi thức ăn thực sự được xuất cho ao để số dư khớp với lượng còn trong kho.",
+    "Kiểm kê thực tế mỗi tuần để phát hiện chênh lệch trước khi hết thức ăn.",
+    "Xem khi nào cần đặt thêm trước khi nhu cầu thức ăn của ao tăng.",
+  ],
   faqs: [
     {
       question: "Tại sao sự cố đứt thức ăn (stockout) giữa vụ nuôi lại đặc biệt nguy hiểm đối với tôm thẻ chân trắng?",

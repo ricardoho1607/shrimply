@@ -35,6 +35,12 @@ export const article: ResourceArticle = {
     "Các nhóm chi phí trọng yếu như thức ăn (50–60%), tôm giống PL, tiền điện chạy quạt/bơm, dầu diesel, khoáng chất, men vi sinh và nhân công phải được phân bổ chi tiết cho từng ao nuôi cụ thể.",
     "Phân tích hiệu quả tài chính và biên lợi nhuận chỉ thực sự chuẩn xác khi dữ liệu sinh học ao nuôi (FCR, tỷ lệ sống SR, tăng trọng ADG, cỡ size) được đối chiếu đồng bộ với sổ sách kế toán.",
   ],
+  keyTakeaways: [
+    "Để tính giá thành tôm (COGS) trên mỗi kilogram, chia tổng chi phí sản xuất của vụ nuôi cho số kilogram tôm đã bán.",
+    "Ghi chi phí thức ăn, giống, nhân công, năng lượng và thu hoạch theo từng ao và từng vụ để biết chi phí phát sinh ở đâu.",
+    "Ghi chi phí ngay khi phát sinh để không phải dựa vào trí nhớ sau thu hoạch.",
+    "Đối chiếu biến động giá thành với hệ số chuyển đổi thức ăn (FCR) và tỷ lệ sống để tìm nguyên nhân chi phí tăng.",
+  ],
   faqs: [
     {
       question: "Sự khác biệt giữa COGS, OPEX chung và CAPEX trong quản lý tài chính trang trại tôm là gì?",

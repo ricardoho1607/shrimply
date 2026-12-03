@@ -964,6 +964,12 @@ export const resourceArticles: ResourceArticle[] = [
       "Feed, water quality, mortality, and sampling records should be reviewed together.",
       "The strongest pond review compares actual results against the original cycle plan.",
     ],
+    keyTakeaways: [
+      "To assess shrimp pond performance, review sample weights, growth rate, feed use, mortality, and water quality together each week.",
+      "Compare your pond’s results with the stocking plan and target harvest window to see if the crop is on track.",
+      "Flag ponds where feed use rises without a matching increase in growth.",
+      "Keep harvest and cost records under the same pond cycle so you can assess the yield alongside its costs.",
+    ],
     sections: [
       {
         heading: "Why pond performance is more than harvest weight",
@@ -1738,6 +1744,12 @@ export const resourceArticles: ResourceArticle[] = [
       "Feed trays, sampling, survival, mortality, partial harvests, and water quality must guide the final amount.",
       "Feed index plans forward, while FCR reviews how efficiently past feed produced biomass.",
     ],
+    keyTakeaways: [
+      "In the shrimp feed index example, a pond at DOC 30 with 100,000 shrimp and an index of 0.40has a starting ration of 12 kg of feed per day.",
+      "Update estimated shrimp numbers after recorded deaths or partial harvests so the formula does not allocate feed to shrimp that are no longer in the pond.",
+      "Check several feed trays before adjusting the ration because one tray may not reflect your shrimp’s appetite across the pond.",
+      "Check water quality before raising the ration because low oxygen can reduce your shrimp’s appetite.",
+    ],
     faqs: [
       {
         question: "How do I calculate the shrimp feed index ration?",
@@ -2216,6 +2228,12 @@ export const resourceArticles: ResourceArticle[] = [
       "Feed inventory is both a cost-control and production-control system.",
       "Stockouts can disrupt feeding rhythm, while overstocking can create storage and quality risk.",
       "Batch and movement records help farms explain poor feed response.",
+    ],
+    keyTakeaways: [
+      "For shrimp farm feed inventory control, log feed arrivals with quantity, product, batch when available, and supplier.",
+      "Deduct stock when feed is actually issued to your pond so the balance reflects what is still in storage.",
+      "Count physical stock weekly so you catch discrepancies before the feed runs out.",
+      "Check when to reorder before your pond’s feed demand rises.",
     ],
     sections: [
       {
@@ -2969,6 +2987,12 @@ export const resourceArticles: ResourceArticle[] = [
       "Feed, seed, labor, energy, and treatments should be tied to pond cycles.",
       "Profitability analysis improves when biological and finance records agree.",
     ],
+    keyTakeaways: [
+      "To calculate shrimp farm COGS per kilogram, divide total production costs for the crop by the kilograms of shrimp sold.",
+      "Record feed, seed, labour, energy, and harvest costs by pond and crop so you can trace where the costs came from.",
+      "Record costs as they occur so you do not have to rely on memory after harvest.",
+      "Compare changes in COGS with feed conversion ratio (FCR) and survival to help investigate rising costs.",
+    ],
     faqs: [
       {
         question: "How do I calculate shrimp farm profitability?",
@@ -3031,6 +3055,12 @@ export const resourceArticles: ResourceArticle[] = [
       "Cash flow is about timing, not only total profit.",
       "Feed demand often rises before harvest revenue arrives.",
       "Cycle planning should include expected expenses and revenue timing.",
+    ],
+    keyTakeaways: [
+      "When planning shrimp farm cash flow, estimate seed, feed, labour, and energy costs before stocking so you know when cash will be needed.",
+      "Update projected cash needs for feed when the biomass in your pond changes.",
+      "Track when harvest payments are expected so you can compare them with bills coming due.",
+      "Review cash flow weekly during high-feed periods.",
     ],
     sections: [
       {

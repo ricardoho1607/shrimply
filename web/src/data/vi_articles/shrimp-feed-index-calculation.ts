@@ -34,6 +34,12 @@ export const article: ResourceArticle = {
     "Kiểm tra nhá thức ăn, chài mẫu tăng trưởng, tỷ lệ sống (SR), số lượng tôm hao hụt, thu tỉa và chất lượng nước thực tế là căn cứ quyết định để chốt lượng thức ăn cuối cùng.",
     "Chỉ số thức ăn là công cụ dự trù định mức cho tương lai, trong khi hệ số FCR đánh giá hiệu quả chuyển hóa thức ăn thành sinh khối trong quá khứ.",
   ],
+  keyTakeaways: [
+    "Trong ví dụ tính chỉ số thức ăn tôm, ao ở DOC 30 có 100.000 con tôm và chỉ số 0,40có khẩu phần ban đầu là 12 kg thức ăn mỗi ngày.",
+    "Cập nhật số tôm ước tính sau khi ghi nhận tôm chết hoặc thu tỉa để công thức không tính thức ăn cho tôm đã ra khỏi ao.",
+    "Kiểm tra vài nhá trước khi chỉnh khẩu phần vì một nhá có thể không phản ánh sức ăn của tôm cả ao.",
+    "Kiểm tra chất lượng nước trước khi tăng khẩu phần vì oxy thấp có thể làm tôm ăn ít đi.",
+  ],
   faqs: [
     {
       question: "Cách tính khẩu phần thức ăn hàng ngày theo chỉ số thức ăn như thế nào?",

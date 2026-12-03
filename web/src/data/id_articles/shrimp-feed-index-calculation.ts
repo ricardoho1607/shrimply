@@ -34,6 +34,12 @@ export const article: ResourceArticle = {
     "Kontrol anco, sampling berkala, estimasi survival rate (SR), catatan mortalitas, panen parsial, dan dinamika kualitas air wajib menjadi penentu akhir penyesuaian pakan.",
     "Indeks pakan berfungsi sebagai perencanaan ke depan (forward planning), sedangkan FCR mengevaluasi efisiensi pakan yang telah terpakai terhadap biomassa yang dihasilkan.",
   ],
+  keyTakeaways: [
+    "Dalam contoh hitung indeks pakan udang, kolam pada DOC 30 dengan 100.000 ekor dan indeks 0,40punya takaran awal 12 kg pakan per hari.",
+    "Perbarui perkiraan jumlah udang setelah ada catatan kematian atau panen parsial supaya rumus tidak menghitung pakan untuk udang yang sudah keluar dari kolam.",
+    "Cek beberapa anco sebelum menyesuaikan jatah karena satu anco belum tentu mewakili nafsu makan udang mu.",
+    "Cek kualitas air sebelum menaikkan pakan karena oksigen rendah bisa bikin udang mu makan lebih sedikit.",
+  ],
   faqs: [
     {
       question: "Bagaimana cara menghitung ransum indeks pakan udang?",

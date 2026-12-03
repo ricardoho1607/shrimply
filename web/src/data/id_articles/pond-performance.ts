@@ -24,6 +24,12 @@ export const article: ResourceArticle = {
     "Catatan pakan, kualitas air, mortalitas, dan sampling pertumbuhan harus dievaluasi secara bersamaan, bukan terisolasi.",
     "Evaluasi kolam yang paling tajam selalu membandingkan realisasi lapangan terhadap rencana siklus dan target tebar awal.",
   ],
+  keyTakeaways: [
+    "Untuk menilai performa kolam udang, cek hasil sampling bobot, laju tumbuh, pakan, kematian, dan kualitas air dalam evaluasi mingguan yang sama.",
+    "Bandingkan hasil kolam mu dengan rencana tebar dan target waktu panen supaya kamu tahu apakah siklus masih sesuai rencana.",
+    "Tandai kolam yang memakai lebih banyak pakan tanpa pertumbuhan yang ikut naik.",
+    "Simpan catatan panen dan biaya dalam siklus kolam yang sama supaya kamu bisa menilai hasil panen bersama biayanya.",
+  ],
   sections: [
     {
       heading: "Mengapa performa kolam jauh lebih luas dari sekadar tonase panen",

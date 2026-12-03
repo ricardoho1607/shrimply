@@ -36,6 +36,12 @@ export const article: ResourceArticle = {
     "Nhu cầu tiền mặt hàng ngày tăng vọt theo cấp số nhân khi sinh khối trong ao đạt đỉnh ở giai đoạn DOC 60–90, tạo nên 'đáy dòng tiền' (Cash Valley) nguy hiểm trước khi có nguồn thu từ bán tôm.",
     "Kết nối các dự báo sinh học (trọng lượng thân MBW và sức ăn hàng ngày) với chiến lược thu tỉa từng phần (Partial Harvest) là chìa khóa then chốt để duy trì thanh khoản lưu động cho trang trại.",
   ],
+  keyTakeaways: [
+    "Khi lập kế hoạch dòng tiền trang trại tôm, ước tính chi phí giống, thức ăn, nhân công và năng lượng trước khi thả để biết lúc nào cần tiền.",
+    "Cập nhật dự báo tiền mua thức ăn khi sinh khối tôm trong ao thay đổi.",
+    "Ghi thời điểm dự kiến nhận tiền bán tôm để đối chiếu với các hóa đơn đến hạn.",
+    "Rà soát dòng tiền mỗi tuần trong giai đoạn dùng nhiều thức ăn.",
+  ],
   faqs: [
     {
       question: "Tại sao một trang trại tôm có triển vọng lợi nhuận rất cao vẫn có thể rơi vào khủng hoảng thiếu tiền mặt (Cash Crunch)?",

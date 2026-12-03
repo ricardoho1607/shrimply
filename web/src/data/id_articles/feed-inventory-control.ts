@@ -36,6 +36,12 @@ export const article: ResourceArticle = {
     "Kehabisan stok pakan (stockout) mengacaukan ritme metabolisme udang, sementara penumpukan stok berlebih (overstocking) memicu risiko kelembaban, jamur mikotoksin, dan kerusakan asam amino esensial.",
     "Pencatatan nomor batch, tanggal kedaluwarsa, dan rekonsiliasi stok fisik mingguan membantu tambak mengidentifikasi akar masalah saat terjadi anomali nafsu makan di anco atau pembengkakan FCR.",
   ],
+  keyTakeaways: [
+    "Untuk kontrol inventaris pakan tambak udang, catat pakan masuk beserta jumlah, jenis, nomor batch jika ada, dan pemasoknya.",
+    "Kurangi saldo stok saat pakan benar-benar dikeluarkan untuk kolam mu supaya saldo sesuai dengan jumlah yang masih ada di gudang.",
+    "Hitung stok fisik setiap minggu supaya selisih catatan ketahuan sebelum pakan habis.",
+    "Cek kapan perlu pesan ulang sebelum kebutuhan pakan kolam mu naik.",
+  ],
   faqs: [
     {
       question: "Mengapa kehabisan stok pakan (stockout) di tengah siklus sangat fatal bagi tambak udang vaname?",

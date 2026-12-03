@@ -36,6 +36,12 @@ export const article: ResourceArticle = {
     "Struktur biaya utama seperti pakan (50–60%), benur PL, listrik kincir dan pompa, solar genset, probiotik & mineral, serta tenaga kerja wajib dialokasikan per petak kolam secara konsisten.",
     "Analisis profitabilitas tambak hanya valid dan objektif apabila data biologis kolam (FCR, SR, ADG, size udang) selaras dengan pencatatan neraca keuangan.",
   ],
+  keyTakeaways: [
+    "Untuk menghitung HPP tambak udang per kilogram, bagi total biaya produksi satu siklus dengan berat udang yang terjual dalam kilogram.",
+    "Catat biaya pakan, benur, tenaga kerja, energi, dan panen per kolam dan siklus supaya kamu bisa menelusuri asal biayanya.",
+    "Catat biaya saat terjadi supaya kamu tidak perlu mengandalkan ingatan setelah panen.",
+    "Bandingkan perubahan HPP dengan rasio konversi pakan (FCR) dan tingkat kelangsungan hidup supaya kamu bisa menyelidiki penyebab biaya naik.",
+  ],
   faqs: [
     {
       question: "Apa definisi dan perbedaan antara HPP (COGS), OPEX umum, dan CAPEX dalam operasional tambak udang?",

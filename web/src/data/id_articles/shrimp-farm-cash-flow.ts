@@ -36,6 +36,12 @@ export const article: ResourceArticle = {
     "Kebutuhan kas harian melonjak drastis saat biomassa kolam memuncak pada DOC 60–90, menciptakan 'lembah kas' (cash burn) kritis sebelum pendapatan panen diterima.",
     "Sinkronisasi proyeksi biologis (sampling MBW dan laju pakan) dengan strategi panen parsial (thinning) menjadi kunci utama menjaga kecukupan modal kerja dan menghindari gagal bayar pakan.",
   ],
+  keyTakeaways: [
+    "Saat merencanakan arus kas tambak udang, perkirakan biaya benur, pakan, tenaga kerja, dan energi sebelum tebar supaya kamu tahu kapan dana dibutuhkan.",
+    "Perbarui perkiraan uang untuk beli pakan saat biomassa udang di kolam mu berubah.",
+    "Catat kapan pembayaran panen diperkirakan masuk supaya kamu bisa mencocokkannya dengan tagihan yang jatuh tempo.",
+    "Cek arus kas setiap minggu saat pemakaian pakan sedang tinggi.",
+  ],
   faqs: [
     {
       question: "Mengapa tambak udang yang diproyeksikan berlaba tetap bisa mengalami krisis arus kas (cash crunch)?",

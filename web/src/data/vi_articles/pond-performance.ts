@@ -24,6 +24,12 @@ export const article: ResourceArticle = {
     "Nhật ký cho ăn, chất lượng nước, tỷ lệ hao hụt và số liệu chài mẫu cần được đánh giá đồng bộ thay vì riêng lẻ.",
     "Phương pháp đánh giá ao nuôi hiệu quả nhất là đối chiếu liên tục giữa số liệu thực tế tại ao với kế hoạch vụ nuôi ban đầu.",
   ],
+  keyTakeaways: [
+    "Để đánh giá hiệu suất ao nuôi tôm, xem cùng lúc trọng lượng mẫu, tốc độ tăng trưởng, lượng thức ăn, số tôm chết và chất lượng nước mỗi tuần.",
+    "So sánh kết quả của ao với kế hoạch thả giống và khung thời gian thu hoạch để biết vụ nuôi có đúng tiến độ không.",
+    "Đánh dấu những ao dùng nhiều thức ăn hơn mà tốc độ tăng trưởng không tăng tương ứng.",
+    "Lưu số liệu thu hoạch và chi phí trong cùng vụ nuôi của ao để đánh giá sản lượng cùng với chi phí.",
+  ],
   sections: [
     {
       heading: "Tại sao hiệu suất ao nuôi không chỉ dừng lại ở sản lượng thu hoạch",
