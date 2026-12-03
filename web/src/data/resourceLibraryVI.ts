@@ -1,3 +1,4 @@
+import { article as vannameiBrackishWater } from "./vi_articles/udang-vaname-air-payau-salinitas-rendah";
 import { article as bioflocRoundTank } from "./vi_articles/bioflok-udang-vaname-tambak-bundar";
 import { article as vannameiProbiotics } from "./vi_articles/probiotik-udang-vaname";
 import { article as vannameiSeedSelection } from "./vi_articles/cara-memilih-benur-vaname";
@@ -75,6 +76,7 @@ export const resourceArticlesVI: ResourceArticle[] = [
   shrimpHarvestTracking,
   shrimpFarmCogs,
   shrimpFarmCashFlow,
+  vannameiBrackishWater,
 ];
 
 export const getResourceArticleVI = (slug: string): ResourceArticle | undefined =>

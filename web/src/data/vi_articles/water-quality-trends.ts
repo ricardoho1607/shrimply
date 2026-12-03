@@ -68,6 +68,7 @@ export const article: ResourceArticle = {
         "Nếu màu và độ trong thay đổi qua từng ngày, hãy xem [Nước ao nuôi tôm có màu gì là tốt?](/vi/resources/shrimp-pond-water-colour-algae)",
         "Một kết quả đo chất lượng nước chỉ phản ánh hiện trạng môi trường tại một thời điểm tức thời, trong khi xu hướng biến thiên qua nhiều ngày mới là cơ sở then chốt để người nuôi đưa ra quyết định can thiệp chính xác. Các thông số môi trường cốt lõi như oxy hòa tan (DO), pH, nhiệt độ, độ mặn, amonia tổng (TAN) và nitrit (NO₂⁻) liên tục dịch chuyển theo chu kỳ ngày đêm (biến thiên ngày đêm do quang hợp và hô hấp) cũng như biến động theo từng giai đoạn phát triển của vụ nuôi khi sinh khối tôm và lượng thức ăn tăng dần.",
         "Các công trình nghiên cứu khoa học về nước thải và chất lượng nước ao nuôi tôm thương phẩm khẳng định rằng các hợp chất nitơ độc hại và tải lượng chất thải hữu cơ tích tụ là những hiểm họa hàng đầu đe dọa sức khỏe tôm. Bài học thực tiễn dành cho các chủ đầm và kỹ thuật viên là phải theo dõi sát sao xu hướng dịch chuyển của các chỉ số từ sớm, phát hiện những biến động bất thường trước khi môi trường suy thoái thành khủng hoảng hoặc gây hiện tượng tôm nổi đầu, rớt đáy.",
+        "Khi số đo thay đổi sau mưa lớn, xem hướng dẫn [Tôm thẻ chân trắng có sống được trong nước lợ độ mặn thấp và qua mùa mưa không?](/vi/resources/udang-vaname-air-payau-salinitas-rendah)",
       ],
     },
     {

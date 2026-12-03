@@ -206,6 +206,7 @@ export const article: ResourceArticle = {
         "Bằng chứng khoa học đó hỗ trợ khoảng 10–20 ppt như một mốc tham chiếu thực tế thuận lợi cho tăng trưởng, nhưng không biến 10–20 ppt thành mức tối ưu phổ quát hay dải đẳng trương cho mọi điều kiện. Tôm thẻ chân trắng hoàn toàn có thể chịu đựng và phát triển tốt trên dải độ mặn rộng hơn nhiều nếu quy trình thuần hóa, nhiệt độ và sự cân bằng các ion khoáng được đảm bảo.",
         "Bên cạnh đó, độ mặn làm thay đổi mức độ rủi ro hóa học. Độ mặn và hàm lượng ion clorua thấp khiến tôm hấp thụ nitrit qua mang dễ dàng hơn, đồng thời độ mặn ảnh hưởng trực tiếp đến công thức tính toán độc tính của amoniac. Các mối quan hệ tương tác này cần được đánh giá tách biệt với dải độ mặn được dùng làm mốc tham chiếu tăng trưởng.",
         "Nếu vỏ tôm chậm cứng, xem [hướng dẫn lột xác ở tôm thẻ](/vi/resources/udang-vaname-moulting) để biết cách kiểm tra khoáng và oxy.",
+        "Nếu nguồn nước có độ mặn thấp, xem hướng dẫn [Tôm thẻ chân trắng có sống được trong nước lợ độ mặn thấp và qua mùa mưa không?](/vi/resources/udang-vaname-air-payau-salinitas-rendah)",
       ],
     },
     {

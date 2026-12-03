@@ -206,6 +206,7 @@ export const article: ResourceArticle = {
         "Bukti tersebut memperkuat rentang 10–20 ppt sebagai acuan praktis yang menguntungkan bagi pertumbuhan, namun bukan berarti 10–20 ppt adalah batas optimum mutlak atau titik isosmotik untuk semua kondisi. Udang vaname mampu mentoleransi dan bertumbuh pada rentang salinitas yang lebih luas asalkan proses aklimatisasi, suhu, dan keseimbangan ion mineral terjaga dengan baik.",
         "Salinitas juga mengubah dinamika risiko kimiawi. Salinitas dan konsentrasi klorida yang rendah dapat meningkatkan penyerapan nitrit oleh udang, dan salinitas secara langsung memengaruhi kalkulasi toksisitas amonia. Hubungan-hubungan ini harus dievaluasi secara terpisah dari acuan pertumbuhan berbasis salinitas.",
         "Jika cangkang udang tetap lunak, periksa juga keseimbangan mineral. Lihat [Kenapa udang vaname mati saat moulting dan cangkangnya lunak?](/id/resources/udang-vaname-moulting) untuk langkah pemeriksaan.",
+        "Kalau air kolam mu rendah garam, baca panduan [Bisakah udang vaname hidup di air payau salinitas rendah dan musim hujan?](/id/resources/udang-vaname-air-payau-salinitas-rendah)",
       ],
     },
     {

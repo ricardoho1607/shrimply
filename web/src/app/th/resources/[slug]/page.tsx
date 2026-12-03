@@ -14,6 +14,7 @@ import StockingDensityCalculator from "@/components/StockingDensityCalculator";
 import ShrimpFeedCalculator from "@/components/ShrimpFeedCalculator";
 import { resourceLanguagePaths, canonicalUrl, seoMetadataTH } from "@/config/seo";
 import { SITE_CONFIG } from "@/config/site";
+import { brackishWaterResource } from "@/data/vannameiBrackishWater";
 import { ammoniaSlug } from "@/data/shrimpPondAmmonia";
 import { vannameiSeedSelectionSlug } from "@/data/vannameiSeedSelection";
 import { vannameiProbioticsSlug } from "@/data/vannameiProbiotics";
@@ -120,7 +121,7 @@ export async function generateMetadata({ params }: ResourcePageProps): Promise<M
   }
 
   const imageUrl = `${SITE_CONFIG.url}${article.image.src}`;
-  const includeImageAlt = article.slug === bioflocRoundTankSlug || article.slug === "vannamei-stocking-density" || article.slug === ammoniaSlug || article.slug === vannameiSeedSelectionSlug || article.slug === vannameiProbioticsSlug;
+  const includeImageAlt = article.slug === bioflocRoundTankSlug || article.slug === "vannamei-stocking-density" || article.slug === ammoniaSlug || article.slug === vannameiSeedSelectionSlug || article.slug === vannameiProbioticsSlug || article.slug === brackishWaterResource.slug;
 
   return {
     ...metadata,
@@ -429,14 +430,16 @@ export default async function ResourceArticlePageTH({ params }: ResourcePageProp
         </header>
 
         <section className="section" style={{ paddingTop: "72px", background: "var(--white)" }}>
-          <div className="container" style={{ maxWidth: "1120px" }}>
-            <div className="mobile-stack-grid resource-article-layout" style={{ display: "grid", gridTemplateColumns: "0.34fr 0.66fr", gap: "72px", alignItems: "start" }}>
-              <ResourceKeyTakeaways
-                locale="th"
-                items={(article.keyTakeaways?.length ? article.keyTakeaways : article.takeaways)
-                  .filter(takeaway => takeaway.trim() !== lead?.trim())}
-                quickAnswer={article.quickAnswerLabel && lead ? { label: article.quickAnswerLabel, text: lead } : undefined}
-              />
+          <div className="container" style={{ maxWidth: article.keyTakeawaysAfterContent ? "800px" : "1120px" }}>
+            <div className="mobile-stack-grid resource-article-layout" style={{ display: "grid", gridTemplateColumns: article.keyTakeawaysAfterContent ? "minmax(0, 1fr)" : "0.34fr 0.66fr", gap: "72px", alignItems: "start" }}>
+              {!article.keyTakeawaysAfterContent && (
+                <ResourceKeyTakeaways
+                  locale="th"
+                  items={(article.keyTakeaways?.length ? article.keyTakeaways : article.takeaways)
+                    .filter(takeaway => takeaway.trim() !== lead?.trim())}
+                  quickAnswer={article.quickAnswerLabel && lead ? { label: article.quickAnswerLabel, text: lead } : undefined}
+                />
+              )}
 
               <div className="resource-article-content">
                 <div style={{ display: "grid", gap: "54px" }}>
@@ -555,6 +558,10 @@ export default async function ResourceArticlePageTH({ params }: ResourcePageProp
                   </section>
                 ) : null}
 
+                {article.keyTakeawaysAfterContent && article.keyTakeaways?.length ? (
+                  <ResourceKeyTakeaways locale="th" items={article.keyTakeaways} placement="inline" />
+                ) : null}
+
                 {article.recordWithShrimply ? <RecordResourceWithShrimply record={article.recordWithShrimply} /> : null}
 
                 {faqs.length > 0 && (
@@ -596,7 +603,7 @@ export default async function ResourceArticlePageTH({ params }: ResourcePageProp
                 </section>
 
                 <section id="article-editorial-details" style={{ marginTop: "64px", scrollMarginTop: "112px", background: "var(--off-white)", border: "1px solid var(--slate)", borderRadius: "18px", padding: "32px" }}>
-                  <div className="eyebrow" style={{ marginBottom: "20px" }}>ผู้เขียนและสถานะการทบทวน</div>
+                  <div className="eyebrow" style={{ marginBottom: "20px" }}>{article.authorBlockLabel ?? "ผู้เขียนและสถานะการทบทวน"}</div>
                   <div style={{ display: "grid", gap: "24px" }}>
                     <div style={{ display: "flex", gap: "18px", alignItems: "flex-start" }}>
                       <div style={{ width: "50px", height: "50px", borderRadius: "50%", background: "var(--sky)", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 800, color: "var(--navy)", fontSize: "1.15rem", flexShrink: 0 }}>

@@ -1,3 +1,4 @@
+import { article as vannameiBrackishWater } from "./en_articles/udang-vaname-air-payau-salinitas-rendah";
 import { article as bioflocRoundTank } from "./en_articles/bioflok-udang-vaname-tambak-bundar";
 import { article as vannameiProbiotics } from "./en_articles/probiotik-udang-vaname";
 import { article as vannameiSeedSelection } from "./en_articles/cara-memilih-benur-vaname";
@@ -84,6 +85,7 @@ export type ResourceArticle = {
   relatedLinks?: { href: string; label: string; description: string }[];
   takeaways: string[];
   keyTakeaways?: string[];
+  keyTakeawaysAfterContent?: boolean;
   sections: {
     heading: string;
     keyTakeawaysBefore?: boolean;
@@ -562,6 +564,7 @@ export const resourceArticles: ResourceArticle[] = [
           "That evidence supports 10–20 ppt as a useful growth-favourable reference, but it does not make 10–20 ppt a universal optimum or an isosmotic range. Vannamei may tolerate and grow across a broader range when acclimation, temperature, and ionic balance are suitable.",
           "Salinity also changes chemical risk. Lower salinity and chloride can increase nitrite uptake, and salinity affects ammonia toxicity calculations. Those relationships should be assessed separately from the salinity range used as a growth reference.",
           "If shells stay soft, use the [vannamei molting guide](/resources/udang-vaname-moulting) to walk through mineral and oxygen checks.",
+          "If you farm with low-salinity water, see [Can vannamei shrimp live in low-salinity brackish water and through the rainy season?](/resources/udang-vaname-air-payau-salinitas-rendah)",
         ],
       },
       {
@@ -2387,6 +2390,7 @@ export const resourceArticles: ResourceArticle[] = [
           "If colour and clarity shift from day to day, see [What colour should shrimp pond water be?](/resources/shrimp-pond-water-colour-algae)",
           "A single water-quality reading can be useful, but trend movement is usually more valuable for farm decisions. Dissolved oxygen, pH, temperature, salinity, ammonia, and nitrite can shift across the day and across the crop.",
           "Open research on shrimp wastewater and water quality highlights nitrogen compounds and organic load as important concerns in shrimp systems. For farmers, the practical lesson is to track movement before it becomes a crisis.",
+          "For steps to take when your readings change after heavy rain, see [Can vannamei shrimp live in low-salinity brackish water and through the rainy season?](/resources/udang-vaname-air-payau-salinitas-rendah)",
         ],
       },
       {
@@ -3092,6 +3096,7 @@ export const resourceArticles: ResourceArticle[] = [
     ],
     sources: [sources.profitabilityReview, sources.faoFeedRecords, sources.partialHarvest],
   },
+  { ...vannameiBrackishWater, author: { ...defaultResourceAuthor, type: "Organization" } },
 ];
 
 export const glossarySections: GlossarySection[] = [
