@@ -21,6 +21,12 @@ export const article: ResourceArticle = {
     "Minta sertifikat hatchery dan hasil PCR untuk kiriman yang kamu beli.",
     "Ukur suhu dan salinitas air kantong serta air kolam sebelum tebar.",
   ],
+  keyTakeaways: [
+    "Saat memilih benur vaname, pilih benur SPF yang aktif dan seragam, ukuran PL10–PL12 dengan panjang minimal 0,8 cm.",
+    "Minta sertifikat hatchery dan hasil PCR untuk batch yang kamu beli karena benur yang terlihat sehat belum tentu bebas patogen.",
+    "Samakan suhu dan salinitas secara bertahap sebelum tebar. Pakai 2–3 jam sebagai patokan kalau selisih air angkut dan air kolam mu kecil.",
+    "Catat asal benur, ukuran PL, dan waktu aklimatisasi per kolam di Shrimply.",
+  ],
   sections: [
     {
       heading: "Apa itu benur SPF?",
@@ -81,6 +87,7 @@ export const article: ResourceArticle = {
     },
     {
       heading: "Catat dengan Shrimply",
+      keyTakeawaysBefore: true,
       body: [
         "Catat asal benur, ukuran PL, dan waktu aklimatisasi per kolam di [Shrimply](/id/vannamei-shrimp-farming-app), dan Orson membantu membaca trennya. [Coba gratis hingga 10 kolam](/id/pricing).",
       ],

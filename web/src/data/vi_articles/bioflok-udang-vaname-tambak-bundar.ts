@@ -27,6 +27,12 @@ export const article: ResourceArticle = {
   relatedFeature: { href: "/vi/resources/vannamei-water-quality-parameters", label: "chỉ tiêu chất lượng nước nuôi tôm thẻ" },
   relatedLinks: [],
   takeaways: [],
+  keyTakeaways: [
+    "Nếu mới nuôi tôm thẻ chân trắng bằng biofloc, lấy mật độ 100 đến 200 con/m³ làm mốc ban đầu. Bể tròn chứa 100 m³ nước thả được 10.000 con giống ở mật độ 100 con/m³ hoặc 20.000 con ở mật độ 200 con/m³.",
+    "Sục khí 24 giờ mỗi ngày và chuẩn bị điện dự phòng. Cần giữ floc lơ lửng vì khi ngừng sục khí, floc có thể lắng, oxy giảm nhanh và amoniac có thể tăng.",
+    "Dùng mật rỉ đường để điều chỉnh tỷ lệ carbon trên nitơ (C:N) theo kết quả theo dõi. Floc giúp xử lý amoniac trong bể nên ít phải thay nước.",
+    "Dòng nước xoay đều trong bể tròn HDPE đưa chất thải về giữa để dễ xả qua cống giữa.",
+  ],
   sections: [
     {
       heading: "Biofloc cho tôm thẻ chân trắng là gì?",

@@ -17,6 +17,12 @@ export const article: ResourceArticle = {
     "Check the intended use, bacterial types, and concentration on the label.",
     "Compare DO and ammonia before and after application.",
   ],
+  keyTakeaways: [
+    "Bacillus and Lactobacillus are common probiotics for vannamei shrimp. For water products, ferment with molasses for 24 hours before applying if the label calls for it.",
+    "Follow the dose on the product label, since bacterial concentrations differ by product.",
+    "A suitable probiotic can help suppress Vibrio, break down leftover feed, and control ammonia to support your pond’s water quality.",
+    "Probiotics are used for prevention and do not replace antibiotics when they are needed for treatment.",
+  ],
   sections: [
     {
       heading: "What do probiotics do for vannamei shrimp?",
@@ -77,6 +83,7 @@ export const article: ResourceArticle = {
     },
     {
       heading: "Record it with Shrimply",
+      keyTakeawaysBefore: true,
       body: [
         "Record each probiotic application, dose, and the DO and ammonia results per pond in [Shrimply](/vannamei-shrimp-farming-app), and Orson helps you read the trend. [Try it free for up to 10 ponds](/pricing).",
       ],

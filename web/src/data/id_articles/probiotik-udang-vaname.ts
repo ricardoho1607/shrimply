@@ -19,6 +19,12 @@ export const article: ResourceArticle = {
     "Cek tujuan pemakaian, jenis bakteri, dan konsentrasinya pada label.",
     "Bandingkan DO dan amonia sebelum dan sesudah aplikasi.",
   ],
+  keyTakeaways: [
+    "Probiotik udang vaname yang umum dipakai adalah Bacillus dan Lactobacillus. Untuk produk air, fermentasi dengan molase 24 jam sebelum tebar jika label produk memintanya.",
+    "Dosis mengikuti label produk, karena konsentrasi bakteri tiap produk berbeda.",
+    "Probiotik yang sesuai bisa membantu menekan Vibrio, mengurai sisa pakan, dan mengendalikan amonia untuk menjaga kualitas air kolam mu.",
+    "Probiotik dipakai untuk pencegahan dan tidak menggantikan antibiotik bila memang diperlukan untuk pengobatan.",
+  ],
   sections: [
     {
       heading: "Apa fungsi probiotik untuk udang vaname?",
@@ -79,6 +85,7 @@ export const article: ResourceArticle = {
     },
     {
       heading: "Catat dengan Shrimply",
+      keyTakeawaysBefore: true,
       body: [
         "Catat aplikasi probiotik, dosis, dan hasil DO serta amonia per kolam di [Shrimply](/id/vannamei-shrimp-farming-app), dan Orson membantu membaca trennya. [Coba gratis hingga 10 kolam](/id/pricing).",
       ],

@@ -39,6 +39,12 @@ export const article: ResourceArticle = {
     "Đường cong xu hướng hao hụt hàng ngày (Daily Mortality Trend) có giá trị cảnh báo sớm (Early Warning) vượt trội hơn nhiều so với tổng kết tỷ lệ sống (SR) cuối vụ nuôi.",
     "Phát hiện xác tôm tại rốn xi-phông, hố gom bùn giữa ao hoặc trên nhá ăn phải được liên kết tức thì với biến động chất lượng nước, sức ăn và quy trình an toàn sinh học khẩn cấp.",
   ],
+  keyTakeaways: [
+    "Để theo dõi tỷ lệ hao hụt tôm, ghi số tôm chết hằng ngày theo từng ao để biết khi nào số chết bắt đầu tăng.",
+    "Tách riêng số đếm thực tế và số hao hụt ước tính.",
+    "Đối chiếu xu hướng tôm chết với chất lượng nước và sức ăn trên nhá.",
+    "Cập nhật ước tính số tôm và sinh khối khi đã xác nhận xu hướng hao hụt để khẩu phần phù hợp với lượng tôm còn sống.",
+  ],
   faqs: [
     {
       question: "Tại sao tôm thẻ chân trắng trong ao chết rải rác hoặc chết cấp tính đột ngột?",

@@ -23,6 +23,12 @@ export const article: ResourceArticle = {
   relatedFeature: { href: "/id/resources/vannamei-water-quality-parameters", label: "Parameter kualitas air tambak udang vaname" },
   relatedLinks: [],
   takeaways: [],
+  keyTakeaways: [
+    "Untuk pemula bioflok udang vaname, pakai 100 sampai 200 ekor per m³ sebagai patokan awal. Kolam bundar dengan volume air 100 m³ berisi 10.000 benur pada 100 ekor per m³ dan 20.000 benur pada 200 ekor per m³.",
+    "Jalankan aerasi 24 jam dan siapkan listrik cadangan. Flok harus tetap melayang karena saat aerasi mati, flok bisa mengendap, oksigen turun cepat, dan amonia bisa naik.",
+    "Jaga rasio karbon terhadap nitrogen (C:N) dengan molase sesuai hasil pantauan. Flok membantu mengolah amonia di kolam mu, jadi kebutuhan ganti air berkurang.",
+    "Arus yang berputar dengan baik di tambak bundar HDPE membawa kotoran ke tengah supaya mudah dibuang lewat drainase tengah.",
+  ],
   sections: [
     {
       heading: "Apa itu bioflok udang vaname?",

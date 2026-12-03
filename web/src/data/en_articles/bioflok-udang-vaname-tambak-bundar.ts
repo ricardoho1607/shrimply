@@ -27,6 +27,12 @@ export const article: ResourceArticle = {
   relatedFeature: { href: "/resources/vannamei-water-quality-parameters", label: "vannamei water quality parameters" },
   relatedLinks: [],
   takeaways: [],
+  keyTakeaways: [
+    "For beginners raising vannamei shrimp in biofloc, use 100 to 200 shrimp per m³ as a starting range. A round tank with 100 m³ of water holds 10,000 postlarvae at 100 shrimp per m³ and 20,000 at 200 shrimp per m³.",
+    "Run aeration 24 hours a day and have backup power. Floc needs to stay suspended because when aeration stops, floc can settle, oxygen can fall fast, and ammonia can rise.",
+    "Manage the carbon-to-nitrogen ratio (C:N) with molasses based on your readings. Floc helps process ammonia in your tank, reducing the need for water changes.",
+    "Well-directed circular flow in a round HDPE tank carries waste to the middle so it is easier to remove through the center drain.",
+  ],
   sections: [
     {
       heading: "What is vannamei shrimp biofloc?",

@@ -19,6 +19,12 @@ export const article: ResourceArticle = {
     "Ask for the hatchery certificate and the PCR report for the batch you are buying.",
     "Measure the temperature and salinity of the shipping water and pond water before stocking.",
   ],
+  keyTakeaways: [
+    "When choosing vannamei shrimp seed, look for active, uniform SPF postlarvae at PL10–PL12 that are at least 0.8 cm long.",
+    "Ask for the hatchery certificate and the PCR report for the batch you are buying, because healthy-looking seed can still carry pathogens.",
+    "Match temperature and salinity gradually before stocking. Allow 2–3 hours as a guide if the shipping water and your pond water are close.",
+    "Record seed source, PL stage, and acclimatisation time by pond in Shrimply.",
+  ],
   sections: [
     {
       heading: "What is SPF shrimp seed?",
@@ -79,6 +85,7 @@ export const article: ResourceArticle = {
     },
     {
       heading: "Record it with Shrimply",
+      keyTakeawaysBefore: true,
       body: [
         "Record benur source, PL size, and acclimatisation time per pond in [Shrimply](/vannamei-shrimp-farming-app), and Orson helps you read the trend. [Try it free for up to 10 ponds](/pricing).",
       ],

@@ -37,6 +37,12 @@ export const article: ResourceArticle = {
     "Tren grafik kematian harian dan akumulasinya jauh lebih bernilai diagnostik daripada angka total sesaat di akhir siklus.",
     "Temuan bangkai udang di dasar kolam (central drain/sipon) atau anco harus segera dikorelasikan dengan dinamika kualitas air, respons nafsu makan, dan protokol biosekuriti.",
   ],
+  keyTakeaways: [
+    "Untuk pelacakan mortalitas udang, catat jumlah udang mati setiap hari per kolam supaya kamu bisa melihat kapan kematian mulai naik.",
+    "Pisahkan jumlah yang kamu hitung langsung dari perkiraan jumlah udang yang hilang.",
+    "Bandingkan tren kematian dengan kualitas air dan nafsu makan udang mu di anco.",
+    "Perbarui perkiraan populasi dan biomassa setelah pola kematian terkonfirmasi supaya jatah pakan sesuai dengan udang yang masih hidup.",
+  ],
   faqs: [
     {
       question: "Mengapa udang mati di kolam tambak saya secara tiba-tiba?",

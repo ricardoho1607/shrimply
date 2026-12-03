@@ -19,6 +19,12 @@ export const article: ResourceArticle = {
     "Xem mục đích sử dụng, loại vi khuẩn và mật độ trên nhãn.",
     "So sánh DO và amoniac trước và sau khi dùng.",
   ],
+  keyTakeaways: [
+    "Bacillus và Lactobacillus là men vi sinh thường dùng cho tôm thẻ chân trắng. Với sản phẩm dùng cho nước, ủ với mật rỉ đường 24 giờ trước khi tạt nếu nhãn yêu cầu.",
+    "Dùng đúng liều trên nhãn vì mật độ vi khuẩn khác nhau giữa các sản phẩm.",
+    "Men vi sinh phù hợp có thể giúp hạn chế Vibrio, phân hủy thức ăn thừa và kiểm soát amoniac để giữ chất lượng nước ao.",
+    "Men vi sinh được dùng để phòng ngừa và không thay thế kháng sinh khi cần dùng để điều trị.",
+  ],
   sections: [
     {
       heading: "Men vi sinh có tác dụng gì với tôm thẻ chân trắng?",
@@ -79,6 +85,7 @@ export const article: ResourceArticle = {
     },
     {
       heading: "Ghi chép với Shrimply",
+      keyTakeawaysBefore: true,
       body: [
         "Ghi từng lần dùng men vi sinh, liều và kết quả đo DO, amoniac của từng ao trong [Shrimply](/vi/vannamei-shrimp-farming-app), và Orson giúp bạn đọc xu hướng. [Dùng thử miễn phí cho tối đa 10 ao](/pricing).",
       ],

@@ -674,6 +674,12 @@ export const resourceArticles: ResourceArticle[] = [
       "A rapid colour change should trigger checks of dissolved oxygen, pH, Secchi depth, ammonia, and nitrite.",
       "Confirm the dominant plankton before applying any chemical treatment.",
     ],
+    keyTakeaways: [
+      "Good shrimp pond water colour is a steady green from phytoplankton, with 30–40 cm Secchi clarity when dissolved oxygen (DO) and pH are stable.",
+      "Measure clarity at the same spot each morning so you can compare your pond readings.",
+      "If water colour changes quickly, check DO, pH, Secchi clarity, ammonia, and nitrite right away.",
+      "Check the plankton under a microscope before considering chemicals, because the same colour can have several causes.",
+    ],
     sections: [
       {
         heading: "What water colour is good for vannamei shrimp?",
@@ -867,6 +873,7 @@ export const resourceArticles: ResourceArticle[] = [
       },
       {
         heading: "Record it with Shrimply",
+        keyTakeawaysBefore: true,
         body: [
           "Record water colour, Secchi clarity, feed, and DO per pond in [Shrimply](https://www.shrimplytech.com/vannamei-shrimp-farming-app), and Orson helps you read the trend. [Try it free for up to 10 ponds](https://www.shrimplytech.com/pricing).",
         ],
@@ -2454,6 +2461,12 @@ export const resourceArticles: ResourceArticle[] = [
       "Mortality affects population, biomass, FCR, and harvest expectations.",
       "Daily mortality trends are more useful than occasional totals.",
       "Mortality records should trigger review of water, disease, and feed response.",
+    ],
+    keyTakeaways: [
+      "For shrimp mortality tracking, log deaths daily by pond so you can see when losses start rising.",
+      "Keep confirmed counts separate from estimated losses.",
+      "Compare mortality trends with water quality and your shrimp’s appetite at the trays.",
+      "Update estimated population and biomass once a mortality pattern is confirmed so your ration matches the shrimp still in the pond.",
     ],
     faqs: [
       {

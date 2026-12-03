@@ -36,6 +36,12 @@ export const article: ResourceArticle = {
     "Màu nước biến đổi nhanh chóng là tín hiệu cảnh báo cần kiểm tra khẩn cấp oxy hòa tan (DO), pH, độ trong đĩa Secchi, khí độc amonia (NH3/TAN) và nitrit (NO2).",
     "Luôn soi mẫu dưới kính hiển vi để xác định nhóm sinh vật phù du chiếm ưu thế trước khi quyết định tạt bất kỳ loại hóa chất hay chế phẩm xử lý nào.",
   ],
+  keyTakeaways: [
+    "Màu nước ao tôm tốt là màu xanh ổn định do thực vật phù du, với độ trong Secchi 30–40 cm khi oxy hòa tan (DO) và pH ổn định.",
+    "Đo độ trong ở cùng một điểm mỗi sáng để có thể so sánh kết quả trong ao.",
+    "Nếu màu nước đổi nhanh, kiểm tra ngay DO, pH, độ trong Secchi, amoniac và nitrit.",
+    "Soi mẫu dưới kính hiển vi trước khi cân nhắc dùng hóa chất vì cùng một màu nước có thể do nhiều nguyên nhân.",
+  ],
   sections: [
     {
       heading: "Màu nước nào tốt cho tôm thẻ chân trắng?",
@@ -229,6 +235,7 @@ export const article: ResourceArticle = {
     },
     {
       heading: "Ghi lại bằng Shrimply",
+      keyTakeawaysBefore: true,
       body: [
         "Ghi màu nước, độ trong Secchi, thức ăn và DO của từng ao trong [Shrimply](https://www.shrimplytech.com/vi/vannamei-shrimp-farming-app), và Orson giúp bạn đọc xu hướng. [Dùng thử miễn phí cho tối đa 10 ao](https://www.shrimplytech.com/pricing).",
       ],

@@ -21,6 +21,12 @@ export const article: ResourceArticle = {
     "Hỏi giấy chứng nhận của trại giống và kết quả PCR của đúng lô bạn mua.",
     "Đo nhiệt độ và độ mặn của nước vận chuyển và nước ao trước khi thả.",
   ],
+  keyTakeaways: [
+    "Khi chọn tôm giống thẻ chân trắng, chọn tôm SPF bơi khỏe, đồng đều, ở giai đoạn PL10–PL12 và dài ít nhất 0,8 cm.",
+    "Yêu cầu giấy chứng nhận của trại giống và kết quả PCR đúng lô bạn mua vì tôm trông khỏe vẫn có thể mang mầm bệnh.",
+    "Cân bằng dần nhiệt độ và độ mặn trước khi thả. Dự trù 2–3 giờ nếu nước vận chuyển và nước ao chênh lệch ít.",
+    "Ghi nguồn giống, giai đoạn PL và thời gian thuần nước cho từng ao trong Shrimply.",
+  ],
   sections: [
     {
       heading: "Tôm giống SPF là gì?",
@@ -81,6 +87,7 @@ export const article: ResourceArticle = {
     },
     {
       heading: "Ghi lại với Shrimply",
+      keyTakeawaysBefore: true,
       body: [
         "Ghi nguồn giống, giai đoạn PL và thời gian thuần nước cho từng ao trong [Shrimply](/vi/vannamei-shrimp-farming-app), rồi dùng Orson để đọc xu hướng. [Dùng thử miễn phí cho tối đa 10 ao](/pricing).",
       ],

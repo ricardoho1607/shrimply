@@ -36,6 +36,12 @@ export const article: ResourceArticle = {
     "Kalau warna air berubah cepat, segera cek DO, pH, kecerahan Secchi, amonia, dan nitrit.",
     "Cek jenis plankton dengan mikroskop sebelum mempertimbangkan bahan kimia.",
   ],
+  keyTakeaways: [
+    "Warna air tambak udang yang bagus adalah hijau stabil dari fitoplankton, dengan kecerahan Secchi 30–40 cm saat oksigen terlarut (DO) dan pH stabil.",
+    "Ukur kecerahan tiap pagi di titik yang sama supaya hasil kolam mu bisa dibandingkan.",
+    "Kalau warna air berubah cepat, segera cek DO, pH, kecerahan Secchi, amonia, dan nitrit.",
+    "Cek jenis plankton dengan mikroskop sebelum mempertimbangkan bahan kimia karena satu warna bisa punya beberapa penyebab.",
+  ],
   sections: [
     {
       heading: "Warna air tambak apa yang bagus untuk udang vaname?",
@@ -229,6 +235,7 @@ export const article: ResourceArticle = {
     },
     {
       heading: "Catat dengan Shrimply",
+      keyTakeawaysBefore: true,
       body: [
         "Catat warna air, kecerahan Secchi, pakan, dan DO per kolam di [Shrimply](https://www.shrimplytech.com/id/vannamei-shrimp-farming-app), dan Orson membantu membaca trennya. [Coba gratis hingga 10 kolam](https://www.shrimplytech.com/id/pricing).",
       ],
