@@ -38,6 +38,12 @@ export const article: ResourceArticle = {
     "Hệ thống cảnh báo dịch bệnh bắt buộc phải tích hợp đồng thời xu hướng tỷ lệ hao hụt, phản xạ ăn trên nhá (vó), tập tính bơi lội, độ ổn định của chất lượng nước và tình hình dịch tễ khu vực xung quanh.",
     "Kích hoạt ngay lập tức quy trình an toàn sinh học (Biosecurity) nghiêm ngặt và cách ly ao nghi nhiễm là biện pháp then chốt để ngăn chặn lây nhiễm chéo, bảo toàn sinh khối và giảm thiểu thiệt hại tài chính.",
   ],
+  keyTakeaways: [
+    "Để cảnh báo sớm dịch bệnh tôm, theo dõi sức ăn trên nhá, cách tôm bơi, số tôm chết và chất lượng nước theo từng ao.",
+    "Đặt ngưỡng cảnh báo và các bước xử lý trước khi bắt đầu vụ nuôi.",
+    "Khi có dấu hiệu cảnh báo, tách riêng dụng cụ của ao nghi nhiễm để giảm nguy cơ lây sang ao khác.",
+    "Nhờ cán bộ thú y thủy sản hỗ trợ chẩn đoán vì chỉ nhìn dấu hiệu trong ao thì chưa xác định được bệnh.",
+  ],
   faqs: [
     {
       question: "Các dấu hiệu lâm sàng sớm cảnh báo tôm thẻ chân trắng bắt đầu nhiễm bệnh là gì?",

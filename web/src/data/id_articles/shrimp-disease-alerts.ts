@@ -37,6 +37,12 @@ export const article: ResourceArticle = {
     "Sistem peringatan penyakit wajib mengintegrasikan tren mortalitas, respons pakan anco, perilaku berenang, stabilitas kualitas air, dan status risiko kawasan sekitar.",
     "Protokol biosekuriti yang ketat dan respons isolasi kolam yang terstandarisasi efektif mencegah penyebaran patogen dan menekan kerugian finansial tambak.",
   ],
+  keyTakeaways: [
+    "Untuk peringatan dini penyakit udang, pantau nafsu makan di anco, cara berenang, kematian, dan kualitas air per kolam.",
+    "Tentukan batas peringatan dan langkah saat muncul tanda bahaya sebelum kamu mulai siklus.",
+    "Kalau ada tanda bahaya, pisahkan peralatan kolam yang dicurigai supaya penyakit tidak mudah terbawa ke kolam lain.",
+    "Minta bantuan tenaga kesehatan udang untuk pemeriksaan karena tanda di kolam saja belum memastikan penyakitnya.",
+  ],
   faqs: [
     {
       question: "Apa saja tanda-tanda awal timbulnya penyakit pada udang vaname?",

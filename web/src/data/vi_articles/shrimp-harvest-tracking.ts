@@ -36,6 +36,12 @@ export const article: ResourceArticle = {
     "Số liệu thu tỉa ảnh hưởng trực tiếp đến việc tính toán sinh khối còn lại trong ao và quyết định cắt giảm khẩu phần ăn hàng ngày, nhằm tránh nguy cơ dư thừa thức ăn (Overfeeding) làm sập chất lượng nước đáy ao.",
     "Ghi chép chính xác trọng lượng cân bờ ao, phân cỡ size tôm, tỷ lệ loại thải (Reject) và hao hụt mất nước (Drip loss) là cầu nối biến các chỉ số sinh học thành báo cáo tài chính và truy xuất nguồn gốc (Traceability) minh bạch.",
   ],
+  keyTakeaways: [
+    "Khi theo dõi thu hoạch tôm, ghi riêng các đợt thu tỉa và đợt thu toàn bộ để có thể đối chiếu từng đợt.",
+    "Ghi trọng lượng cân thực tế, cỡ tôm và tên người mua cho mỗi đợt thu.",
+    "Sau khi thu tỉa, tính lại sinh khối còn trong ao để điều chỉnh khẩu phần.",
+    "Đối chiếu tổng sản lượng với nhật ký thức ăn, kết quả lấy mẫu và số tôm chết để đánh giá kết quả cả vụ.",
+  ],
   faqs: [
     {
       question: "Thời điểm nào là thích hợp nhất để thu hoạch dứt điểm ao tôm thẻ chân trắng?",

@@ -34,6 +34,13 @@ export const article: ResourceArticle = {
     "Titik kontrol sampling pertumbuhan berkala membantu teknisi tambak mengoreksi takaran pakan harian dan strategi panen jauh sebelum memasuki pekan-pekan krusial akhir siklus.",
     "Mitigasi risiko penyakit dan pemantauan stabilitas kualitas air harus terintegrasi langsung dalam rencana operasional harian, bukan sekadar respons darurat saat krisis terjadi.",
   ],
+  keyTakeaways: [
+    "Dalam perencanaan siklus budidaya udang, tetapkan size target dan perkiraan waktu panen untuk kolam mu sebelum tebar.",
+    "Pakai 60–150 benur/m² sebagai acuan untuk kolam intensif berlapis plastik dengan aerasi khusus.",
+    "Perkirakan kebutuhan pakan sebelum tebar supaya kamu tahu kapan perlu pesan lagi.",
+    "Jadwalkan sampling dan cek hasilnya saat evaluasi mingguan supaya kamu bisa menyesuaikan pakan dan rencana panen.",
+    "Masukkan cek kualitas air dan risiko penyakit ke rencana sejak awal.",
+  ],
   faqs: [
     {
       question: "Berapa padat tebar yang ideal untuk budidaya udang vaname?",

@@ -35,6 +35,12 @@ export const article: ResourceArticle = {
     "Nhật ký hàng ngày phải ghi nhận chi tiết lượng phân bổ thức ăn, kết quả kiểm tra nhá/vó, biến động chất lượng nước sáng - chiều, tỷ lệ hao hụt và các quan sát bất thường tại ao.",
     "Đánh giá định kỳ hàng tuần và tổng kết cả vụ giúp kết nối trực tiếp các chỉ tiêu sinh học với chi phí sản xuất thực tế, hệ số FCR và lợi nhuận thu hoạch.",
   ],
+  keyTakeaways: [
+    "Khi ghi chép nhật ký ao nuôi tôm, lưu lượng thức ăn, chất lượng nước và số tôm chết hằng ngày theo từng ao trong cùng vụ nuôi.",
+    "Ghi giờ mỗi lần đo chất lượng nước vì oxy hòa tan (DO) và pH có thể thay đổi từ sáng đến chiều.",
+    "Xem lại trọng lượng mẫu và sinh khối ước tính mỗi tuần để nhận ra thay đổi trước khi kết thúc vụ.",
+    "Cuối vụ, đối chiếu sản lượng thu hoạch với chi phí và doanh thu để đánh giá hiệu quả kinh tế của ao.",
+  ],
   faqs: [
     {
       question: "Tại sao việc ghi chép nhật ký ao tôm hàng ngày lại có ý nghĩa quyết định đến thành bại của vụ nuôi?",

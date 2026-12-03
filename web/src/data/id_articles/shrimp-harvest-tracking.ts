@@ -35,6 +35,12 @@ export const article: ResourceArticle = {
     "Data panen parsial yang akurat menjadi penentu revisi feeding rate harian dan perhitungan sisa biomassa agar kolam terhindar dari overfeeding berbahaya.",
     "Pencatatan bobot timbang riil, size, sortasi reject, dan susut timbang mengubah observasi biologis tambak menjadi neraca finansial dan bukti ketertelusuran yang kredibel.",
   ],
+  keyTakeaways: [
+    "Untuk pelacakan panen udang di kolam mu, pisahkan catatan panen parsial dan panen total supaya hasil tiap panen bisa ditelusuri.",
+    "Catat bobot timbang, size udang, dan nama pembeli untuk setiap panen.",
+    "Setelah panen parsial, hitung ulang biomassa yang tersisa supaya kamu bisa menyesuaikan jatah pakan.",
+    "Cocokkan total hasil panen dengan catatan pakan, sampling, dan kematian supaya kamu bisa menilai hasil siklus.",
+  ],
   faqs: [
     {
       question: "Kapan waktu yang paling tepat untuk memanen udang vaname (panen total)?",

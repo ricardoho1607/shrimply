@@ -1208,6 +1208,13 @@ export const resourceArticles: ResourceArticle[] = [
       "Sampling checkpoints help farms adjust feed and harvest timing before the final weeks.",
       "Disease and water-quality risk should be included in planning, not treated as separate work.",
     ],
+    keyTakeaways: [
+      "For shrimp cycle planning, set your pond’s target size and expected harvest window before stocking.",
+      "Use 60–150 postlarvae/m² as a reference for intensive lined ponds with dedicated aeration.",
+      "Estimate feed demand before stocking so you know when to reorder.",
+      "Schedule sampling and check the results in your weekly review so you can adjust feed and harvest plans.",
+      "Include water-quality and disease-risk checks in your plan from the start.",
+    ],
     faqs: [
       {
         question: "What stocking density should I use for vannamei shrimp?",
@@ -1270,6 +1277,12 @@ export const resourceArticles: ResourceArticle[] = [
       "Farm records are management tools, not paperwork.",
       "Daily logs should capture feed, water quality, mortality, and unusual pond observations.",
       "Cycle records should connect biological results to cost and harvest outcomes.",
+    ],
+    keyTakeaways: [
+      "For shrimp farm record keeping, log daily feed, water quality, and deaths by pond under the same crop cycle.",
+      "Record the time of every water-quality reading because dissolved oxygen (DO) and pH can change from morning to afternoon.",
+      "Review sample weights and estimated biomass each week so you can spot changes before the crop ends.",
+      "At the end of the crop, review yield alongside costs and revenue to assess the pond’s financial results.",
     ],
     sections: [
       {
@@ -2329,6 +2342,12 @@ export const resourceArticles: ResourceArticle[] = [
       "Ammonia, nitrite, DO, pH, temperature, and salinity interact with shrimp stress.",
       "Feed waste and organic load can worsen water-quality risk.",
     ],
+    keyTakeaways: [
+      "To read shrimp pond water quality trends, compare today’s measurements with the last several readings so you can spot changes in your pond.",
+      "Record the time of each water check because morning and afternoon readings can differ.",
+      "Read ammonia alongside pH and temperature because higher pH and temperature increase the share of ammonia that is toxic to your shrimp.",
+      "If dissolved oxygen (DO) drops, confirm the reading and check that the aerators are working.",
+    ],
     faqs: [
       {
         question: "What water parameters should I test in a shrimp pond?",
@@ -2398,6 +2417,12 @@ export const resourceArticles: ResourceArticle[] = [
       "Disease response improves when farms track early warning signals consistently.",
       "Alerts should combine mortality, appetite, behavior, water quality, and regional risk.",
       "Biosecurity and better management practices reduce preventable losses.",
+    ],
+    keyTakeaways: [
+      "For early shrimp disease alerts, track feed-tray appetite, swimming behaviour, mortality, and water quality by pond.",
+      "Set alert thresholds and response steps before the crop starts.",
+      "When warning signs appear, isolate equipment from the suspect pond to reduce the risk of carrying disease to other ponds.",
+      "Ask an aquatic animal health specialist for diagnostic help because pond signs alone cannot confirm which disease is present.",
     ],
     faqs: [
       {
@@ -2873,6 +2898,12 @@ export const resourceArticles: ResourceArticle[] = [
       "Harvest tracking should separate partial harvests from final harvests.",
       "Harvest records affect remaining biomass, revenue, and cycle analysis.",
       "Poor harvest records make FCR and profitability harder to trust.",
+    ],
+    keyTakeaways: [
+      "For shrimp harvest tracking, record partial and final harvests separately so you can trace each harvest.",
+      "Record the measured weight, shrimp size, and buyer for each harvest.",
+      "After a partial harvest, recalculate remaining biomass so you can adjust the feed ration.",
+      "Compare total harvest yield with feed, sampling, and mortality records to assess the crop’s performance.",
     ],
     faqs: [
       {

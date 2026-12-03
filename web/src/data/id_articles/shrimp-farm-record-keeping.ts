@@ -33,6 +33,12 @@ export const article: ResourceArticle = {
     "Log harian wajib mendokumentasikan distribusi pakan, kontrol anco, dinamika kualitas air pagi-sore, mortalitas, serta anomali visual kondisi kolam.",
     "Evaluasi mingguan dan rekap siklus menghubungkan performa biologis langsung ke realisasi biaya operasional, FCR, dan margin laba panen.",
   ],
+  keyTakeaways: [
+    "Untuk pencatatan tambak udang, simpan log harian pakan, kualitas air, dan jumlah udang mati per kolam di siklus yang sama.",
+    "Catat jam setiap kali kamu ukur kualitas air karena oksigen terlarut (DO) dan pH bisa berubah dari pagi ke sore.",
+    "Tinjau hasil sampling bobot dan perkiraan biomassa setiap minggu supaya kamu bisa melihat perubahan sebelum siklus berakhir.",
+    "Rekap hasil panen bersama biaya dan pendapatan pada akhir siklus supaya kamu bisa menilai hasil usaha kolam mu.",
+  ],
   faqs: [
     {
       question: "Mengapa pencatatan tambak udang harian sangat krusial bagi keberhasilan budidaya?",

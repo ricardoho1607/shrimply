@@ -38,6 +38,12 @@ export const article: ResourceArticle = {
     "Amonia tổng (TAN), khí độc nitrit (NO₂⁻), oxy hòa tan (DO), pH, nhiệt độ và độ mặn luôn tương tác đa chiều, cộng hưởng gây sốc và suy giảm miễn dịch ở tôm thẻ chân trắng.",
     "Thức ăn dư thừa và mùn bã hữu cơ tích tụ dưới đáy ao là nguyên nhân cốt lõi làm bùng phát nhu cầu tiêu thụ oxy sinh hóa (BOD), sinh khí độc và gây mất ổn định chất lượng nước.",
   ],
+  keyTakeaways: [
+    "Để đọc xu hướng chất lượng nước ao nuôi tôm, so sánh kết quả hôm nay với vài lần đo trước để thấy ao thay đổi thế nào.",
+    "Ghi giờ mỗi lần kiểm tra nước vì kết quả đo buổi sáng và buổi chiều có thể khác nhau.",
+    "Đọc chỉ số amoniac cùng pH và nhiệt độ vì pH và nhiệt độ cao hơn làm tăng tỷ lệ amoniac ở dạng độc đối với tôm.",
+    "Nếu oxy hòa tan (DO) giảm, xác nhận lại kết quả đo và kiểm tra hệ thống sục khí.",
+  ],
   faqs: [
     {
       question: "Những thông số chất lượng nước nào bắt buộc phải kiểm tra định kỳ trong ao nuôi tôm?",

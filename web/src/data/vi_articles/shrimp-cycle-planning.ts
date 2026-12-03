@@ -35,6 +35,13 @@ export const article: ResourceArticle = {
     "Các mốc kiểm tra chài mẫu tăng trưởng định kỳ giúp kỹ thuật viên điều chỉnh lượng thức ăn hàng ngày và chiến lược thu hoạch kịp thời trước những tuần cao điểm cuối vụ.",
     "Quản lý rủi ro dịch bệnh và kiểm soát ổn định chất lượng nước phải được tích hợp trực tiếp vào kế hoạch vận hành hàng ngày, thay vì chỉ phản ứng bị động khi sự cố xảy ra.",
   ],
+  keyTakeaways: [
+    "Khi lập kế hoạch vụ nuôi tôm, xác định cỡ tôm mục tiêu và khoảng thời gian dự kiến thu hoạch trước khi thả giống.",
+    "Lấy mật độ 60–150 con giống/m² làm mốc tham khảo cho ao thâm canh lót bạt có hệ thống sục khí riêng.",
+    "Dự tính lượng thức ăn trước khi thả giống để biết khi nào cần đặt thêm.",
+    "Lên lịch lấy mẫu và xem kết quả trong buổi đánh giá hằng tuần để điều chỉnh khẩu phần và kế hoạch thu hoạch.",
+    "Đưa việc kiểm tra chất lượng nước và nguy cơ dịch bệnh vào kế hoạch ngay từ đầu.",
+  ],
   faqs: [
     {
       question: "Mật độ thả giống bao nhiêu là phù hợp cho tôm thẻ chân trắng?",

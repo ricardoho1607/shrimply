@@ -37,6 +37,12 @@ export const article: ResourceArticle = {
     "Amonia (TAN), nitrit, oksigen terlarut (DO), pH, suhu air, dan salinitas saling berinteraksi erat dalam memicu stres biologis dan imunitas udang.",
     "Akumulasi sisa pakan tidak termakan dan beban bahan organik dasar kolam memperparah risiko pemburukan kualitas air dan anoksia.",
   ],
+  keyTakeaways: [
+    "Untuk membaca tren kualitas air tambak udang, bandingkan hasil hari ini dengan beberapa hasil sebelumnya supaya perubahan di kolam mu terlihat.",
+    "Catat jam ukur setiap kali kamu cek air karena hasil pagi dan sore bisa berbeda.",
+    "Baca amonia bareng pH dan suhu karena pH dan suhu yang lebih tinggi memperbesar bagian amonia yang beracun bagi udang mu.",
+    "Kalau oksigen terlarut (DO) turun, cek ulang hasil ukur dan periksa apakah kincir bekerja.",
+  ],
   faqs: [
     {
       question: "Parameter kualitas air apa saja yang wajib diuji secara rutin di tambak udang?",
