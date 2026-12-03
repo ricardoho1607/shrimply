@@ -18,7 +18,7 @@ export function WaterHistoryDrawer({ selectedPondForHistory, copy, setSelectedPo
       <div className="drawer-content responsive-side-drawer water-history-drawer animate-slide-left">
         <div className="responsive-modal-header" style={{ padding: '26px 24px', borderBottom: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'var(--bg-mid)' }}>
           <div>
-            <h2 style={{ fontSize: '20px', fontWeight: 600, fontFamily: "var(--jakarta)", color: 'var(--text-primary)' }}>
+            <h2 style={{ fontSize: '20px', fontWeight: 600, fontFamily: "var(--sans)", color: 'var(--text-primary)' }}>
               {selectedPondForHistory.pondName} {copy('Water Quality History')}
             </h2>
             <p style={{ color: 'var(--text-muted)', fontSize: '13px', fontWeight: 600, marginTop: '2px' }}>

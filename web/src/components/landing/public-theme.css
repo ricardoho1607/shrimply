@@ -35,7 +35,7 @@ body:has(.ocean-theme)::before { display: none; }
 .ocean-theme .feature-card::before { display: none; }
 .ocean-theme .feature-title { font-size: 28px; font-weight: 500; }
 .ocean-theme .stats-band { background: #eaf4fb; }
-.ocean-theme .stat-num { color: #0f4c75; font-family: var(--mono); }
+.ocean-theme .stat-num { color: #0f4c75; font-family: var(--sans); }
 .ocean-theme[data-public-page="orson"] .dark-section { background: linear-gradient(125deg, #e4f3fd, #bbe1fa 65%, #acd6f3) !important; }
 .ocean-theme[data-public-page="orson"] .dark-section :is(h2, p) { color: #123348 !important; }
 .ocean-theme[data-public-page="orson"] .dark-glow { display: none; }

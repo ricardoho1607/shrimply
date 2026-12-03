@@ -3,7 +3,7 @@ import { vannameiProbioticsBase } from "../vannameiProbiotics";
 import { defaultResourceAuthorID } from "./metadata";
 
 export const article: ResourceArticle = {
-  ...vannameiProbioticsBase("/id"),
+  ...vannameiProbioticsBase("/id", "Petambak menuangkan campuran probiotik cokelat dari ember di tepi kolam udang"),
   section: "Air, Kesehatan, dan Risiko",
   label: "Kualitas Air",
   title: "Bagaimana cara pakai probiotik untuk udang vaname?",

@@ -51,7 +51,7 @@ const settingsShellStyle: React.CSSProperties = {
   gap: '24px',
   maxWidth: '1120px',
   margin: '0 auto',
-  fontFamily: 'var(--jakarta)',
+  fontFamily: 'var(--sans)',
 };
 
 const categoryRailStyle: React.CSSProperties = {
@@ -75,7 +75,7 @@ const labelStyle: React.CSSProperties = {
   fontSize: '12px',
   fontWeight: 500,
   color: 'var(--text-muted)',
-  fontFamily: 'var(--jakarta)',
+  fontFamily: 'var(--sans)',
 };
 
 const controlStyle: React.CSSProperties = {
@@ -88,7 +88,7 @@ const controlStyle: React.CSSProperties = {
   color: 'var(--text-primary)',
   fontWeight: 400,
   fontSize: '14px',
-  fontFamily: 'var(--jakarta)',
+  fontFamily: 'var(--sans)',
   width: '100%',
 };
 
@@ -411,7 +411,7 @@ function SettingsForm({ initialTab }: { initialTab: string }) {
                 border: 'none', background: activeTab === tab.id ? 'var(--primary-dim)' : 'transparent',
                 color: activeTab === tab.id ? 'var(--primary)' : 'var(--text-muted)',
                 fontWeight: activeTab === tab.id ? 600 : 500, fontSize: '13px', cursor: 'pointer', textAlign: 'left',
-                fontFamily: 'var(--jakarta)',
+                fontFamily: 'var(--sans)',
                 transition: 'all 0.2s'
               }} disabled={savePending}
             >
@@ -887,7 +887,7 @@ function SettingsForm({ initialTab }: { initialTab: string }) {
         .settings-shell :global(h2),
         .settings-shell :global(h3),
         .settings-shell :global(h4) {
-          font-family: var(--jakarta) !important;
+          font-family: var(--sans) !important;
         }
 
         .settings-shell :global(h1),
@@ -898,7 +898,7 @@ function SettingsForm({ initialTab }: { initialTab: string }) {
         }
 
         .settings-shell :global(.btn-primary) {
-          font-family: var(--jakarta) !important;
+          font-family: var(--sans) !important;
           letter-spacing: 0;
           text-transform: none;
           font-size: 14px;

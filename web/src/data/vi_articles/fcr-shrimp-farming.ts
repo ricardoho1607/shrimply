@@ -98,7 +98,7 @@ export const article: ResourceArticle = {
       heading: "Ý nghĩa thực tế của hệ số FCR đối với quản lý trang trại tôm",
       body: [
         "Hệ số chuyển đổi thức ăn là một trong những chỉ số sản xuất quan trọng hàng đầu vì chi phí thức ăn thường chiếm từ 50% đến 60% (thậm chí lên tới 70% ở các mô hình nuôi công nghệ cao) trong tổng chi phí vận hành ao tôm. Chỉ số FCR càng thấp thường đồng nghĩa với việc hạt thức ăn được chuyển hóa thành thịt tôm càng hiệu quả, trực tiếp gia tăng biên lợi nhuận. Tuy nhiên, con số này chỉ thực sự có giá trị quản lý nếu dữ liệu xuất kho thức ăn hàng ngày và ước tính sinh khối được ghi chép chuẩn xác.",
-        "Tài liệu của Tổ chức Lương thực và Nông nghiệp Liên Hợp Quốc (FAO) về tôm thẻ chân trắng chỉ ra rằng các hệ thống nuôi như biofloc hoặc hệ thống quản lý tuần hoàn có thể giảm bớt sự phụ thuộc vào thức ăn đạm cao và tối ưu hóa chi phí sản xuất nhờ tận dụng nguồn sinh khối vi sinh tự nhiên. Điều này khẳng định một nguyên lý vận hành cốt lõi: FCR gắn liền mật thiết với toàn bộ hệ sinh thái ao nuôi—từ hàm lượng oxy hòa tan, hệ vi sinh vật đáy ao đến chất lượng nước—chứ không đơn thuần chỉ phụ thuộc vào bảng định mức cho ăn trên giấy.",
+        "Tài liệu của Tổ chức Lương thực và Nông nghiệp Liên Hợp Quốc (FAO) về tôm thẻ chân trắng chỉ ra rằng các hệ thống nuôi như biofloc hoặc hệ thống quản lý tuần hoàn có thể giảm bớt sự phụ thuộc vào thức ăn đạm cao và tối ưu hóa chi phí sản xuất nhờ tận dụng nguồn sinh khối vi sinh tự nhiên. Điều này khẳng định một nguyên lý vận hành cốt lõi: FCR gắn liền mật thiết với toàn bộ hệ sinh thái ao nuôi, từ hàm lượng oxy hòa tan và hệ vi sinh vật đáy ao đến chất lượng nước, chứ không đơn thuần chỉ phụ thuộc vào bảng định mức cho ăn trên giấy.",
       ],
     },
     {

@@ -1,0 +1,63 @@
+.example {
+  margin: 0;
+  padding: clamp(20px, 4vw, 36px);
+  border: 1px solid #dce8ef;
+  border-radius: 16px;
+  min-width: 0;
+  background: #fff;
+  color: #123348;
+  box-shadow: 0 16px 44px #103d580d;
+}
+
+.example figcaption {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.example figcaption span {
+  color: #426d87;
+  font-size: .8rem;
+  font-weight: 600;
+}
+
+.example figcaption strong {
+  font: 600 1.35rem/1.35 var(--serif);
+}
+
+.example dl div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px 16px;
+  padding: 11px 0;
+  border-top: 1px solid #e1ebf0;
+}
+
+.example dt, .example dd {
+  margin: 0;
+  font-size: .9rem;
+}
+
+.example dd {
+  font-weight: 650;
+}
+
+.example > p {
+  margin-top: 8px;
+  color: #436378;
+  font-size: .85rem;
+}
+
+.localizedHero {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 1.15fr 1fr;
+  gap: clamp(24px, 5vw, 70px);
+}
+
+@media (max-width: 800px) {
+  .localizedHero {
+    grid-template-columns: 1fr;
+  }
+}

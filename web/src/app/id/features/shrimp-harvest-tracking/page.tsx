@@ -10,8 +10,8 @@ export default function ShrimpHarvestTrackingPageID() {
     <SeoLandingPageID
       path="/id/features/shrimp-harvest-tracking"
       eyebrow="Pelacakan Panen"
-      title="Software pelacakan panen udang untuk hasil kolam dan riwayat produksi."
-      intro="Shrimply membantu tambak melacak berat panen, size udang, hasil per kolam, total siklus, dan riwayat produksi sehingga pemilik dapat memahami hasil nyata dari setiap kolam."
+      title="Catat panen parsial dan panen akhir"
+      intro="Simpan tanggal, berat, dan penjualan panen per kolam. Tinjau hasil setiap panen dan total satu siklus."
       sections={[
         {
           title: "Catat hasil panen secara akurat",

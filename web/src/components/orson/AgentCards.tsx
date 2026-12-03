@@ -265,7 +265,7 @@ function OperationCard({
           role="status"
         >
           <strong>{receipt.status === "saved" ? "Saved" : "Not saved"}</strong>{" "}
-          — {getUserErrorMessage(receipt.message)}
+          {getUserErrorMessage(receipt.message)}
           {receipt.links?.map((link, j) => (
             <a key={j} href={link.web}>
               {link.label}

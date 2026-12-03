@@ -43,7 +43,7 @@ export default function ErrorPage({
         }}>
           <AlertTriangle size={30} />
         </div>
-        <h1 style={{ fontSize: "28px", fontWeight: 850, marginBottom: "12px", fontFamily: "var(--jakarta)" }}>
+        <h1 style={{ fontSize: "28px", fontWeight: 850, marginBottom: "12px", fontFamily: "var(--sans)" }}>
           Something went wrong
         </h1>
         <p style={{ color: "var(--text-muted)", fontWeight: 600, lineHeight: 1.7, marginBottom: "28px" }}>

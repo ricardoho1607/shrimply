@@ -49,7 +49,7 @@ export const article: ResourceArticle = {
     {
       question: "Vi bào tử trùng EHP là gì và gây thiệt hại kinh tế như thế nào cho trang trại nuôi tôm?",
       answer:
-        "EHP (Enterocytozoon hepatopenaei) là vi bào tử trùng nội bào có kích thước siêu nhỏ, tạo bào tử đề kháng cao, ký sinh và nhân lên bên trong tế bào biểu mô ống gan tụy tôm thẻ chân trắng—cơ quan trung tâm đảm nhiệm chức năng tiết enzyme tiêu hóa, hấp thu dưỡng chất và tích lũy năng lượng. Khi các ống gan tụy bị phá hủy, tôm dù ăn khỏe vẫn không hấp thu được thức ăn, dẫn đến tôm còi cọc (Stunting), phân đàn kích cỡ chênh lệch rất lớn trong cùng một ao, FCR tăng cao và thường mở đường cho vi khuẩn Vibrio đồng nhiễm gây bệnh phân trắng (WFD). Dù không gây chết tôm ồ ạt như đốm trắng WSSV hay hoại tử gan tụy AHPND, EHP làm mất trắng lợi nhuận do tôm nuôi mãi không lớn và tiêu tốn lượng thức ăn khổng lồ.",
+        "EHP (Enterocytozoon hepatopenaei) là vi bào tử trùng nội bào có kích thước siêu nhỏ, tạo bào tử đề kháng cao, ký sinh và nhân lên bên trong tế bào biểu mô ống gan tụy tôm thẻ chân trắng, cơ quan trung tâm đảm nhiệm chức năng tiết enzyme tiêu hóa, hấp thu dưỡng chất và tích lũy năng lượng. Khi các ống gan tụy bị phá hủy, tôm dù ăn khỏe vẫn không hấp thu được thức ăn, dẫn đến tôm còi cọc (Stunting), phân đàn kích cỡ chênh lệch rất lớn trong cùng một ao, FCR tăng cao và thường mở đường cho vi khuẩn Vibrio đồng nhiễm gây bệnh phân trắng (WFD). Dù không gây chết tôm ồ ạt như đốm trắng WSSV hay hoại tử gan tụy AHPND, EHP làm mất trắng lợi nhuận do tôm nuôi mãi không lớn và tiêu tốn lượng thức ăn khổng lồ.",
     },
     {
       question: "Tại sao tuyệt đối không được dùng kháng sinh để trị bệnh EHP trên tôm?",

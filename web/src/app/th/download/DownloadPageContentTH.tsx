@@ -16,7 +16,6 @@ export default function DownloadPageContentTH() {
       <section className="download-simple">
         <div className="container download-simple-wrap">
           <div className="download-simple-intro">
-            <div className="eyebrow">เว็บแอป iPhone และแอป Android</div>
             <h1>ใช้งาน Shrimply บนโทรศัพท์มือถือของคุณ</h1>
             <p>
               ผู้ใช้ iPhone สามารถเพิ่มเว็บแอป Shrimply ที่ปลอดภัยไปยังหน้าจอหลัก (Home Screen) ได้โดยตรง ส่วนผู้ใช้ Android สามารถดาวน์โหลดแอปเนทีฟ Shrimply ได้จาก Google Play
@@ -81,10 +80,6 @@ export default function DownloadPageContentTH() {
         .download-simple-intro {
           max-width: 720px;
           margin-bottom: 40px;
-        }
-
-        .download-simple-intro .eyebrow {
-          margin-bottom: 16px;
         }
 
         .download-simple-intro h1 {
@@ -172,10 +167,6 @@ export default function DownloadPageContentTH() {
 
           .download-simple-intro {
             margin-bottom: 28px;
-          }
-
-          .download-simple-intro .eyebrow {
-            margin-bottom: 12px;
           }
 
           .download-simple-intro h1 {

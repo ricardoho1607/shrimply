@@ -111,7 +111,7 @@ const MineralLabResults = forwardRef<MineralLabResultsHandle, MineralLabResultsP
         entryMode: 'manual',
         reportType: 'water_quality',
         sampleDate: reportDate,
-        labName: `${copy.mineralLabResults} — Blank worksheet (no confirmed results)`,
+        labName: `${copy.mineralLabResults} · Blank worksheet (no confirmed results)`,
         pondResults: defaultRows,
       } as SavedMineralLabReport;
     }

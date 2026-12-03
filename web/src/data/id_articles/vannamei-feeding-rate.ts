@@ -168,7 +168,7 @@ export const article: ResourceArticle = {
     {
       heading: "Otomatisasi persentase pakan dan pelacakan biomassa di Shrimply",
       body: [
-        "Shrimply mengintegrasikan data tebar benur, catatan mortalitas harian, riwayat panen parsial kumulatif, dan penimbangan bobot rata-rata terkini untuk mengestimasi populasi serta biomassa kolam secara otomatis. Data yang kosong atau terlambat dicatat dapat menurunkan keakuratan estimasi, sehingga aplikasi dirancang untuk mendukung—bukan menggantikan—kontrol fisik di lapangan.",
+        "Shrimply mengintegrasikan data tebar benur, catatan mortalitas harian, riwayat panen parsial kumulatif, dan penimbangan bobot rata-rata terkini untuk mengestimasi populasi serta biomassa kolam secara otomatis. Catatan yang kosong atau terlambat dapat menurunkan akurasi estimasi. Gunakan estimasi aplikasi sebagai pelengkap pemeriksaan langsung di lapangan.",
         "Kurva persentase pakan di halaman ini terhubung langsung dengan mesin kalkulasi kolam Shrimply. Ketika data historis mencukupi, tampilan kolam membandingkan biomassa berbasis pakan dengan biomassa hasil pengambilan sampel dengan jala, lalu menandai ketidaksesuaian berulang untuk diinvestigasi oleh tim tambak.",
         "Pencatatan pemberian pakan riil secara otomatis memotong stok inventaris pakan di gudang. Sebaliknya, pencatatan pengambilan sampel menyimpan data MBW dan konteks pakan tanpa memotong stok gudang, sehingga mencegah data observasi biologis tercatat keliru sebagai mutasi logistik pakan.",
       ],

@@ -16,7 +16,6 @@ export default function DownloadPageContentVI() {
       <section className="download-simple">
         <div className="container download-simple-wrap">
           <div className="download-simple-intro">
-            <div className="eyebrow">Ứng dụng web cho iPhone và ứng dụng Android</div>
             <h1>Sử dụng Shrimply ngay trên điện thoại của bạn</h1>
             <p>
               Người dùng iPhone có thể thêm ứng dụng web Shrimply bảo mật trực tiếp vào Màn hình chính (Home Screen). Người dùng Android có thể tải ứng dụng Shrimply gốc từ Google Play.
@@ -81,10 +80,6 @@ export default function DownloadPageContentVI() {
         .download-simple-intro {
           max-width: 720px;
           margin-bottom: 40px;
-        }
-
-        .download-simple-intro .eyebrow {
-          margin-bottom: 16px;
         }
 
         .download-simple-intro h1 {
@@ -172,10 +167,6 @@ export default function DownloadPageContentVI() {
 
           .download-simple-intro {
             margin-bottom: 28px;
-          }
-
-          .download-simple-intro .eyebrow {
-            margin-bottom: 12px;
           }
 
           .download-simple-intro h1 {

@@ -93,7 +93,7 @@ export const article: ResourceArticle = {
       body: [
         "Rumus ini berisiko menghasilkan estimasi pakan yang berlebihan (overestimating) jika teknisi terus memakai angka tebar awal tanpa memperhitungkan mortalitas kumulatif atau pengurangan udang pasca panen parsial. Sebaliknya, rumus dapat menghasilkan pakan yang kurang (underestimating) jika laju pertumbuhan udang melampaui ekspektasi atau nilai indeks yang dipilih terlalu rendah.",
         "Bias sampling biologis juga dapat mengacaukan keputusan. Sampling jala yang hanya menjaring udang-udang berukuran besar dan aktif di dekat tepi kolam akan menghasilkan rata-rata bobot tubuh (MBW) dan estimasi biomassa semu yang terlalu tinggi.",
-        "Panduan manajemen pakan dari FAO (Food and Agriculture Organization) menegaskan bahwa program pemberian pakan udang harus bersifat dinamis terhadap ukuran udang, estimasi populasi aktual, dinamika lingkungan kolam, dan perilaku makan nyata di anco—bukan sekadar terpaku kaku pada angka tabel dari awal hingga akhir siklus.",
+        "Panduan manajemen pakan dari FAO (Food and Agriculture Organization) menegaskan bahwa program pemberian pakan udang harus bersifat dinamis terhadap ukuran udang, estimasi populasi aktual, dinamika lingkungan kolam, dan perilaku makan nyata di anco, bukan sekadar terpaku kaku pada angka tabel dari awal hingga akhir siklus.",
       ],
     },
     {

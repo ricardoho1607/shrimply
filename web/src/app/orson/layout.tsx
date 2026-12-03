@@ -56,7 +56,6 @@ const orsonSoftwareJsonLd = {
     "Growth trend interpretation",
     "Water quality pattern review",
     "Disease-risk context",
-    "72-hour pond outlook",
   ],
   offers: {
     "@type": "Offer",

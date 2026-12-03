@@ -62,9 +62,6 @@ export default function VannameiShrimpFarmingLandingID() {
 
       <section className="hero van-hero">
         <div className="hero-left van-hero-copy">
-          <div className="eyebrow animate-hero" style={{ animationDelay: "0.3s" }}>
-            Aplikasi Budidaya Udang Vannamei
-          </div>
           <h1 className="animate-hero" style={{ animationDelay: "0.52s", margin: "24px 0" }}>
             Pantau setiap siklus vannamei <em>dari kolam hingga laporan.</em>
           </h1>

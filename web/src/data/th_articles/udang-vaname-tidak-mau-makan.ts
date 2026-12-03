@@ -19,8 +19,8 @@ export const article: ResourceArticle = {
   publishedAt: "2026-11-25",
   updatedAt: "2026-11-25",
   image: {
-    src: "/resources/images/shrimp-feed-tray-observation-vannamei-pond.png",
-    alt: "เกษตรกรตรวจอาหารที่เหลือในยอในบ่อกุ้งขาวแวนนาไม",
+    src: "/resources/images/udang-vaname-tidak-mau-makan.jpg",
+    alt: "กุ้งขาวแวนนาไมอยู่ข้างยอที่เกือบว่างและมีอาหารเม็ดเหลือเล็กน้อย",
     width: 1448,
     height: 1086,
   },

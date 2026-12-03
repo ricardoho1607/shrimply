@@ -116,7 +116,7 @@ export const article: ResourceArticle = {
     {
       heading: "Cách tính tốc độ tăng trưởng bình quân ngày (ADG)",
       body: [
-        "Tôm không tăng trưởng cứng nhắc theo số ngày trên lịch—mà phát triển dựa trên tốc độ tăng trưởng bình quân ngày (ADG) giữa hai đợt chài mẫu liên tiếp.",
+        "Tôm không tăng trưởng cứng nhắc theo số ngày trên lịch mà phát triển dựa trên tốc độ tăng trưởng bình quân ngày (ADG) giữa hai đợt chài mẫu liên tiếp.",
         "Công thức: ADG (g/ngày) = (Trọng lượng mẫu hiện tại − Trọng lượng mẫu lần trước) / Số ngày giữa hai lần chài mẫu",
         "Ví dụ: Nếu tôm của bạn đạt trọng lượng bình quân 5,4 g ở ngày 48 và đạt 7,2 g ở ngày 55 (sau 7 ngày), thì mức tăng trọng là 1,8 g chia cho 7 ngày = 0,26 g/ngày. Với tốc độ phát triển này, trọng lượng bình quân dự kiến (ABW) ở đợt kiểm tra mẫu tuần tiếp theo (ngày 62) sẽ đạt khoảng 9,0 g.",
       ],

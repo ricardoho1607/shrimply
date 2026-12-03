@@ -80,7 +80,7 @@ export default function FarmingTools({ locale = 'en' }: { locale?: 'en' | 'id' }
   }).format(value);
 
   const labels: Record<Tool, { title: string; subtitle: string; description: string; result: string; note: string }> = isId ? {
-    size: { title: 'Size udang', subtitle: 'Gram ↔ ekor per kg', description: 'Ubah bobot rata-rata udang menjadi size per kilogram, atau sebaliknya.', result: direction === 'weight' ? 'ESTIMASI SIZE UDANG' : 'BOBOT RATA-RATA', note: 'Size menunjukkan jumlah udang per kilogram. Size lebih kecil berarti udang lebih besar. Gunakan rata-rata dari sampling yang mewakili kolam.' },
+    size: { title: 'Ukuran udang', subtitle: 'Gram ↔ ekor per kg', description: 'Ubah bobot rata-rata udang menjadi jumlah ekor per kilogram, atau sebaliknya.', result: direction === 'weight' ? 'PERKIRAAN JUMLAH EKOR PER KG' : 'BOBOT RATA-RATA', note: 'Ukuran udang dinyatakan dalam ekor per kilogram. Semakin sedikit ekor per kg, semakin besar udangnya. Gunakan rata-rata dari sampling yang mewakili kolam.' },
     biomass: { title: 'Biomassa kolam', subtitle: 'Estimasi stok hidup', description: 'Perkirakan bobot udang yang masih berada di kolam setelah panen parsial.', result: 'ESTIMASI BIOMASSA SAAT INI', note: 'Persentase kelangsungan hidup harus mencakup udang yang sudah dipanen. Jumlah panen parsial dikurangi secara terpisah. Akurasi bergantung pada estimasi populasi dan sampling.' },
     fcr: { title: 'Konversi pakan', subtitle: 'Hitung FCR', description: 'Bandingkan pakan yang diberikan dengan pertambahan biomassa pada periode yang sama.', result: 'FCR TERCATAT', note: 'FCR ini belum dikoreksi untuk mortalitas. Masukkan seluruh panen pada periode yang sama. Ini adalah perhitungan catatan, bukan penilaian kesehatan atau target ideal.' },
     revenue: { title: 'Pendapatan panen', subtitle: 'Simulasi nilai penjualan', description: 'Masukkan estimasi bobot panen dan harga jual Anda untuk menghitung pendapatan kotor.', result: 'ESTIMASI PENDAPATAN KOTOR', note: 'Ini pendapatan kotor, belum dikurangi biaya produksi, potongan pembeli, atau transportasi. Harga contoh dapat Anda ubah; bukan harga pasar terkini.' },
@@ -120,12 +120,12 @@ export default function FarmingTools({ locale = 'en' }: { locale?: 'en' | 'id' }
     : active === 'biomass' ? (isId ? 'kilogram di kolam' : 'kilograms in your pond')
     : active === 'fcr' ? (isId ? 'kg pakan / kg pertambahan biomassa' : 'kg feed / kg biomass gain')
     : (isId ? 'rupiah · sebelum biaya dan potongan' : 'rupiah · before costs and deductions');
-  const formula = active === 'size' ? `${format(1000)} ÷ ${valid ? format(Number(v.value)) : '—'}`
+  const formula = active === 'size' ? `${format(1000)} ÷ ${valid ? format(Number(v.value)) : '…'}`
     : active === 'biomass' ? (isId ? '(Tebar × SR − panen) × bobot ÷ 1.000' : '(Stocked × survival − harvested) × weight ÷ 1,000')
     : active === 'fcr' ? (isId ? 'Pakan ÷ (biomassa kini + panen − awal)' : 'Feed ÷ (current biomass + harvests − initial biomass)')
     : (valid ? `${format(Number(v.weight))} kg × Rp ${format(Number(v.price))}/kg` : (isId ? 'Bobot panen × harga jual per kg' : 'Harvest weight × selling price per kg'));
   const errors: Record<Tool, string> = isId ? {
-    size: 'Masukkan angka lebih dari nol untuk menghitung size udang.',
+    size: 'Masukkan angka lebih dari nol untuk menghitung ukuran udang.',
     biomass: 'Periksa angka Anda: SR 0–100%, bobot lebih dari nol, jumlah tebar dan panen berupa bilangan bulat. Panen tidak boleh melebihi estimasi populasi hidup.',
     fcr: 'Isi semua kolom dengan angka nol atau positif. Biomassa saat ini ditambah panen harus lebih besar dari biomassa awal.',
     revenue: 'Isi bobot dan harga jual dengan angka nol atau positif.',
@@ -154,19 +154,15 @@ export default function FarmingTools({ locale = 'en' }: { locale?: 'en' | 'id' }
       </nav>
 
       <header className={styles.hero}>
-        <div>
-          <p className={styles.eyebrow}>{isId ? 'KALKULATOR TAMBAK SHRIMPLY' : 'SHRIMPLY GENERAL FARM CALCULATOR'}</p>
-          <h1>{isId ? 'Angka lebih jelas.' : 'A clearer picture.'}<br /><em>{isId ? 'Mulai dari satu hitungan.' : 'One calculation away.'}</em></h1>
-          <p className={styles.intro}>{isId ? 'Satu kalkulator untuk size udang, biomassa, FCR, dan estimasi pendapatan panen. Pilih perhitungan yang Anda butuhkan.' : 'One calculator for shrimp size, pond biomass, feed conversion, and harvest income. Choose the calculation you need.'}</p>
-        </div>
-        <div className={styles.heroAside}><span className={styles.freeDot} />{isId ? 'Gratis. Tanpa akun.' : 'Free to use. No account needed.'}<span>{isId ? 'Dibuat untuk pekerjaan di tambak.' : 'Made for the work at the pond edge.'}</span></div>
+        <h1>{isId ? 'Kalkulator tambak udang' : 'Shrimp farming calculators'}</h1>
+        <p className={styles.intro}>{isId ? 'Gratis, tanpa akun.' : 'Free to use. No account needed.'}</p>
       </header>
 
       <section className={styles.toolbox} aria-label={isId ? 'Kalkulator tambak' : 'General farm calculator'}>
-        <div className={styles.sectionMeta}><span>{isId ? 'PILIH PERHITUNGAN' : 'CHOOSE A CALCULATION'}</span><span>01 — 04</span></div>
+        <div className={styles.sectionMeta}><span>{isId ? 'PILIH PERHITUNGAN' : 'CHOOSE A CALCULATION'}</span></div>
         <div className={styles.selectors} role="group" aria-label={isId ? 'Jenis perhitungan' : 'Calculation type'}>
-          {TOOLS.map((tool, index) => <button id={tool} key={tool} type="button" aria-pressed={active === tool} aria-controls="farming-calculator" onClick={() => selectTool(tool)} className={`${styles.selector} ${active === tool ? styles.selected : ''}`}>
-            <span className={styles.toolNumber}>0{index + 1}</span><ToolIcon tool={tool} /><span className={styles.selectorText}><strong>{labels[tool].title}</strong><span>{labels[tool].subtitle}</span></span>
+          {TOOLS.map(tool => <button id={tool} key={tool} type="button" aria-pressed={active === tool} aria-controls="farming-calculator" onClick={() => selectTool(tool)} className={`${styles.selector} ${active === tool ? styles.selected : ''}`}>
+            <ToolIcon tool={tool} /><span className={styles.selectorText}><strong>{labels[tool].title}</strong><span>{labels[tool].subtitle}</span></span>
           </button>)}
         </div>
 
@@ -175,8 +171,8 @@ export default function FarmingTools({ locale = 'en' }: { locale?: 'en' | 'id' }
             <div className={styles.panelHeading}><div><p className={styles.eyebrow}>{isId ? 'ANGKA DARI KOLAM ANDA' : 'YOUR POND, YOUR NUMBERS'}</p><h2>{labels[active].title}</h2></div><button type="button" onClick={reset} className={styles.reset}><span aria-hidden="true">↺</span>{isId ? 'Atur ulang' : 'Reset'}</button></div>
             <p className={styles.description}>{labels[active].description}</p>
             {active === 'size' ? <div className={styles.direction} role="group" aria-label={isId ? 'Arah konversi' : 'Conversion direction'}>
-              <button type="button" aria-pressed={direction === 'weight'} onClick={() => switchDirection('weight')}>{isId ? 'Gram → size' : 'Grams → count'}</button>
-              <button type="button" aria-pressed={direction === 'count'} onClick={() => switchDirection('count')}>{isId ? 'Size → gram' : 'Count → grams'}</button>
+              <button type="button" aria-pressed={direction === 'weight'} onClick={() => switchDirection('weight')}>{isId ? 'Gram → ekor per kg' : 'Grams → count'}</button>
+              <button type="button" aria-pressed={direction === 'count'} onClick={() => switchDirection('count')}>{isId ? 'Ekor per kg → gram' : 'Count → grams'}</button>
             </div> : null}
             <div className={`${styles.fields} ${active === 'size' || active === 'revenue' ? styles.singleFields : ''}`}>
               {fields[active].map(field => <div key={`${active}-${field.key}`} className={styles.field}>
@@ -190,10 +186,10 @@ export default function FarmingTools({ locale = 'en' }: { locale?: 'en' | 'id' }
           </div>
 
           <div className={styles.resultPanel}>
-            <div className={styles.resultHeading}><span className={styles.resultDot} />{isId ? 'HASIL KALKULASI' : 'YOUR CALCULATION'}<span className={styles.resultIndex}>0{TOOLS.indexOf(active) + 1} / 04</span></div>
+            <div className={styles.resultHeading}><span className={styles.resultDot} />{isId ? 'HASIL KALKULASI' : 'YOUR CALCULATION'}</div>
             <div aria-live="polite" aria-atomic="true" className={styles.result}>
               <p className={styles.resultLabel}>{labels[active].result}</p>
-              <div className={`${styles.resultValue} ${active === 'revenue' ? styles.currencyValue : ''}`}>{valid ? <>{active === 'revenue' ? <span className={styles.currency}>Rp</span> : null}{format(result)}</> : '—'}</div>
+              <div className={`${styles.resultValue} ${active === 'revenue' ? styles.currencyValue : ''}`}>{valid ? <>{active === 'revenue' ? <span className={styles.currency}>Rp</span> : null}{format(result)}</> : '…'}</div>
               <p className={styles.resultUnit}>{valid ? unit : (isId ? 'Menunggu angka yang valid' : 'Waiting for valid inputs')}</p>
               {!valid ? <p id="calculator-error" className={styles.error}>{errors[active]}</p> : null}
             </div>
@@ -205,7 +201,7 @@ export default function FarmingTools({ locale = 'en' }: { locale?: 'en' | 'id' }
       </section>
 
       <section className={styles.learning}>
-        <div className={styles.learningHeading}><div><p className={styles.eyebrow}>{isId ? 'DARI HITUNGAN KE TINDAKAN' : 'FROM NUMBERS TO KNOW-HOW'}</p><h2>{isId ? 'Terus belajar. Terus bertumbuh.' : 'Keep learning. Keep growing.'}</h2></div><Link href={`${base}/resources`}>{isId ? 'Jelajahi semua panduan' : 'Explore the resource library'}<Arrow /></Link></div>
+        <div className={styles.learningHeading}><div><p className={styles.eyebrow}>{isId ? 'DARI HITUNGAN KE TINDAKAN' : 'FROM NUMBERS TO KNOW-HOW'}</p><h2>{isId ? 'Panduan budidaya terkait' : 'Related farming guides'}</h2></div><Link href={`${base}/resources`}>{isId ? 'Jelajahi semua panduan' : 'Explore the resource library'}<Arrow /></Link></div>
         <div className={styles.guideGrid}>
           {[
             { number: '01', title: isId ? 'Rencanakan pakan harian.' : 'Make every feeding count.', text: isId ? 'Hitung ransum dasar, lalu sesuaikan dengan anco dan kondisi kolam.' : 'Estimate a baseline ration, then adjust using trays and pond conditions.', tag: isId ? 'PAKAN & EFISIENSI' : 'FEED & EFFICIENCY', slug: 'vannamei-feeding-rate', icon: 'fcr' as Tool },
@@ -214,7 +210,6 @@ export default function FarmingTools({ locale = 'en' }: { locale?: 'en' | 'id' }
           ].map(guide => <Link key={guide.slug} className={styles.guide} href={`${base}/resources/${guide.slug}`}><div className={styles.guideTop}><ToolIcon tool={guide.icon} /><Arrow diagonal /></div><p className={styles.eyebrow}>{guide.tag}</p><h3>{guide.title}</h3><p>{guide.text}</p><span className={styles.guideLink}>{isId ? 'Buka panduan' : 'Open guide'}<Arrow /></span></Link>)}
         </div>
       </section>
-      <div className={styles.closing}><span>{isId ? 'Satu hitungan adalah awal.' : 'One calculation is a starting point.'}</span><p>{isId ? 'Catatan yang konsisten memberi gambaran lebih lengkap tentang tambak Anda.' : 'Consistent records give you the bigger picture of your farm.'}</p></div>
     </div>
   </div>;
 }

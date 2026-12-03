@@ -329,10 +329,10 @@ function CycleReportsContent() {
                 <div className={styles.pondHeader}><strong>{pond.pondName}</strong><span>{pond.supplier}</span></div>
                 <div className={styles.pondStats}>
                   <span>DOC<b>{pond.doc}</b></span>
-                  <span>{t.cycleReport.finalHarvestMbw}<b>{pond.hasFinalHarvest ? `${formatNumber(pond.finalHarvestMbw, 2)} g` : '—'}</b></span>
+                  <span>{t.cycleReport.finalHarvestMbw}<b>{pond.hasFinalHarvest ? `${formatNumber(pond.finalHarvestMbw, 2)} g` : '-'}</b></span>
                   <span>{t.cycleReport.harvested}<b>{formatNumber(pond.harvestedBiomass)} kg</b></span>
-                  <span>{t.cycleReport.actualSr}<b>{pond.hasFinalHarvest ? `${formatNumber(pond.actualSurvivalRate)}%` : '—'}</b></span>
-                  <span>{t.cycleReport.actualFcr}<b>{pond.hasFinalHarvest && pond.actualFcr > 0 ? formatNumber(pond.actualFcr, 2) : '—'}</b></span>
+                  <span>{t.cycleReport.actualSr}<b>{pond.hasFinalHarvest ? `${formatNumber(pond.actualSurvivalRate)}%` : '-'}</b></span>
+                  <span>{t.cycleReport.actualFcr}<b>{pond.hasFinalHarvest && pond.actualFcr > 0 ? formatNumber(pond.actualFcr, 2) : '-'}</b></span>
                   <span>{t.cycleReport.feedUsed}<b>{formatNumber(pond.totalFeedUsed)} kg</b></span>
                 </div>
               </article>

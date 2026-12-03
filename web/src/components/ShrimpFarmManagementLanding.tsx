@@ -64,9 +64,6 @@ export default function ShrimpFarmManagementLanding() {
 
       <section className="hero seo-hero">
         <div className="hero-left seo-hero-copy">
-          <div className="eyebrow animate-hero" style={{ animationDelay: "0.3s" }}>
-            Shrimp Farm Management Software
-          </div>
           <h1 className="animate-hero" style={{ animationDelay: "0.52s", margin: "24px 0" }}>
             Run every pond cycle <em>with cleaner control.</em>
           </h1>

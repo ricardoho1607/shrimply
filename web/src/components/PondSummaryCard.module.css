@@ -99,7 +99,7 @@
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
-.value { color: var(--text-primary); font: 600 0.88rem var(--jakarta); }
+.value { color: var(--text-primary); font: 600 0.88rem var(--sans); }
 .unit { font-size: 0.7rem; font-weight: 500; margin-left: 2px; }
 
 .name {

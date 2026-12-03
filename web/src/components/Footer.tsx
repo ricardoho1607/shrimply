@@ -28,7 +28,7 @@ export default function Footer() {
             Shrimply
           </div>
           <p style={{ maxWidth: '280px', marginBottom: '24px', fontSize: '0.94rem', lineHeight: 1.8 }}>
-            The all-in-one aquaculture intelligence platform powering the future of sustainable farming.
+            Software for keeping shrimp farm records, from feeding and water checks to harvest and costs.
           </p>
           <p style={{ fontSize: '0.72rem' }}>
             © 2026 Shrimply Technologies.

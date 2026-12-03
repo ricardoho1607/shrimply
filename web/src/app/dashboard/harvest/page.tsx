@@ -816,7 +816,7 @@ export default function HarvestPage() {
                 <option value="">{t.harvestCycle.selectActiveCycle}</option>
                 {activeCycles.map((cycle) => (
                   <option key={cycle.id} value={cycle.id}>
-                    {cycle.cycleName}{cycle.blockName || cycle.blockNames?.[0] ? ` — ${cycle.blockName || cycle.blockNames?.[0]}` : ''}
+                    {cycle.cycleName}{cycle.blockName || cycle.blockNames?.[0] ? ` · ${cycle.blockName || cycle.blockNames?.[0]}` : ''}
                   </option>
                 ))}
               </select>
@@ -883,7 +883,7 @@ export default function HarvestPage() {
                         <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-muted)' }}>
                           DOC {getHarvestDoc(ponds.find(pond => pond.id === p.pondId
                             && (!(p.cycleId || record.cycleId) || pond.cycleId === (p.cycleId || record.cycleId))
-                            && (!p.pondCycleId || pond.pondCycleId === p.pondCycleId)), record.date, company?.timeZone) ?? '—'}
+                            && (!p.pondCycleId || pond.pondCycleId === p.pondCycleId)), record.date, company?.timeZone) ?? '-'}
                         </span>
                       </div>
                       <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
@@ -1019,7 +1019,7 @@ export default function HarvestPage() {
                       .filter((pond) => !harvestBatch.some((entry) => entry.pondId === pond.id))
                       .map((pond) => {
                         const ready = Boolean(getHarvestDateSampling(pond, formData.date));
-                        return <option key={pond.id} value={pond.id}>{pond.pondName}{ready ? '' : ` — ${t.harvest.samplingRequired}`}</option>;
+                        return <option key={pond.id} value={pond.id}>{pond.pondName}{ready ? '' : ` · ${t.harvest.samplingRequired}`}</option>;
                       })}
                   </select>
                 </div>

@@ -41,7 +41,7 @@ function TaskCard({
         {due}
       </p>
       {sopTaskUrgent(task) && !finished && (
-        <p className="todo-attention">{ui("Urgent — do this first")}</p>
+        <p className="todo-attention">{ui("Urgent \u2014 do this first").replace(" \u2014 ", ": ")}</p>
       )}
       {props.pending.includes(task.id) && (
         <p role="status">{ui("Waiting to save")}</p>

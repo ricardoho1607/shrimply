@@ -1,4 +1,6 @@
 import "@/app/globals.css";
+import FeatureExample from "@/components/FeatureExample";
+import exampleStyles from "./FeatureExample.module.css";
 import Link from "next/link";
 import Cursor from "@/components/Cursor";
 import FooterID from "@/components/FooterID";
@@ -37,6 +39,7 @@ export default function SeoLandingPageID({
   checklist = [],
   faqs = [],
 }: SeoLandingPageIDProps) {
+  const hasExample = /\/(shrimp-farm-finance|shrimp-harvest-tracking|disease-alerts)$/.test(path);
   const pageUrl = canonicalUrl(path);
   const webPageJsonLd = {
     "@context": "https://schema.org",
@@ -147,17 +150,19 @@ export default function SeoLandingPageID({
         dangerouslySetInnerHTML={{ __html: JSON.stringify(relatedPagesJsonLd) }}
       />
 
-      <section className="section" style={{ minHeight: "78vh", display: "flex", alignItems: "center" }}>
-        <div className="container">
-          <div className="eyebrow" style={{ marginBottom: "20px" }}>{eyebrow}</div>
-          <h1 style={{ maxWidth: "980px", marginBottom: "30px" }}>{title}</h1>
-          <p style={{ maxWidth: "720px", fontSize: "1.08rem", fontWeight: 500, color: "var(--muted)" }}>
-            {intro}
-          </p>
-          <div className="mobile-cta-row" style={{ display: "flex", gap: "16px", marginTop: "40px" }}>
-            <Link href="/auth/join?lang=id" prefetch={false} className="btn-primary">Mulai Gratis</Link>
-            <Link href="/id" className="btn-outline">Kembali ke Beranda</Link>
+      <section className="section" style={hasExample ? { paddingTop: "44px", paddingBottom: "64px" } : { minHeight: "78vh", display: "flex", alignItems: "center" }}>
+        <div className={hasExample ? `container ${exampleStyles.localizedHero}` : "container"}>
+          <div>
+            <h1 style={{ maxWidth: "980px", marginBottom: "30px" }}>{title}</h1>
+            <p style={{ maxWidth: "720px", fontSize: "1.08rem", fontWeight: 500, color: "var(--muted)" }}>
+              {intro}
+            </p>
+            <div className="mobile-cta-row" style={{ display: "flex", gap: "16px", marginTop: hasExample ? "24px" : "40px" }}>
+              <Link href="/auth/join?lang=id" prefetch={false} className="btn-primary">Mulai Gratis</Link>
+              {!hasExample && <Link href="/id" className="btn-outline">Kembali ke Beranda</Link>}
+            </div>
           </div>
+          {hasExample && <FeatureExample path={path} locale="id" />}
         </div>
       </section>
 

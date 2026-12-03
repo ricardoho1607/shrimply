@@ -19,7 +19,7 @@ const sources: ResourceSource[] = [
     url: "https://journal.ugm.ac.id/jfs/article/view/111975",
   },
   {
-    title: "Example of a Product Label Specifying Molasses and 24 Hours",
+    title: "TPD Control product label",
     publisher: "VietVet",
     url: "https://vietvetpharma.com/products/tpd-control",
   },
@@ -30,13 +30,13 @@ const sources: ResourceSource[] = [
   },
 ];
 
-export function vannameiProbioticsBase(localePrefix: string) {
+export function vannameiProbioticsBase(localePrefix: string, alt: string) {
   return {
     slug: vannameiProbioticsSlug,
     publishedAt: "2026-12-02",
     image: {
-      src: "/resources/images/persiapan-tambak-udang-vaname.jpg",
-      alt: "Kolam udang dengan kincir air untuk panduan probiotik udang vaname",
+      src: "/resources/images/probiotik-udang-vaname.jpg",
+      alt,
       width: 1038,
       height: 695,
     },

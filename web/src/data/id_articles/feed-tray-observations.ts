@@ -65,7 +65,7 @@ export const article: ResourceArticle = {
     {
       question: "Apa saja indikator biologis yang wajib diperiksa saat anco diangkat?",
       answer:
-        "Selain menghitung persentase sisa butiran pelet pakan, teknisi wajib memeriksa lima indikator biologis langsung: (1) keaktifan udang yang berada di anco (apakah lincah melompat atau lemas/pasif); (2) kondisi saluran pencernaan (usus)—apakah usus penuh terisi pakan pelet, bergaris putus-putus, atau usus kosong; (3) kondisi hepatopankreas (berwarna cokelat tua pekat sehat atau pucat kemerahan); (4) kondisi kotoran udang (feces)—apakah padat tenggelam atau berlendir/berwarna putih (tanda WFS); serta (5) keberadaan cangkang molting.",
+        "Selain menghitung persentase sisa butiran pelet pakan, teknisi wajib memeriksa lima indikator biologis langsung: (1) keaktifan udang yang berada di anco (apakah lincah melompat atau lemas/pasif); (2) kondisi saluran pencernaan (usus), apakah usus penuh terisi pakan pelet, bergaris putus-putus, atau usus kosong; (3) kondisi hepatopankreas (berwarna cokelat tua pekat sehat atau pucat kemerahan); (4) kondisi kotoran udang (feces), apakah padat tenggelam atau berlendir/berwarna putih (tanda WFS); serta (5) keberadaan cangkang molting.",
     },
     {
       question: "Bagaimana aturan baku penyesuaian ransum pakan berikutnya berdasarkan evaluasi anco?",

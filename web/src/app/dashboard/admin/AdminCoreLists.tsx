@@ -144,7 +144,7 @@ export function AdminCompanyTable({ companies, onSelectCompany }: { companies: C
                       <div style={{ color: 'var(--text-primary)', fontWeight: 600 }}>{company.companyName}</div>
                       <div style={{ color: 'var(--text-muted)', fontSize: '0.8rem' }}>{company.farmType || 'Farm type unavailable'} · {company.businessSize || 'Size unavailable'}</div>
                     </td>
-                    <td style={{ padding: '16px 10px', color: 'var(--text-muted)', fontSize: '0.76rem', fontFamily: 'monospace', overflowWrap: 'anywhere' }}>
+                    <td style={{ padding: '16px 10px', color: 'var(--text-muted)', fontSize: '0.76rem', fontFamily: 'var(--sans)', overflowWrap: 'anywhere' }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                         <span>{company.id}</span>
                         <button type="button" aria-label={`Copy company ID ${company.id}`} title="Copy company ID" onClick={(event) => void copyCompanyId(event, company.id)} style={{ border: 0, background: 'transparent', color: 'var(--primary)', cursor: 'pointer', flexShrink: 0 }}><Copy size={14} /></button>

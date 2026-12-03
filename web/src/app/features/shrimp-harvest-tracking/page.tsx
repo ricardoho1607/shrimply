@@ -10,8 +10,8 @@ export default function ShrimpHarvestTrackingPage() {
     <SeoLandingPage
       path="/features/shrimp-harvest-tracking"
       eyebrow="Harvest Tracking"
-      title="Shrimp harvest tracking software for pond outcomes and production history."
-      intro="Shrimply helps farms track harvest weights, sizes, pond outcomes, cycle totals, and production history so owners can understand what each pond actually produced."
+      title="Record partial and final harvests"
+      intro="Keep harvest dates, weights and sales by pond. Review each harvest on its own and see how it adds to the crop total."
       sections={[
         {
           title: "Record harvest outcomes",

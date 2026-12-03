@@ -2295,16 +2295,16 @@ function SopsPageContent() {
                     <strong>{ui("Previous guidance")}</strong>
                     <p>{t.oldInstructions}</p>
                     <p>
-                      {t.oldCheck?.min ?? "—"} {ui("to")}{" "}
-                      {t.oldCheck?.max ?? "—"} {t.oldCheck?.unit}
+                      {t.oldCheck?.min ?? "-"} {ui("to")}{" "}
+                      {t.oldCheck?.max ?? "-"} {t.oldCheck?.unit}
                     </p>
                   </div>
                   <div>
                     <strong>{ui("Approved guidance")}</strong>
                     <p>{t.newInstructions}</p>
                     <p>
-                      {t.newCheck?.min ?? "—"} {ui("to")}{" "}
-                      {t.newCheck?.max ?? "—"} {t.newCheck?.unit}
+                      {t.newCheck?.min ?? "-"} {ui("to")}{" "}
+                      {t.newCheck?.max ?? "-"} {t.newCheck?.unit}
                     </p>
                     {t.scopeReplacement && (
                       <p>

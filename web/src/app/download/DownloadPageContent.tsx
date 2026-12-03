@@ -20,7 +20,6 @@ export default function DownloadPageContent() {
       <section className="download-simple">
         <div className="container download-simple-wrap">
           <div className="download-simple-intro">
-            <div className="eyebrow">{copy.eyebrow}</div>
             <h1>{copy.heroTitle}</h1>
             <p>{copy.heroBody}</p>
           </div>
@@ -77,10 +76,6 @@ export default function DownloadPageContent() {
         .download-simple-intro {
           max-width: 720px;
           margin-bottom: 40px;
-        }
-
-        .download-simple-intro .eyebrow {
-          margin-bottom: 16px;
         }
 
         .download-simple-intro h1 {
@@ -168,10 +163,6 @@ export default function DownloadPageContent() {
 
           .download-simple-intro {
             margin-bottom: 28px;
-          }
-
-          .download-simple-intro .eyebrow {
-            margin-bottom: 12px;
           }
 
           .download-simple-intro h1 {

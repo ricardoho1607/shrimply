@@ -26,7 +26,7 @@ export default function FooterVI() {
             Shrimply
           </div>
           <p style={{ maxWidth: '280px', marginBottom: '24px', fontSize: '0.94rem', lineHeight: 1.8 }}>
-            Nền tảng trí tuệ nhân tạo toàn diện cho nuôi trồng thủy sản, định hình tương lai của ngành tôm bền vững.
+            Phần mềm ghi chép cho trại nuôi tôm, từ thức ăn và chất lượng nước đến thu hoạch và chi phí.
           </p>
           <p style={{ fontSize: '0.72rem' }}>
             © 2026 Shrimply Technologies.

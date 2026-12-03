@@ -10,8 +10,8 @@ export default function ShrimpFarmFinancePageID() {
     <SeoLandingPageID
       path="/id/features/shrimp-farm-finance"
       eyebrow="Keuangan Tambak Udang"
-      title="Pelacakan keuangan tambak udang untuk arus kas, COGS, laba rugi, dan proyeksi."
-      intro="Shrimply membantu tambak mengelola catatan dan laporan keuangan mencakup arus kas, beban pokok produksi (COGS), laba rugi (P&L), biaya inventaris, pendapatan panen, dan proyeksi berbasis asumsi."
+      title="Catat biaya dan laba per siklus"
+      intro="Lihat biaya, hasil penjualan panen, dan arus kas. Gunakan laporan siklus untuk membandingkan laba dan biaya per kg."
       sections={[
         {
           title: "Pisahkan jenis laporan dengan tepat",

@@ -23,7 +23,7 @@ export default function BillingOrderReview({ companyName, selection, busy, onCan
     <h2 id="order-review-title" style={{ fontSize: 26, margin: '0 0 22px' }}>Review your subscription</h2>
     <dl style={{ display: 'grid', gridTemplateColumns: 'minmax(110px, 1fr) 2fr', gap: '12px 18px', fontSize: 15, lineHeight: 1.6, margin: 0 }}>
       <dt>Company</dt><dd style={{ margin: 0, fontWeight: 700, overflowWrap: 'anywhere' }}>{companyName}</dd>
-      <dt>Product</dt><dd style={{ margin: 0 }}>Shrimply {selection.planName} — software subscription</dd>
+      <dt>Product</dt><dd style={{ margin: 0 }}>Shrimply {selection.planName} (software subscription)</dd>
       <dt>Access period</dt><dd style={{ margin: 0 }}>{duration}, prepaid in full</dd>
       <dt>Includes</dt><dd style={{ margin: 0 }}>{selection.pondLimit} physical ponds · Unlimited team members · {selection.monthlyRequests} total Orson requests/month (daily/weekly limits also apply)</dd>
       <dt style={{ borderTop: '1px solid #dbe4ea', paddingTop: 16, fontWeight: 800 }}>Total payment</dt><dd style={{ borderTop: '1px solid #dbe4ea', paddingTop: 16, margin: 0, fontWeight: 800, fontSize: 24 }}>{amount} <span style={{ fontSize: 12 }}>IDR</span></dd>

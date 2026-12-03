@@ -64,9 +64,6 @@ export default function ShrimpFarmManagementLandingTH() {
 
       <section className="hero seo-hero">
         <div className="hero-left seo-hero-copy">
-          <div className="eyebrow animate-hero" style={{ animationDelay: "0.3s" }}>
-            ซอฟต์แวร์จัดการฟาร์มกุ้ง
-          </div>
           <h1 className="animate-hero" style={{ animationDelay: "0.52s", margin: "24px 0" }}>
             บริหารจัดการทุกรอบการเลี้ยง <em>ด้วยการควบคุมที่แม่นยำยิ่งขึ้น</em>
           </h1>

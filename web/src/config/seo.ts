@@ -288,7 +288,7 @@ export const coreSeoPages: SeoPage[] = [
   {
     path: "/about",
     title: "About Shrimply | Shrimp Farm Software Built for Aquaculture Teams",
-    description: "Learn why Shrimply was built for shrimp farmers who need reliable pond, feed, water quality, finance, and disease-risk data in one operating system.",
+    description: "Shrimply Technologies makes software for shrimp farms to keep feeding, water quality, sampling, harvest and cost records by pond and crop.",
     priority: 0.75,
     changeFrequency: "monthly",
     lastModified: PUBLIC_SITE_LAST_MODIFIED,
@@ -296,7 +296,7 @@ export const coreSeoPages: SeoPage[] = [
   {
     path: "/how-it-works",
     title: "How Shrimply Works | Shrimp Farm Operations Platform",
-    description: "See how Shrimply connects mobile field logging, pond records, inventory, reporting, finance, marketplace visibility, and Orson AI insights.",
+    description: "See how pond technicians record feeding, water readings and tray checks, and how managers review those records and crop results.",
     priority: 0.85,
     changeFrequency: "monthly",
     lastModified: PUBLIC_SITE_LAST_MODIFIED,
@@ -312,7 +312,7 @@ export const coreSeoPages: SeoPage[] = [
   {
     path: "/orson",
     title: "Orson AI | Shrimp Farm Intelligence for Feed, Growth, and Risk",
-    description: "Orson AI helps shrimp farms interpret pond records, feed response, water quality trends, sampling data, and biological risk patterns.",
+    description: "Ask Orson to compare recorded feed, water quality and growth observations and suggest what to check next.",
     priority: 0.8,
     changeFrequency: "monthly",
     lastModified: PUBLIC_SITE_LAST_MODIFIED,
@@ -347,7 +347,7 @@ export const featureSeoPages: SeoPage[] = [
   {
     path: "/shrimp-feed-management-software",
     title: "Shrimp Feed Management Software for Vannamei Farms | Shrimply",
-    description: "Control feed inventory, daily feed logs, FCR, feed index, feeding rates by biomass, and tray consumption across vannamei shrimp ponds with Shrimply.",
+    description: "Record each meal against a pond and feed lot. Use the resulting stock balance and tray notes to check how much was fed and what to order next.",
     priority: 0.92,
     changeFrequency: "weekly",
     lastModified: "2026-09-12",
@@ -355,7 +355,7 @@ export const featureSeoPages: SeoPage[] = [
   {
     path: "/shrimp-water-quality-monitoring-software",
     title: "Shrimp Water Quality Monitoring Software for Vannamei Farms | Shrimply",
-    description: "Track dissolved oxygen, pH swings, temperature, salinity, alkalinity, ammonia, nitrite, and biological risk across shrimp ponds with Shrimply.",
+    description: "Keep water readings and lab results together by pond. Use the readings from the same time of day to spot changes that need a second measurement.",
     priority: 0.92,
     changeFrequency: "weekly",
     lastModified: "2026-09-12",
@@ -363,7 +363,7 @@ export const featureSeoPages: SeoPage[] = [
   {
     path: "/shrimp-growth-sampling-software",
     title: "Shrimp Growth & Sampling Software for Vannamei Farms | Shrimply",
-    description: "Track shrimp sampling records, MBW look-back, ADG calculations, biomass estimation, DOC benchmarks, and harvest forecasts with Shrimply.",
+    description: "Record average shrimp weight each time you sample. Compare weights over time and check the population estimate before using biomass to plan feed or harvest.",
     priority: 0.92,
     changeFrequency: "weekly",
     lastModified: "2026-09-12",
@@ -419,7 +419,7 @@ export const featureSeoPages: SeoPage[] = [
   {
     path: "/features/disease-alerts",
     title: "Shrimp Disease Alert and Biosecurity Software | Shrimply",
-    description: "Shrimply helps farms track disease alerts, nearby outbreak risk, biosecurity signals, and pond conditions that require faster operational response.",
+    description: "See what Shrimply regional disease reports show, what stays private, and how your team can review an alert alongside pond records.",
     priority: 0.8,
     changeFrequency: "weekly",
     lastModified: PUBLIC_SITE_LAST_MODIFIED,
@@ -451,7 +451,7 @@ export const coreSeoPages_id: SeoPage[] = [
   {
     path: "/id/about",
     title: "Tentang Shrimply | Software Tambak Udang untuk Tim Akuakultur",
-    description: "Pelajari mengapa Shrimply dibangun untuk petambak udang yang membutuhkan data kolam, pakan, kualitas air, keuangan, dan risiko penyakit dalam satu sistem operasi.",
+    description: "Shrimply Technologies membuat aplikasi untuk mencatat pakan, kualitas air, sampling, panen, dan biaya per kolam dan siklus.",
     priority: 0.75,
     changeFrequency: "monthly",
     lastModified: ID_LAST_MODIFIED,
@@ -459,7 +459,7 @@ export const coreSeoPages_id: SeoPage[] = [
   {
     path: "/id/how-it-works",
     title: "Cara Kerja Shrimply | Platform Operasi Tambak Udang",
-    description: "Lihat bagaimana Shrimply menghubungkan pencatatan mobile di lapangan, data kolam, inventaris, pelaporan, keuangan, visibilitas pasar, dan wawasan Orson AI.",
+    description: "Lihat cara teknisi mencatat kegiatan di kolam dan cara manajer meninjau catatan serta hasil panen.",
     priority: 0.85,
     changeFrequency: "monthly",
     lastModified: ID_LAST_MODIFIED,
@@ -467,7 +467,7 @@ export const coreSeoPages_id: SeoPage[] = [
   {
     path: "/id/orson",
     title: "Orson AI | Kecerdasan Tambak Udang untuk Pakan, Pertumbuhan, dan Risiko",
-    description: "Orson AI membantu tambak udang menginterpretasikan catatan kolam, respons pakan, tren kualitas air, data sampling, dan pola risiko biologis.",
+    description: "Tanya Orson tentang perubahan catatan pakan, kualitas air, dan pertumbuhan, serta hal yang perlu diperiksa.",
     priority: 0.8,
     changeFrequency: "monthly",
     lastModified: ID_LAST_MODIFIED,
@@ -558,7 +558,7 @@ export const featureSeoPages_id: SeoPage[] = [
   {
     path: "/id/features/disease-alerts",
     title: "Peringatan Penyakit dan Software Biosekuriti Tambak Udang | Shrimply",
-    description: "Shrimply membantu tambak melacak peringatan penyakit, risiko wabah terdekat, sinyal biosekuriti, dan kondisi kolam yang membutuhkan respons operasional lebih cepat.",
+    description: "Lihat informasi yang muncul dalam peringatan penyakit di sekitar tambak, data yang tetap pribadi, dan catatan kolam yang bisa diperiksa.",
     priority: 0.8,
     changeFrequency: "weekly",
     lastModified: ID_LAST_MODIFIED,
@@ -590,7 +590,7 @@ export const coreSeoPages_th: SeoPage[] = [
   {
     path: "/th/about",
     title: "เกี่ยวกับ Shrimply | ซอฟต์แวร์ฟาร์มกุ้งสำหรับทีมเพาะเลี้ยงสัตว์น้ำ",
-    description: "เรียนรู้ว่าทำไม Shrimply จึงถูกสร้างขึ้นสำหรับเกษตรกรผู้เลี้ยงกุ้งที่ต้องการข้อมูลบ่อ อาหาร คุณภาพน้ำ การเงิน และความเสี่ยงของโรคในระบบเดียว",
+    description: "Shrimply Technologies ทำซอฟต์แวร์ให้ฟาร์มกุ้งบันทึกอาหาร คุณภาพน้ำ การสุ่มตัวอย่าง การจับกุ้ง และต้นทุนแยกตามบ่อและรอบเลี้ยง",
     priority: 0.75,
     changeFrequency: "monthly",
     lastModified: TH_LAST_MODIFIED,
@@ -598,7 +598,7 @@ export const coreSeoPages_th: SeoPage[] = [
   {
     path: "/th/how-it-works",
     title: "วิธีใช้งาน Shrimply | แพลตฟอร์มการดำเนินงานฟาร์มกุ้ง",
-    description: "ดูวิธีที่ Shrimply เชื่อมโยงการบันทึกข้อมูลภาคสนาม ข้อมูลบ่อ คลังสินค้า การรายงาน การเงิน ตลาด และข้อมูลเชิงลึกจาก Orson AI",
+    description: "ดูวิธีที่ช่างบันทึกการให้อาหาร ผลตรวจน้ำ และการเช็คยอ แล้วส่งต่อให้ผู้จัดการทบทวน",
     priority: 0.85,
     changeFrequency: "monthly",
     lastModified: TH_LAST_MODIFIED,
@@ -606,7 +606,7 @@ export const coreSeoPages_th: SeoPage[] = [
   {
     path: "/th/orson",
     title: "Orson AI | ปัญญาประดิษฐ์สำหรับฟาร์มกุ้งเพื่ออาหาร การเติบโต และความเสี่ยง",
-    description: "Orson AI ช่วยฟาร์มกุ้งวิเคราะห์ข้อมูลบ่อ การตอบสนองต่ออาหาร แนวโน้มคุณภาพน้ำ ข้อมูลการสุ่มตัวอย่าง และรูปแบบความเสี่ยงทางชีวภาพ",
+    description: "ถาม Orson เรื่องการเปลี่ยนแปลงในบันทึกอาหาร คุณภาพน้ำ และการเติบโต เพื่อดูว่าควรตรวจอะไรต่อ",
     priority: 0.8,
     changeFrequency: "monthly",
     lastModified: TH_LAST_MODIFIED,
@@ -729,7 +729,7 @@ export const coreSeoPages_vi: SeoPage[] = [
   {
     path: "/vi/about",
     title: "Về Shrimply | Phần mềm quản lý nuôi tôm cho đội ngũ trang trại",
-    description: "Tìm hiểu lý do Shrimply được xây dựng cho người nuôi tôm cần dữ liệu ao nuôi, thức ăn, chất lượng nước, tài chính và rủi ro dịch bệnh trong một hệ điều hành duy nhất.",
+    description: "Shrimply Technologies làm phần mềm ghi chép thức ăn, chất lượng nước, lấy mẫu, thu hoạch và chi phí theo từng ao và vụ nuôi.",
     priority: 0.75,
     changeFrequency: "monthly",
     lastModified: VI_LAST_MODIFIED,
@@ -737,7 +737,7 @@ export const coreSeoPages_vi: SeoPage[] = [
   {
     path: "/vi/how-it-works",
     title: "Cách Shrimply hoạt động | Nền tảng vận hành trang trại nuôi tôm",
-    description: "Xem cách Shrimply kết nối ghi chép thực địa, dữ liệu ao nuôi, kho hàng, báo cáo, tài chính, chợ tôm và thông tin chi tiết từ Orson AI.",
+    description: "Xem cách kỹ thuật viên ghi lượng thức ăn, chỉ số nước và kết quả kiểm tra sàng để quản lý xem lại.",
     priority: 0.85,
     changeFrequency: "monthly",
     lastModified: VI_LAST_MODIFIED,
@@ -745,7 +745,7 @@ export const coreSeoPages_vi: SeoPage[] = [
   {
     path: "/vi/orson",
     title: "Orson AI | Trí tuệ nhân tạo quản lý nuôi tôm cho thức ăn, tăng trưởng và rủi ro",
-    description: "Orson AI giúp trang trại tôm phân tích dữ liệu ao, phản ứng thức ăn, xu hướng chất lượng nước, dữ liệu lấy mẫu và mô hình rủi ro sinh học.",
+    description: "Hỏi Orson về thay đổi trong ghi chép thức ăn, chất lượng nước và tăng trưởng để biết điều gì cần kiểm tra tiếp.",
     priority: 0.8,
     changeFrequency: "monthly",
     lastModified: VI_LAST_MODIFIED,

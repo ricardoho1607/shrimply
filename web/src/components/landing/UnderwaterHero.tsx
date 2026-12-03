@@ -9,15 +9,15 @@ import type { LandingCopy } from './copy';
 const ponds = [
   {
     id: 'A1', day: 65, weight: '18.5', survival: '92.4', biomass: '1,580', adg: '0.29',
-    supplier: 'Blue Cove Hatchery', waterLogged: true, feedLogged: false,
+    waterLogged: true, feedLogged: false,
   },
   {
     id: 'A2', day: 42, weight: '8.8', survival: '95.0', biomass: '836', adg: '0.21',
-    supplier: 'East Bay Hatchery', waterLogged: false, feedLogged: true,
+    waterLogged: false, feedLogged: true,
   },
   {
     id: 'A3', day: 83, weight: '25.4', survival: '90.1', biomass: '2,289', adg: '0.31',
-    supplier: 'Blue Cove Hatchery', waterLogged: true, feedLogged: true,
+    waterLogged: true, feedLogged: true,
   },
 ];
 
@@ -81,15 +81,15 @@ export default function UnderwaterHero({ copy: c, startHref }: { copy: LandingCo
 
   return <section className="underwater-journey" ref={sectionRef} aria-label={c.journeyLabel}>
     <div className="journey-stage" ref={stageRef}>
-      <div className="journey-top wrap"><span className="journey-chapter">{c.example} · {c.pond} {pond.id} <span>/ 03</span></span></div>
+      <div className="journey-top wrap"><span className="journey-chapter">{c.pond} {pond.id} <span>/ 03</span></span></div>
       <div className="journey-content wrap">
         <div className="journey-copy"><h1>{c.headline}<br/><span>{c.headlineAccent}</span></h1><p>{c.intro}</p><div className="hero-actions"><Link className="button" href={startHref} prefetch={false}>{c.start}</Link><a className="text-link" href="#platform">{c.explore}</a></div></div>
         <div className="pond-journey" ref={cardRef}>
+          <p className="pond-window-label">{c.example}</p>
           <PondSummaryCard
             className="example-pond-card"
             name={`${c.pond} ${pond.id}`}
             day={`DOC ${pond.day}`}
-            supplier={{ label: c.shrimpSupplier, name: pond.supplier }}
             metrics={[
               { label: c.avgWeight, value: pond.weight, unit: 'g' },
               { label: c.survival, value: pond.survival, unit: '%', color: '#16a34a' },

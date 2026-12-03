@@ -67,7 +67,7 @@ export const article: ResourceArticle = {
       heading: "Arti nilai FCR bagi manajemen operasional tambak",
       body: [
         "Rasio konversi pakan (FCR) merupakan salah satu indikator kinerja produksi paling penting karena pakan menyerap 50% hingga 70% dari total biaya operasional tambak udang. Nilai FCR yang lebih rendah umumnya menunjukkan bahwa pelet pakan dikonversi menjadi daging udang secara lebih efisien. Namun, angka FCR ini hanya bermakna jika pencatatan log pakan harian dan estimasi biomassa dilakukan secara akurat dan konsisten.",
-        "Publikasi FAO mengenai budidaya udang vaname mencatat bahwa sistem budidaya seperti bioflok mampu menurunkan ketergantungan pada pakan berprotein tinggi serta meningkatkan efisiensi biaya produksi. Hal ini mempertegas fakta penting di lapangan: efisiensi FCR berkaitan erat dengan stabilitas ekosistem kolam secara menyeluruh—mulai dari aerasi, bakteri perombak, hingga plankton—bukan hanya ditentukan oleh angka di tabel pakan semata.",
+        "Publikasi FAO mengenai budidaya udang vaname mencatat bahwa sistem budidaya seperti bioflok mampu menurunkan ketergantungan pada pakan berprotein tinggi serta meningkatkan efisiensi biaya produksi. Hal ini mempertegas fakta penting di lapangan: efisiensi FCR berkaitan erat dengan stabilitas ekosistem kolam secara menyeluruh, mulai dari aerasi, bakteri perombak, hingga plankton, dan bukan hanya ditentukan oleh angka di tabel pakan semata.",
       ],
     },
     {

@@ -13,7 +13,6 @@ export default function NotFound() {
       textAlign: "center",
     }}>
       <div style={{ maxWidth: "560px" }}>
-        <div className="eyebrow" style={{ marginBottom: "18px" }}>404</div>
         <h1 style={{ marginBottom: "24px" }}>Page not found.</h1>
         <p style={{ marginBottom: "36px", color: "var(--muted)", fontWeight: 500 }}>
           The page you are looking for does not exist or may have moved.

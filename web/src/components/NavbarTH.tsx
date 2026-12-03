@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { GOOGLE_PLAY_URL } from '@/config/site';
 import LanguageToggle from '@/components/LanguageToggle';
 import type { PublicLanguagePaths } from './landing/publicRoutes';
 
@@ -13,7 +12,7 @@ const navItems = [
   { href: '/pricing', label: 'Pricing (EN)' },
   { href: '/th/resources', label: 'คู่มือ' },
   { href: '/th/about', label: 'เกี่ยวกับ' },
-  { href: GOOGLE_PLAY_URL, label: 'ดาวน์โหลดแอป', external: true },
+  { href: '/th/download', label: 'ดาวน์โหลดแอป' },
 ];
 
 export default function NavbarTH({ articlePaths }: { articlePaths?: PublicLanguagePaths }) {
@@ -141,8 +140,7 @@ export default function NavbarTH({ articlePaths }: { articlePaths?: PublicLangua
             href={item.href}
             className="nav-link"
             style={isActive(item.href) ? { color: 'var(--navy)' } : {}}
-            target={item.external ? '_blank' : undefined}
-            rel={item.external ? 'noopener noreferrer' : undefined}
+
           >
             {item.label}
           </Link>
@@ -222,8 +220,8 @@ export default function NavbarTH({ articlePaths }: { articlePaths?: PublicLangua
                 boxShadow: '0 12px 28px rgba(13, 33, 55, 0.05)',
               }}
               onClick={closeMenu}
-              target={item.external ? '_blank' : undefined}
-              rel={item.external ? 'noopener noreferrer' : undefined}
+
+
             >
               {item.label}
             </Link>

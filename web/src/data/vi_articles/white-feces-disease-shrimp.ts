@@ -52,7 +52,7 @@ export const article: ResourceArticle = {
     {
       question: "Bệnh phân trắng có phải chỉ do duy nhất một loại vi khuẩn gây ra không?",
       answer:
-        "Không. Các công trình nghiên cứu khoa học quốc tế khẳng định bệnh phân trắng là hội chứng đa nguyên nhân. Thử nghiệm gây nhiễm trong phòng thí nghiệm chứng minh sự tương tác cộng hưởng bệnh lý (Synergistic relationship) giữa vi bào tử trùng Enterocytozoon hepatopenaei (EHP)—loài ký sinh gây bong tróc tế bào biểu mô ống gan tụy biến dạng thành thể ATM—và các chủng vi khuẩn Vibrio parahaemolyticus hoặc Vibrio spp. độc lực cao, dưới sự kích hoạt của môi trường nước ô nhiễm nhiều chất hữu cơ và mất cân bằng hệ vi sinh đường ruột (Gut dysbiosis).",
+        "Không. Các công trình nghiên cứu khoa học quốc tế khẳng định bệnh phân trắng là hội chứng đa nguyên nhân. Thử nghiệm gây nhiễm trong phòng thí nghiệm chứng minh sự tương tác cộng hưởng bệnh lý (Synergistic relationship) giữa vi bào tử trùng Enterocytozoon hepatopenaei (EHP), loài ký sinh gây bong tróc tế bào biểu mô ống gan tụy biến dạng thành thể ATM, và các chủng vi khuẩn Vibrio parahaemolyticus hoặc Vibrio spp. độc lực cao, dưới sự kích hoạt của môi trường nước ô nhiễm nhiều chất hữu cơ và mất cân bằng hệ vi sinh đường ruột (Gut dysbiosis).",
     },
     {
       question: "Các bước xử lý khẩn cấp đầu tiên khi phát hiện phân trắng nổi mặt nước là gì?",
@@ -114,7 +114,7 @@ export const article: ResourceArticle = {
       body: [
         "Cải tạo đáy ao kỹ lưỡng: nạo vét bùn đáy triệt để, phơi khô đáy ao, xử lý vôi nóng CaO (nâng pH đất > 12 để kích nổ và tiêu diệt bào tử EHP cứng đầu), sau đó khử trùng bằng chlorine hoặc hóa chất sát khuẩn được phép sử dụng.",
         "Chọn tôm giống sạch bệnh (SPF) từ các trại sản xuất uy tín có chứng nhận xét nghiệm PCR âm tính với EHP, WSSV và AHPND. Loại bỏ ngay những lô giống có đường ruột mảnh nhỏ, gan tụy teo nhạt màu hoặc tỷ lệ dị hình cao.",
-        "Quản lý lượng thức ăn chặt chẽ thông qua việc theo dõi sức ăn trên nhá kết hợp chài mẫu kiểm tra trọng lượng bình quân (MBW). Tránh tối đa hiện tượng cho ăn dư thừa—nguyên nhân số một tạo môi trường cho bệnh phân trắng phát tác (tham khảo chi tiết kỹ thuật tại [Hướng dẫn kiểm tra nhá và sức ăn của tôm](/vi/resources/feed-tray-observations) và [Khắc phục tôm chậm lớn và suy giảm ADG](/vi/resources/slow-shrimp-growth-adg-troubleshooting)).",
+        "Quản lý lượng thức ăn chặt chẽ thông qua việc theo dõi sức ăn trên nhá kết hợp chài mẫu kiểm tra trọng lượng bình quân (MBW). Tránh tối đa hiện tượng cho ăn dư thừa, nguyên nhân số một tạo môi trường cho bệnh phân trắng phát tác (tham khảo chi tiết kỹ thuật tại [Hướng dẫn kiểm tra nhá và sức ăn của tôm](/vi/resources/feed-tray-observations) và [Khắc phục tôm chậm lớn và suy giảm ADG](/vi/resources/slow-shrimp-growth-adg-troubleshooting)).",
       ],
     },
   ],

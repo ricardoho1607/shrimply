@@ -26,7 +26,7 @@ export default function FooterTH() {
             Shrimply
           </div>
           <p style={{ maxWidth: '280px', marginBottom: '24px', fontSize: '0.94rem', lineHeight: 1.8 }}>
-            แพลตฟอร์มปัญญาประดิษฐ์สำหรับการเพาะเลี้ยงสัตว์น้ำครบวงจร ขับเคลื่อนอนาคตของการเลี้ยงกุ้งอย่างยั่งยืน
+            ซอฟต์แวร์บันทึกงานฟาร์มกุ้ง ตั้งแต่การให้อาหารและตรวจน้ำไปจนถึงการจับกุ้งและต้นทุน
           </p>
           <p style={{ fontSize: '0.72rem' }}>
             © 2026 Shrimply Technologies.

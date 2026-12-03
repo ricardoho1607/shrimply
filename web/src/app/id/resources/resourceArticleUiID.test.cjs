@@ -50,11 +50,11 @@ test('Indonesian resource page supports inline markdown links in tables and cont
 
 test('Indonesian resource articles place author & editorial review at bottom of article before related pages', () => {
   const sourcesIdx = articlePageID.indexOf('Sumber dan Referensi Bacaan');
-  const authorIdx = articlePageID.indexOf('Penulis dan Peninjau Ahli');
+  const authorIdx = articlePageID.indexOf('id="article-editorial-details"');
   const relatedIdx = articlePageID.indexOf('Halaman Terkait Shrimply');
 
   assert.ok(sourcesIdx !== -1, 'Sources section exists in Indonesian article page');
-  assert.ok(authorIdx !== -1, 'Author & Editorial Review section exists in Indonesian article page');
+  assert.ok(authorIdx !== -1, 'Author and review status section exists in Indonesian article page');
   assert.ok(relatedIdx !== -1, 'Related Shrimply Pages section exists in Indonesian article page');
   assert.ok(authorIdx > sourcesIdx, 'Author section must be located after sources');
   assert.ok(authorIdx < relatedIdx, 'Author section must be located before related pages');

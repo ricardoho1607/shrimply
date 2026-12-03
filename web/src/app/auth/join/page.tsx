@@ -310,7 +310,7 @@ export default function JoinPage() {
         }
 
         .auth-title {
-          font-family: var(--jakarta);
+          font-family: var(--sans);
           color: var(--text-primary);
           font-size: clamp(2.35rem, 4vw, 4.4rem);
           line-height: 1.02;

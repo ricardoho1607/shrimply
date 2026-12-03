@@ -50,11 +50,11 @@ test('Vietnamese resource page supports inline markdown links in tables and cont
 
 test('Vietnamese resource articles place author & editorial review at bottom of article before related pages', () => {
   const sourcesIdx = articlePageVI.indexOf('Tài liệu tham khảo học thuật');
-  const authorIdx = articlePageVI.indexOf('Tác giả và Chuyên gia bình duyệt');
+  const authorIdx = articlePageVI.indexOf('id="article-editorial-details"');
   const relatedIdx = articlePageVI.indexOf('Nội dung liên quan trong Shrimply');
 
   assert.ok(sourcesIdx !== -1, 'Sources section exists in Vietnamese article page');
-  assert.ok(authorIdx !== -1, 'Author & Editorial Review section exists in Vietnamese article page');
+  assert.ok(authorIdx !== -1, 'Author and review status section exists in Vietnamese article page');
   assert.ok(relatedIdx !== -1, 'Related Shrimply Pages section exists in Vietnamese article page');
   assert.ok(authorIdx > sourcesIdx, 'Author section must be located after sources');
   assert.ok(authorIdx < relatedIdx, 'Author section must be located before related pages');

@@ -88,7 +88,7 @@ export function PondHistoryPanels({ copy, metrics, savePending, canRecordPondDat
                       {new Date(s.date).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}
                     </td>
                     <td style={{ padding: '16px 24px', fontSize: '0.88rem', fontWeight: 600, color: 'var(--primary)' }}>{s.mbw || '-'}g</td>
-                    <td style={{ padding: '16px 24px', fontSize: '0.88rem', fontWeight: 600 }}>{samplingAdg === null ? '—' : samplingAdg.toFixed(2)}</td>
+                    <td style={{ padding: '16px 24px', fontSize: '0.88rem', fontWeight: 600 }}>{samplingAdg === null ? '-' : samplingAdg.toFixed(2)}</td>
                     <td style={{ padding: '16px 24px', fontSize: '0.88rem', fontWeight: 600 }}>{s.mbw > 0 ? Math.round(1000 / s.mbw) : '-'}</td>
                     <td style={{ padding: '16px 24px', fontSize: '0.88rem', fontWeight: 600 }}>{s.feed || '-'} kg</td>
                     <td style={{ padding: '16px 24px', fontSize: '0.88rem', fontWeight: 600, color: s.mortality > 0 ? '#ef4444' : 'var(--text-muted)' }}>
@@ -233,7 +233,7 @@ export function PondHistoryPanels({ copy, metrics, savePending, canRecordPondDat
                   return (
                     <tr key={record.id || i} style={{ borderBottom: '1px solid var(--border)', transition: 'all 0.2s' }} className="hover-row">
                       <td style={{ padding: '16px 24px', fontSize: '0.88rem', fontWeight: 600 }}>
-                        {record.date ? new Date(record.date).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) : '—'}
+                        {record.date ? new Date(record.date).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) : '-'}
                       </td>
                       <td style={{ padding: '16px 24px' }}>
                         <span style={{
@@ -252,10 +252,10 @@ export function PondHistoryPanels({ copy, metrics, savePending, canRecordPondDat
                         {isNone ? `0 ${copy.pieces}` : `${countNum.toLocaleString()} ${copy.pieces}`}
                       </td>
                       <td style={{ padding: '16px 24px', fontSize: '0.88rem', fontWeight: 600, color: 'var(--text-primary)' }}>
-                        {weightKg !== null && !isNone ? `${weightKg.toFixed(2)} kg` : '—'}
+                        {weightKg !== null && !isNone ? `${weightKg.toFixed(2)} kg` : '-'}
                       </td>
                       <td style={{ padding: '16px 24px', fontSize: '0.84rem', color: 'var(--text-muted)', maxWidth: '240px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                        {record.notes && !record.notes.toLowerCase().includes('projection testing') ? record.notes : '—'}
+                        {record.notes && !record.notes.toLowerCase().includes('projection testing') ? record.notes : '-'}
                       </td>
                       {canRecordPondData && isActiveCycle(pond) && (
                         <td style={{ padding: '16px 24px', whiteSpace: 'nowrap' }}>

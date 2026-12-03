@@ -10,8 +10,8 @@ export default function ShrimpHarvestTrackingPageVI() {
     <SeoLandingPageVI
       path="/vi/features/shrimp-harvest-tracking"
       eyebrow="Theo dõi thu hoạch tôm"
-      title="Phần mềm theo dõi thu hoạch tôm cho kết quả ao nuôi và lịch sử sản xuất."
-      intro="Shrimply giúp các trang trại theo dõi sản lượng thu hoạch, kích cỡ tôm, kết quả từng ao nuôi, tổng kết vụ nuôi và lịch sử sản xuất để chủ trang trại nắm rõ sản lượng thực tế của từng ao."
+      title="Ghi các đợt thu tỉa và lần thu cuối vụ"
+      intro="Lưu ngày, khối lượng và doanh thu thu hoạch theo từng ao. Xem kết quả từng đợt và tổng khối lượng của vụ."
       sections={[
         {
           title: "Ghi nhận kết quả thu hoạch chính xác",

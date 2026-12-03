@@ -250,7 +250,7 @@ function OpenInventoryEntryDialog({ closeInventoryModal, modalType, copy, itemTy
                           <div className={styles.overviewRow}>
                             <div className={styles.overviewIdentity}>
                               <strong>{formatDate(h.date)}</strong>
-                              <small>{copy('Unit Price')}: {Number.isFinite(h.price) && h.price > 0 ? formatCurrency(h.price) : '—'}</small>
+                              <small>{copy('Unit Price')}: {Number.isFinite(h.price) && h.price > 0 ? formatCurrency(h.price) : '-'}</small>
                               {h.expiry && <small>{t.inventory.expiry}: {formatDate(h.expiry)}</small>}
                             </div>
                             <div className={styles.usageActions}>
@@ -324,7 +324,7 @@ function OpenInventoryEntryDialog({ closeInventoryModal, modalType, copy, itemTy
                                     {copy('VOIDED')}
                                   </span>
                                 </div>
-                                <small>{copy('Unit Price')}: {Number.isFinite(h.price) && h.price > 0 ? formatCurrency(h.price) : '—'}</small>
+                                <small>{copy('Unit Price')}: {Number.isFinite(h.price) && h.price > 0 ? formatCurrency(h.price) : '-'}</small>
                               </div>
                               <strong className={styles.historyQuantity} style={{ textDecoration: 'line-through', color: '#95a5a6' }}>
                                 +{formatQuantity(h.quantity)} {historyItem.unit}
@@ -422,7 +422,7 @@ function OpenInventoryEntryDialog({ closeInventoryModal, modalType, copy, itemTy
                   {itemType === 'additive' && (
                     <>
                       <div className="inventory-full-row" style={{ gridColumn: 'span 2' }}>
-                        <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, color: 'var(--text-faint)', textTransform: 'uppercase', letterSpacing: '0.1em', marginBottom: '10px' }}>{copy('Ingredients / Strains — One Per Line')}</label>
+                        <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, color: 'var(--text-faint)', textTransform: 'uppercase', letterSpacing: '0.1em', marginBottom: '10px' }}>{copy('Ingredients / Strains (One Per Line)')}</label>
                         <textarea rows={4} value={formData.ingredients} onChange={e => setFormData({ ...formData, ingredients: e.target.value })} placeholder="Bacillus subtilis 1×10⁹ CFU/g" style={{ width: '100%', padding: '18px', borderRadius: '16px', border: '1px solid var(--border)', background: 'var(--bg-mid)', fontWeight: 600, fontSize: '15px', outline: 'none', resize: 'vertical' }} />
                       </div>
                       <div className="inventory-full-row" style={{ gridColumn: 'span 2' }}>
@@ -529,7 +529,7 @@ function OpenInventoryEntryDialog({ closeInventoryModal, modalType, copy, itemTy
                     <>
                       <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, color: 'var(--text-faint)', textTransform: 'uppercase', letterSpacing: '0.1em' }}>{copy('Manufacturer')}</label>
                       <input value={formData.manufacturer} onChange={e => setFormData({ ...formData, manufacturer: e.target.value })} placeholder={copy('Company shown on the product label')} style={{ width: '100%', padding: '16px', borderRadius: '14px', border: '1px solid var(--border)', background: 'var(--bg-mid)', fontWeight: 600 }} />
-                      <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, color: 'var(--text-faint)', textTransform: 'uppercase', letterSpacing: '0.1em' }}>{copy('Ingredients / Strains — One Per Line')}</label>
+                      <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, color: 'var(--text-faint)', textTransform: 'uppercase', letterSpacing: '0.1em' }}>{copy('Ingredients / Strains (One Per Line)')}</label>
                       <textarea rows={4} value={formData.ingredients} onChange={e => setFormData({ ...formData, ingredients: e.target.value })} placeholder="Bacillus subtilis 1×10⁹ CFU/g" style={{ width: '100%', padding: '16px', borderRadius: '14px', border: '1px solid var(--border)', background: 'var(--bg-mid)', fontWeight: 600, resize: 'vertical' }} />
                       <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, color: 'var(--text-faint)', textTransform: 'uppercase', letterSpacing: '0.1em' }}>{copy('Official Label URL')}</label>
                       <input type="url" value={formData.labelSourceUrl} onChange={e => setFormData({ ...formData, labelSourceUrl: e.target.value })} placeholder="https://manufacturer.com/product-label.pdf" style={{ width: '100%', padding: '16px', borderRadius: '14px', border: '1px solid var(--border)', background: 'var(--bg-mid)', fontWeight: 600 }} />

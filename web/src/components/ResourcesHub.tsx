@@ -48,29 +48,21 @@ export default function ResourcesHub({ articles, locale = "en" }: ResourcesHubPr
   }, [sortedArticles, category, query, allCategory]);
 
   return (
-    <section id="library" className="section" style={{ background: "var(--white)", paddingTop: "96px" }}>
+    <section id="library" className="section" style={{ background: "var(--white)", paddingTop: "128px" }}>
       <div className="container">
-        <div style={{ marginBottom: "28px", display: "grid", gap: "18px" }}>
-          <div>
-            <div className="eyebrow" style={{ marginBottom: "16px" }}>
-              {isId ? "Koleksi Panduan" : isTh ? "คลังคู่มือการเพาะเลี้ยง" : isVi ? "Thư viện cẩm nang" : "Article Library"}
-            </div>
-            <h2 className="section-title" style={{ maxWidth: "760px", marginBottom: "18px" }}>
-              {isId ? "Cari panduan budidaya udang." : isTh ? "ค้นหาคู่มือการเลี้ยงกุ้ง" : isVi ? "Tìm kiếm cẩm nang nuôi tôm." : "Search shrimp farming guides."}
-            </h2>
-            <p style={{ maxWidth: "700px", fontWeight: 500 }}>
-              {isId
-                ? "Coba kata kunci seperti Vibrio, AHPND, FCR, amonia, MBW, anco, mortalitas, panen, atau arus kas."
-                : isTh
-                ? "ลองค้นหาคำสำคัญ เช่น Vibrio, AHPND, FCR, แอมโมเนีย, MBW, การเช็คยอ, อัตราการตาย, การจับกุ้ง หรือ กระแสเงินสด"
-                : isVi
-                ? "Thử các từ khóa như Vibrio, AHPND, FCR, amoniac, MBW, sàng ăn, tỷ lệ chết, thu hoạch, hoặc dòng tiền."
-                : "Try keywords like Vibrio, AHPND, FCR, ammonia, MBW, feed tray, mortality, harvest, or cash flow."}
-            </p>
-          </div>
+        <div style={{ marginBottom: "20px", display: "grid", gap: "14px" }}>
+          <h1 style={{ fontSize: "clamp(2.25rem, 5vw, 4.25rem)" }}>
+            {isId ? "Panduan budidaya udang" : isTh ? "คู่มือการเลี้ยงกุ้ง" : isVi ? "Cẩm nang nuôi tôm" : "Shrimp farming guides"}
+          </h1>
+          {(locale === "en" || isId) && (
+            <Link href={isId ? "/id/tools" : "/tools"} style={{ color: "var(--blue)", fontWeight: 600 }}>
+              {isId ? "Kalkulator tambak gratis" : "Free farming calculators"} <span aria-hidden="true">→</span>
+            </Link>
+          )}
           <input
             id="resource-search"
             type="search"
+            aria-label={isId ? "Cari panduan" : isTh ? "ค้นหาคู่มือ" : isVi ? "Tìm cẩm nang" : "Search guides"}
             value={query}
             onChange={handleSearchInput}
             onInput={handleSearchInput}
@@ -106,6 +98,7 @@ export default function ResourcesHub({ articles, locale = "en" }: ResourcesHubPr
                 key={item}
                 type="button"
                 onClick={() => setCategory(item)}
+                aria-pressed={isActive}
                 style={{
                   border: `1px solid ${isActive ? "var(--sky)" : "var(--slate)"}`,
                   borderRadius: "999px",

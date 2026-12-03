@@ -241,7 +241,7 @@ const INDONESIAN_DASHBOARD_COPY: Record<string, string> = {
   'Applied to': 'Digunakan pada',
   'Item Identification': 'Identitas Barang',
   'Brand / Manufacturer': 'Merek / Produsen',
-  'Ingredients / Strains — One Per Line': 'Bahan / Strain — Satu Per Baris',
+  'Ingredients / Strains (One Per Line)': 'Bahan / Strain (Satu Per Baris)',
   'Official Label URL': 'URL Label Resmi',
   'Classification': 'Klasifikasi',
   'Inventory classification': 'Klasifikasi inventaris',

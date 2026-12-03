@@ -257,7 +257,7 @@ export function BatchDeleteUsersDialog({
               borderRadius: 8,
               fontSize: 12,
               background: '#f8fafc',
-              fontFamily: 'monospace',
+              fontFamily: 'var(--sans)',
             }}
           />
         </label>

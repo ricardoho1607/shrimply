@@ -5,7 +5,7 @@ import { defaultResourceAuthorID } from "./metadata";
 const quickAnswer = "Benur vaname yang bagus adalah benur SPF (specific pathogen free) ukuran PL10-PL12 dengan panjang minimal 0,8 cm, aktif, dan seragam.";
 
 export const article: ResourceArticle = {
-  ...vannameiSeedSelectionBase("/id", "Kolam dengan kincir air untuk panduan cara memilih benur vaname"),
+  ...vannameiSeedSelectionBase("/id", "Benur vaname di dalam wadah sampel bening, tampak dekat"),
   section: "Manajemen Tambak",
   label: "Benur vaname",
   title: "Bagaimana cara memilih benur vaname yang bagus?",

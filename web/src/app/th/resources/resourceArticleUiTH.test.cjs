@@ -50,11 +50,11 @@ test('Thai resource page supports inline markdown links in tables and content', 
 
 test('Thai resource articles place author & editorial review at bottom of article before related pages', () => {
   const sourcesIdx = articlePageTH.indexOf('แหล่งข้อมูลอ้างอิงทางวิชาการ');
-  const authorIdx = articlePageTH.indexOf('ผู้เขียนและผู้ตรวจสอบทางวิชาการ');
+  const authorIdx = articlePageTH.indexOf('id="article-editorial-details"');
   const relatedIdx = articlePageTH.indexOf('เนื้อหาที่เกี่ยวข้องใน Shrimply');
 
   assert.ok(sourcesIdx !== -1, 'Sources section exists in Thai article page');
-  assert.ok(authorIdx !== -1, 'Author & Editorial Review section exists in Thai article page');
+  assert.ok(authorIdx !== -1, 'Author and review status section exists in Thai article page');
   assert.ok(relatedIdx !== -1, 'Related Shrimply Pages section exists in Thai article page');
   assert.ok(authorIdx > sourcesIdx, 'Author section must be located after sources');
   assert.ok(authorIdx < relatedIdx, 'Author section must be located before related pages');

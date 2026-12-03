@@ -10,8 +10,8 @@ export default function ShrimpFarmFinancePageVI() {
     <SeoLandingPageVI
       path="/vi/features/shrimp-farm-finance"
       eyebrow="Tài chính trang trại tôm"
-      title="Theo dõi tài chính trang trại tôm cho dòng tiền, giá vốn hàng bán COGS, lãi lỗ và dự báo."
-      intro="Shrimply giúp các trang trại sắp xếp hồ sơ và báo cáo tài chính xuyên suốt dòng tiền, giá vốn hàng bán (COGS), lãi lỗ (P&L), chi phí kho thức ăn, doanh thu thu hoạch và các dự báo tài chính dựa trên giả định thực tế."
+      title="Theo dõi chi phí và lãi theo vụ nuôi"
+      intro="Xem chi phí, doanh thu thu hoạch và dòng tiền. Dùng báo cáo vụ nuôi để so sánh lợi nhuận và chi phí mỗi kg."
       sections={[
         {
           title: "Phân tách rõ ràng các loại báo cáo",

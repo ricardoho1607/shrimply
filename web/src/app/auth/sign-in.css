@@ -7,7 +7,7 @@
   align-items: center;
   justify-content: center;
   padding: 32px;
-  font-family: var(--jakarta);
+  font-family: var(--sans);
   font-size: var(--text-body);
   font-weight: var(--weight-regular);
   line-height: var(--leading-body);
@@ -91,7 +91,7 @@
 }
 
 :where(.sign-in-page) .auth-title {
-  font-family: var(--jakarta);
+  font-family: var(--sans);
   color: var(--text-primary);
   font-size: var(--text-display);
   line-height: var(--leading-display);

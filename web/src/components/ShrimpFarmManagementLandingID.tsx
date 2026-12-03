@@ -64,9 +64,6 @@ export default function ShrimpFarmManagementLandingID() {
 
       <section className="hero seo-hero">
         <div className="hero-left seo-hero-copy">
-          <div className="eyebrow animate-hero" style={{ animationDelay: "0.3s" }}>
-            Software Manajemen Tambak Udang
-          </div>
           <h1 className="animate-hero" style={{ animationDelay: "0.52s", margin: "24px 0" }}>
             Jalankan setiap siklus kolam <em>dengan kendali lebih rapi.</em>
           </h1>

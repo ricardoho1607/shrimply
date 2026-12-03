@@ -2,7 +2,7 @@ import type { ResourceArticle } from "../resourceLibrary";
 import { vannameiProbioticsBase } from "../vannameiProbiotics";
 
 export const article: ResourceArticle = {
-  ...vannameiProbioticsBase(""),
+  ...vannameiProbioticsBase("", "Farm worker pouring a brown probiotic mix from a bucket at a shrimp pond"),
   section: "Water, Health, and Risk",
   label: "Water Quality",
   title: "How do I use probiotics for vannamei shrimp?",

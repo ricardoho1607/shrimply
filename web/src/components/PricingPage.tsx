@@ -38,7 +38,6 @@ export default function PricingPage({ locale = 'en' }: { locale?: 'en' | 'id' })
     {id ? <NavbarID /> : <Navbar />}
     <main className={styles.page} lang={locale}>
     <header className={styles.hero}>
-      <p className={styles.eyebrow}>{id ? 'LANGGANAN SOFTWARE MANAJEMEN TAMBAK' : 'SHRIMP FARM MANAGEMENT SUBSCRIPTIONS'}</p>
       <h1>{id ? 'Satu perusahaan. Satu paket.' : 'One company. One plan.'}</h1>
       <p>{id ? 'Shrimply adalah layanan software digital untuk mengelola budidaya udang. Mulai gratis, lalu tambah kapasitas kolam dan penggunaan Orson sesuai kebutuhan.' : 'Shrimply is a digital software service for managing shrimp farms. Start free, then add pond capacity and Orson usage as your operation grows.'}</p>
       <div className={styles.facts}>{id ? 'Harga dalam Rupiah (IDR) · Per perusahaan, bukan per pengguna · Tanpa batas anggota tim' : 'Prices in Indonesian Rupiah (IDR) · Per company, not per user · Unlimited team members'}</div>

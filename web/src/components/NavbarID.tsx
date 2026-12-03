@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { GOOGLE_PLAY_URL } from '@/config/site';
 import LanguageToggle from '@/components/LanguageToggle';
 import type { PublicLanguagePaths } from './landing/publicRoutes';
 
@@ -13,7 +12,7 @@ const navItems = [
   { href: '/id/pricing', label: 'Harga' },
   { href: '/id/resources', label: 'Panduan' },
   { href: '/id/about', label: 'Tentang' },
-  { href: GOOGLE_PLAY_URL, label: 'Unduh Aplikasi', external: true },
+  { href: '/id/download', label: 'Unduh Aplikasi' },
 ];
 
 export default function NavbarID({ articlePaths }: { articlePaths?: PublicLanguagePaths }) {
@@ -141,8 +140,7 @@ export default function NavbarID({ articlePaths }: { articlePaths?: PublicLangua
             href={item.href}
             className="nav-link"
             style={isActive(item.href) ? { color: 'var(--navy)' } : {}}
-            target={item.external ? '_blank' : undefined}
-            rel={item.external ? 'noopener noreferrer' : undefined}
+
           >
             {item.label}
           </Link>
@@ -223,8 +221,8 @@ export default function NavbarID({ articlePaths }: { articlePaths?: PublicLangua
                 boxShadow: '0 12px 28px rgba(13, 33, 55, 0.05)',
               }}
               onClick={closeMenu}
-              target={item.external ? '_blank' : undefined}
-              rel={item.external ? 'noopener noreferrer' : undefined}
+
+
             >
               {item.label}
             </Link>

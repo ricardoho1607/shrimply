@@ -74,14 +74,14 @@ export const article: ResourceArticle = {
       heading: "Liên kết chất lượng nước với quản lý thức ăn và phản xạ của đàn tôm",
       body: [
         "Thức ăn tôm không ăn hết cùng với phân tôm bài tiết trực tiếp làm gia tăng tải lượng chất hữu cơ (organic load) tích tụ ở đáy ao. Quá trình phân hủy hữu cơ làm bùng phát nhu cầu tiêu thụ oxy sinh hóa (BOD) và tiêu hao oxy đáy ao, kích thích bùng phát dinh dưỡng hòa tan và gây mất ổn định hệ thực vật phù du (tảo). Hướng dẫn của Cơ quan Khí quyển và Đại dương Quốc gia Hoa Kỳ (NOAA) về tác động dinh dưỡng trong nuôi trồng thủy sản cũng chỉ rõ rằng thức ăn thừa và chất thải chuyển hóa là nguồn phát sinh dinh dưỡng dư thừa chủ yếu trong môi trường nuôi thủy sản.",
-        "Khi nhận thấy tôm ăn chậm hoặc bỏ ăn trên nhá (vó), kỹ thuật viên cần kiểm tra ngay các chỉ tiêu môi trường nước trước khi vội kết luận rằng tôm không có nhu cầu ăn. Chất lượng nước suy thoái—chẳng hạn như DO rạng sáng xuống thấp, khí độc NO₂⁻ tăng cao hoặc biến thiên pH ngày đêm quá lớn—là nguyên nhân hàng đầu khiến tôm bị stress và giảm bắt mồi. Nếu tiếp tục rải cám khi tôm đang kém ăn, thức ăn dư thừa sẽ chìm xuống đáy gây thối bùn, khiến chất lượng nước càng suy sụp nhanh hơn.",
+        "Khi nhận thấy tôm ăn chậm hoặc bỏ ăn trên nhá (vó), kỹ thuật viên cần kiểm tra ngay các chỉ tiêu môi trường nước trước khi vội kết luận rằng tôm không có nhu cầu ăn. Chất lượng nước suy thoái (chẳng hạn như DO rạng sáng xuống thấp, khí độc NO₂⁻ tăng cao hoặc biến thiên pH ngày đêm quá lớn) là nguyên nhân hàng đầu khiến tôm bị stress và giảm bắt mồi. Nếu tiếp tục rải cám khi tôm đang kém ăn, thức ăn dư thừa sẽ chìm xuống đáy gây thối bùn, khiến chất lượng nước càng suy sụp nhanh hơn.",
       ],
     },
     {
       heading: "Những hạng mục chất lượng nước cần giám sát và đánh giá hàng ngày",
       body: [
         "Nếu amoniac tiếp tục tăng, hãy dùng [hướng dẫn xử lý amoniac trong ao tôm](/vi/resources/cara-menurunkan-amonia-tambak-udang) để biết khi nào cần can thiệp.",
-        "Tối thiểu, trang trại cần theo dõi đều đặn các thông số vận hành cốt lõi và ghi chép chi tiết thời điểm đo (giờ, sáng hay chiều). Luôn so sánh kết quả đo hôm nay với chuỗi dữ liệu của vài ngày trước đó, thay vì chỉ đối chiếu máy móc xem con số có nằm trong ngưỡng quy định hay không. Một sự dịch chuyển đột ngột—ví dụ như pH giảm sâu hơn bình thường hoặc DO rạng sáng giảm dần 3 ngày liên tiếp—cần được khoanh vùng và xử lý ngay dù giá trị tuyệt đối vẫn chưa vượt qua ngưỡng cảnh báo đỏ.",
+        "Tối thiểu, trang trại cần theo dõi đều đặn các thông số vận hành cốt lõi và ghi chép chi tiết thời điểm đo (giờ, sáng hay chiều). Luôn so sánh kết quả đo hôm nay với chuỗi dữ liệu của vài ngày trước đó, thay vì chỉ đối chiếu máy móc xem con số có nằm trong ngưỡng quy định hay không. Một sự dịch chuyển đột ngột (ví dụ như pH giảm sâu hơn bình thường hoặc DO rạng sáng giảm dần 3 ngày liên tiếp) cần được khoanh vùng và xử lý ngay dù giá trị tuyệt đối vẫn chưa vượt qua ngưỡng cảnh báo đỏ.",
         "Để tra cứu các ngưỡng giá trị tham chiếu thực tế theo từng giai đoạn nuôi và ngữ cảnh ao nuôi thay đổi mức độ rủi ro, người nuôi có thể tham khảo thêm [Cẩm nang thông số chất lượng nước nuôi tôm thẻ chân trắng](/vi/resources/vannamei-water-quality-parameters).",
       ],
       table: {

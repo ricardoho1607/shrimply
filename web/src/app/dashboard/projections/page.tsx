@@ -101,7 +101,7 @@ function ProjectionWorkspace() {
   const { t, currentLanguage } = useLanguage();
   const { formatCurrency, currencyConfig } = useCurrency();
   const formatNullableCurrency = (value: number | null | undefined, options?: { showSymbol?: boolean; showCode?: boolean }) =>
-    value === null || value === undefined ? '—' : formatCurrency(value, options);
+    value === null || value === undefined ? '-' : formatCurrency(value, options);
   
   const [ponds, setPonds] = useState<Pond[]>([]);
   const { save, busy: savePending } = useSaveOperation();
@@ -353,8 +353,8 @@ Historical ADG: ${projection.historicalAdgGPerDay ?? 'unknown'}g/day | Assumed A
 Assumed survival: ${projection.assumedSurvivalPercent ?? 'unknown'}% (${projection.survivalConfidence} confidence)
 Projected FCR: ${projection.projectedFcr ?? 'unknown'} | Market size status: ${projection.marketSizeRisk}
 ${financialComparison ? `Harvest-today operating profit: ${formatNullableCurrency(financialComparison.result.today.operatingProfit)}
-Best scenario: ${financialComparison.result.bestScenario.kind === 'today' ? 'Harvest now' : `Size ${financialComparison.result.bestScenario.targetSizeCountPerKg}`} — ${formatNullableCurrency(financialComparison.result.bestScenario.operatingProfit)}
-Decision: ${financialComparison.result.decision} — ${financialComparison.result.decisionReason}
+Best scenario: ${financialComparison.result.bestScenario.kind === 'today' ? 'Harvest now' : `Size ${financialComparison.result.bestScenario.targetSizeCountPerKg}`} · ${formatNullableCurrency(financialComparison.result.bestScenario.operatingProfit)}
+Decision: ${financialComparison.result.decision} · ${financialComparison.result.decisionReason}
 Market price ladder: ${priceLadder.map((tier) => `${tier.sizeCountPerKg}=${formatCurrency(tier.pricePerKg)}/kg`).join(', ')}` : 'Comprehensive operating-profit comparison is waiting for market price inputs.'}
 Projection confidence: ${(projection.confidenceScore * 100).toFixed(0)}%
 Structured risks: ${projection.risks.map((risk) => `${risk.severity}: ${risk.summary}`).join('; ') || 'none'}

@@ -532,7 +532,7 @@ function MetricCard({ label, value, helper, icon: Icon }: { label: string; value
       </div>
       <div>
         <div style={{ fontSize: '0.68rem', letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--text-muted)', fontWeight: 600, marginBottom: '8px' }}>{label}</div>
-        <div style={{ fontSize: '1.58rem', color: 'var(--text-primary)', fontWeight: 600, lineHeight: 1.05, letterSpacing: 0, fontFamily: 'var(--jakarta)' }}>{value}</div>
+        <div style={{ fontSize: '1.58rem', color: 'var(--text-primary)', fontWeight: 600, lineHeight: 1.05, letterSpacing: 0, fontFamily: 'var(--sans)' }}>{value}</div>
         <div style={{ marginTop: '10px', fontSize: '0.81rem', color: 'var(--text-muted)', lineHeight: 1.5, fontWeight: 500 }}>{helper}</div>
       </div>
     </div>
@@ -561,7 +561,7 @@ function MetricLine({ label, value }: { label: string; value: number }) {
   return (
     <div style={{ display: 'flex', justifyContent: 'space-between', gap: '14px', padding: '12px 0', borderBottom: '1px solid var(--border)' }}>
       <span style={{ color: 'var(--text-muted)', fontWeight: 600 }}>{label}</span>
-      <span style={{ color: 'var(--text-primary)', fontWeight: 600, fontFamily: 'var(--jakarta)' }}>{formatNumber(value)}</span>
+      <span style={{ color: 'var(--text-primary)', fontWeight: 600, fontFamily: 'var(--sans)' }}>{formatNumber(value)}</span>
     </div>
   );
 }
@@ -595,7 +595,7 @@ function AdminShellStyles() {
         background: #f8fafc;
         color: var(--text-primary);
         overflow: hidden;
-        font-family: var(--jakarta), "Plus Jakarta Sans", Inter, system-ui, sans-serif;
+        font-family: var(--sans);
         letter-spacing: 0;
       }
       .shrimply-admin-shell.admin-shell-no-inspector {
@@ -1081,7 +1081,7 @@ function AdminInspectorPanel({
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 14, marginBottom: 18 }}>
         <div style={{ minWidth: 0 }}>
           <h2 style={{ color: 'var(--text-primary)', fontSize: '1.16rem', fontWeight: 600, margin: 0, lineHeight: 1.2 }}>{company.companyName}</h2>
-          <div style={{ color: 'var(--text-muted)', fontSize: '0.78rem', fontWeight: 600, marginTop: 8, overflowWrap: 'anywhere', fontFamily: 'monospace' }}>
+          <div style={{ color: 'var(--text-muted)', fontSize: '0.78rem', fontWeight: 600, marginTop: 8, overflowWrap: 'anywhere', fontFamily: 'var(--sans)' }}>
             Company ID: {company.id}
           </div>
         </div>

@@ -34,7 +34,7 @@ export const article: ResourceArticle = {
   updatedAt: "2026-11-25",
   relatedFeature: { label: "Software Sampling Pertumbuhan Udang", href: "/id/features/growth-sampling" },
   takeaways: [
-    "Padat tebar semata tidak menentukan keselamatan kolam—biomassa puncak saat panen dan kapasitas daya kincir air (HP aerasi) yang menentukannya.",
+    "Padat tebar semata tidak menentukan keselamatan kolam. Biomassa puncak saat panen dan kapasitas daya kincir air (HP aerasi) yang menentukannya.",
     "Rentang standar padat tebar komersial: Ekstensif (5–15 PL/m²), Semi-Intensif (20–50 PL/m²), Intensif (60–150 PL/m²), dan Super-Intensif (150–300+ PL/m²).",
     "Untuk perencanaan, gunakan sekitar 1 HP aerasi mekanis per 125–250 kg biomassa udang puncak.",
     "Hitung mundur dari target panen: Daya Dukung Kolam → Kapasitas Aerasi Tersedia → Target Bobot Panen (ABW) → Estimasi Kelangsungan Hidup (SR) → Kebutuhan Padat Tebar Benur.",
@@ -59,7 +59,7 @@ export const article: ResourceArticle = {
     },
     {
       question: "Apa itu daya dukung kolam (carrying capacity) dan bagaimana pengaruhnya terhadap padat tebar?",
-      answer: "Daya dukung kolam (carrying capacity) adalah batas bobot biomassa udang maksimum yang mampu ditopang oleh ekosistem kolam tanpa mengalami penurunan kualitas air atau terhentinya pertumbuhan udang. Padat tebar benur semata tidak menentukan daya dukung—ketersediaan aerasi mekanis (1 HP per 125–250 kg biomassa) dan efisiensi pengeluaran lumpur dasar kolamlah yang menentukan batas aman tersebut.",
+      answer: "Daya dukung kolam (carrying capacity) adalah batas bobot biomassa udang maksimum yang mampu ditopang oleh ekosistem kolam tanpa mengalami penurunan kualitas air atau terhentinya pertumbuhan udang. Padat tebar benur semata tidak menentukan daya dukung. Ketersediaan aerasi mekanis (1 HP per 125–250 kg biomassa) dan efisiensi pengeluaran lumpur dasar kolamlah yang menentukan batas aman tersebut.",
     },
     {
       question: "Berapa kebutuhan daya kincir air (HP aerasi) per kilogram biomassa udang?",
@@ -106,7 +106,7 @@ export const article: ResourceArticle = {
         "Padat tebar hanyalah variabel input awal. Budidaya udang yang aman dan menguntungkan bergantung pada mata rantai biologis yang utuh: Padat Tebar → Kelangsungan Hidup (SR) → Bobot Rata-rata (ABW) → Total Standing Biomass → Kapasitas Aerasi → Daya Dukung Kolam (Carrying Capacity).",
         "Simak perbandingan nyata antara dua kolam yang berdampingan berikut ini:",
         "Kolam A menebar 100 PL/m² pada kolam tanah tanpa pelapis. Akibat daya dukung kolam terlampaui, tingkat kelangsungan hidup (SR) anjlok menjadi 50%, dan pertumbuhan udang terhenti pada ABW 15 gram. Biomassa akhir saat panen tercatat 0,75 kg/m² (7,5 Ton/ha). Siklus memang selesai, namun rasio konversi pakan (FCR) membengkak dan margin keuntungan hilang tak bersisa.",
-        "Kolam B hanya menebar 80 PL/m² dengan kapasitas kincir yang terhitung presisi. Kondisi dasar kolam yang tetap bersih menjaga SR di angka 85%, dan udang bertumbuh optimal hingga mencapai ukuran jumbo 25 gram (Size 40). Biomassa akhir panen mencapai 1,70 kg/m² (17,0 Ton/ha)—menghasilkan beban limbah, konsumsi pakan, dan kebutuhan oksigen lebih dari dua kali lipat Kolam A, meskipun awalnya menebar benur 20% lebih sedikit!",
+        "Kolam B hanya menebar 80 PL/m² dengan kapasitas kincir yang terhitung presisi. Kondisi dasar kolam yang tetap bersih menjaga SR di angka 85%, dan udang bertumbuh optimal hingga mencapai ukuran jumbo 25 gram (Size 40). Biomassa akhir panen mencapai 1,70 kg/m² (17,0 Ton/ha), sehingga menghasilkan beban limbah, konsumsi pakan, dan kebutuhan oksigen lebih dari dua kali lipat Kolam A, meskipun awalnya menebar benur 20% lebih sedikit!",
         "Oleh sebab itu, pengelola tambak profesional selalu menghitung mundur: tetapkan kapasitas daya dukung maksimum dan batas aman aerasi kolam terlebih dahulu, baru kemudian tentukan padat tebar yang rasional.",
       ],
     },

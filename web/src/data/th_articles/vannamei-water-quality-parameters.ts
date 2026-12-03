@@ -275,7 +275,7 @@ export const article: ResourceArticle = {
   ],
   sources: [
     {
-      title: "Shrimp Culture: Pond Design, Operation and Management — Water Quality",
+      title: "Shrimp Culture: Pond Design, Operation and Management, Water Quality",
       publisher: "Food and Agriculture Organization of the United Nations",
       url: "https://www.fao.org/4/AC210E/AC210E09.htm",
     },

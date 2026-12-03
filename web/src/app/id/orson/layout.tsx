@@ -56,7 +56,6 @@ const orsonSoftwareJsonLd = {
     "Interpretasi tren pertumbuhan",
     "Tinjauan pola kualitas air",
     "Konteks risiko penyakit",
-    "Prospek kolam 72 jam",
   ],
   offers: {
     "@type": "Offer",

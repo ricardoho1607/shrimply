@@ -28,7 +28,7 @@ export default function FooterID() {
             Shrimply
           </div>
           <p style={{ maxWidth: '280px', marginBottom: '24px', fontSize: '0.94rem', lineHeight: 1.8 }}>
-            Platform inteligensi akuakultur lengkap yang mendukung masa depan budidaya berkelanjutan.
+            Aplikasi untuk mencatat kegiatan tambak udang, dari pakan dan kualitas air sampai panen dan biaya.
           </p>
           <p style={{ fontSize: '0.72rem' }}>
             © 2026 Shrimply Technologies.

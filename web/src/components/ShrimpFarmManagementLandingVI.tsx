@@ -64,9 +64,6 @@ export default function ShrimpFarmManagementLandingVI() {
 
       <section className="hero seo-hero">
         <div className="hero-left seo-hero-copy">
-          <div className="eyebrow animate-hero" style={{ animationDelay: "0.3s" }}>
-            Phần mềm Quản lý Trang trại Nuôi tôm
-          </div>
           <h1 className="animate-hero" style={{ animationDelay: "0.52s", margin: "24px 0" }}>
             Vận hành từng vụ nuôi <em>với khả năng kiểm soát chặt chẽ hơn.</em>
           </h1>

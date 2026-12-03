@@ -341,7 +341,7 @@ export function InventoryOverview({ activeTab, dashboardMetrics, copy, metrics, 
                     </div>
                     <div className={styles.inventoryMetric}>
                       <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-faint)', textTransform: 'uppercase', letterSpacing: '0.08em' }}>{t.inventory.avgPrice}</span>
-                      <span className={styles.inventoryMetricValue}>{Number.isFinite(averagePrice) && averagePrice > 0 ? formatCurrency(averagePrice) : '—'}</span>
+                      <span className={styles.inventoryMetricValue}>{Number.isFinite(averagePrice) && averagePrice > 0 ? formatCurrency(averagePrice) : '-'}</span>
                       <span style={{ fontSize: '11px', fontWeight: 600, color: 'var(--text-muted)' }}>{copy('per')} {item.unit}</span>
                     </div>
                     <div className={styles.inventoryMetric}>

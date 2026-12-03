@@ -106,7 +106,7 @@ function SummaryMini({ label, value, icon: Icon }: { label: string; value: numbe
         <span style={{ color: 'var(--text-muted)', fontSize: '0.7rem', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.06em' }}>{label}</span>
         <Icon size={16} color="var(--primary)" />
       </div>
-      <div style={{ color: 'var(--text-primary)', fontSize: '1.32rem', fontWeight: 600, fontFamily: 'var(--jakarta)', letterSpacing: 0 }}>{formatNumber(value)}</div>
+      <div style={{ color: 'var(--text-primary)', fontSize: '1.32rem', fontWeight: 600, fontFamily: 'var(--sans)', letterSpacing: 0 }}>{formatNumber(value)}</div>
     </div>
   );
 }

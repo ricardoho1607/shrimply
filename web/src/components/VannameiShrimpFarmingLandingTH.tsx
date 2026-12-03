@@ -62,9 +62,6 @@ export default function VannameiShrimpFarmingLandingTH() {
 
       <section className="hero van-hero">
         <div className="hero-left van-hero-copy">
-          <div className="eyebrow animate-hero" style={{ animationDelay: "0.3s" }}>
-            แอปเลี้ยงกุ้งขาวแวนนาไม
-          </div>
           <h1 className="animate-hero" style={{ animationDelay: "0.52s", margin: "24px 0" }}>
             ติดตามทุกรอบการเลี้ยงกุ้งแวนนาไม <em>ตั้งแต่ขอบบ่อจนถึงรายงานผล</em>
           </h1>

@@ -5,7 +5,7 @@ import { defaultResourceAuthorTH } from "./metadata";
 const quickAnswer = "ลูกกุ้งขาวแวนนาไมที่ดีเป็นลูกกุ้ง SPF (ปลอดเชื้อก่อโรคที่ระบุ) ระยะ PL10-PL12 ยาวอย่างน้อย 0.8 ซม. ว่ายน้ำแข็งแรงและขนาดสม่ำเสมอ";
 
 export const article: ResourceArticle = {
-  ...vannameiSeedSelectionBase("/th", "บ่อกุ้งที่มีเครื่องตีน้ำสำหรับคู่มือเลือกซื้อลูกกุ้งขาวแวนนาไม"),
+  ...vannameiSeedSelectionBase("/th", "ภาพระยะใกล้ของลูกกุ้งขาวแวนนาไมในภาชนะเก็บตัวอย่างใส"),
   section: "การจัดการฟาร์ม",
   label: "ลูกกุ้งขาวแวนนาไม",
   title: "เลือกลูกกุ้งขาวแวนนาไมที่ดีอย่างไร?",

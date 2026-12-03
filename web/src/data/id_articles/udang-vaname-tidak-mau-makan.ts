@@ -17,8 +17,8 @@ export const article: ResourceArticle = {
   publishedAt: "2026-11-25",
   updatedAt: "2026-11-25",
   image: {
-    src: "/resources/images/shrimp-feed-tray-observation-vannamei-pond.png",
-    alt: "Petambak memeriksa pakan yang tersisa di anco kolam udang vaname",
+    src: "/resources/images/udang-vaname-tidak-mau-makan.jpg",
+    alt: "Udang vaname di samping anco yang hampir kosong dengan sedikit pelet tersisa",
     width: 1448,
     height: 1086,
   },

@@ -10,6 +10,8 @@ import PortalProviders from "@/components/PortalProviders";
 import { GOOGLE_TAG_ID } from "@/lib/googleTag";
 import SiteDocument from "./SiteDocument";
 
+const typographyStylesheet = "https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300..700;1,300..700&family=Noto+Sans+Thai:wght@100..900&family=Plus+Jakarta+Sans:ital,wght@0,200..800;1,200..800&display=swap";
+
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
@@ -98,6 +100,7 @@ export default function RootLayout({
   return (
     <SiteDocument>
       <body>
+        <link rel="stylesheet" href={typographyStylesheet} precedence="default" />
         <Script id="google-tag-init" strategy="afterInteractive">
           {`window.dataLayer = window.dataLayer || [];
             window.gtag = function () { window.dataLayer.push(arguments); };

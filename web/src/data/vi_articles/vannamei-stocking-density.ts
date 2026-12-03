@@ -34,7 +34,7 @@ export const article: ResourceArticle = {
   updatedAt: "2026-11-25",
   relatedFeature: { label: "Phần mềm Quản lý Tăng trưởng & Lấy mẫu Tôm", href: "/vi/features/growth-sampling" },
   takeaways: [
-    "Mật độ thả giống đơn thuần không quyết định độ an toàn của ao nuôi—sinh khối cực đại tại thời điểm thu hoạch và công suất quạt khí (mã lực HP) mới là yếu tố then chốt.",
+    "Mật độ thả giống đơn thuần không quyết định độ an toàn của ao nuôi. Sinh khối cực đại tại thời điểm thu hoạch và công suất quạt khí (mã lực HP) mới là yếu tố then chốt.",
     "Khung mật độ thả giống thương phẩm chuẩn: Quảng canh cải tiến (5–15 PL/m²), Bán thâm canh (20–50 PL/m²), Thâm canh (60–150 PL/m²), và Siêu thâm canh (150–300+ PL/m²).",
     "Khi lập kế hoạch, dự trù khoảng 1 HP sục khí cơ học cho mỗi 125–250 kg sinh khối tôm cực đại.",
     "Tính toán ngược từ mục tiêu thu hoạch: Sức tải sinh học ao nuôi (Carrying Capacity) → Công suất quạt khí hiện có → Trọng lượng bình quân mục tiêu (ABW) → Tỷ lệ sống dự kiến (SR) → Mật độ thả giống cần thiết.",
@@ -59,7 +59,7 @@ export const article: ResourceArticle = {
     },
     {
       question: "Sức tải sinh học của ao nuôi (Carrying capacity) là gì và giới hạn mật độ thả giống ra sao?",
-      answer: "Sức tải sinh học (Carrying capacity) là tổng trọng lượng sinh khối tôm tối đa mà hệ sinh thái ao có thể duy trì mà không làm suy giảm chất lượng nước hoặc làm ngừng trệ sự tăng trưởng của tôm. Riêng mật độ thả không thể quyết định sức tải—công suất quạt khí cơ học hiện hữu (1 HP cho 125–250 kg sinh khối) cùng khả năng xi-phông, gom thải bùn đáy mới là yếu tố ấn định giới hạn an toàn này.",
+      answer: "Sức tải sinh học (Carrying capacity) là tổng trọng lượng sinh khối tôm tối đa mà hệ sinh thái ao có thể duy trì mà không làm suy giảm chất lượng nước hoặc làm ngừng trệ sự tăng trưởng của tôm. Riêng mật độ thả không thể quyết định sức tải. Công suất quạt khí cơ học hiện hữu (1 HP cho 125–250 kg sinh khối) cùng khả năng xi-phông, gom thải bùn đáy mới là yếu tố ấn định giới hạn an toàn này.",
     },
     {
       question: "Cần bao nhiêu mã lực (HP) quạt nước cho mỗi kg sinh khối tôm?",
@@ -106,7 +106,7 @@ export const article: ResourceArticle = {
         "Mật độ thả chỉ là biến số đầu vào khởi điểm. Một vụ nuôi tôm an toàn và có lãi phụ thuộc hoàn toàn vào chuỗi mắt xích sinh học đồng bộ: Mật độ thả giống → Tỷ lệ sống (SR) → Trọng lượng bình quân thân tôm (ABW/MBW) → Tổng sinh khối trong ao → Công suất hệ thống quạt khí → Sức tải sinh học của ao (Carrying Capacity).",
         "Hãy xem xét bài học so sánh thực tế giữa hai ao nuôi cạnh nhau:",
         "Ao A thả 100 PL/m² trong ao đất không lót bạt. Do điều kiện môi trường nước và đáy ao bị quá tải, tỷ lệ sống tụt xuống 50%, tôm bị chững lớn ở trọng lượng ABW 15 gram. Sinh khối thu hoạch thực tế đạt 0,75 kg/m² (7,5 tấn/ha). Vụ nuôi có thu hoạch nhưng hệ số thức ăn (FCR) đội lên quá cao khiến lợi nhuận hoàn toàn bốc hơi.",
-        "Ao B chỉ thả 80 PL/m² trong ao được đầu tư quạt nước bài bản. Đáy ao sạch sẽ giúp giữ vững tỷ lệ sống 85%, tôm phát triển vượt trội đạt kích cỡ 25 gram/con (về size 40 con/kg). Sinh khối thu hoạch thực tế lên tới 1,70 kg/m² (17,0 tấn/ha)—tạo ra lượng chất thải, nhu cầu thức ăn và lượng tiêu thụ oxy cao gấp hơn 2 lần Ao A, dù lượng tôm giống ban đầu thả ít hơn 20%!",
+        "Ao B chỉ thả 80 PL/m² trong ao được đầu tư quạt nước bài bản. Đáy ao sạch sẽ giúp giữ vững tỷ lệ sống 85%, tôm phát triển vượt trội đạt kích cỡ 25 gram/con (về size 40 con/kg). Sinh khối thu hoạch thực tế lên tới 1,70 kg/m² (17,0 tấn/ha), tạo ra lượng chất thải, nhu cầu thức ăn và lượng tiêu thụ oxy cao gấp hơn 2 lần Ao A, dù lượng tôm giống ban đầu thả ít hơn 20%!",
         "Bởi vậy, các nhà quản lý trang trại chuyên nghiệp luôn áp dụng nguyên tắc tính toán ngược: xác định sức tải sinh học an toàn tối đa và giới hạn công suất quạt khí của ao trước, sau đó mới suy ra mật độ thả giống hợp lý.",
       ],
     },

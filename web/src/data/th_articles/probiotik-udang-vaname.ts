@@ -3,7 +3,7 @@ import { vannameiProbioticsBase } from "../vannameiProbiotics";
 import { defaultResourceAuthorTH } from "./metadata";
 
 export const article: ResourceArticle = {
-  ...vannameiProbioticsBase("/th"),
+  ...vannameiProbioticsBase("/th", "คนงานเทส่วนผสมโพรไบโอติกสีน้ำตาลจากถังที่ขอบบ่อกุ้ง"),
   section: "น้ำ สุขภาพ และความเสี่ยง",
   label: "คุณภาพน้ำ",
   title: "ใช้โพรไบโอติกกับกุ้งขาวแวนนาไมอย่างไร?",

@@ -8,7 +8,7 @@ export const article: ResourceArticle = {
   author: defaultResourceAuthorVI,
   reviewer: defaultNutritionReviewerVI,
   title: "Chỉ Số Thức Ăn Tôm: Cách Tính Lượng Thức Ăn Hàng Ngày Chuẩn Xác Không Cảm Tính",
-  description: "Tìm hiểu phương pháp tính chỉ số thức ăn tôm để ước tính lượng thức ăn hàng ngày từ ngày nuôi (DOC), số lượng tôm và mục tiêu tăng trưởng (ADG)—cùng phương pháp điều chỉnh chuẩn xác theo dữ liệu thực tế tại ao.",
+  description: "Tìm hiểu phương pháp tính chỉ số thức ăn tôm để ước tính lượng thức ăn hàng ngày từ ngày nuôi (DOC), số lượng tôm và mục tiêu tăng trưởng (ADG), cùng phương pháp điều chỉnh chuẩn xác theo dữ liệu thực tế tại ao.",
   readTime: "8 phút đọc",
   tags: [
     "chỉ số thức ăn tôm",
@@ -104,7 +104,7 @@ export const article: ResourceArticle = {
       body: [
         "Công thức này có thể tính dư thừa thức ăn (overfeeding) nếu người nuôi tiếp tục dùng số lượng tôm thả ban đầu mà không cập nhật số tôm hao hụt hoặc số tôm đã đánh bắt sau các đợt thu tỉa. Ngược lại, công thức có thể ước tính thiếu thức ăn (underfeeding) khi tôm phát triển nhanh hơn dự kiến hoặc khi chỉ số thức ăn lựa chọn quá thấp.",
         "Sai số khi chài mẫu cũng có thể làm sai lệch quyết định cho ăn. Một mẻ chài thu gom phần lớn tôm to, hoạt động mạnh ở gần quạt nước sẽ làm thổi phồng trọng lượng bình quân thân (MBW) và tổng sinh khối ước tính của cả ao.",
-        "Tài liệu hướng dẫn của FAO (Tổ chức Lương thực và Nông nghiệp Liên Hợp Quốc) nhấn mạnh rằng kế hoạch cho ăn phải liên tục thích ứng với kích cỡ tôm, tỷ lệ sống ước tính, điều kiện môi trường nước ao và hành vi bắt mồi thực tế trên nhá—chứ không duy trì cố định một con số trong suốt cả vụ nuôi.",
+        "Tài liệu hướng dẫn của FAO (Tổ chức Lương thực và Nông nghiệp Liên Hợp Quốc) nhấn mạnh rằng kế hoạch cho ăn phải liên tục thích ứng với kích cỡ tôm, tỷ lệ sống ước tính, điều kiện môi trường nước ao và hành vi bắt mồi thực tế trên nhá, chứ không duy trì cố định một con số trong suốt cả vụ nuôi.",
       ],
     },
     {

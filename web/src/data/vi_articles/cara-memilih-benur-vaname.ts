@@ -5,7 +5,7 @@ import { defaultResourceAuthorVI } from "./metadata";
 const quickAnswer = "Tôm giống thẻ chân trắng tốt là tôm SPF (sạch các mầm bệnh cụ thể) ở giai đoạn PL10-PL12, dài ít nhất 0,8 cm, bơi khỏe và đồng đều.";
 
 export const article: ResourceArticle = {
-  ...vannameiSeedSelectionBase("/vi", "Ao tôm có quạt nước trong hướng dẫn chọn tôm giống thẻ chân trắng"),
+  ...vannameiSeedSelectionBase("/vi", "Cận cảnh tôm thẻ chân trắng hậu ấu trùng trong hộp lấy mẫu trong suốt"),
   section: "Quản lý trang trại",
   label: "Tôm giống thẻ chân trắng",
   title: "Làm sao chọn tôm giống thẻ chân trắng tốt?",

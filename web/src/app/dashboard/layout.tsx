@@ -363,7 +363,7 @@ function DashboardLayoutShell({ children }: { children: React.ReactNode }) {
       <style jsx global>{`
         .dashboard-saas,
         .dashboard-saas :where(h1, h2, h3, h4, h5, h6, p, span, a, button, input, select, textarea, label, div) {
-          font-family: var(--jakarta) !important;
+          font-family: var(--sans) !important;
         }
         .dashboard-saas {
           font-feature-settings: "cv02", "cv03", "cv04", "cv11";
@@ -738,7 +738,7 @@ function DashboardLayoutShell({ children }: { children: React.ReactNode }) {
           {Object.entries(visibleNavigation).filter(([groupKey]) => groupKey !== 'system').map(([groupKey, items], groupIndex) => (
             <div key={groupKey} style={{ display: 'flex', flexDirection: 'column', gap: 0 }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                <div className="sidebar-section-label" style={{ fontSize: '0.62rem', fontWeight: 600, color: '#94a3b8', letterSpacing: '0.12em', textTransform: 'uppercase', padding: '2px 8px 4px', fontFamily: 'var(--jakarta)' }}>
+                <div className="sidebar-section-label" style={{ fontSize: '0.62rem', fontWeight: 600, color: '#94a3b8', letterSpacing: '0.12em', textTransform: 'uppercase', padding: '2px 8px 4px', fontFamily: 'var(--sans)' }}>
                   {sectionLabels[groupKey] || groupKey.replace(/([A-Z])/g, ' $1').trim()}
                 </div>
                 {groupIndex === 0 && (

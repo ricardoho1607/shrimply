@@ -394,15 +394,15 @@ export function AdminFarmsView({
                           <div className={styles.pondMetricsGrid}>
                             <div className={styles.pondMetricItem}>
                               <span className={styles.pondMetricLabel}>Current MBW</span>
-                              <strong>{pond.mbw !== undefined ? `${pond.mbw}g` : '—'}</strong>
+                              <strong>{pond.mbw !== undefined ? `${pond.mbw}g` : '-'}</strong>
                             </div>
                             <div className={styles.pondMetricItem}>
                               <span className={styles.pondMetricLabel}>FCR</span>
-                              <strong>{pond.fcr !== undefined ? pond.fcr.toFixed(2) : '—'}</strong>
+                              <strong>{pond.fcr !== undefined ? pond.fcr.toFixed(2) : '-'}</strong>
                             </div>
                             <div className={styles.pondMetricItem}>
                               <span className={styles.pondMetricLabel}>DOC</span>
-                              <strong>{pond.daysOld !== undefined ? `DOC ${pond.daysOld}` : '—'}</strong>
+                              <strong>{pond.daysOld !== undefined ? `DOC ${pond.daysOld}` : '-'}</strong>
                             </div>
                             <div className={styles.pondMetricItem}>
                               <span className={styles.pondMetricLabel}>Last Log</span>

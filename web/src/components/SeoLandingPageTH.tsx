@@ -1,4 +1,6 @@
 import "@/app/globals.css";
+import FeatureExample from "@/components/FeatureExample";
+import exampleStyles from "./FeatureExample.module.css";
 import Link from "next/link";
 import Cursor from "@/components/Cursor";
 import FooterTH from "@/components/FooterTH";
@@ -37,6 +39,7 @@ export default function SeoLandingPageTH({
   checklist = [],
   faqs = [],
 }: SeoLandingPageTHProps) {
+  const hasExample = /\/(shrimp-farm-finance|shrimp-harvest-tracking|disease-alerts)$/.test(path);
   const pageUrl = canonicalUrl(path);
   const webPageJsonLd = {
     "@context": "https://schema.org",
@@ -147,17 +150,19 @@ export default function SeoLandingPageTH({
         dangerouslySetInnerHTML={{ __html: JSON.stringify(relatedPagesJsonLd) }}
       />
 
-      <section className="section" style={{ minHeight: "78vh", display: "flex", alignItems: "center" }}>
-        <div className="container">
-          <div className="eyebrow" style={{ marginBottom: "20px" }}>{eyebrow}</div>
-          <h1 style={{ maxWidth: "980px", marginBottom: "30px" }}>{title}</h1>
-          <p style={{ maxWidth: "720px", fontSize: "1.08rem", fontWeight: 500, color: "var(--muted)" }}>
-            {intro}
-          </p>
-          <div className="mobile-cta-row" style={{ display: "flex", gap: "16px", marginTop: "40px" }}>
-            <Link href="/auth/join?lang=th" prefetch={false} className="btn-primary">เริ่มต้นใช้งานฟรี</Link>
-            <Link href="/th" className="btn-outline">กลับสู่หน้าหลัก</Link>
+      <section className="section" style={hasExample ? { paddingTop: "44px", paddingBottom: "64px" } : { minHeight: "78vh", display: "flex", alignItems: "center" }}>
+        <div className={hasExample ? `container ${exampleStyles.localizedHero}` : "container"}>
+          <div>
+            <h1 style={{ maxWidth: "980px", marginBottom: "30px" }}>{title}</h1>
+            <p style={{ maxWidth: "720px", fontSize: "1.08rem", fontWeight: 500, color: "var(--muted)" }}>
+              {intro}
+            </p>
+            <div className="mobile-cta-row" style={{ display: "flex", gap: "16px", marginTop: hasExample ? "24px" : "40px" }}>
+              <Link href="/auth/join?lang=th" prefetch={false} className="btn-primary">เริ่มต้นใช้งานฟรี</Link>
+              {!hasExample && <Link href="/th" className="btn-outline">กลับสู่หน้าหลัก</Link>}
+            </div>
           </div>
+          {hasExample && <FeatureExample path={path} locale="th" />}
         </div>
       </section>
 

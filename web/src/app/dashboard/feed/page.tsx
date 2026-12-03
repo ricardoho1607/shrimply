@@ -1058,7 +1058,7 @@ function FeedRecordsContent() {
                         )}
                         {getSelectableFeedOptions(inventoryFeeds, allocation.inventoryFeedId, allocatedFeedIds)
                           .map((feed) => (
-                            <option key={feed.id} value={feed.id}>{feed.feedName || feed.brand || 'Feed'} — {formatFeedQuantityForDisplay(feed.totalStock)} {feed.unit || 'kg'}</option>
+                            <option key={feed.id} value={feed.id}>{feed.feedName || feed.brand || 'Feed'} · {formatFeedQuantityForDisplay(feed.totalStock)} {feed.unit || 'kg'}</option>
                           ))}
                       </select>
                       <input

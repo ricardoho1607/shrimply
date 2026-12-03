@@ -58,7 +58,6 @@ const orsonSoftwareJsonLd = {
     "Giải đoán xu hướng tăng trưởng",
     "Đánh giá mô hình chất lượng nước",
     "Bối cảnh rủi ro dịch bệnh",
-    "Dự báo ao nuôi 72 giờ",
   ],
   offers: {
     "@type": "Offer",

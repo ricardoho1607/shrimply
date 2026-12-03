@@ -386,7 +386,7 @@ export default function FinancePage() {
             onChange={(event) => setCycleScope(event.target.value)}
             style={{ flex: 1, minWidth: 0, padding: '9px 12px', borderRadius: '10px', border: '1px solid var(--border)', background: '#fff', color: 'var(--text-primary)', fontWeight: 600, outline: 'none' }}
           >
-            {activeCycles.map((cycle) => <option key={cycle.id} value={cycle.id}>{cycle.cycleName}{cycle.blockNames?.length ? ` — ${cycle.blockNames.join(', ')}` : cycle.blockName ? ` — ${cycle.blockName}` : ''}</option>)}
+            {activeCycles.map((cycle) => <option key={cycle.id} value={cycle.id}>{cycle.cycleName}{cycle.blockNames?.length ? ` · ${cycle.blockNames.join(', ')}` : cycle.blockName ? ` · ${cycle.blockName}` : ''}</option>)}
             <option value="all">{t.financeCycle.allHistory}</option>
           </select>
         </div>

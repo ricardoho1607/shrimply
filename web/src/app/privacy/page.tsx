@@ -33,7 +33,6 @@ export default function PrivacyPage() {
 
       <header className={styles.hero}>
         <div className={styles.heroInner}>
-          <p className={styles.eyebrow}>YOUR DATA, EXPLAINED CLEARLY</p>
           <h1>Privacy Policy</h1>
           <p className={styles.lead}>
             This policy explains how Shrimply Technologies (“Shrimply”, “we”, “us”) handles personal information when you use our website, web platform, Android app, Orson AI, and related services.

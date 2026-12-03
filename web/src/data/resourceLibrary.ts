@@ -283,7 +283,7 @@ const sources = {
     url: "https://www.fao.org/4/ac006e/AC006E11.htm",
   },
   faoShrimpWaterQuality: {
-    title: "Shrimp Culture: Pond Design, Operation and Management — Water Quality",
+    title: "Shrimp Culture: Pond Design, Operation and Management, Water Quality",
     publisher: "Food and Agriculture Organization of the United Nations",
     url: "https://www.fao.org/4/AC210E/AC210E09.htm",
   },
@@ -1033,7 +1033,7 @@ export const resourceArticles: ResourceArticle[] = [
     updatedAt: "2026-11-25",
     relatedFeature: { label: "Growth & Sampling Software", href: "/shrimp-growth-sampling-software" },
     takeaways: [
-      "Stocking density alone does not dictate farm safety—peak harvest biomass and aerator horsepower do.",
+      "Stocking density alone does not dictate farm safety. Peak harvest biomass and aerator horsepower do.",
       "Commercial baseline stocking ranges: Extensive (5–15 PL/m²), Semi-Intensive (20–50 PL/m²), Intensive (60–150 PL/m²), and Super-Intensive (150–300+ PL/m²).",
       "For planning, allow about 1 HP of mechanical aeration per 125–250 kg of peak shrimp biomass.",
       "Calculate backward from harvest: Pond Carrying Capacity → Available Aeration → Target Harvest ABW → Expected Survival → Required Stocking Density.",
@@ -1058,7 +1058,7 @@ export const resourceArticles: ResourceArticle[] = [
       },
       {
         question: "What is pond carrying capacity and how does it limit stocking density?",
-        answer: "Carrying capacity is the maximum total weight of shrimp biomass that a pond can sustain without water quality deteriorating or growth collapsing. Stocking density alone does not dictate carrying capacity—available mechanical aeration (1 HP per 125–250 kg biomass) and bottom sludge disposal determine the safe limit.",
+        answer: "Carrying capacity is the maximum total weight of shrimp biomass that a pond can sustain without water quality deteriorating or growth collapsing. Stocking density alone does not dictate carrying capacity. Available mechanical aeration (1 HP per 125–250 kg biomass) and bottom sludge disposal determine the safe limit.",
       },
       {
         question: "How much aeration horsepower (HP) is needed per kg of shrimp biomass?",
@@ -1105,7 +1105,7 @@ export const resourceArticles: ResourceArticle[] = [
           "Stocking density is simply the starting input. Safe, profitable shrimp production depends on the complete biological chain: Stocking Density → Survival → Average Body Weight (ABW) → Total Standing Biomass → Aeration Capacity → Pond Carrying Capacity.",
           "Consider this real-world comparison between two adjacent ponds:",
           "Pond A stocks 100 PL/m² into an unlined earth pond. Because water conditions are strained, survival drops to 50%, and shrimp stall at an ABW of 15 grams. Standing harvest biomass is 0.75 kg/m² (7.5 MT/ha). The crop survived, but feed conversion ratio (FCR) inflated and profits vanished.",
-          "Pond B stocks only 80 PL/m² in a properly aerated pond. Excellent bottom conditions maintain 85% survival, and shrimp thrive to a premium 25-gram jumbo harvest size (Size 40). Standing harvest biomass reaches 1.70 kg/m² (17.0 MT/ha)—more than double the waste output, feed demand, and oxygen consumption of Pond A, despite starting with 20% fewer seed!",
+          "Pond B stocks only 80 PL/m² in a properly aerated pond. Excellent bottom conditions maintain 85% survival, and shrimp thrive to a premium 25-gram jumbo harvest size (Size 40). Standing harvest biomass reaches 1.70 kg/m² (17.0 MT/ha), more than double the waste output, feed demand, and oxygen consumption of Pond A, despite starting with 20% fewer seed!",
           "Therefore, successful farm managers calculate backward: determine your pond's maximum safe carrying capacity and aeration limit first, then deduce your target stocking density.",
         ],
       },
@@ -1430,7 +1430,7 @@ export const resourceArticles: ResourceArticle[] = [
       {
         heading: "How to calculate your Average Daily Gain (ADG)",
         body: [
-          "Shrimp do not grow strictly by calendar days—they grow based on their Average Daily Gain (ADG) between consecutive samplings.",
+          "Shrimp do not grow strictly by calendar days. They grow based on their Average Daily Gain (ADG) between consecutive samplings.",
           "Formula: ADG (g/day) = (Current Weight − Previous Weight) / Days Between Samplings",
           "For example, if your shrimp weighed 5.4 g on Day 48 and 7.2 g on Day 55 (7 days later), the weight gain is 1.8 g divided by 7 days = 0.26 g/day. At this rate, expected ABW at next week's sampling is 9.0 g.",
         ],
@@ -1727,7 +1727,7 @@ export const resourceArticles: ResourceArticle[] = [
     author: defaultResourceAuthor,
     reviewer: defaultNutritionReviewer,
     title: "Shrimp Feed Index: How to Calculate Daily Feed Without Guessing",
-    description: "Learn how the shrimp feed index method estimates daily feed from DOC, population, and target ADG—and how to adjust it using real pond data.",
+    description: "Learn how the shrimp feed index method estimates daily feed from DOC, population, and target ADG and how to adjust it using real pond data.",
     readTime: "8 min read",
     tags: ["shrimp feed index", "feed index formula", "daily shrimp feed", "DOC", "ADG", "feed rate"],
     publishedAt: "2026-08-28",
@@ -1802,7 +1802,7 @@ export const resourceArticles: ResourceArticle[] = [
         body: [
           "The formula may overestimate feed when it continues using the original stocking number after mortality or partial harvest. It may underestimate feed when growth is stronger than expected or when the selected index is too low.",
           "Sampling error can also distort the decision. A sample containing mostly large, active shrimp may overstate mean body weight and biomass.",
-          "FAO guidance stresses that feeding plans should respond to shrimp size, estimated survival, water conditions, and observed feeding behaviour—not remain fixed throughout the cycle.",
+          "FAO guidance stresses that feeding plans should respond to shrimp size, estimated survival, water conditions, and observed feeding behaviour rather than remain fixed throughout the cycle.",
         ],
       },
       {
@@ -2066,8 +2066,8 @@ export const resourceArticles: ResourceArticle[] = [
     publishedAt: "2026-11-25",
     updatedAt: "2026-11-25",
     image: {
-      src: "/resources/images/shrimp-feed-tray-observation-vannamei-pond.png",
-      alt: "Farmer checking for leftover feed in a vannamei shrimp pond feed tray",
+      src: "/resources/images/udang-vaname-tidak-mau-makan.jpg",
+      alt: "Vannamei shrimp beside a mostly empty feed tray with a few pellets left",
       width: 1448,
       height: 1086,
     },

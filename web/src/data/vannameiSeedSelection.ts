@@ -31,7 +31,7 @@ export function vannameiSeedSelectionBase(localePrefix: string, alt: string) {
     publishedAt: "2026-12-01",
     updatedAt: "2026-12-01",
     image: {
-      src: "/resources/images/persiapan-tambak-udang-vaname.jpg",
+      src: "/resources/images/cara-memilih-benur-vaname.jpg",
       alt,
       width: 1038,
       height: 695,

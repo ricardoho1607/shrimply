@@ -3,7 +3,7 @@ import { vannameiProbioticsBase } from "../vannameiProbiotics";
 import { defaultResourceAuthorVI } from "./metadata";
 
 export const article: ResourceArticle = {
-  ...vannameiProbioticsBase("/vi"),
+  ...vannameiProbioticsBase("/vi", "Người nuôi đổ hỗn hợp men vi sinh màu nâu từ xô ở bờ ao tôm"),
   section: "Chất lượng nước, Sức khỏe & Rủi ro",
   label: "Chất lượng nước",
   title: "Dùng men vi sinh cho tôm thẻ chân trắng thế nào?",

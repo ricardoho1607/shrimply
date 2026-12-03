@@ -76,7 +76,7 @@ export const article: ResourceArticle = {
     {
       heading: "Tại sao ghi nhận hao hụt là công cụ sống còn trong kiểm soát chi phí",
       body: [
-        "Hao hụt tôm làm thay đổi trực tiếp số lượng cá thể sống trong ao. Khi số liệu này bị bỏ quên hoặc ghi chép đối phó, ao nuôi sẽ rơi vào tình trạng 'sinh khối ảo' (Phantom biomass)—nơi người nuôi tin rằng đàn tôm vẫn đủ số lượng, trong khi hàng vạn con đã chết và phân hủy dưới đáy ao.",
+        "Hao hụt tôm làm thay đổi trực tiếp số lượng cá thể sống trong ao. Khi số liệu này bị bỏ quên hoặc ghi chép đối phó, ao nuôi sẽ rơi vào tình trạng 'sinh khối ảo' (Phantom biomass), khi người nuôi tin rằng đàn tôm vẫn đủ số lượng, trong khi hàng vạn con đã chết và phân hủy dưới đáy ao.",
         "Hậu quả tài chính xuất hiện ngay lập tức ở hệ số FCR. Lượng thức ăn đắt tiền tiếp tục được rải xuống ao để nuôi những con tôm không tồn tại, khiến thức ăn thừa thối rữa, khí độc bùng phát và [hệ số chuyển đổi thức ăn (FCR)](/vi/resources/fcr-shrimp-farming) tăng vọt ngoài tầm kiểm soát.",
         "Mặt khác, đồ thị tỷ lệ hao hụt hàng ngày hoạt động như hệ thống cảnh báo sớm. Số tôm chết tăng từ 5 con lên 20 con, 50 con và 100 con mỗi ngày là hồi chuông báo động đỏ về dịch bệnh, có giá trị hành động cao hơn rất nhiều so với con số tỷ lệ sống (SR) thụ động nhận được vào ngày tát cạn thu hoạch ao.",
       ],

@@ -4,7 +4,7 @@ import { vannameiSeedSelectionBase } from "../vannameiSeedSelection";
 const quickAnswer = "Good vannamei seed consists of active, uniform SPF (specific pathogen free) postlarvae at PL10-PL12 that are at least 0.8 cm long.";
 
 export const article: ResourceArticle = {
-  ...vannameiSeedSelectionBase("", "Shrimp pond with paddlewheel aerators for the guide to choosing vannamei seed"),
+  ...vannameiSeedSelectionBase("", "Close-up of tiny vannamei postlarvae in a clear sample container"),
   section: "Farm Management",
   label: "Vannamei seed",
   title: "How do I choose good vannamei shrimp seed?",

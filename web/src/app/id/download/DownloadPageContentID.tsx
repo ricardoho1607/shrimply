@@ -16,7 +16,6 @@ export default function DownloadPageContentID() {
       <section className="download-simple">
         <div className="container download-simple-wrap">
           <div className="download-simple-intro">
-            <div className="eyebrow">Aplikasi web iPhone dan aplikasi Android</div>
             <h1>Gunakan Shrimply di ponsel Anda.</h1>
             <p>
               Pengguna iPhone dapat menambahkan aplikasi web Shrimply yang aman ke Home Screen. Pengguna Android dapat mengunduh aplikasi native Shrimply dari Google Play.
@@ -81,10 +80,6 @@ export default function DownloadPageContentID() {
         .download-simple-intro {
           max-width: 720px;
           margin-bottom: 40px;
-        }
-
-        .download-simple-intro .eyebrow {
-          margin-bottom: 16px;
         }
 
         .download-simple-intro h1 {
@@ -172,10 +167,6 @@ export default function DownloadPageContentID() {
 
           .download-simple-intro {
             margin-bottom: 28px;
-          }
-
-          .download-simple-intro .eyebrow {
-            margin-bottom: 12px;
           }
 
           .download-simple-intro h1 {

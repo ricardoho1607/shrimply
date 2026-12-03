@@ -1,3 +1,4 @@
+import { ResourceEditorialLink, ResourceReviewStatus } from "@/components/ResourceEditorialDetails";
 import RecordResourceWithShrimply from "@/components/RecordResourceWithShrimply";
 import ResourceKeyTakeaways from "@/components/ResourceKeyTakeaways";
 import { bioflocRoundTankSlug } from "@/data/bioflocRoundTank";
@@ -24,7 +25,6 @@ type ResourcePageProps = {
   }>;
 };
 
-const stripSubtitle = (title: string) => title.split(":")[0];
 
 const renderInlineLinks = (text: string): React.ReactNode => {
   if (!text.includes("[") || !text.includes("](") || !text.includes(")")) {
@@ -94,32 +94,6 @@ const relatedFeatureLabels: Record<string, string> = {
   "/resources": "Shrimp farming resources library",
 };
 
-const buildArticleFaqs = (article: NonNullable<ReturnType<typeof getResourceArticle>>) => {
-  if (article.faqs?.length) {
-    return article.faqs;
-  }
-
-  const topic = stripSubtitle(article.title).toLowerCase();
-  const primaryTag = article.tags?.[0] ?? article.section.toLowerCase();
-  const firstSection = article.sections[0];
-
-  return [
-    {
-      question: `What is ${topic}?`,
-      answer: firstSection
-        ? `${firstSection.body[0]} ${article.takeaways[0]}`
-        : article.description,
-    },
-    {
-      question: `Why does ${primaryTag} matter for shrimp farmers?`,
-      answer: article.takeaways.join(" "),
-    },
-    {
-      question: `What should farmers review when managing ${primaryTag}?`,
-      answer: article.checklist.join(" "),
-    },
-  ];
-};
 
 export function generateStaticParams() {
   return resourceArticles.map(article => ({
@@ -206,7 +180,9 @@ export default async function ResourceArticlePage({ params }: ResourcePageProps)
       description: "Browse more practical Shrimply guides for vannamei farm operations and management.",
     });
   }
-  const faqs = buildArticleFaqs(article);
+  const lead = article.quickAnswerLabel ? article.takeaways[0] : article.quickAnswer ?? article.description;
+  const intro = article.intro?.trim() === lead?.trim() ? undefined : article.intro;
+  const faqs = article.faqs?.filter(faq => faq.answer.trim() !== lead?.trim()) ?? [];
   const authorByline = `Written by ${article.author?.name ?? "Shrimply Technical Operations Team"}`;
 
   const jsonLd = {
@@ -222,12 +198,6 @@ export default async function ResourceArticlePage({ params }: ResourcePageProps)
       name: article.author?.name ?? "Shrimply Technical Operations Team",
       jobTitle: article.author?.type === "Organization" ? undefined : article.author?.role ?? "Aquaculture Specialists",
     },
-    editor: article.reviewer ? {
-      "@type": "Person",
-      name: article.reviewer.name,
-      jobTitle: article.reviewer.role,
-      description: article.reviewer.credentials,
-    } : undefined,
     publisher: {
       "@type": "Organization",
       name: SITE_CONFIG.name,
@@ -242,7 +212,7 @@ export default async function ResourceArticlePage({ params }: ResourcePageProps)
     keywords: article.tags,
     relatedLink: relatedInternalLinks.map(link => canonicalUrl(link.href)),
     datePublished: article.publishedAt,
-    dateModified: article.updatedAt ?? article.publishedAt,
+    dateModified: article.updatedAt,
     image: article.image ? `${SITE_CONFIG.url}${article.image.src}` : undefined,
   };
   const faqJsonLd = {
@@ -354,10 +324,10 @@ export default async function ResourceArticlePage({ params }: ResourcePageProps)
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
-      <script
+      {faqs.length > 0 && <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(faqJsonLd) }}
-      />
+      />}
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }}
@@ -387,33 +357,17 @@ export default async function ResourceArticlePage({ params }: ResourcePageProps)
             {article.imageBeforeQuickAnswer && articleImage}
             {!article.quickAnswerLabel ? (
               <p style={{ maxWidth: "760px", fontSize: "1.12rem", fontWeight: 500, color: "var(--ocean)" }}>
-                {article.quickAnswer ?? article.description}
+                {lead}
               </p>
             ) : null}
-            {article.intro && (
+            {intro && (
               <p style={{ maxWidth: "760px", marginTop: "16px", color: "var(--ocean)" }}>
-                {article.intro}
+                {intro}
               </p>
             )}
             <div style={{ display: "flex", flexWrap: "wrap", gap: "14px", marginTop: "34px", alignItems: "center" }}>
               <span className="eyebrow" style={{ color: "var(--blue)" }}>{article.readTime}</span>
-              <span style={{ color: "var(--fog)" }}>/</span>
-              <span className="eyebrow" style={{ color: "var(--blue)" }}>Farm management guide</span>
-              {article.updatedAt ? (
-                <>
-                  <span style={{ color: "var(--fog)" }}>/</span>
-                  <span style={{ fontSize: "0.85rem", color: "var(--primary)", fontWeight: 700 }}>
-                    Updated: {article.updatedAt}
-                  </span>
-                </>
-              ) : article.publishedAt ? (
-                <>
-                  <span style={{ color: "var(--fog)" }}>/</span>
-                  <span style={{ fontSize: "0.85rem", color: "var(--ocean)", fontWeight: 600 }}>
-                    Published: {article.publishedAt}
-                  </span>
-                </>
-              ) : null}
+              <ResourceEditorialLink locale="en" publishedAt={article.publishedAt} updatedAt={article.updatedAt} />
             </div>
             {article.slug === "vannamei-stocking-density" ? (
               <div style={{ marginTop: "28px" }}>
@@ -463,34 +417,16 @@ export default async function ResourceArticlePage({ params }: ResourcePageProps)
         <section className="section" style={{ paddingTop: "72px", background: "var(--white)" }}>
           <div className="container" style={{ maxWidth: "1120px" }}>
             <div className="mobile-stack-grid resource-article-layout" style={{ display: "grid", gridTemplateColumns: "0.34fr 0.66fr", gap: "72px", alignItems: "start" }}>
-              <aside className="resource-article-takeaways" style={{ position: "sticky", top: "110px" }}>
-                <div style={{ background: "var(--off-white)", border: "1px solid var(--slate)", borderRadius: "16px", padding: "28px" }}>
-                  {article.quickAnswerLabel ? (
-                    <>
-                      <h2 className="eyebrow" style={{ marginBottom: "18px" }}>{article.quickAnswerLabel}</h2>
-                      <p style={{ color: "var(--ocean)", fontWeight: 500 }}>{article.takeaways[0]}</p>
-                    </>
-                  ) : (
-                    <>
-                      <div className="eyebrow" style={{ marginBottom: "18px" }}>Key Takeaways</div>
-                      <ul style={{ display: "grid", gap: "14px", listStyle: "none" }}>
-                        {article.takeaways.map(takeaway => (
-                          <li key={takeaway} style={{ color: "var(--ocean)", fontWeight: 500 }}>
-                            {takeaway}
-                          </li>
-                        ))}
-                      </ul>
-                    </>
-                  )}
-                </div>
-              </aside>
+              <ResourceKeyTakeaways
+                locale="en"
+                items={(article.keyTakeaways?.length ? article.keyTakeaways : article.takeaways)
+                  .filter(takeaway => takeaway.trim() !== lead?.trim())}
+                quickAnswer={article.quickAnswerLabel && lead ? { label: article.quickAnswerLabel, text: lead } : undefined}
+              />
 
               <div className="resource-article-content">
                 <div style={{ display: "grid", gap: "54px" }}>
-                  {article.sections.flatMap(section => [
-                    section.keyTakeawaysBefore ? (
-                      <ResourceKeyTakeaways key="key-takeaways" locale="en" items={article.keyTakeaways} withinSections />
-                    ) : null,
+                  {article.sections.map(section => (
                     <section key={section.heading}>
                       <h2 className="section-title" style={{ fontSize: "clamp(2rem, 3vw, 3rem)", marginBottom: "24px" }}>
                         {section.heading}
@@ -580,8 +516,8 @@ export default async function ResourceArticlePage({ params }: ResourcePageProps)
                           </div>
                         ) : null}
                       </div>
-                    </section>,
-                  ])}
+                    </section>
+                  ))}
                 </div>
 
                 {article.example ? (
@@ -605,24 +541,23 @@ export default async function ResourceArticlePage({ params }: ResourcePageProps)
                   </section>
                 ) : null}
 
-                {article.sections.some(section => section.keyTakeawaysBefore) ? null : (
-                  <ResourceKeyTakeaways locale="en" items={article.keyTakeaways} />
-                )}
                 {article.recordWithShrimply ? <RecordResourceWithShrimply record={article.recordWithShrimply} /> : null}
 
-                <section style={{ marginTop: "56px" }}>
-                  <div className="eyebrow" style={{ marginBottom: "18px" }}>Common Questions</div>
-                  <div style={{ display: "grid", gap: "18px" }}>
-                    {faqs.map(faq => (
-                      <div key={faq.question} style={{ borderTop: "1px solid var(--slate)", paddingTop: "18px" }}>
-                        <h2 className="feature-title" style={{ fontSize: "1.25rem", marginBottom: "10px" }}>
-                          {faq.question}
-                        </h2>
-                        <p style={{ color: "var(--ocean)", fontWeight: 500 }}>{faq.answer}</p>
-                      </div>
-                    ))}
-                  </div>
-                </section>
+                {faqs.length > 0 && (
+                  <section style={{ marginTop: "56px" }}>
+                    <div className="eyebrow" style={{ marginBottom: "18px" }}>Common Questions</div>
+                    <div style={{ display: "grid", gap: "18px" }}>
+                      {faqs.map(faq => (
+                        <div key={faq.question} style={{ borderTop: "1px solid var(--slate)", paddingTop: "18px" }}>
+                          <h2 className="feature-title" style={{ fontSize: "1.25rem", marginBottom: "10px" }}>
+                            {faq.question}
+                          </h2>
+                          <p style={{ color: "var(--ocean)", fontWeight: 500 }}>{faq.answer}</p>
+                        </div>
+                      ))}
+                    </div>
+                  </section>
+                )}
 
                 <section style={{ marginTop: "56px" }}>
                   <div className="eyebrow" style={{ marginBottom: "18px" }}>Sources and Further Reading</div>
@@ -646,8 +581,8 @@ export default async function ResourceArticlePage({ params }: ResourcePageProps)
                   </div>
                 </section>
 
-                <section style={{ marginTop: "64px", background: "var(--off-white)", border: "1px solid var(--slate)", borderRadius: "18px", padding: "32px" }}>
-                  <div className="eyebrow" style={{ marginBottom: "20px" }}>{article.authorBlockLabel ?? (article.reviewer ? "Author & Editorial Review" : "Author")}</div>
+                <section id="article-editorial-details" style={{ marginTop: "64px", scrollMarginTop: "112px", background: "var(--off-white)", border: "1px solid var(--slate)", borderRadius: "18px", padding: "32px" }}>
+                  <div className="eyebrow" style={{ marginBottom: "20px" }}>Author and review status</div>
                   <div style={{ display: "grid", gap: "24px" }}>
                     <div style={{ display: "flex", gap: "18px", alignItems: "flex-start" }}>
                       <div style={{ width: "50px", height: "50px", borderRadius: "50%", background: "var(--sky)", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 800, color: "var(--navy)", fontSize: "1.15rem", flexShrink: 0 }}>
@@ -672,33 +607,7 @@ export default async function ResourceArticlePage({ params }: ResourcePageProps)
                       </div>
                     </div>
 
-                    {article.reviewer ? (
-                      <div style={{ display: "flex", gap: "18px", alignItems: "flex-start", borderTop: "1px solid var(--slate)", paddingTop: "22px" }}>
-                        <div style={{ width: "50px", height: "50px", borderRadius: "50%", background: "rgba(15, 76, 117, 0.12)", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 800, color: "var(--primary)", fontSize: "1.15rem", flexShrink: 0 }}>
-                          ✓
-                        </div>
-                        <div>
-                          <div style={{ display: "flex", flexWrap: "wrap", alignItems: "baseline", gap: "8px", marginBottom: "6px" }}>
-                            <span style={{ fontSize: "1.1rem", fontWeight: 700, color: "var(--navy)" }}>
-                              Technical Review: {article.reviewer.name}
-                            </span>
-                            <span style={{ fontSize: "0.85rem", color: "var(--ocean)", fontWeight: 600 }}>
-                              • {article.reviewer.role}
-                            </span>
-                          </div>
-                          <p style={{ fontSize: "0.95rem", color: "var(--ocean)", lineHeight: 1.6, fontWeight: 500, margin: 0 }}>
-                            {article.reviewer.credentials}
-                          </p>
-                        </div>
-                      </div>
-                    ) : null}
-
-                    {(article.publishedAt || article.updatedAt) ? (
-                      <div style={{ display: "flex", flexWrap: "wrap", gap: "16px", borderTop: "1px solid var(--slate)", paddingTop: "18px", fontSize: "0.84rem", color: "var(--ocean)", fontWeight: 600 }}>
-                        {article.publishedAt ? <span>Published: {article.publishedAt}</span> : null}
-                        {article.updatedAt ? <span>Last updated: {article.updatedAt}</span> : null}
-                      </div>
-                    ) : null}
+                    <ResourceReviewStatus locale="en" />
                   </div>
                 </section>
 

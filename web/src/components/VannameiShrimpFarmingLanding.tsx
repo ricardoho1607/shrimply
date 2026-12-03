@@ -62,9 +62,6 @@ export default function VannameiShrimpFarmingLanding() {
 
       <section className="hero van-hero">
         <div className="hero-left van-hero-copy">
-          <div className="eyebrow animate-hero" style={{ animationDelay: "0.3s" }}>
-            Vannamei Shrimp Farming App
-          </div>
           <h1 className="animate-hero" style={{ animationDelay: "0.52s", margin: "24px 0" }}>
             Capture every vannamei cycle <em>from pond to report.</em>
           </h1>

@@ -123,7 +123,7 @@ export default function SitesMcpSettingsPage() {
   };
 
   return (
-    <main style={{ maxWidth: 760, margin: '0 auto', padding: '28px 20px', color: 'var(--text-primary)', fontFamily: 'var(--jakarta)' }}>
+    <main style={{ maxWidth: 760, margin: '0 auto', padding: '28px 20px', color: 'var(--text-primary)', fontFamily: 'var(--sans)' }}>
       <Link href="/dashboard/settings" style={{ display: 'inline-flex', gap: 8, alignItems: 'center', color: 'var(--primary)', textDecoration: 'none', fontSize: 14, marginBottom: 22 }}>
         <ArrowLeft size={16} /> Settings
       </Link>
@@ -156,7 +156,7 @@ export default function SitesMcpSettingsPage() {
                 maxLength={64}
                 inputMode="text"
                 placeholder="Paste the 64-character code"
-                style={{ minHeight: 46, border: '1px solid var(--border)', borderRadius: 10, padding: '0 14px', color: 'var(--text-primary)', background: 'var(--bg-mid)', fontFamily: 'ui-monospace, monospace' }}
+                style={{ minHeight: 46, border: '1px solid var(--border)', borderRadius: 10, padding: '0 14px', color: 'var(--text-primary)', background: 'var(--bg-mid)', fontFamily: 'var(--sans)' }}
                 disabled={busy || checking || !user?.uid}
               />
               <button type="submit" disabled={busy || checking || !user?.uid} className="btn-primary" style={{ display: 'inline-flex', justifyContent: 'center', alignItems: 'center', gap: 8, minHeight: 44, border: 0, borderRadius: 10, padding: '0 16px', cursor: busy ? 'wait' : 'pointer' }}>

@@ -19,8 +19,8 @@ export const article: ResourceArticle = {
   publishedAt: "2026-11-25",
   updatedAt: "2026-11-25",
   image: {
-    src: "/resources/images/shrimp-feed-tray-observation-vannamei-pond.png",
-    alt: "Người nuôi kiểm tra thức ăn còn lại trong nhá ở ao tôm thẻ chân trắng",
+    src: "/resources/images/udang-vaname-tidak-mau-makan.jpg",
+    alt: "Tôm thẻ chân trắng bên sàng ăn gần như trống, chỉ còn vài viên thức ăn",
     width: 1448,
     height: 1086,
   },
