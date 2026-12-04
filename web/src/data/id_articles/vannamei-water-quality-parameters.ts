@@ -29,18 +29,18 @@ export const article: ResourceArticle = {
   publishedAt: "2026-08-31",
   image: {
     src: "/resources/images/vannamei-water-quality-parameters-infographic.png",
-    alt: "Infografis Shrimply yang menampilkan acuan pertumbuhan udang vaname pada 10 hingga 20 ppt, rentang budidaya bersyarat yang lebih luas, serta pengingat untuk memantau oksigen, pH, suhu, amonia, nitrit, aklimatisasi, dan keseimbangan mineral",
+    alt: "Infografis Shrimply yang menampilkan acuan pertumbuhan udang vaname pada 10 hingga 25 ppt, rentang budidaya bersyarat yang lebih luas, serta pengingat untuk memantau oksigen, pH, suhu, amonia, nitrit, aklimatisasi, dan keseimbangan mineral",
     width: 1672,
     height: 941,
   },
   relatedFeature: { label: "Software Kualitas Air", href: "/id/features/water-quality-monitoring" },
   takeaways: [
     "Gunakan rentang parameter sebagai acuan praktis, bukan batas mutlak aman atau bahaya; fase hidup, salinitas, suhu, padat tebar, aklimatisasi, dan sistem kolam memengaruhi tingkat risiko.",
-    "Untuk salinitas, 10–20 ppt merupakan acuan optimal pertumbuhan yang didukung oleh berbagai studi juvenil, meskipun udang vaname yang diaklimatisasi dengan baik dapat dibudidayakan pada rentang yang lebih luas.",
+    "Untuk salinitas, 10–25 ppt merupakan acuan optimal pertumbuhan yang didukung oleh berbagai studi juvenil, meskipun udang vaname yang diaklimatisasi dengan baik dapat dibudidayakan pada rentang yang lebih luas.",
     "Interpretasikan TAN bersamaan dengan pH dan suhu, serta interpretasikan nitrit bersamaan dengan salinitas dan klorida; nitrat adalah parameter akumulasi jangka panjang yang terpisah.",
   ],
   keyTakeaways: [
-    "Saat cek parameter kualitas air udang vaname, pakai salinitas 10–20 ppt sebagai acuan pertumbuhan kalau cocok dengan benur dan sumber air mu.",
+    "Saat cek parameter kualitas air udang vaname, pakai salinitas 10–25 ppt sebagai acuan pertumbuhan kalau cocok dengan benur dan sumber air mu.",
     "Ukur oksigen terlarut sebelum fajar dan sore hari di titik dan kedalaman yang sama supaya hasilnya bisa dibandingkan.",
     "Baca amonia total (TAN) bareng pH dan suhu karena pH dan suhu yang lebih tinggi memperbesar bagian amonia yang beracun.",
   ],
@@ -48,7 +48,7 @@ export const article: ResourceArticle = {
     {
       question: "Apa saja parameter kualitas air yang ideal untuk udang vaname?",
       answer:
-        "Acuan praktis untuk fase pembesaran adalah oksigen terlarut (DO) di atas 5 mg/L, suhu sekitar 28–32°C, pH sekitar 7,8–8,3 dengan fluktuasi harian yang rendah, salinitas sekitar 10–20 ppt jika sesuai dengan benur dan sumber air, alkalinitas sekitar 100–160 mg/L sebagai CaCO₃, serta senyawa nitrogen yang rendah dan stabil. Nilai-nilai ini merupakan titik acuan awal, bukan batas aman universal; bandingkan selalu dengan baseline kolam, perilaku udang, fase hidup, salinitas, suhu, dan metode pengujian.",
+        "Acuan praktis untuk fase pembesaran adalah oksigen terlarut (DO) di atas 5 mg/L, suhu sekitar 28–32°C, pH sekitar 7,8–8,3 dengan fluktuasi harian yang rendah, salinitas sekitar 10–25 ppt jika sesuai dengan benur dan sumber air, alkalinitas sekitar 100–160 mg/L sebagai CaCO₃, serta senyawa nitrogen yang rendah dan stabil. Nilai-nilai ini merupakan titik acuan awal, bukan batas aman universal; bandingkan selalu dengan baseline kolam, perilaku udang, fase hidup, salinitas, suhu, dan metode pengujian.",
     },
     {
       question: "Berapa kadar amonia yang aman untuk tambak udang?",
@@ -63,7 +63,7 @@ export const article: ResourceArticle = {
     {
       question: "Berapa salinitas ideal untuk budidaya udang vaname?",
       answer:
-        "Sejumlah penelitian terkontrol melaporkan pertumbuhan juvenil yang sangat baik pada air payau rendah, termasuk rentang 5–15 ppt dan 10–30 ppt. Oleh karena itu, Shrimply menggunakan 10–20 ppt sebagai acuan praktis yang mendukung pertumbuhan, bukan sebagai batas optimum mutlak atau rentang isosmotik. Performa udang tetap dipengaruhi oleh fase hidup, suhu, proses aklimatisasi, serta keseimbangan kalium, magnesium, kalsium, kesadahan, dan alkalinitas.",
+        "Sejumlah penelitian terkontrol melaporkan pertumbuhan juvenil yang sangat baik pada air payau rendah, termasuk rentang 5–15 ppt dan 10–30 ppt. Oleh karena itu, Shrimply menggunakan 10–25 ppt sebagai acuan praktis yang mendukung pertumbuhan, bukan sebagai batas optimum mutlak atau rentang isosmotik. Performa udang tetap dipengaruhi oleh fase hidup, suhu, proses aklimatisasi, serta keseimbangan kalium, magnesium, kalsium, kesadahan, dan alkalinitas.",
     },
     {
       question: "Berapa tingkat oksigen terlarut (DO) minimum yang aman untuk udang?",
@@ -132,7 +132,7 @@ export const article: ResourceArticle = {
           ],
           [
             "Salinitas",
-            "10–20 ppt acuan optimal pertumbuhan",
+            "10–25 ppt acuan optimal pertumbuhan",
             "Sekitar 5–35 ppt dapat mendukung budidaya jika udang teraklimatisasi dan kimia air sesuai",
             "Perubahan mendadak, keluar dari rentang aklimatisasi udang, atau penurunan nafsu makan dan kelangsungan hidup",
             "Fase hidup, suhu, aklimatisasi, kadar kalium, magnesium, kalsium, kesadahan, dan alkalinitas",
@@ -203,7 +203,7 @@ export const article: ResourceArticle = {
       heading: "Salinitas: Acuan pertumbuhan berbeda dengan toleransi atau toksisitas",
       body: [
         "Studi terkontrol pada benur dan juvenil mendukung observasi petambak bahwa salinitas payau rendah dapat menghasilkan laju pertumbuhan yang sangat baik. [Bray et al.](https://doi.org/10.1016/0044-8486(94)90505-3) menemukan bobot akhir tertinggi pada salinitas 5 dan 15 ppt dibandingkan dengan 25, 35, dan 49 ppt, sementara studi di [Indian Journal of Fisheries](https://doi.org/10.21077/ijf.2017.64.2.59404-04) melaporkan pertumbuhan yang sama kuatnya pada rentang 10 hingga 30 ppt.",
-        "Bukti tersebut memperkuat rentang 10–20 ppt sebagai acuan praktis yang menguntungkan bagi pertumbuhan, namun bukan berarti 10–20 ppt adalah batas optimum mutlak atau titik isosmotik untuk semua kondisi. Udang vaname mampu mentoleransi dan bertumbuh pada rentang salinitas yang lebih luas asalkan proses aklimatisasi, suhu, dan keseimbangan ion mineral terjaga dengan baik.",
+        "Bukti tersebut memperkuat rentang 10–25 ppt sebagai acuan praktis yang menguntungkan bagi pertumbuhan, namun bukan berarti 10–25 ppt adalah batas optimum mutlak atau titik isosmotik untuk semua kondisi. Udang vaname mampu mentoleransi dan bertumbuh pada rentang salinitas yang lebih luas asalkan proses aklimatisasi, suhu, dan keseimbangan ion mineral terjaga dengan baik.",
         "Salinitas juga mengubah dinamika risiko kimiawi. Salinitas dan konsentrasi klorida yang rendah dapat meningkatkan penyerapan nitrit oleh udang, dan salinitas secara langsung memengaruhi kalkulasi toksisitas amonia. Hubungan-hubungan ini harus dievaluasi secara terpisah dari acuan pertumbuhan berbasis salinitas.",
         "Jika cangkang udang tetap lunak, periksa juga keseimbangan mineral. Lihat [Kenapa udang vaname mati saat moulting dan cangkangnya lunak?](/id/resources/udang-vaname-moulting) untuk langkah pemeriksaan.",
         "Kalau air kolam mu rendah garam, baca panduan [Bisakah udang vaname hidup di air payau salinitas rendah dan musim hujan?](/id/resources/udang-vaname-air-payau-salinitas-rendah)",

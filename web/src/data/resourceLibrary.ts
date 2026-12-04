@@ -393,25 +393,25 @@ export const resourceArticles: ResourceArticle[] = [
     publishedAt: "2026-08-31",
     image: {
       src: "/resources/images/vannamei-water-quality-parameters-infographic.png",
-      alt: "Shrimply infographic showing a 10 to 20 ppt Vannamei growth reference, a broader conditional culture range, and reminders to monitor oxygen, pH, temperature, ammonia, nitrite, acclimation, and mineral balance",
+      alt: "Shrimply infographic showing a 10 to 25 ppt Vannamei growth reference, a broader conditional culture range, and reminders to monitor oxygen, pH, temperature, ammonia, nitrite, acclimation, and mineral balance",
       width: 1672,
       height: 941,
     },
     relatedFeature: { label: "Water Quality Software", href: "/shrimp-water-quality-monitoring-software" },
     takeaways: [
       "Use the ranges as practical references, not universal pass-or-fail limits; life stage, salinity, temperature, stocking, acclimation, and pond system change the risk.",
-      "For salinity, 10–20 ppt is a useful growth-favourable reference supported by juvenile studies, while properly acclimated Vannamei can be cultured across a broader range.",
+      "For salinity, 10–25 ppt is a useful growth-favourable reference supported by juvenile studies, while properly acclimated Vannamei can be cultured across a broader range.",
       "Interpret TAN with pH and temperature, and interpret nitrite with salinity and chloride; nitrate is a separate, generally longer-term accumulation concern.",
     ],
     keyTakeaways: [
-      "When checking vannamei water quality parameters, use salinity of 10–20 ppt as a growth reference if it suits your stock and water source.",
+      "When checking vannamei water quality parameters, use salinity of 10–25 ppt as a growth reference if it suits your stock and water source.",
       "Measure dissolved oxygen before dawn and in the afternoon at the same spots and depths so you can compare the readings.",
       "Read total ammonia nitrogen (TAN) alongside pH and temperature because higher pH and temperature increase the share of toxic ammonia.",
     ],
     faqs: [
       {
         question: "What are the ideal water quality parameters for Vannamei shrimp?",
-        answer: "A practical grow-out reference is dissolved oxygen above 5 mg/L, temperature around 28–32°C, pH near 7.8–8.3 with limited daily movement, salinity around 10–20 ppt when it suits the stock and water source, alkalinity around 100–160 mg/L as CaCO₃, and low, stable nitrogen compounds. These are starting references, not universal safety limits; compare them with the pond baseline, shrimp behaviour, life stage, salinity, temperature, and test method.",
+        answer: "A practical grow-out reference is dissolved oxygen above 5 mg/L, temperature around 28–32°C, pH near 7.8–8.3 with limited daily movement, salinity around 10–25 ppt when it suits the stock and water source, alkalinity around 100–160 mg/L as CaCO₃, and low, stable nitrogen compounds. These are starting references, not universal safety limits; compare them with the pond baseline, shrimp behaviour, life stage, salinity, temperature, and test method.",
       },
       {
         question: "What is the safe ammonia level for shrimp ponds?",
@@ -423,7 +423,7 @@ export const resourceArticles: ResourceArticle[] = [
       },
       {
         question: "What is the ideal salinity for Vannamei shrimp farming?",
-        answer: "Several controlled studies reported strong juvenile growth in lower-brackish water, including 5–15 ppt and 10–30 ppt. Shrimply therefore uses 10–20 ppt as a practical growth-favourable reference, not a universal optimum or an isosmotic range. Performance still depends on life stage, temperature, acclimation, and the balance of potassium, magnesium, calcium, hardness, and alkalinity.",
+        answer: "Several controlled studies reported strong juvenile growth in lower-brackish water, including 5–15 ppt and 10–30 ppt. Shrimply therefore uses 10–25 ppt as a practical growth-favourable reference, not a universal optimum or an isosmotic range. Performance still depends on life stage, temperature, acclimation, and the balance of potassium, magnesium, calcium, hardness, and alkalinity.",
       },
       {
         question: "What is the minimum safe dissolved oxygen (DO) level for shrimp?",
@@ -490,7 +490,7 @@ export const resourceArticles: ResourceArticle[] = [
             ],
             [
               "Salinity",
-              "10–20 ppt growth-favourable reference",
+              "10–25 ppt growth-favourable reference",
               "About 5–35 ppt may support culture when stock is acclimated and water chemistry is suitable",
               "Rapid change, movement outside the stock's acclimation range, or feeding and survival decline",
               "Life stage, temperature, acclimation, potassium, magnesium, calcium, hardness, and alkalinity",
@@ -561,7 +561,7 @@ export const resourceArticles: ResourceArticle[] = [
         heading: "Salinity: growth reference is not the same as tolerance or toxicity",
         body: [
           "Controlled juvenile studies support the farmer observation that lower-brackish salinity can perform well for growth. [Bray et al.](https://doi.org/10.1016/0044-8486(94)90505-3) found the highest final weights at 5 and 15 ppt compared with 25, 35, and 49 ppt, while an [Indian Journal of Fisheries study](https://doi.org/10.21077/ijf.2017.64.2.59404-04) reported similarly strong growth from 10 to 30 ppt.",
-          "That evidence supports 10–20 ppt as a useful growth-favourable reference, but it does not make 10–20 ppt a universal optimum or an isosmotic range. Vannamei may tolerate and grow across a broader range when acclimation, temperature, and ionic balance are suitable.",
+          "That evidence supports 10–25 ppt as a useful growth-favourable reference, but it does not make 10–25 ppt a universal optimum or an isosmotic range. Vannamei may tolerate and grow across a broader range when acclimation, temperature, and ionic balance are suitable.",
           "Salinity also changes chemical risk. Lower salinity and chloride can increase nitrite uptake, and salinity affects ammonia toxicity calculations. Those relationships should be assessed separately from the salinity range used as a growth reference.",
           "If shells stay soft, use the [vannamei molting guide](/resources/udang-vaname-moulting) to walk through mineral and oxygen checks.",
           "If you farm with low-salinity water, see [Can vannamei shrimp live in low-salinity brackish water and through the rainy season?](/resources/udang-vaname-air-payau-salinitas-rendah)",

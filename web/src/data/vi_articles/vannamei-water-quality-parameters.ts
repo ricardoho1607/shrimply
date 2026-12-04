@@ -29,18 +29,18 @@ export const article: ResourceArticle = {
   publishedAt: "2026-08-31",
   image: {
     src: "/resources/images/vannamei-water-quality-parameters-infographic.png",
-    alt: "Đồ họa Shrimply minh họa ngưỡng tăng trưởng thuận lợi 10 đến 20 ppt cho tôm thẻ chân trắng, dải độ mặn nuôi mở rộng có điều kiện và lời nhắc theo dõi oxy hòa tan, pH, nhiệt độ, amoniac, nitrit, thuần hóa và cân bằng khoáng chất",
+    alt: "Đồ họa Shrimply minh họa ngưỡng tăng trưởng thuận lợi 10 đến 25 ppt cho tôm thẻ chân trắng, dải độ mặn nuôi mở rộng có điều kiện và lời nhắc theo dõi oxy hòa tan, pH, nhiệt độ, amoniac, nitrit, thuần hóa và cân bằng khoáng chất",
     width: 1672,
     height: 941,
   },
   relatedFeature: { label: "Phần Mềm Giám Sát Nước", href: "/vi/features/water-quality-monitoring" },
   takeaways: [
     "Sử dụng các khoảng thông số làm mốc tham chiếu thực tế, không coi là ngưỡng đạt-hỏng tuyệt đối; giai đoạn sinh trưởng, độ mặn, nhiệt độ, mật độ thả giống, mức độ thuần hóa và mô hình ao (ao bạt HDPE hay ao đất) đều làm thay đổi mức độ rủi ro.",
-    "Về độ mặn, dải 10–20 ppt là mốc tham chiếu thuận lợi cho tăng trưởng được chứng minh qua các nghiên cứu tôm giống/thiếu niên, trong khi tôm thẻ được thuần hóa chuẩn xác có thể nuôi thành công trên dải độ mặn rộng hơn nhiều.",
+    "Về độ mặn, dải 10–25 ppt là mốc tham chiếu thuận lợi cho tăng trưởng được chứng minh qua các nghiên cứu tôm giống/thiếu niên, trong khi tôm thẻ được thuần hóa chuẩn xác có thể nuôi thành công trên dải độ mặn rộng hơn nhiều.",
     "Phân tích TAN luôn phải đối chiếu đồng thời với pH và nhiệt độ; phân tích nitrit (NO₂⁻) phải xét kèm độ mặn và nồng độ ion clorua; còn nitrat (NO₃⁻) là yếu tố tích lũy dài hạn riêng biệt.",
   ],
   keyTakeaways: [
-    "Khi kiểm tra các chỉ tiêu chất lượng nước ao nuôi tôm thẻ chân trắng, lấy độ mặn 10–20 ppt làm mốc cho tăng trưởng nếu phù hợp với tôm giống và nguồn nước.",
+    "Khi kiểm tra các chỉ tiêu chất lượng nước ao nuôi tôm thẻ chân trắng, lấy độ mặn 10–25 ppt làm mốc cho tăng trưởng nếu phù hợp với tôm giống và nguồn nước.",
     "Đo oxy hòa tan lúc rạng sáng và buổi chiều tại cùng vị trí và độ sâu để so sánh kết quả.",
     "Đọc chỉ số đạm amoni tổng (TAN) cùng với pH và nhiệt độ vì pH và nhiệt độ càng cao thì tỷ lệ amoniac độc càng lớn.",
   ],
@@ -48,7 +48,7 @@ export const article: ResourceArticle = {
     {
       question: "Các thông số chất lượng nước lý tưởng cho tôm thẻ chân trắng là bao nhiêu?",
       answer:
-        "Mốc tham chiếu thực tế cho giai đoạn nuôi thương phẩm gồm: oxy hòa tan (DO) trên 5,0 mg/L, nhiệt độ khoảng 28–32°C, pH ổn định trong khoảng 7,8–8,3 với biên độ dao động ngày đêm thấp, độ mặn khoảng 10–20 ppt khi phù hợp với tôm giống và nguồn cấp nước, độ kiềm khoảng 100–160 mg/L tính theo CaCO₃, cùng các hợp chất nitơ ở mức thấp và ổn định. Đây là các điểm tham chiếu khởi đầu, không phải giới hạn an toàn bất biến; luôn đối chiếu với đường cơ sở của ao, tập tính tôm, giai đoạn phát triển, độ mặn, nhiệt độ và phương pháp kiểm nghiệm.",
+        "Mốc tham chiếu thực tế cho giai đoạn nuôi thương phẩm gồm: oxy hòa tan (DO) trên 5,0 mg/L, nhiệt độ khoảng 28–32°C, pH ổn định trong khoảng 7,8–8,3 với biên độ dao động ngày đêm thấp, độ mặn khoảng 10–25 ppt khi phù hợp với tôm giống và nguồn cấp nước, độ kiềm khoảng 100–160 mg/L tính theo CaCO₃, cùng các hợp chất nitơ ở mức thấp và ổn định. Đây là các điểm tham chiếu khởi đầu, không phải giới hạn an toàn bất biến; luôn đối chiếu với đường cơ sở của ao, tập tính tôm, giai đoạn phát triển, độ mặn, nhiệt độ và phương pháp kiểm nghiệm.",
     },
     {
       question: "Hàm lượng amoniac an toàn trong ao nuôi tôm là bao nhiêu?",
@@ -63,7 +63,7 @@ export const article: ResourceArticle = {
     {
       question: "Độ mặn lý tưởng nhất để nuôi tôm thẻ chân trắng là bao nhiêu?",
       answer:
-        "Nhiều nghiên cứu có kiểm chứng cho thấy tôm thẻ giai đoạn giống và thiếu niên tăng trưởng rất mạnh ở vùng nước lợ độ mặn thấp, bao gồm khoảng 5–15 ppt và 10–30 ppt. Do đó, Shrimply sử dụng mốc 10–20 ppt như một tham chiếu thực tế thuận lợi cho tăng trưởng, chứ không coi đây là mức tối ưu tuyệt đối hay dải đẳng trương cho mọi điều kiện. Năng suất thực tế còn phụ thuộc vào giai đoạn tôm, nhiệt độ, kỹ thuật thuần hóa và sự cân bằng giữa các ion kali, magie, canxi, độ cứng và độ kiềm.",
+        "Nhiều nghiên cứu có kiểm chứng cho thấy tôm thẻ giai đoạn giống và thiếu niên tăng trưởng rất mạnh ở vùng nước lợ độ mặn thấp, bao gồm khoảng 5–15 ppt và 10–30 ppt. Do đó, Shrimply sử dụng mốc 10–25 ppt như một tham chiếu thực tế thuận lợi cho tăng trưởng, chứ không coi đây là mức tối ưu tuyệt đối hay dải đẳng trương cho mọi điều kiện. Năng suất thực tế còn phụ thuộc vào giai đoạn tôm, nhiệt độ, kỹ thuật thuần hóa và sự cân bằng giữa các ion kali, magie, canxi, độ cứng và độ kiềm.",
     },
     {
       question: "Mức oxy hòa tan (DO) tối thiểu an toàn cho tôm là bao nhiêu?",
@@ -132,7 +132,7 @@ export const article: ResourceArticle = {
           ],
           [
             "Độ mặn",
-            "10–20 ppt (mốc tham chiếu tăng trưởng thuận lợi)",
+            "10–25 ppt (mốc tham chiếu tăng trưởng thuận lợi)",
             "Khoảng 5–35 ppt vẫn có thể nuôi tốt nếu tôm được thuần hóa chuẩn và tính chất hóa học của nước phù hợp",
             "Biến động đột ngột, vượt ra ngoài ngưỡng thuần hóa của đàn tôm, hoặc tôm giảm ăn và tỷ lệ sống sụt giảm",
             "Giai đoạn phát triển, nhiệt độ, chất lượng thuần hóa, hàm lượng kali, magie, canxi, độ cứng và độ kiềm",
@@ -203,7 +203,7 @@ export const article: ResourceArticle = {
       heading: "Độ mặn: Mốc tham chiếu tăng trưởng khác biệt với giới hạn chịu đựng hay độc tính",
       body: [
         "Các nghiên cứu có kiểm chứng trên tôm thẻ giai đoạn giống và thiếu niên củng cố quan sát thực tế của người nuôi: nước lợ độ mặn thấp hoàn toàn có thể đem lại tốc độ tăng trưởng rất tốt. Nghiên cứu của [Bray et al.](https://doi.org/10.1016/0044-8486(94)90505-3) ghi nhận trọng lượng cuối vụ cao nhất ở độ mặn 5 và 15 ppt so với các mức 25, 35 và 49 ppt, trong khi một nghiên cứu trên [Indian Journal of Fisheries](https://doi.org/10.21077/ijf.2017.64.2.59404-04) cũng báo cáo tốc độ tăng trưởng mạnh tương đương từ dải 10 đến 30 ppt.",
-        "Bằng chứng khoa học đó hỗ trợ khoảng 10–20 ppt như một mốc tham chiếu thực tế thuận lợi cho tăng trưởng, nhưng không biến 10–20 ppt thành mức tối ưu phổ quát hay dải đẳng trương cho mọi điều kiện. Tôm thẻ chân trắng hoàn toàn có thể chịu đựng và phát triển tốt trên dải độ mặn rộng hơn nhiều nếu quy trình thuần hóa, nhiệt độ và sự cân bằng các ion khoáng được đảm bảo.",
+        "Bằng chứng khoa học đó hỗ trợ khoảng 10–25 ppt như một mốc tham chiếu thực tế thuận lợi cho tăng trưởng, nhưng không biến 10–25 ppt thành mức tối ưu phổ quát hay dải đẳng trương cho mọi điều kiện. Tôm thẻ chân trắng hoàn toàn có thể chịu đựng và phát triển tốt trên dải độ mặn rộng hơn nhiều nếu quy trình thuần hóa, nhiệt độ và sự cân bằng các ion khoáng được đảm bảo.",
         "Bên cạnh đó, độ mặn làm thay đổi mức độ rủi ro hóa học. Độ mặn và hàm lượng ion clorua thấp khiến tôm hấp thụ nitrit qua mang dễ dàng hơn, đồng thời độ mặn ảnh hưởng trực tiếp đến công thức tính toán độc tính của amoniac. Các mối quan hệ tương tác này cần được đánh giá tách biệt với dải độ mặn được dùng làm mốc tham chiếu tăng trưởng.",
         "Nếu vỏ tôm chậm cứng, xem [hướng dẫn lột xác ở tôm thẻ](/vi/resources/udang-vaname-moulting) để biết cách kiểm tra khoáng và oxy.",
         "Nếu nguồn nước có độ mặn thấp, xem hướng dẫn [Tôm thẻ chân trắng có sống được trong nước lợ độ mặn thấp và qua mùa mưa không?](/vi/resources/udang-vaname-air-payau-salinitas-rendah)",
