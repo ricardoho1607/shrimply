@@ -12,8 +12,9 @@ export default function ResourceKeyTakeaways({ locale, items, quickAnswer, place
   placement?: "sidebar" | "inline";
 }) {
   const isInline = placement === "inline";
+  const Container = isInline ? "div" : "aside";
   return (
-    <aside
+    <Container
       className={isInline ? undefined : "resource-article-takeaways"}
       style={isInline ? { marginTop: "56px" } : { position: "sticky", top: "110px" }}
     >
@@ -39,6 +40,6 @@ export default function ResourceKeyTakeaways({ locale, items, quickAnswer, place
           </section>
         )}
       </div>
-    </aside>
+    </Container>
   );
 }

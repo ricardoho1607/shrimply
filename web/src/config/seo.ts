@@ -41,14 +41,12 @@ const toIdPath = (enPath: string) => {
 
 /** Build the /th/ path equivalent for an English page path. */
 const toThPath = (enPath: string) => {
-  if (enPath.startsWith("/resources/")) return resourceArticlePath("th", enPath.slice("/resources/".length));
   if (enPath === "/") return "/th";
   return `/th${enPath.startsWith("/") ? enPath : `/${enPath}`}`;
 };
 
 /** Build the /vi/ path equivalent for an English page path. */
 const toViPath = (enPath: string) => {
-  if (enPath.startsWith("/resources/")) return resourceArticlePath("vi", enPath.slice("/resources/".length));
   if (enPath === "/") return "/vi";
   return `/vi${enPath.startsWith("/") ? enPath : `/${enPath}`}`;
 };

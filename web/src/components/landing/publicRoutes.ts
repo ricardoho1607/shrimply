@@ -2,22 +2,13 @@ export const LANDING_LOCALES = ['en', 'id', 'th', 'vi'] as const;
 export type LandingLocale = typeof LANDING_LOCALES[number];
 
 export const emsResourceSlug = 'ems-ahpnd-vibrio-udang-vaname';
-const emsLocalePrefixes = { vi: 'v', th: 't' } as const;
 
 export function resourceArticlePath(locale: LandingLocale, slug: string) {
-  const prefix = slug === emsResourceSlug && (locale === 'vi' || locale === 'th')
-    ? emsLocalePrefixes[locale]
-    : locale;
-  return `${locale === 'en' ? '' : `/${prefix}`}/resources/${slug}`;
+  return `${locale === 'en' ? '' : `/${locale}`}/resources/${slug}`;
 }
 
 export function localeFromPathname(pathname: string | null): LandingLocale {
-  const segments = pathname?.split('/').filter(Boolean) ?? [];
-  const [firstSegment, section, slug] = segments;
-  if (segments.length === 3 && section === 'resources' && slug === emsResourceSlug) {
-    if (firstSegment === emsLocalePrefixes.vi) return 'vi';
-    if (firstSegment === emsLocalePrefixes.th) return 'th';
-  }
+  const firstSegment = pathname?.split('/').find(Boolean);
   return LANDING_LOCALES.find(locale => locale === firstSegment) ?? 'en';
 }
 

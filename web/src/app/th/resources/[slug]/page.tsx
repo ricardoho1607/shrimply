@@ -95,7 +95,7 @@ const relatedFeatureLabelsTH: Record<string, string> = {
 
 
 export function generateStaticParams() {
-  return resourceArticlesTH.filter(article => article.slug !== emsResourceSlug).map(article => ({
+  return resourceArticlesTH.map(article => ({
     slug: article.slug,
   }));
 }

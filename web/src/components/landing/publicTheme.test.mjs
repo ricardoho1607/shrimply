@@ -40,8 +40,7 @@ test('every existing public page opts in, while every application page stays out
 
 test('static language options only point to an existing page in the requested language', () => {
   for (const route of pageRoutes) {
-    const themeRoute = publicThemeRoute(route);
-    if (!themeRoute || themeRoute.path.startsWith('/resources/') || route.startsWith('/auth')) continue;
+    if (!publicThemeRoute(route) || route.includes('[') || route.startsWith('/auth')) continue;
     const { locale, paths } = publicLanguageOptions(route);
     assert.equal(paths[locale], route);
     for (const [language, target] of Object.entries(paths)) {
@@ -69,13 +68,12 @@ test('an article only offers the translations present in its catalogue', () => {
 
 test('the EMS article offers all four translations at their canonical paths', () => {
   const path = `/resources/${emsResourceSlug}`;
-  const paths = { en: path, id: `/id${path}`, th: `/t${path}`, vi: `/v${path}` };
+  const paths = { en: path, id: `/id${path}`, th: `/th${path}`, vi: `/vi${path}` };
 
   for (const [locale, route] of Object.entries(paths)) {
     assert.equal(resourceArticlePath(locale, emsResourceSlug), route);
     assert.deepEqual(publicLanguageOptions(route, paths), { locale, paths });
-    const staticRoute = locale === 'vi' || locale === 'th';
-    assert.ok(pageRoutes.has(staticRoute ? route : route.replace(emsResourceSlug, '[slug]')));
+    assert.ok(pageRoutes.has(route.replace(emsResourceSlug, '[slug]')));
   }
 });
 
