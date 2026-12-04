@@ -1,3 +1,4 @@
+import { article as emsAhpnd } from "./en_articles/ems-ahpnd-vibrio-udang-vaname";
 import { article as vannameiBrackishWater } from "./en_articles/udang-vaname-air-payau-salinitas-rendah";
 import { article as bioflocRoundTank } from "./en_articles/bioflok-udang-vaname-tambak-bundar";
 import { article as vannameiProbiotics } from "./en_articles/probiotik-udang-vaname";
@@ -3096,6 +3097,7 @@ export const resourceArticles: ResourceArticle[] = [
     ],
     sources: [sources.profitabilityReview, sources.faoFeedRecords, sources.partialHarvest],
   },
+  { ...emsAhpnd, author: { ...defaultResourceAuthor, type: "Organization" } },
   { ...vannameiBrackishWater, author: { ...defaultResourceAuthor, type: "Organization" } },
 ];
 

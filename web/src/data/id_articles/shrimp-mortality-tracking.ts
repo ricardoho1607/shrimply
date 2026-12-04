@@ -154,6 +154,7 @@ export const article: ResourceArticle = {
         "Peningkatan mortalitas harus langsung memicu pengaktifan protokol biosekuriti tambak guna mencegah penularan patogen ke petak kolam lainnya. Jangan pernah membuang bangkai udang mati ke saluran pembuangan umum atau saluran pasok air karena hal ini merupakan vektor penyebaran penyakit tercepat antar-kolam.",
         "Bangkai udang yang diangkat dari sipon atau anco wajib dikumpulkan dalam wadah tertutup kedap air, kemudian didesinfeksi dengan larutan klorin pekat atau dibakar dan dikubur di area khusus yang jauh dari fasilitas budidaya. Sterilkan seluruh peralatan jala sampling, anco, ember, dan sepatu bot teknisi menggunakan wadah celup (foot bath & dip net) berisi disinfektan sebelum dipindahkan ke kolam lain.",
         "Ambil sampel udang yang menunjukkan gejala klinis abnormal dalam kondisi hidup atau diawetkan dalam botol berisi etanol 95%, lalu segera kirimkan ke laboratorium patologi akuakultur untuk uji diagnostik molekuler (PCR). Hindari penggunaan bahan kimia atau antibiotik sembarangan tanpa hasil diagnosis laboratorium yang valid, demi menjaga keamanan pangan dan kelayakan ekspor hasil panen.",
+        "Kalau kematian melonjak di awal siklus, cek tanda AHPND sambil membatasi perpindahan air dan alat. [Apa itu penyakit EMS/AHPND dan kenapa udang mati mendadak?](/id/resources/ems-ahpnd-vibrio-udang-vaname)",
       ],
     },
   ],

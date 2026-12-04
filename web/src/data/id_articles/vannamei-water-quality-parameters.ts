@@ -263,6 +263,7 @@ export const article: ResourceArticle = {
       body: [
         "Tingkatkan eskalasi penanganan ketika kematian udang terus berlanjut, udang menunjukkan cara berenang atau penampakan fisik yang abnormal, nafsu makan tetap lemah selama beberapa kali jam pakan berturut-turut, parameter kualitas air anjlok atau melonjak drastis, perlakuan koreksi tidak membuahkan hasil, atau jika tim tambak kesulitan membedakan apakah masalah bersumber dari kesalahan alat ukur, kimia air, biologi kolam, atau serangan patogen penyakit.",
         "Siapkan dan bagikan data identitas kolam, DOC, padat tebar dan estimasi biomassa, riwayat pakan terkini, linimasa mortalitas, catatan cuaca dan pergantian air, hasil uji kualitas air terkalibrasi lengkap beserta satuan dan jam pengambilan sampel, dokumentasi foto, serta laporan laboratorium sebelumnya.",
+        "Kalau udang mati mendadak di awal siklus, bandingkan hasil ukur DO dengan tanda penyakit sebelum menyimpulkan penyebabnya. [Apa itu penyakit EMS/AHPND dan kenapa udang mati mendadak?](/id/resources/ems-ahpnd-vibrio-udang-vaname)",
       ],
     },
   ],

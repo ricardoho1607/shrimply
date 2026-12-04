@@ -6,6 +6,7 @@ import type { ChangeEvent, FormEvent } from "react";
 import Image from "@/components/ResourceImage";
 import Link from "next/link";
 import type { ResourceCard } from "@/lib/resourceCards";
+import { resourceArticlePath } from "./landing/publicRoutes";
 
 type ResourcesHubProps = {
   articles: ResourceCard[];
@@ -17,7 +18,6 @@ export default function ResourcesHub({ articles, locale = "en" }: ResourcesHubPr
   const isTh = locale === "th";
   const isVi = locale === "vi";
   const allCategory = isId ? "Semua" : isTh ? "ทั้งหมด" : isVi ? "Tất cả" : "All";
-  const baseHref = isId ? "/id/resources" : isTh ? "/th/resources" : isVi ? "/vi/resources" : "/resources";
 
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState(allCategory);
@@ -131,7 +131,7 @@ export default function ResourcesHub({ articles, locale = "en" }: ResourcesHubPr
         <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: "18px" }} className="resource-card-grid">
           {filteredArticles.map(article => (
             <Link
-              href={`${baseHref}/${article.slug}`}
+              href={resourceArticlePath(locale, article.slug)}
               prefetch={false}
               key={article.slug}
               style={{

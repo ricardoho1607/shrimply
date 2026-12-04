@@ -32,7 +32,7 @@ test('resource page supports inline markdown links in tables and content', () =>
 
 test('Vannamei water-quality guide uses contextual ranges and a dedicated image', () => {
   assert.match(resourceLibrary, /vannamei-water-quality-parameters-infographic\.png/);
-  assert.match(resourceLibrary, /10–20 ppt growth-favourable reference/);
+  assert.match(resourceLibrary, /10–25 ppt growth-favourable reference/);
   assert.match(resourceLibrary, /practical references, not universal pass-or-fail limits/i);
   assert.doesNotMatch(resourceLibrary, /Shrimply automatically calculates toxic un-ionized NH₃/);
   assert.doesNotMatch(resourceLibrary, /molasses \(5–10 kg\/ha\)/);

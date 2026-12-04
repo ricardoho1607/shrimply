@@ -1,3 +1,4 @@
+import { resourceArticlePath } from "@/components/landing/publicRoutes";
 import { toResourceCards } from "@/lib/resourceCards";
 import Cursor from "@/components/Cursor";
 import FooterTH from "@/components/FooterTH";
@@ -36,7 +37,7 @@ const collectionPageJsonLd = {
     itemListElement: resourceArticlesTH.map((article, index) => ({
       "@type": "ListItem",
       position: index + 1,
-      url: canonicalUrl(`/th/resources/${article.slug}`),
+      url: canonicalUrl(resourceArticlePath("th", article.slug)),
       name: article.title,
       description: article.description,
     })),

@@ -189,6 +189,7 @@ export const article: ResourceArticle = {
       heading: "Kapan harus menghentikan kenaikan pakan dan berkonsultasi dengan ahli",
       body: [
         "Segera eskalasikan penanganan ke dokter hewan akuatik atau spesialis patologi ketika angka kematian terus berlanjut, udang menunjukkan pola renang abnormal atau perubahan morfologi organ, nafsu makan di anco tetap lemah selama beberapa jadwal makan berturut-turut, parameter kualitas air sulit distabilkan, atau kondisi kolam tidak membaik setelah koreksi hati-hati. Hasil pantauan anco dan kalkulator pakan tidak dapat mengonfirmasi keberadaan infeksi penyakit menular.",
+        "Kalau udang mendadak tidak mau makan dan mulai mati di awal siklus, periksa juga tanda AHPND. [Apa itu penyakit EMS/AHPND dan kenapa udang mati mendadak?](/id/resources/ems-ahpnd-vibrio-udang-vaname)",
       ],
     },
   ],

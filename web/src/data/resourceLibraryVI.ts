@@ -1,3 +1,4 @@
+import { article as emsAhpnd } from "./vi_articles/ems-ahpnd-vibrio-udang-vaname";
 import { article as vannameiBrackishWater } from "./vi_articles/udang-vaname-air-payau-salinitas-rendah";
 import { article as bioflocRoundTank } from "./vi_articles/bioflok-udang-vaname-tambak-bundar";
 import { article as vannameiProbiotics } from "./vi_articles/probiotik-udang-vaname";
@@ -68,6 +69,7 @@ export const resourceArticlesVI: ResourceArticle[] = [
   feedTrayObservations,
   waterQualityTrends,
   shrimpDiseaseAlerts,
+  emsAhpnd,
   shrimpMortalityTracking,
   whiteFecesDiseaseShrimp,
   ehpShrimpDisease,

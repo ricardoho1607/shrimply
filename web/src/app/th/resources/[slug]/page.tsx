@@ -1,3 +1,4 @@
+import { emsResourceSlug, resourceArticlePath } from "@/components/landing/publicRoutes";
 import { ResourceEditorialLink, ResourceReviewStatus } from "@/components/ResourceEditorialDetails";
 import RecordResourceWithShrimply from "@/components/RecordResourceWithShrimply";
 import ResourceKeyTakeaways from "@/components/ResourceKeyTakeaways";
@@ -94,7 +95,7 @@ const relatedFeatureLabelsTH: Record<string, string> = {
 
 
 export function generateStaticParams() {
-  return resourceArticlesTH.map(article => ({
+  return resourceArticlesTH.filter(article => article.slug !== emsResourceSlug).map(article => ({
     slug: article.slug,
   }));
 }
@@ -109,7 +110,7 @@ export async function generateMetadata({ params }: ResourcePageProps): Promise<M
 
   const metadata = seoMetadataTH(
     {
-      path: `/th/resources/${article.slug}`,
+      path: resourceArticlePath("th", article.slug),
       title: article.seoTitle ?? `${article.title} | คู่มือ Shrimply`,
       description: article.seoDescription ?? article.description,
     },
@@ -121,7 +122,7 @@ export async function generateMetadata({ params }: ResourcePageProps): Promise<M
   }
 
   const imageUrl = `${SITE_CONFIG.url}${article.image.src}`;
-  const includeImageAlt = article.slug === bioflocRoundTankSlug || article.slug === "vannamei-stocking-density" || article.slug === ammoniaSlug || article.slug === vannameiSeedSelectionSlug || article.slug === vannameiProbioticsSlug || article.slug === brackishWaterResource.slug;
+  const includeImageAlt = article.slug === bioflocRoundTankSlug || article.slug === "vannamei-stocking-density" || article.slug === ammoniaSlug || article.slug === vannameiSeedSelectionSlug || article.slug === vannameiProbioticsSlug || article.slug === brackishWaterResource.slug || article.slug === emsResourceSlug;
 
   return {
     ...metadata,
@@ -166,7 +167,7 @@ export default async function ResourceArticlePageTH({ params }: ResourcePageProp
         : `เรียนรู้วิธีที่ ${primaryRelatedLabel} เชื่อมโยงกับคู่มือปฏิบัติการฟาร์มนี้บนแพลตฟอร์ม Shrimply`,
     },
     ...relatedArticles.map(related => ({
-      href: `/th/resources/${related.slug}`,
+      href: resourceArticlePath("th", related.slug),
       label: related.title,
       description: related.description,
     })),
@@ -188,7 +189,7 @@ export default async function ResourceArticlePageTH({ params }: ResourcePageProp
     "@type": "Article",
     headline: article.title,
     description: article.description,
-    url: canonicalUrl(`/th/resources/${article.slug}`),
+    url: canonicalUrl(resourceArticlePath("th", article.slug)),
     inLanguage: "th-TH",
     author: {
       "@type": article.author?.type ?? "Person",
@@ -205,7 +206,7 @@ export default async function ResourceArticlePageTH({ params }: ResourcePageProp
         url: `${SITE_CONFIG.url}/shrimplylogo_v2.png`,
       },
     },
-    mainEntityOfPage: canonicalUrl(`/th/resources/${article.slug}`),
+    mainEntityOfPage: canonicalUrl(resourceArticlePath("th", article.slug)),
     about: [article.section, "การเลี้ยงกุ้งขาวแวนนาไม", "การเพาะเลี้ยงสัตว์น้ำ", "การจัดการฟาร์มกุ้ง"],
     keywords: article.tags,
     relatedLink: relatedInternalLinks.map(link => canonicalUrl(link.href)),
@@ -245,7 +246,7 @@ export default async function ResourceArticlePageTH({ params }: ResourcePageProp
         "@type": "ListItem",
         position: 3,
         name: article.title,
-        item: canonicalUrl(`/th/resources/${article.slug}`),
+        item: canonicalUrl(resourceArticlePath("th", article.slug)),
       },
     ],
   };
@@ -270,7 +271,7 @@ export default async function ResourceArticlePageTH({ params }: ResourcePageProp
     applicationCategory: "BusinessApplication",
     operatingSystem: "All",
     browserRequirements: "ต้องใช้ JavaScript",
-    url: canonicalUrl(`/th/resources/${article.slug}#calculator`),
+    url: canonicalUrl(`${resourceArticlePath("th", article.slug)}#calculator`),
     description: "เครื่องคำนวณฟรีสำหรับหาจำนวนลูกกุ้งที่ต้องปล่อย ประเมินชีวมวลก่อนจับ และกำลังตีน้ำที่ต้องใช้",
     offers: {
       "@type": "Offer",
@@ -288,7 +289,7 @@ export default async function ResourceArticlePageTH({ params }: ResourcePageProp
       loading={article.imageBeforeQuickAnswer ? "eager" : undefined}
       style={{
         width: "100%",
-        aspectRatio: "16 / 9",
+        aspectRatio: article.slug === emsResourceSlug ? undefined : "16 / 9",
         height: "auto",
         maxHeight: article.slug === vannameiProbioticsSlug ? "340px" : undefined,
         objectFit: "cover",

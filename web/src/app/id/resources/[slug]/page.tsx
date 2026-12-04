@@ -1,3 +1,4 @@
+import { emsResourceSlug } from "@/components/landing/publicRoutes";
 import { ResourceEditorialLink, ResourceReviewStatus } from "@/components/ResourceEditorialDetails";
 import RecordResourceWithShrimply from "@/components/RecordResourceWithShrimply";
 import ResourceKeyTakeaways from "@/components/ResourceKeyTakeaways";
@@ -128,7 +129,7 @@ export async function generateMetadata({ params }: ResourcePageProps): Promise<M
   }
 
   const imageUrl = `${SITE_CONFIG.url}${article.image.src}`;
-  const includeImageAlt = article.slug === bioflocRoundTankSlug || article.slug === "vannamei-stocking-density" || article.slug === ammoniaSlug || article.slug === vannameiSeedSelectionSlug || article.slug === vannameiProbioticsSlug || article.slug === brackishWaterResource.slug;
+  const includeImageAlt = article.slug === bioflocRoundTankSlug || article.slug === "vannamei-stocking-density" || article.slug === ammoniaSlug || article.slug === vannameiSeedSelectionSlug || article.slug === vannameiProbioticsSlug || article.slug === brackishWaterResource.slug || article.slug === emsResourceSlug;
 
   return {
     ...metadata,
@@ -309,7 +310,7 @@ export default async function ResourceArticlePageID({ params }: ResourcePageProp
       loading={article.imageBeforeQuickAnswer ? "eager" : undefined}
       style={{
         width: "100%",
-        aspectRatio: "16 / 9",
+        aspectRatio: article.slug === emsResourceSlug ? undefined : "16 / 9",
         height: "auto",
         maxHeight: article.slug === vannameiProbioticsSlug ? "340px" : undefined,
         objectFit: "cover",

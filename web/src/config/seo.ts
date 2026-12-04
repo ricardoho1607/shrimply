@@ -4,15 +4,15 @@ import { resourceArticles } from "@/data/resourceLibrary";
 import { resourceArticlesID } from "@/data/resourceLibraryID";
 import { resourceArticlesTH } from "@/data/resourceLibraryTH";
 import { resourceArticlesVI } from "@/data/resourceLibraryVI";
-import { isEnglishOnlyFeaturePage, type PublicLanguagePaths } from "@/components/landing/publicRoutes";
+import { isEnglishOnlyFeaturePage, resourceArticlePath, type PublicLanguagePaths } from "@/components/landing/publicRoutes";
 
 export function resourceLanguagePaths(slug: string): PublicLanguagePaths {
   const path = `/resources/${slug}`;
   return {
     en: resourceArticles.some(article => article.slug === slug) ? path : undefined,
     id: resourceArticlesID.some(article => article.slug === slug) ? `/id${path}` : undefined,
-    th: resourceArticlesTH.some(article => article.slug === slug) ? `/th${path}` : undefined,
-    vi: resourceArticlesVI.some(article => article.slug === slug) ? `/vi${path}` : undefined,
+    th: resourceArticlesTH.some(article => article.slug === slug) ? resourceArticlePath("th", slug) : undefined,
+    vi: resourceArticlesVI.some(article => article.slug === slug) ? resourceArticlePath("vi", slug) : undefined,
   };
 }
 
@@ -41,12 +41,14 @@ const toIdPath = (enPath: string) => {
 
 /** Build the /th/ path equivalent for an English page path. */
 const toThPath = (enPath: string) => {
+  if (enPath.startsWith("/resources/")) return resourceArticlePath("th", enPath.slice("/resources/".length));
   if (enPath === "/") return "/th";
   return `/th${enPath.startsWith("/") ? enPath : `/${enPath}`}`;
 };
 
 /** Build the /vi/ path equivalent for an English page path. */
 const toViPath = (enPath: string) => {
+  if (enPath.startsWith("/resources/")) return resourceArticlePath("vi", enPath.slice("/resources/".length));
   if (enPath === "/") return "/vi";
   return `/vi${enPath.startsWith("/") ? enPath : `/${enPath}`}`;
 };
@@ -705,7 +707,7 @@ export const featureSeoPages_th: SeoPage[] = [
 ];
 
 export const resourceSeoPages_th: SeoPage[] = resourceArticlesTH.map(article => ({
-  path: `/th/resources/${article.slug}`,
+  path: resourceArticlePath("th", article.slug),
   title: article.seoTitle ?? `${article.title} | คู่มือ Shrimply`,
   description: article.description,
   priority: 0.72,
@@ -844,7 +846,7 @@ export const featureSeoPages_vi: SeoPage[] = [
 ];
 
 export const resourceSeoPages_vi: SeoPage[] = resourceArticlesVI.map(article => ({
-  path: `/vi/resources/${article.slug}`,
+  path: resourceArticlePath("vi", article.slug),
   title: article.seoTitle ?? `${article.title} | Cẩm nang Shrimply`,
   description: article.description,
   priority: 0.72,
