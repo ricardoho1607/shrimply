@@ -4,6 +4,10 @@ import { defaultResourceAuthorVI } from "./metadata";
 
 export const article: ResourceArticle = {
   ...emsResource,
+  image: {
+    ...emsResource.image,
+    alt: "Đồ họa EMS/AHPND ở tôm thẻ chân trắng với tỷ lệ chết tới 100 phần trăm trong vòng 30 đến 35 ngày sau khi thả, dấu hiệu sớm, độc tố Vibrio, giống SPF đã xét nghiệm PCR và an toàn sinh học",
+  },
   section: "Chất lượng nước, Sức khỏe & Rủi ro",
   label: "Rủi ro dịch bệnh",
   title: "Bệnh EMS/AHPND là gì và vì sao tôm chết đột ngột?",

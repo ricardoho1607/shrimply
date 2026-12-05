@@ -4,6 +4,10 @@ import { defaultResourceAuthorTH } from "./metadata";
 
 export const article: ResourceArticle = {
   ...emsResource,
+  image: {
+    ...emsResource.image,
+    alt: "อินโฟกราฟิก EMS/AHPND ในกุ้งขาวแวนนาไม อัตราตายสูงสุด 100 เปอร์เซ็นต์ภายใน 30 ถึง 35 วันหลังปล่อย อาการช่วงต้น สารพิษจาก Vibrio ลูกกุ้ง SPF ที่ตรวจ PCR และการป้องกันเชื้อเข้าฟาร์ม",
+  },
   section: "น้ำ สุขภาพ และความเสี่ยง",
   label: "ความเสี่ยงด้านโรค",
   title: "โรค EMS/AHPND คืออะไร และทำไมกุ้งถึงตายกะทันหัน?",

@@ -3,6 +3,10 @@ import { emsResource } from "../emsResource";
 
 export const article: ResourceArticle = {
   ...emsResource,
+  image: {
+    ...emsResource.image,
+    alt: "EMS/AHPND infographic for vannamei shrimp showing up to 100 percent mortality within 30 to 35 days after stocking, early signs, Vibrio toxins, PCR-tested SPF postlarvae, and biosecurity",
+  },
   section: "Water, Health, and Risk",
   label: "Disease Risk",
   title: "What is EMS/AHPND and why do shrimp die suddenly?",

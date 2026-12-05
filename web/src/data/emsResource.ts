@@ -8,8 +8,8 @@ export const emsResource = {
   imageBeforeQuickAnswer: true,
   keyTakeawaysAfterContent: true,
   image: {
-    src: "/resources/images/shrimp-disease-alerts-vibrio-ahpnd-biosecurity.jpg",
-    alt: "Infografis tanda penyakit dan biosekuriti untuk panduan ems ahpnd vibrio udang vaname",
+    src: "/resources/images/ems-ahpnd-vibrio-udang-vaname.jpg",
+    alt: "Infografis EMS/AHPND pada udang vaname tentang kematian hingga 100 persen dalam 30 sampai 35 hari setelah tebar, tanda awal, toksin Vibrio, benur SPF teruji PCR, dan biosekuriti",
     width: 1536,
     height: 1024,
   },
