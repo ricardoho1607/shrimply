@@ -1,3 +1,4 @@
+import { article as vannameiCycleBudget } from "./en_articles/modal-budidaya-udang-vaname";
 import { article as emsAhpnd } from "./en_articles/ems-ahpnd-vibrio-udang-vaname";
 import { article as vannameiBrackishWater } from "./en_articles/udang-vaname-air-payau-salinitas-rendah";
 import { article as bioflocRoundTank } from "./en_articles/bioflok-udang-vaname-tambak-bundar";
@@ -363,6 +364,7 @@ const sources = {
 } satisfies Record<string, ResourceSource>;
 
 export const resourceArticles: ResourceArticle[] = [
+  { ...vannameiCycleBudget, author: { ...defaultResourceAuthor, type: "Organization" } },
   bioflocRoundTank,
   { ...vannameiProbiotics, author: { ...defaultResourceAuthor, type: "Organization" } },
   { ...vannameiSeedSelection, author: { ...defaultResourceAuthor, type: "Organization" } },

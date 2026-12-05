@@ -87,6 +87,7 @@ export const article: ResourceArticle = {
         "Udang vaname (Litopenaeus vannamei) dikenal memiliki sifat berkelompok (schooling) dan toleransi yang lebih tinggi terhadap kepadatan tinggi dibandingkan udang windu (Penaeus monodon). Kendati demikian, batas aman padat tebar tetap dibatasi secara ketat oleh infrastruktur kolam, kapasitas pergantian air, dan ketersediaan aerasi mekanis.",
         "Sebelum memesan benur (post-larvae/PL) dari hatchery, sesuaikan target padat tebar dengan tingkatan sistem budidaya kolam Anda:",
         "Setelah hitung kebutuhan tebar, cek kualitas benur sebelum pesan. [Bagaimana cara memilih benur vaname yang bagus?](/id/resources/cara-memilih-benur-vaname)",
+        "Untuk melihat pengaruh padat tebar ke kebutuhan pakan dan hasil panen, pakai contoh [Berapa modal budidaya udang vaname dan keuntungannya?](/id/resources/modal-budidaya-udang-vaname)",
       ],
       table: {
         columns: ["Sistem Budidaya", "Padat Tebar (PL/m²)", "Infrastruktur Kolam & Aerasi", "Target Biomassa (kg/m²)", "Tipikal Hasil Panen"],

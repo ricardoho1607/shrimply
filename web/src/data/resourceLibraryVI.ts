@@ -1,3 +1,4 @@
+import { article as vannameiCycleBudget } from "./vi_articles/modal-budidaya-udang-vaname";
 import { article as emsAhpnd } from "./vi_articles/ems-ahpnd-vibrio-udang-vaname";
 import { article as vannameiBrackishWater } from "./vi_articles/udang-vaname-air-payau-salinitas-rendah";
 import { article as bioflocRoundTank } from "./vi_articles/bioflok-udang-vaname-tambak-bundar";
@@ -47,6 +48,7 @@ export {
 };
 
 export const resourceArticlesVI: ResourceArticle[] = [
+  vannameiCycleBudget,
   bioflocRoundTank,
   vannameiProbiotics,
   vannameiSeedSelection,

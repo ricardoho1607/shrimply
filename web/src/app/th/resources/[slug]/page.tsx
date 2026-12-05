@@ -1,3 +1,4 @@
+import { vannameiCycleBudget } from "@/data/vannameiCycleBudget";
 import { emsResourceSlug, resourceArticlePath } from "@/components/landing/publicRoutes";
 import { ResourceEditorialLink, ResourceReviewStatus } from "@/components/ResourceEditorialDetails";
 import RecordResourceWithShrimply from "@/components/RecordResourceWithShrimply";
@@ -122,7 +123,7 @@ export async function generateMetadata({ params }: ResourcePageProps): Promise<M
   }
 
   const imageUrl = `${SITE_CONFIG.url}${article.image.src}`;
-  const includeImageAlt = article.slug === bioflocRoundTankSlug || article.slug === "vannamei-stocking-density" || article.slug === ammoniaSlug || article.slug === vannameiSeedSelectionSlug || article.slug === vannameiProbioticsSlug || article.slug === brackishWaterResource.slug || article.slug === emsResourceSlug;
+  const includeImageAlt = article.slug === bioflocRoundTankSlug || article.slug === "vannamei-stocking-density" || article.slug === ammoniaSlug || article.slug === vannameiSeedSelectionSlug || article.slug === vannameiProbioticsSlug || article.slug === brackishWaterResource.slug || article.slug === emsResourceSlug || article.slug === vannameiCycleBudget.slug;
 
   return {
     ...metadata,
@@ -383,7 +384,7 @@ export default async function ResourceArticlePageTH({ params }: ResourcePageProp
             )}
             <div style={{ display: "flex", flexWrap: "wrap", gap: "14px", marginTop: "34px", alignItems: "center" }}>
               <span className="eyebrow" style={{ color: "var(--blue)" }}>{article.readTime}</span>
-              <ResourceEditorialLink locale="th" publishedAt={article.publishedAt} updatedAt={article.updatedAt} />
+              <ResourceEditorialLink locale="th" publishedAt={article.publishedAt} updatedAt={article.updatedAt} showUpdatedDate={article.slug === vannameiCycleBudget.slug} />
             </div>
             {article.slug === "vannamei-stocking-density" ? (
               <div style={{ marginTop: "28px" }}>
