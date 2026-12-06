@@ -85,6 +85,7 @@ export const article: ResourceArticle = {
         "Rentang parameter kualitas air adalah titik awal yang berguna, namun satu angka pengukuran saja tidak dapat membuktikan apakah kolam berada dalam kondisi aman atau berbahaya. Bandingkan selalu hasil pengukuran dengan catatan tren sebelumnya, waktu dan kedalaman pengukuran, perilaku udang, respons pakan di anco, biomassa, cuaca, serta rentang operasional normal tambak.",
         "Ambil tindakan terlebih dahulu pada bahaya langsung yang kritis seperti penurunan oksigen terlarut atau mortalitas udang. Untuk koreksi kimiawi air, konfirmasi ulang hasil tes dan ikuti SOP tambak atau saran ahli sebelum mengaplikasikan mineral, sumber karbon, probiotik, kapur, oksidator, atau produk lainnya.",
         "Sebelum tebar, cek juga kondisi benur yang akan masuk ke kolam mu. [Bagaimana cara memilih benur vaname yang bagus?](/id/resources/cara-memilih-benur-vaname)",
+        "Kalau ini siklus pertama kamu, pakai checklist cek air di [Bagaimana cara budidaya udang vaname untuk pemula?](/id/resources/cara-budidaya-udang-vaname-pemula).",
       ],
     },
     {

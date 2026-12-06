@@ -76,6 +76,7 @@ export const article: ResourceArticle = {
         "Pelacakan panen udang vaname (Litopenaeus vannamei) komersial modern memerlukan pencatatan parameter yang komprehensif. Setiap aktivitas panen harus mendokumentasikan: identitas nomor petak kolam, tanggal dan jam pelaksanaan, umur budidaya (DOC), metode panen (apakah menggunakan jala tarik manual, jaring kantong pada pintu pengeluaran monik, atau pompa hisap panen), total bobot kotor (gross weight), tara keranjang timbang, bobot bersih yang terjual (net saleable weight), rata-rata size (ekor per kilogram), identitas pembeli atau unit pengolahan, harga per kilogram per kelompok size, persentase udang afkir (reject/BS), serta total penerimaan kas.",
         "Selain nilai finansial langsung, kelengkapan catatan panen menjadi fondasi utama audit ketertelusuran produk (traceability) dan pemenuhan standar sertifikasi perikanan budidaya nasional maupun global (seperti CBIB, ASC, BAP, dan GlobalG.A.P.). Seluruh data ini dapat dikelola secara transparan dan otomatis terhubung ke laporan keuangan tambak melalui [Software Pelacakan Panen Udang](/id/features/shrimp-harvest-tracking).",
         "Setelah menimbang hasil panen, pakai contoh [Berapa modal budidaya udang vaname dan keuntungannya?](/id/resources/modal-budidaya-udang-vaname) untuk membandingkan harga jual dengan harga impas.",
+        "Untuk menyiapkan catatan dari tebar sampai timbang panen, baca [Bagaimana cara budidaya udang vaname untuk pemula?](/id/resources/cara-budidaya-udang-vaname-pemula).",
       ],
     },
     {

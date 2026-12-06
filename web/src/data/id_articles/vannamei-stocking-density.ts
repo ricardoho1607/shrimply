@@ -88,6 +88,7 @@ export const article: ResourceArticle = {
         "Sebelum memesan benur (post-larvae/PL) dari hatchery, sesuaikan target padat tebar dengan tingkatan sistem budidaya kolam Anda:",
         "Setelah hitung kebutuhan tebar, cek kualitas benur sebelum pesan. [Bagaimana cara memilih benur vaname yang bagus?](/id/resources/cara-memilih-benur-vaname)",
         "Untuk melihat pengaruh padat tebar ke kebutuhan pakan dan hasil panen, pakai contoh [Berapa modal budidaya udang vaname dan keuntungannya?](/id/resources/modal-budidaya-udang-vaname)",
+        "Kalau kamu lagi menyiapkan siklus pertama, mulai dari [Bagaimana cara budidaya udang vaname untuk pemula?](/id/resources/cara-budidaya-udang-vaname-pemula) untuk melihat kapan hitung padat tebar dan cek kesiapan kolam.",
       ],
       table: {
         columns: ["Sistem Budidaya", "Padat Tebar (PL/m²)", "Infrastruktur Kolam & Aerasi", "Target Biomassa (kg/m²)", "Tipikal Hasil Panen"],

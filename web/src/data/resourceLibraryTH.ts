@@ -1,3 +1,4 @@
+import { article as vannameiBeginnerGuide } from "./th_articles/cara-budidaya-udang-vaname-pemula";
 import { article as vannameiCycleBudget } from "./th_articles/modal-budidaya-udang-vaname";
 import { article as emsAhpnd } from "./th_articles/ems-ahpnd-vibrio-udang-vaname";
 import { article as vannameiBrackishWater } from "./th_articles/udang-vaname-air-payau-salinitas-rendah";
@@ -48,6 +49,7 @@ export {
 };
 
 export const resourceArticlesTH: ResourceArticle[] = [
+  vannameiBeginnerGuide,
   vannameiCycleBudget,
   bioflocRoundTank,
   vannameiProbiotics,
