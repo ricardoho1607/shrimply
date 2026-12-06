@@ -4,12 +4,13 @@ export const vannameiBeginnerGuide = {
   slug: "cara-budidaya-udang-vaname-pemula",
   publishedAt: "2026-12-07",
   updatedAt: "2026-12-07",
+  imageBeforeQuickAnswer: true,
   keyTakeawaysAfterContent: true,
   relatedLinks: [],
   checklist: [],
   sources: [
     {
-      title: "Training Manual on Shrimp Farming",
+      title: "Training Manual on Disease Management of Brackishwater Aquaculture Farming",
       publisher: "ICAR Central Institute of Brackishwater Aquaculture",
       url: "https://ciba.res.in/wp-content/uploads/2022/07/Final_manual.pdf#page=156",
     },

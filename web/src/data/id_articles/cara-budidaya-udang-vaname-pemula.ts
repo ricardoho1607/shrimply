@@ -29,6 +29,7 @@ export const article: ResourceArticle = {
       body: [
         "Satu siklus berjalan 100-110 hari dari tebar benur sampai panen.",
         "Panduan ini dimulai dari persiapan tambak. Untuk kalender kerja, hitung 100-110 hari pemeliharaan sejak tebar dan sisihkan waktu persiapan sebelum DOC 1. Umur 90-120 hari adalah jendela panen. Tanggalnya bisa maju atau mundur sesuai ukuran dan kondisi cangkang udang mu.",
+        "Hitung jadwal sampling dari angka ini. Pada siklus 100-110 hari, 100 ÷ 10 = 10 dan 110 ÷ 7 ≈ 16. Jadi sampling tiap 7-10 hari memberi perkiraan sekitar 10-16 kali dalam satu siklus. Jumlah aktual bergantung kapan udang mu sudah bisa disampling dengan aman.",
       ],
       table: {
         compact: true,
@@ -91,6 +92,7 @@ export const article: ResourceArticle = {
     "Rencanakan 100-110 hari sejak tebar, lalu cek ukuran dan cangkang dalam jendela panen 90-120 hari.",
     "Mulai dengan blind feeding, lalu cek anco tiap pemberian pakan saat udang mu sudah bisa dipantau.",
     "Catat pakan dan DO per kolam sejak DOC 1.",
+    "Rencanakan sampling tiap 7-10 hari, sekitar 10-16 kali jika dihitung dari durasi penuh.",
   ],
   recordWithShrimply: {
     heading: "Catat dengan Shrimply",
@@ -116,8 +118,8 @@ export const article: ResourceArticle = {
       answer: "Pakai 100-110 hari sebagai durasi tipikal sejak tebar dan 90-120 hari sebagai jendela panen. Cek ukuran dan kekerasan cangkang sebelum pilih tanggal.",
     },
     {
-      question: "Kapan kamu perlu sampling udang?",
-      answer: "Sampling tiap 7-10 hari setelah kamu bisa ambil sampel yang mewakili ukuran udang mu. Bandingkan bobot dengan hasil sebelumnya sebelum atur pakan.",
+      question: "Berapa kali udang perlu disampling?",
+      answer: "Sampling tiap 7-10 hari. Untuk siklus 100-110 hari, perkiraan dari durasi penuh sekitar 10-16 kali. Mulai saat udang mu aman ditangani.",
     },
   ],
 };

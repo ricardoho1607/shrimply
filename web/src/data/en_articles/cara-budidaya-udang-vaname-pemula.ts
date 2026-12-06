@@ -27,6 +27,7 @@ export const article: ResourceArticle = {
       body: [
         "A typical crop takes 100-110 days from stocking to harvest.",
         "This guide starts with pond preparation. On your farm calendar, count 100-110 days of grow-out from stocking and set aside preparation time before DOC 1. The harvest window is 90-120 days of age. The date can move earlier or later based on your shrimp's size and shell condition.",
+        "Work out your sampling schedule from these numbers. For a 100-110 day crop, 100 ÷ 10 = 10 and 110 ÷ 7 ≈ 16. Sampling every 7-10 days gives an estimate of about 10-16 sessions per crop. The actual count depends on when you can safely handle your shrimp.",
       ],
       table: {
         compact: true,
@@ -89,6 +90,7 @@ export const article: ResourceArticle = {
     "Plan for 100-110 days from stocking, and check size and shells in the 90-120 day harvest window.",
     "Start with blind feeding, then check trays at each feeding once your shrimp can be monitored in them.",
     "Log feed and DO by pond from DOC 1.",
+    "Plan to sample every 7-10 days, or about 10-16 times using the full crop length.",
   ],
   recordWithShrimply: {
     heading: "Record with Shrimply",
@@ -114,8 +116,8 @@ export const article: ResourceArticle = {
       answer: "Use 100-110 days from stocking as the typical crop length and 90-120 days as the harvest window. Check size and shell hardness before choosing a date.",
     },
     {
-      question: "When should you sample your shrimp?",
-      answer: "Sample every 7-10 days once you can collect a sample that represents the size of your shrimp. Compare weight with the previous sample before adjusting feed.",
+      question: "How many times should I sample my shrimp?",
+      answer: "Sample every 7-10 days. A 100-110 day crop gives an estimate of about 10-16 sessions using the full crop length. Start when your shrimp can be handled safely.",
     },
   ],
 };

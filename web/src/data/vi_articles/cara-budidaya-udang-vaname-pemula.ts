@@ -29,6 +29,7 @@ export const article: ResourceArticle = {
       body: [
         "Một vụ nuôi thường kéo dài 100-110 ngày từ lúc thả giống đến thu hoạch.",
         "Hướng dẫn này bắt đầu từ khâu chuẩn bị ao. Khi lên lịch, bạn tính 100-110 ngày nuôi kể từ lúc thả giống và dành thời gian chuẩn bị trước DOC 1. Khoảng tuổi thu hoạch là 90-120 ngày. Bạn có thể thu sớm hoặc muộn hơn tùy kích cỡ và độ cứng vỏ tôm.",
+        "Bạn có thể tính lịch lấy mẫu từ các số này. Với vụ nuôi 100-110 ngày, 100 ÷ 10 = 10 và 110 ÷ 7 ≈ 16. Lấy mẫu mỗi 7-10 ngày cho ước tính khoảng 10-16 lần mỗi vụ. Số lần thực tế tùy vào lúc bạn có thể lấy mẫu tôm an toàn.",
       ],
       table: {
         compact: true,
@@ -91,6 +92,7 @@ export const article: ResourceArticle = {
     "Dự trù 100-110 ngày từ lúc thả và kiểm tra kích cỡ, độ cứng vỏ trong khoảng thu hoạch 90-120 ngày.",
     "Lúc đầu cho ăn theo lịch, rồi kiểm tra sàng mỗi cữ khi đã theo dõi được tôm trên sàng.",
     "Ghi thức ăn và DO cho từng ao từ DOC 1.",
+    "Dự kiến lấy mẫu mỗi 7-10 ngày, khoảng 10-16 lần nếu tính theo toàn bộ thời gian nuôi.",
   ],
   recordWithShrimply: {
     heading: "Ghi chép với Shrimply",
@@ -116,8 +118,8 @@ export const article: ResourceArticle = {
       answer: "Dùng 100-110 ngày từ lúc thả làm mốc cho vụ nuôi điển hình và 90-120 ngày làm khoảng thu hoạch. Kiểm tra kích cỡ và độ cứng vỏ trước khi chọn ngày.",
     },
     {
-      question: "Khi nào bạn cần lấy mẫu tôm?",
-      answer: "Lấy mẫu mỗi 7-10 ngày khi mẫu đã đại diện được cho cỡ tôm trong ao. So trọng lượng với mẫu trước khi chỉnh khẩu phần.",
+      question: "Cần lấy mẫu tôm bao nhiêu lần?",
+      answer: "Lấy mẫu mỗi 7-10 ngày. Với vụ nuôi 100-110 ngày, ước tính khoảng 10-16 lần nếu tính theo toàn bộ thời gian nuôi. Bắt đầu khi có thể lấy mẫu an toàn.",
     },
   ],
 };
