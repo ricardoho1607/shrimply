@@ -81,7 +81,7 @@ export const article: ResourceArticle = {
       heading: "Cara mengevaluasi FCR mingguan secara operasional",
       body: [
         "Jadikan FCR sebagai pemantik evaluasi kritis di lapangan. Jika FCR mingguan terpantau merangkak naik, segera periksa nafsu makan udang, evaluasi sisa pakan di anco, pantau kadar DO fajar, amonia, nitrit, tanda-tanda mortalitas, serta akurasi sampling bobot (MBW) terkini. Peningkatan efisiensi FCR di tambak udang biasanya dicapai melalui disiplin pencatatan log pakan riil, estimasi biomassa yang realistis, pembacaan anco yang objektif, dan respons cepat terhadap stres kualitas air. Sebaliknya, jika FCR tampak menurun drastis secara tiba-tiba, verifikasi terlebih dahulu kelengkapan data biomassa dan laporan panen sebelum menyimpulkan bahwa performa kolam membaik.",
-        "Gunakan [Tabel & Kalkulator Feeding Rate Vannamei](/id/resources/vannamei-feeding-rate) untuk menetapkan acuan ransum awal berbasis biomassa, lalu lakukan penyesuaian harian berdasarkan respons pakan anco, tren kualitas air, dan catatan historis kolam terkini.",
+        "Baca [Berapa dosis pakan udang vaname per hari?](/id/resources/vannamei-feeding-rate) untuk menetapkan acuan ransum awal berbasis biomassa, lalu lakukan penyesuaian harian berdasarkan respons pakan anco, tren kualitas air, dan catatan historis kolam terkini.",
         "Untuk meninjau FCR antarperiode, gunakan [catatan tambak di Shrimply](/id/shrimp-farm-management-software) untuk melihat data pakan, sampling, dan panen per kolam.",
       ],
     },

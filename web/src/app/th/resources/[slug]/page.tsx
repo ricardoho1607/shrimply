@@ -124,7 +124,7 @@ export async function generateMetadata({ params }: ResourcePageProps): Promise<M
   }
 
   const imageUrl = `${SITE_CONFIG.url}${article.image.src}`;
-  const includeImageAlt = article.slug === bioflocRoundTankSlug || article.slug === "vannamei-stocking-density" || article.slug === ammoniaSlug || article.slug === vannameiSeedSelectionSlug || article.slug === vannameiProbioticsSlug || article.slug === brackishWaterResource.slug || article.slug === emsResourceSlug || article.slug === vannameiCycleBudget.slug || article.slug === vannameiBeginnerGuide.slug;
+  const includeImageAlt = article.slug === bioflocRoundTankSlug || article.slug === "vannamei-stocking-density" || article.slug === ammoniaSlug || article.slug === vannameiSeedSelectionSlug || article.slug === vannameiProbioticsSlug || article.slug === brackishWaterResource.slug || article.slug === emsResourceSlug || article.slug === vannameiCycleBudget.slug || article.slug === vannameiBeginnerGuide.slug || article.slug === "vannamei-feeding-rate";
 
   return {
     ...metadata,
@@ -393,7 +393,7 @@ export default async function ResourceArticlePageTH({ params }: ResourcePageProp
             )}
             <div style={{ display: "flex", flexWrap: "wrap", gap: "14px", marginTop: "34px", alignItems: "center" }}>
               <span className="eyebrow" style={{ color: "var(--blue)" }}>{article.readTime}</span>
-              <ResourceEditorialLink locale="th" publishedAt={article.publishedAt} updatedAt={article.updatedAt} showUpdatedDate={article.slug === vannameiCycleBudget.slug || article.slug === vannameiBeginnerGuide.slug} />
+              <ResourceEditorialLink locale="th" publishedAt={article.publishedAt} updatedAt={article.updatedAt} showUpdatedDate={article.slug === vannameiCycleBudget.slug || article.slug === vannameiBeginnerGuide.slug || article.slug === "vannamei-feeding-rate"} />
             </div>
             {article.slug === "vannamei-stocking-density" ? (
               <div style={{ marginTop: "28px" }}>
@@ -534,7 +534,7 @@ export default async function ResourceArticlePageTH({ params }: ResourcePageProp
                             {renderInlineLinks(section.afterTable)}
                           </p>
                         ) : null}
-                        {section.heading.toLowerCase().includes("เครื่องคำนวณ") || section.heading.toLowerCase().includes("calculator") ? (
+                        {section.calculator || section.heading.toLowerCase().includes("เครื่องคำนวณ") || section.heading.toLowerCase().includes("calculator") ? (
                           <div id="calculator" style={{ marginTop: "16px", scrollMarginTop: "100px" }}>
                             {article.slug === "vannamei-feeding-rate" ? (
                               <ShrimpFeedCalculator locale="th" />

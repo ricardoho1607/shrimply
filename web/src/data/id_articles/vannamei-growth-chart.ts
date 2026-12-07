@@ -93,6 +93,7 @@ export const article: ResourceArticle = {
       body: [
         "Biaya pakan mencakup 50% hingga 60% dari total biaya operasional tambak. Jika laju pertumbuhan melambat sementara jatah pakan terus dinaikkan, sisa pakan yang tidak termakan akan membusuk di dasar kolam, merusak kualitas air, memicu lonjakan amonia beracun, dan membengkakkan rasio konversi pakan (FCR).",
         "Pencatatan bobot sampling yang akurat juga memungkinkan petambak memperkirakan biomassa riil kolam sehingga beban oksigen tidak melampaui kapasitas aerasi kincir, sekaligus menyelaraskan rencana panen dengan harga premi size dari pembeli atau pabrik pengolahan.",
+        "Pakai bobot hasil sampling untuk menentukan jatah awal di kolam mu. Lihat [Berapa dosis pakan udang vaname per hari?](/id/resources/vannamei-feeding-rate)",
       ],
     },
     {

@@ -124,7 +124,7 @@ export async function generateMetadata({ params }: ResourcePageProps): Promise<M
   }
 
   const imageUrl = `${SITE_CONFIG.url}${article.image.src}`;
-  const includeLocalizedSocialMetadata = article.slug === bioflocRoundTankSlug || article.slug === "vannamei-stocking-density" || article.slug === ammoniaSlug || article.slug === vannameiSeedSelectionSlug || article.slug === vannameiProbioticsSlug || article.slug === brackishWaterResource.slug || article.slug === emsResourceSlug || article.slug === vannameiCycleBudget.slug || article.slug === vannameiBeginnerGuide.slug;
+  const includeLocalizedSocialMetadata = article.slug === bioflocRoundTankSlug || article.slug === "vannamei-stocking-density" || article.slug === ammoniaSlug || article.slug === vannameiSeedSelectionSlug || article.slug === vannameiProbioticsSlug || article.slug === brackishWaterResource.slug || article.slug === emsResourceSlug || article.slug === vannameiCycleBudget.slug || article.slug === vannameiBeginnerGuide.slug || article.slug === "vannamei-feeding-rate";
 
   return {
     ...metadata,
@@ -379,7 +379,7 @@ export default async function ResourceArticlePage({ params }: ResourcePageProps)
             )}
             <div style={{ display: "flex", flexWrap: "wrap", gap: "14px", marginTop: "34px", alignItems: "center" }}>
               <span className="eyebrow" style={{ color: "var(--blue)" }}>{article.readTime}</span>
-              <ResourceEditorialLink locale="en" publishedAt={article.publishedAt} updatedAt={article.updatedAt} showUpdatedDate={article.slug === vannameiCycleBudget.slug || article.slug === vannameiBeginnerGuide.slug} />
+              <ResourceEditorialLink locale="en" publishedAt={article.publishedAt} updatedAt={article.updatedAt} showUpdatedDate={article.slug === vannameiCycleBudget.slug || article.slug === vannameiBeginnerGuide.slug || article.slug === "vannamei-feeding-rate"} />
             </div>
             {article.slug === "vannamei-stocking-density" ? (
               <div style={{ marginTop: "28px" }}>
@@ -520,7 +520,7 @@ export default async function ResourceArticlePage({ params }: ResourcePageProps)
                             {renderInlineLinks(section.afterTable)}
                           </p>
                         ) : null}
-                        {section.heading.toLowerCase().includes("calculator") ? (
+                        {section.calculator || section.heading.toLowerCase().includes("calculator") ? (
                           <div id="calculator" style={{ marginTop: "16px", scrollMarginTop: "100px" }}>
                             {article.slug === "vannamei-feeding-rate" ? (
                               <ShrimpFeedCalculator />

@@ -172,7 +172,7 @@ Calculated via Shrimply (shrimplytech.com/resources/vannamei-feeding-rate)`;
 
     return (
       <div className={styles.calculator}>
-        <h2>Kalkulator Pakan Udang Vaname</h2>
+        <h3>Kalkulator Pakan Udang Vaname</h3>
         <div className={styles.fields}>
           <label>
             Bobot rata-rata udang (g)
@@ -273,9 +273,9 @@ Calculated via Shrimply (shrimplytech.com/resources/vannamei-feeding-rate)`;
           <span className="eyebrow" style={{ color: "var(--blue)", marginBottom: "8px", display: "inline-block" }}>
             {isTh ? "เครื่องมือจำลองการเลี้ยงกุ้ง" : isVi ? "Công cụ trang trại tương tác" : "Interactive Farm Tool"}
           </span>
-          <h2 style={{ fontSize: "1.75rem", fontWeight: 700, color: "var(--navy)", margin: 0, lineHeight: 1.2 }}>
+          <h3 style={{ fontSize: "1.75rem", fontWeight: 700, color: "var(--navy)", margin: 0, lineHeight: 1.2 }}>
             {isTh ? "เครื่องคำนวณอาหารกุ้งขาวแวนนาไม" : isVi ? "Công cụ tính lượng thức ăn tôm thẻ chân trắng" : "Vannamei Shrimp Feed Calculator"}
-          </h2>
+          </h3>
           <p style={{ margin: "6px 0 0 0", color: "var(--ocean)", fontSize: "0.95rem", fontWeight: 500, maxWidth: "680px" }}>
             {isTh
               ? "คำนวณอัตราการให้อาหารประจำวัน (% ของชีวมวล), การแบ่งมื้ออาหารต่อวัน และปริมาณอาหารลงยอตามขนาดน้ำหนักกุ้ง (ABW) และชีวมวลในบ่อ"

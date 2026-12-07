@@ -1,3 +1,4 @@
+import { article as vannameiFeedingRate } from "./en_articles/vannamei-feeding-rate";
 import { article as vannameiBeginnerGuide } from "./en_articles/cara-budidaya-udang-vaname-pemula";
 import { article as vannameiCycleBudget } from "./en_articles/modal-budidaya-udang-vaname";
 import { article as emsAhpnd } from "./en_articles/ems-ahpnd-vibrio-udang-vaname";
@@ -92,6 +93,7 @@ export type ResourceArticle = {
   sections: {
     heading: string;
     keyTakeawaysBefore?: boolean;
+    calculator?: boolean;
     body: string[];
     items?: string[];
     ordered?: boolean;
@@ -321,21 +323,6 @@ const sources = {
     title: "Growth and Survival of Litopenaeus vannamei at Different Stocking Densities",
     publisher: "FAO AGRIS",
     url: "https://agris.fao.org/search/en/providers/124569/records/66743ee7eb5a381a3380f4b1",
-  },
-  taylorFrancisFeeding: {
-    title: "Modelling and simulation of feeding rate for Litopenaeus vannamei based on body weight and environmental parameters",
-    publisher: "Automatika",
-    url: "https://www.tandfonline.com/doi/abs/10.1080/00051144.2022.2031540",
-  },
-  faoVannameiFeedingSchedule: {
-    title: "Study and Analysis of Feeds and Fertilizers for Sustainable Aquaculture Development: Indonesia",
-    publisher: "Food and Agriculture Organization of the United Nations",
-    url: "https://www.fao.org/4/a1444e/a1444e09.pdf",
-  },
-  vannameiTemperatureFeedingStudy: {
-    title: "Temperature Effects on Growth, Feeding Rate and Feed Conversion of the Pacific White Shrimp",
-    publisher: "Aquaculture",
-    url: "https://doi.org/10.1016/0044-8486(95)00032-1",
   },
   vannameiSalinityGrowth: {
     title: "The Effect of Salinity on Growth and Survival of Penaeus vannamei",
@@ -1433,6 +1420,7 @@ export const resourceArticles: ResourceArticle[] = [
           "Feed represents 50% to 60% of total farm expenditure. If growth slows while feed amounts continue rising, uneaten feed accumulates on the pond bottom, deteriorating water quality and inflating your Feed Conversion Ratio (FCR).",
           "Accurate weights also allow you to track real pond biomass so mechanical aeration capacity is never exceeded, while ensuring harvest windows align with buyer size premiums.",
           "If you find many soft shells during sampling, learn [when soft shells are normal after molting and what to check if they persist](/resources/udang-vaname-moulting).",
+          "Use your sampled weight to set a starting ration for your pond. See [How much feed do vannamei shrimp need per day?](/resources/vannamei-feeding-rate)",
         ],
       },
       {
@@ -1696,6 +1684,7 @@ export const resourceArticles: ResourceArticle[] = [
           "The standard formula is: FCR = total feed used / biomass gained. If a pond used 10,000 kg of feed and gained 8,000 kg of shrimp biomass, the FCR is 1.25.",
           "For shrimp ponds, biomass gained should account for the crop result, not just the final standing biomass. A practical farm formula is: FCR = total feed used / (harvested biomass + remaining biomass - initial stocked biomass). Many farms use initial stocked biomass as a small correction because post-larvae are tiny, but it is still more accurate to include it when the data exists.",
           "For ponds with partial harvests, add every partial harvest to the biomass result. Otherwise the farm may overstate feed use against only the final harvest and make FCR look worse than it really was.",
+          "To set a starting ration before reviewing FCR, see [How much feed do vannamei shrimp need per day?](/resources/vannamei-feeding-rate)",
         ],
       },
       {
@@ -1861,203 +1850,7 @@ export const resourceArticles: ResourceArticle[] = [
     ],
     sources: [sources.feedIndexStudy, sources.faoDailyFeedGuidance, sources.faoFeedManagement],
   },
-  {
-    slug: "vannamei-feeding-rate",
-    section: "Feed and Inventory",
-    label: "Feed Management",
-    author: defaultResourceAuthor,
-    reviewer: defaultNutritionReviewer,
-    title: "Vannamei Shrimp Feed Chart & Calculator",
-    description: "Find a starting feeding rate by shrimp weight. Use the vannamei feed chart and calculator to estimate daily feed and split it into meals.",
-    readTime: "9 min read",
-    tags: [
-      "vannamei feeding rate",
-      "vannamei feeding chart",
-      "shrimp feeding table",
-      "shrimp feed per day",
-      "shrimp feeding rate by body weight",
-      "shrimp feed percentage",
-      "how much feed for vannamei",
-      "feed calculation shrimp",
-      "shrimp feed calculator",
-      "feed tray shrimp",
-    ],
-    publishedAt: "2026-08-31",
-    image: {
-      src: "/resources/images/vannamei-feeding-rate-calculator-infographic.png",
-      alt: "Vannamei feeding rate infographic showing how to estimate biomass, apply a feeding rate, divide the daily ration into meals, and verify the baseline with trays, sampling, and water quality",
-      width: 1672,
-      height: 941,
-    },
-    updatedAt: "2026-11-10",
-    relatedFeature: { label: "Feed Management Software", href: "/shrimp-feed-management-software" },
-    takeaways: [
-      "The calculator uses Shrimply's shared grow-out curve from 1.65 g ABW; it is a baseline, not a prescription.",
-      "Daily feed (kg) = standing biomass (kg) × feeding rate (%) ÷ 100.",
-      "If biomass is estimated from stocking, subtract cumulative partial harvests after applying the survival estimate.",
-      "Confirm every calculated ration with several trays, recent MBW and mortality records, water quality, and the feed manufacturer's label.",
-    ],
-    keyTakeaways: [
-      "Use the vannamei feeding rate chart to set a starting ration. For example, 3,000 kg of biomass at 3.3% gives 99 kg of feed per day.",
-      "The chart starts shrimp averaging 1.65–3.0 g at 6.5% of biomass per day.",
-      "Check several feed trays before changing the ration because the calculation may differ from what your shrimp actually eat.",
-    ],
-    faqs: [
-      {
-        question: "What is the recommended feeding rate for Vannamei shrimp?",
-        answer: "There is no single safe rate for every pond. Shrimply's calculator uses a grow-out baseline that falls from 6.5% of biomass per day at 1.65–3 g ABW to 2.1% above 33 g, but the final ration still depends on biomass accuracy, feed, natural food, temperature, dissolved oxygen, and observed feed response.",
-      },
-      {
-        question: "How do you calculate daily feed for shrimp?",
-        answer: "Multiply standing biomass by the feeding-rate percentage and divide by 100: Daily feed (kg) = biomass (kg) × rate (%) ÷ 100. A 3,000 kg biomass at a 3.3% baseline gives 99 kg/day before tray and water-quality adjustments.",
-      },
-      {
-        question: "How many times per day should Vannamei shrimp be fed?",
-        answer: "Commercial schedules commonly split feed into several meals, with frequency depending on shrimp size, feed stability, feeding method, labour, and pond conditions. Use the feed label and farm procedure as the starting schedule, then compare several trays and growth records before changing it.",
-      },
-      {
-        question: "How much feed should be placed on shrimp feed trays (anco)?",
-        answer: "The calculator defaults to 1.2% of each meal spread across all trays, but the control can be changed to match the farm procedure. Published commercial schedules use different tray percentages by shrimp size, so keep the method consistent and interpret the trend rather than treating one percentage as universal.",
-      },
-      {
-        question: "How long should you wait before checking shrimp feed trays?",
-        answer: "A practical starting window is about 2.5 hours for small juveniles, 1.5–2.0 hours through mid-grow-out, and 1.0–1.5 hours for larger shrimp. Match the timing to pellet water stability, shrimp size, feeding method, and the farm's established tray procedure.",
-      },
-      {
-        question: "How does water temperature and dissolved oxygen affect shrimp feeding rates?",
-        answer: "Both affect feeding, but the response changes with shrimp size and the speed of the water-quality change. If dissolved oxygen is below the farm target or falling, delay or reduce the meal, restore aeration, and recheck before feeding; do not rely on one universal percentage cut.",
-      },
-      {
-        question: "Does Shrimply automatically calculate feed rates and biomass?",
-        answer: "Shrimply calculates pond metrics from stocking, mortality, harvest, MBW, and feed records, and uses the same feeding-rate curve as this calculator. When enough records exist, it can show a feed-to-biomass mismatch for the team to investigate; it does not prove appetite or diagnose a cause.",
-      },
-    ],
-    sections: [
-      {
-        heading: "Quick answer: calculate a baseline, then check the pond",
-        body: [
-          "[Why are your vannamei shrimp growing slowly?](/resources/slow-shrimp-growth-adg-troubleshooting)",
-          "Estimate standing biomass, apply the feeding-rate percentage for the latest valid average body weight (ABW), then divide the result into the farm's planned meals.",
-          "The answer is only a starting ration. Biomass error, partial harvests, natural food, feed quality, temperature, dissolved oxygen, and shrimp health can all change the amount the pond can use.",
-          "Check several trays and review recent sampling, mortality, harvest, and water-quality records before increasing or maintaining the calculated amount.",
-        ],
-      },
-      {
-        heading: "Vannamei shrimp feed chart by body weight",
-        body: [
-          "Find your average shrimp body weight in the chart, then multiply your current pond biomass by the listed percentage. For example, at 14 g average body weight, 1,000 kg of shrimp at 3.3% gives a starting ration of 33 kg per day.",
-          "If the average weight falls between two rows, use the [feed calculator](#calculator) for a rate between those points on Shrimply's grow-out curve.",
-          "Published schedules differ because feed formulation, stocking density, natural productivity, water stability, and target FCR differ. Treat this curve as a consistent management baseline and compare it with the feed manufacturer's table and pond response.",
-        ],
-        table: {
-          columns: [
-            "Average shrimp weight",
-            "Starting feed (% of biomass per day)",
-          ],
-          rows: [
-            ["1.65–3.0 g", "6.5%"],
-            ["5.0 g", "5.5%"],
-            ["7.5 g", "4.2%"],
-            ["10.5 g", "3.6%"],
-            ["14.0 g", "3.3%"],
-            ["17.5 g", "3.1%"],
-            ["21.0 g", "2.9%"],
-            ["25.0 g", "2.7%"],
-            ["29.0 g", "2.5%"],
-            ["33.0 g", "2.3%"],
-            ["> 33.0 g", "2.1%"],
-          ],
-        },
-        note: "Do not use this grow-out calculator below 1.65 g ABW. Nursery feeding commonly follows hatchery or feed-manufacturer schedules based on post-larvae count and culture stage.",
-      },
-      {
-        heading: "Interactive Vannamei Shrimp Feed Calculator",
-        body: [
-          "Use the calculator for shrimp at or above 1.65 g ABW. Enter known standing biomass, or estimate it from initial stocking, survival, cumulative partial harvest count, and ABW.",
-          "The tool uses the same linear interpolation curve as Shrimply's shared pond calculations. It then divides the baseline daily ration by your selected meal count and calculates the amount placed on each monitoring tray.",
-        ],
-        note: "A calculated ration is not a ceiling or a command. If trays, water quality, weather, behaviour, or recent growth disagree with the number, follow the farm's safe feeding procedure and investigate before the next meal.",
-      },
-      {
-        heading: "How to calculate daily feed for shrimp: The biomass formula",
-        body: [
-          "To calculate a baseline daily allocation, use current standing biomass and the feeding-rate percentage for the latest valid ABW.",
-          "The primary calculation formula is: Daily Feed (kg) = Standing Biomass (kg) × [Feeding Rate (%) ÷ 100]",
-          "If biomass is unknown: Current Population = (Initial Stock × Survival %) − Cumulative Partial Harvest Count. Standing Biomass (kg) = Current Population × ABW (g) ÷ 1,000.",
-          "Worked example 1: At 12.0 g ABW, the shared curve interpolates a 3.47% baseline. A 3,500 kg standing biomass gives 3,500 × 0.0347 = 121.5 kg/day, or about 30.4 kg per meal across four meals.",
-          "Worked example 2: From 200,000 stocked shrimp at 80% survival with 20,000 already harvested, current population is 140,000. At 8.0 g ABW, biomass is 1,120 kg and the interpolated rate is 4.10%, giving 45.9 kg/day before pond-response adjustments.",
-        ],
-      },
-      {
-        heading: "Feed tray management: keep the method consistent",
-        body: [
-          "Feed trays (also called check trays, lift nets, or anco) help the team compare feed response over time. They do not measure the appetite of every shrimp in the pond.",
-          "Published commercial schedules use different tray percentages and check times by shrimp size. The calculator defaults to 1.2% of each meal across all selected trays; change it to match the farm's written procedure and keep placement, timing, and tray loading consistent.",
-          "Use several representative trays. Avoid placing every tray in one current pattern, a stagnant corner, or heavy sludge, because location can distort the result.",
-          "If leftover feed coincides with many empty shells, check [how to adjust feeding during vannamei molting](/resources/udang-vaname-moulting).",
-        ],
-        items: [
-          "All trays clean once: Record the result, but do not increase feed from one observation alone. Confirm the pattern, recent growth, and water quality.",
-          "More than 10% remains on several trays: Reduce the next ration according to the farm procedure and check dissolved oxygen, temperature, pH trend, weather, and shrimp behaviour.",
-          "Trays disagree: Check feed distribution, tray position, current, sludge, and whether every tray was loaded and lifted at the same time.",
-          "Feed response stays weak or mortality rises: Hold further increases and seek technical or aquatic-animal-health support; tray results alone cannot diagnose disease.",
-        ],
-      },
-      {
-        heading: "Water and weather checks before feeding",
-        body: [
-          "If trays show leftover feed and testing confirms high ammonia, follow the [steps to lower pond ammonia](/resources/cara-menurunkan-amonia-tambak-udang).",
-          "Dissolved oxygen: Check the current reading and recent trend before feeding, especially around pre-dawn and after unstable weather. If DO is below the farm target or still falling, prioritise aeration, delay or reduce the meal, and recheck before resuming.",
-          "Temperature: Feeding response changes with temperature and shrimp size. Research shows that the temperature for fastest growth is size-specific, so a single temperature multiplier is not reliable for every pond.",
-          "Rain, plankton change, pH movement, and salinity change: Compare conditions with the pond's normal range and recent tray response. Use smaller, reversible feed changes and confirm the next observation rather than applying an automatic fixed cut.",
-          "Natural food and feed quality: Pond productivity, pellet stability, palatability, and nutrient density can change compound-feed intake. Follow the feed label and investigate storage or feed-quality problems when tray response changes suddenly.",
-          "If you start seeing leftover feed on the trays, follow the [checks for vannamei shrimp that stop eating](/resources/udang-vaname-tidak-mau-makan).",
-          "If you add a probiotic to feed, check the label for mixing instructions and the dose. See [How do I use probiotics for vannamei shrimp?](/resources/probiotik-udang-vaname).",
-        ],
-      },
-      {
-        heading: "How Shrimply automates feeding rate and biomass tracking",
-        body: [
-          "Shrimply combines initial stocking, recorded mortality, cumulative harvests, and the latest valid MBW to estimate current population and biomass. Missing or outdated records still make the estimate less reliable, so the app does not remove the need for field checks.",
-          "The feeding-rate curve in this page is shared with Shrimply's pond calculations. When enough suitable records exist, the pond view can compare feed-based biomass with recorded biomass and flag a repeated mismatch for investigation.",
-          "Actual feeding records can deduct feed inventory. Sampling records store biological observations such as MBW and feed context but do not deduct inventory, preventing a sample from being counted as a warehouse movement.",
-        ],
-      },
-      {
-        heading: "Warning signs of feeding allocation errors",
-        body: [
-          "Treat these as observations that require checking, not as proof of one cause:",
-        ],
-        items: [
-          "Possible over-allocation: Repeated feed left on several trays, worsening FCR, rising feed-to-biomass mismatch, deteriorating bottom condition, or a downward pre-dawn DO trend.",
-          "Possible under-allocation: Repeatedly clean trays together with weak growth, aggressive edge feeding, or a daily ration consistently below the biomass baseline.",
-          "Possible distribution problem: Tray results differ sharply by location or size variation widens. Check broadcast coverage, current, tray placement, sampling method, and population estimates before blaming feed amount alone.",
-          "Possible data problem: A sudden improvement or decline appears after missing mortality, harvest, feed, or MBW records. Correct the records before making a large ration change.",
-        ],
-      },
-      {
-        heading: "When to stop and get specialist help",
-        body: [
-          "Escalate when mortality continues, shrimp show abnormal swimming or appearance, feed response remains weak across several meals, water quality cannot be stabilised, or the pond does not improve after cautious corrections. Feed trays and calculator results cannot confirm an infectious disease.",
-        ],
-      },
-    ],
-    checklist: [
-      "Use the latest valid MBW and a population estimate that includes mortality and cumulative harvests.",
-      "Calculate the baseline ration and divide it using the farm's meal schedule.",
-      "Load, place, and check several trays with the same method each time.",
-      "Review dissolved oxygen, temperature, pH trend, weather, and shrimp behaviour before increasing feed.",
-      "Make small, reversible changes and confirm the next tray and growth response.",
-      "Record actual feeding separately from biological sampling so inventory and FCR remain trustworthy.",
-    ],
-    sources: [
-      sources.taylorFrancisFeeding,
-      sources.faoVannameiFeedingSchedule,
-      sources.faoFeedManagement,
-      sources.vannameiTemperatureFeedingStudy,
-      sources.faoVannamei,
-    ],
-  },
+  { ...vannameiFeedingRate, author: { ...defaultResourceAuthor, type: "Organization" }, reviewer: defaultNutritionReviewer },
   { ...vannameiMolting, author: defaultResourceAuthor },
   { ...shrimpPondAmmonia, author: defaultResourceAuthor },
   {
@@ -2326,6 +2119,7 @@ export const resourceArticles: ResourceArticle[] = [
         body: [
           "A clean tray may suggest strong appetite, but the farm should still compare it with growth and water quality. A tray with leftover feed may indicate overfeeding, low appetite, stress, poor DO, disease risk, molting, or weather-related behavior.",
           "The best practice is to track tray observations consistently by pond and time, then review them alongside feed amount, DO, pH, temperature, and mortality.",
+          "Set the starting ration from your sampled weight before checking appetite. See [How much feed do vannamei shrimp need per day?](/resources/vannamei-feeding-rate)",
         ],
       },
       {

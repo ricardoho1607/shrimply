@@ -9,7 +9,7 @@
   color: var(--navy);
 }
 
-.calculator h2 {
+.calculator h3 {
   margin: 0;
   font-size: clamp(1.3rem, 3vw, 1.65rem);
   line-height: 1.2;
