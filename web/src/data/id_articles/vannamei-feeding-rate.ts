@@ -184,5 +184,5 @@ export const article: ResourceArticle = {
       answer: "Udang bisa tumbuh lebih lambat dan ukurannya makin tidak seragam saat panen.",
     },
   ],
-  sources: feedingRateSources,
+  sources: feedingRateSources("id"),
 };

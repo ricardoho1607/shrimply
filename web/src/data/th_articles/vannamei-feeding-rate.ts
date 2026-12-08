@@ -186,5 +186,5 @@ export const article: ResourceArticle = {
       answer: "กุ้งอาจโตช้าลงและมีขนาดไม่สม่ำเสมอตอนจับ",
     },
   ],
-  sources: feedingRateSources,
+  sources: feedingRateSources("th"),
 };

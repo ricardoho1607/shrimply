@@ -1,4 +1,7 @@
+import { SITE_CONFIG } from "../config/site";
 import type { ResourceArticle } from "./resourceLibrary";
+
+type FeedingRateLocale = "id" | "en" | "vi" | "th";
 
 export const feedingRateImage = {
   src: "/resources/images/vannamei-feeding-rate-table.webp",
@@ -6,7 +9,7 @@ export const feedingRateImage = {
   height: 720,
 };
 
-export function feedingRateRows(locale: "id" | "en" | "vi" | "th"): string[][] {
+export function feedingRateRows(locale: FeedingRateLocale): string[][] {
   const decimal = locale === "id" || locale === "vi" ? "," : ".";
   const unit = locale === "th" ? "กรัม" : "g";
   const format = (value: number, digits = 1) => value.toFixed(digits).replace(".", decimal);
@@ -28,7 +31,7 @@ export function feedingRateRows(locale: "id" | "en" | "vi" | "th"): string[][] {
   ];
 }
 
-export const feedingRateSources: ResourceArticle["sources"] = [
+const externalFeedingRateSources: ResourceArticle["sources"] = [
   {
     title: "Cultured Aquatic Species Information Programme: Penaeus vannamei",
     publisher: "FAO",
@@ -45,3 +48,23 @@ export const feedingRateSources: ResourceArticle["sources"] = [
     url: "https://jdih.kkp.go.id/Homedev/DetailPeraturan/650",
   },
 ];
+
+const shrimplyGuidanceTitle: Record<FeedingRateLocale, string> = {
+  id: "Panduan dosis pakan Shrimply yang digunakan di aplikasi Shrimply",
+  en: "Shrimply feeding rate guidance as implemented in the Shrimply app",
+  vi: "Hướng dẫn tỷ lệ cho ăn của Shrimply áp dụng trong ứng dụng Shrimply",
+  th: "แนวทางอัตราการให้อาหารของ Shrimply ที่ใช้ในแอป Shrimply",
+};
+
+export function feedingRateSources(locale: FeedingRateLocale): ResourceArticle["sources"] {
+  const prefix = locale === "en" ? "" : `/${locale}`;
+
+  return [
+    {
+      title: shrimplyGuidanceTitle[locale],
+      publisher: "Shrimply",
+      url: new URL(`${prefix}/resources/vannamei-feeding-rate#calculator`, SITE_CONFIG.url).href,
+    },
+    ...externalFeedingRateSources,
+  ];
+}

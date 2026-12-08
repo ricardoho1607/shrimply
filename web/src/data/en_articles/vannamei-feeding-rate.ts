@@ -179,5 +179,5 @@ export const article: Omit<ResourceArticle, "author" | "reviewer"> = {
       answer: "Shrimp can grow more slowly and vary more in size at harvest.",
     },
   ],
-  sources: feedingRateSources,
+  sources: feedingRateSources("en"),
 };

@@ -184,5 +184,5 @@ export const article: ResourceArticle = {
       answer: "Tôm có thể lớn chậm và kích cỡ lúc thu hoạch kém đồng đều.",
     },
   ],
-  sources: feedingRateSources,
+  sources: feedingRateSources("vi"),
 };
