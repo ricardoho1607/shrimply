@@ -157,7 +157,7 @@ export const article: ResourceArticle = {
         "Oksigen Terlarut (DO): Jika kadar DO berada di bawah batas aman (<4,0 mg/L), nafsu makan udang otomatis terhenti karena laju respirasi tertekan. Menambah pakan saat DO rendah hanya akan mempercepat kematian udang di dasar kolam.",
         "Suhu Air Kolam: Penurunan suhu air akibat hujan deras atau cuaca mendung dingin (<26°C) memperlambat laju metabolisme udang hingga 30%–50%. Pakan harus segera dipotong secara proporsional.",
         "pH dan Senyawa Nitrogen: Fluktuasi pH drastis (>0,5 unit antara fajar dan sore) serta peningkatan kadar total amonia nitrogen (TAN) dan nitrit (NO₂⁻) memicu stres fisiologis yang menekan konsumsi pakan.",
-        "Untuk menetapkan takaran ransum awal yang presisi sebelum mengevaluasi anco, baca [Berapa dosis pakan udang vaname per hari?](/id/resources/vannamei-feeding-rate) untuk menghitung kuota pakan berbasis biomassa dan bobot rata-rata tubuh (MBW/ABW). Integrasikan pula hasil pencatatan anco dengan log operasional terpusat melalui [Pencatatan Tambak Udang](/id/resources/shrimp-farm-record-keeping) dan tinjau efisiensinya secara berkala di [Optimalisasi FCR Tambak Udang](/id/resources/fcr-shrimp-farming).",
+        "Untuk menetapkan takaran ransum awal yang presisi sebelum mengevaluasi anco, baca [Berapa dosis pakan udang vaname per hari?](/id/resources/vannamei-feeding-rate) untuk menghitung kuota pakan berbasis biomassa dan bobot rata-rata tubuh (MBW/ABW). Integrasikan pula hasil pencatatan anco dengan log operasional terpusat melalui [Pencatatan Tambak Udang](/id/resources/shrimp-farm-record-keeping) dan tinjau efisiensinya secara berkala di [Bagaimana cara menghitung FCR udang vaname?](/id/resources/fcr-shrimp-farming)",
       ],
     },
   ],

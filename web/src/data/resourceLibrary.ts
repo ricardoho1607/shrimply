@@ -1,3 +1,4 @@
+import { fcrShrimpFarmingSources } from "./fcrShrimpFarmingSources";
 import { article as vannameiFeedingRate } from "./en_articles/vannamei-feeding-rate";
 import { article as vannameiBeginnerGuide } from "./en_articles/cara-budidaya-udang-vaname-pemula";
 import { article as vannameiCycleBudget } from "./en_articles/modal-budidaya-udang-vaname";
@@ -1641,81 +1642,138 @@ export const resourceArticles: ResourceArticle[] = [
     slug: "fcr-shrimp-farming",
     section: "Feed and Inventory",
     label: "Feed and Inventory",
-    author: defaultResourceAuthor,
+    author: { ...defaultResourceAuthor, type: "Organization" },
     reviewer: defaultNutritionReviewer,
-    title: "Improving FCR in Shrimp Farming: How to Use Feed Conversion Ratio Correctly",
-    description: "Understand shrimp feed conversion ratio, why FCR matters, what can distort it, and how farms can improve FCR with better feed, biomass, mortality, and harvest records.",
     readTime: "7 min read",
-    tags: ["FCR", "improving FCR", "feed conversion ratio", "feed waste", "biomass", "partial harvest"],
     publishedAt: "2026-06-08",
-    image: {
-      src: "/resources/images/shrimp-fcr-feed-conversion-ratio-farming.jpg",
-      alt: "Shrimp farmer calculating FCR with feed conversion ratio formula, feed used, biomass gain, water quality, appetite, and weekly FCR review",
-      width: 1535,
-      height: 1024,
-    },
-    updatedAt: "2026-09-12",
     relatedFeature: { label: "Feed Management Software", href: "/shrimp-feed-management-software" },
-    takeaways: [
-      "FCR compares feed used against biomass gained, but bad records can make it misleading.",
-      "Mortality, partial harvests, sampling quality, and feed stock errors all affect FCR.",
-      "FCR should be reviewed with growth, water quality, survival, and feed behavior.",
-    ],
+    title: "How to Calculate Shrimp FCR and Set Targets by Stage",
+    seoTitle: "How to Calculate Shrimp FCR and Set Targets by Stage",
+    description: "Shrimp FCR is total feed divided by biomass gain. Aim for 1.1-1.3 at starter, 1.2-1.4 at grower and 1.3-1.5 at finisher. An FCR above 1.6 signals a problem.",
+    heading: "How do I calculate vannamei shrimp FCR?",
+    authorBlockLabel: "Author and Expert Review",
+    quickAnswerLabel: "Quick Answer",
+    updatedAt: "2026-12-09",
+    tags: ["FCR", "improving FCR", "feed conversion ratio", "feed waste", "biomass", "partial harvest"],
+    image: {
+      src: "/resources/images/vannamei-fcr-topic-17.webp",
+      alt: "Vannamei shrimp FCR formula and targets by stage",
+      width: 1440,
+      height: 810,
+    },
+    imageBeforeQuickAnswer: true,
+    keyTakeawaysAfterContent: true,
+    takeaways: ["Calculate shrimp FCR by dividing total feed by biomass gain, with targets of 1.1–1.3 at starter, 1.2–1.4 at grower and 1.3–1.5 at finisher, and a reading above 1.6 flags a problem."],
     keyTakeaways: [
-      "To calculate FCR in shrimp farming, divide the total feed given by the biomass gained in the same period.",
-      "Include every partial harvest in the biomass gain so shrimp already taken out of the pond still count.",
-      "Use records of how much feed actually went into your pond.",
-      "If FCR rises, check for leftovers in the feed trays to see whether your shrimp are eating less.",
-    ],
-    faqs: [
-      {
-        question: "How do I calculate FCR in shrimp farming?",
-        answer: "Calculate FCR as total feed used divided by biomass gained. For a useful pond result, include every partial harvest, final harvest, and remaining biomass, then subtract initial stocked biomass where reliable records exist.",
-      },
-      {
-        question: "Why is my shrimp FCR increasing?",
-        answer: "A rising FCR can be linked to excess feed, weak appetite, inaccurate biomass estimates, missed mortality, incomplete harvest records, water-quality stress, or feed stock errors. Review feed trays, DO, ammonia, nitrite, sampling, mortality, and harvest entries together before changing the ration.",
-      },
+      "To calculate vannamei shrimp FCR, divide the total feed given by biomass gain over the same period.",
+      "Add every partial harvest and subtract starting biomass when working out biomass gain.",
+      "Use targets of 1.1–1.3 at starter, 1.2–1.4 at grower and 1.3–1.5 at finisher.",
+      "Above 1.6, check feed trays, mortality records, biomass and water quality.",
     ],
     sections: [
       {
-        heading: "The basic shrimp FCR formula",
+        heading: "What is the formula for vannamei shrimp FCR?",
         body: [
-          "The standard formula is: FCR = total feed used / biomass gained. If a pond used 10,000 kg of feed and gained 8,000 kg of shrimp biomass, the FCR is 1.25.",
-          "For shrimp ponds, biomass gained should account for the crop result, not just the final standing biomass. A practical farm formula is: FCR = total feed used / (harvested biomass + remaining biomass - initial stocked biomass). Many farms use initial stocked biomass as a small correction because post-larvae are tiny, but it is still more accurate to include it when the data exists.",
-          "For ponds with partial harvests, add every partial harvest to the biomass result. Otherwise the farm may overstate feed use against only the final harvest and make FCR look worse than it really was.",
-          "To set a starting ration before reviewing FCR, see [How much feed do vannamei shrimp need per day?](/resources/vannamei-feeding-rate)",
+          "Divide the total feed given by biomass gain, which is the shrimp biomass left in your pond at the end plus all harvests minus the starting biomass for the same period.",
+          "FCR tells you how many kilograms of feed you gave for each kilogram of shrimp biomass gained. Use feed and biomass records from the same pond and period.",
+          "Biomass gain = ending pond biomass + total harvested biomass − starting biomass.",
+          "If a pond used 10,000 kg of feed and gained 8,000 kg of shrimp biomass, its FCR was 10,000 ÷ 8,000 = 1.25.",
+          "Add each partial harvest because those shrimp left your pond but still count toward output. Subtract the starting biomass because it was already there when the period began. The calculation uses recorded pond and harvest biomass without a mortality adjustment.",
+          "Feed can make up 50–70% of operating costs. A lower FCR typically means less feed per kilogram gained. Read it alongside growth and survival to see whether your pond is on track for harvest.",
+          "FAO notes that microbial flocs can provide supplementary food in biofloc systems. Compare FCR across similar culture systems because natural food and water conditions affect the result.",
         ],
       },
       {
-        heading: "What FCR tells a shrimp farm",
+        heading: "What is a good vannamei shrimp FCR at each stage?",
         body: [
-          "Feed conversion ratio is one of the most important production indicators because feed is a major operating cost in shrimp farming. A lower FCR usually means feed is being converted into shrimp biomass more efficiently, but the number only helps if feed and biomass records are accurate.",
-          "FAO material on vannamei notes that systems such as bacterial floc can reduce dependence on high-protein feeds and improve cost efficiency. That reinforces the practical point: FCR is connected to the whole culture system, not only the feeding table.",
+          "Aim for 1.1–1.3 at starter (DOC 1–30), 1.2–1.4 at grower (DOC 31–70) and 1.3–1.5 at finisher (DOC 71 to harvest).",
+          "DOC means days of culture since stocking. As shrimp get bigger, more of their feed energy can go toward maintaining their bodies, leaving a smaller share for growth. It can take more feed to add another kilogram of shrimp. Use the ranges as working targets alongside your pond's own trend.",
+        ],
+        table: {
+          caption: "Vannamei shrimp FCR targets by stage",
+          compact: true,
+          columns: ["Stage", "DOC", "FCR target"],
+          rows: [
+            ["Starter", "1–30", "1.1–1.3"],
+            ["Grower", "31–70", "1.2–1.4"],
+            ["Finisher", "71–harvest", "1.3–1.5"],
+            ["Problem signal", "-", "Above 1.6"],
+          ],
+        },
+      },
+      {
+        heading: "Why can my shrimp FCR go above 1.6?",
+        body: [
+          "An FCR above 1.6 often points to excess feed, unrecorded mortality or poor water quality.",
+          "Check how much feed actually entered your pond against feed tray leftovers and stock movements. Excess feed raises the top number in the ratio, and stock discrepancies can skew the recorded feed total.",
+          "Check mortality records, pre-dawn dissolved oxygen (DO), ammonia, nitrite and your latest shrimp weights. Shrimp that die on the pond bottom can go unnoticed, and overestimating biomass can make FCR look better than it is.",
+          "Match every [partial harvest record](/resources/shrimp-harvest-tracking) to the correct pond and period. A missed harvest makes recorded biomass gain too small and pushes FCR up.",
+          "Read FCR with mean body weight (MBW), average daily growth (ADG), survival and water quality. A pond that eats little can show a low FCR while growing too slowly to reach harvest size.",
         ],
       },
       {
-        heading: "Why FCR can be wrong",
+        heading: "How can I lower my vannamei shrimp FCR?",
         body: [
-          "FCR can be distorted when feed movement is not recorded, mortality is missed, harvest weights are incomplete, or sampling overestimates biomass. Partial harvests can also confuse FCR if harvested biomass is not tied back to the pond cycle.",
-          "Farmers should avoid treating FCR as a standalone score. A pond with low growth and low feed use may look efficient but still miss the harvest target. A pond with high feed use and poor water quality may show the opposite problem.",
+          "Check the feed trays at every feeding, record mortality daily and keep dissolved oxygen above 5 mg/L as a working target.",
+          "Use your [Shrimply farm records](/shrimp-farm-management-software) to log mortality, sampling and harvests for each pond too. Orson helps you review FCR trends and see whether a rise coincides with excess feed, gaps in mortality records or falling DO.",
+        ],
+        ordered: true,
+        items: [
+          "Start with a [daily feed ration](/resources/vannamei-feeding-rate) and [read your feed trays](/resources/feed-tray-observations) at every feeding. Adjust the next meal to appetite and leftovers so less feed goes to waste.",
+          "Keep [daily mortality records](/resources/shrimp-mortality-tracking). An inflated estimate of shrimp still alive can lead you to feed more than your pond can consume.",
+          "Aim for DO above 5 mg/L, especially before dawn, and monitor ammonia. Low oxygen and high ammonia can suppress appetite and slow growth, leaving more feed uneaten or raising the amount needed for the same weight gain.",
+          "Sample shrimp from several spots to estimate mean body weight. A representative sample helps you set the ration and avoid an artificially low FCR caused by overstated biomass.",
+          "Review FCR weekly using feed and biomass data for the same period. If it rises, check trays, mortality, water and sampling before changing the ration. If it suddenly drops, recheck shrimp weights and harvest entries before calling it an improvement.",
         ],
       },
       {
-        heading: "How to use FCR every week",
+        heading: "How do I choose a feed for lower FCR?",
         body: [
-          "Use FCR as a question generator. If FCR is rising, check appetite, tray returns, DO, ammonia, nitrite, mortality, and recent sampling accuracy. Improving FCR in shrimp farming usually comes from tighter feed records, better biomass estimates, cleaner tray interpretation, and earlier response to water-quality stress. If FCR improves sharply, check whether biomass or harvest records are complete before assuming performance improved.",
-          "Use the Vannamei Feeding Rate Chart & Calculator to set a biomass-based starting ration, then confirm it with trays, water quality, and recent pond records.",
+          "Choose protein and pellet quality suited to the growth stage, and judge the feed by the FCR you achieve in your pond rather than by claims on the bag.",
+          "Use pellets that hold together long enough for your shrimp to eat. Pellets that break up quickly can lose nutrients to the water and make leftovers harder to read. Match protein to the stage and watch appetite and growth.",
+          "To compare two feeds, log feed given, starting and ending biomass, and all harvests for each pond. Compare at similar growth stages, water conditions and stocking densities. Check growth and survival too, since pond conditions affect the result.",
         ],
       },
     ],
     checklist: [
-      "Use actual feed issued to the pond, not estimated bags.",
-      "Keep mortality and harvest records current.",
-      "Review FCR beside MBW, ADG, biomass, and water quality.",
-      "Investigate sudden FCR changes instead of celebrating or blaming too quickly.",
+      "Use the amount of feed that actually entered your pond and reconcile it with stock records.",
+      "Record mortality daily and weigh every partial harvest.",
+      "Review FCR alongside body weight, daily growth, survival and water quality.",
+      "Recheck your records when FCR rises or falls sharply.",
     ],
-    sources: [sources.faoVannamei, sources.faoFeedManagement, sources.profitabilityReview],
+    recordWithShrimply: {
+      heading: "Record with Shrimply",
+      body: "Track feed, dissolved oxygen and shrimp growth by pond in Shrimply, and let Orson help you read the trends. Try it free for up to 10 ponds.",
+      app: { href: "/vannamei-shrimp-farming-app", label: "Shrimply shrimp farming app" },
+      pricing: { href: "/pricing", label: "See plans" },
+    },
+    faqs: [
+      {
+        question: "How do I calculate FCR in shrimp farming?",
+        answer: "Divide total feed given by biomass gain for the same period. Add shrimp biomass left in the pond and every harvest, including partial harvests, then subtract starting biomass.",
+      },
+      {
+        question: "Why is my shrimp FCR increasing?",
+        answer: "An FCR above 1.6 is a signal to check excess feed, weak appetite, inaccurate biomass, missed mortality or partial harvests, water stress, and feed stock discrepancies. Review trays, DO, ammonia, nitrite, sampling and mortality before changing rations.",
+      },
+      {
+        question: "When should I calculate shrimp FCR?",
+        answer: "Calculate final FCR at harvest. For an interim check, use cumulative feed and estimated biomass at sampling, with all harvests from the same period.",
+      },
+      {
+        question: "Can shrimp FCR be below 1?",
+        answer: "It is very rare in ponds. A healthy working range is 1.1–1.5, depending on the stage.",
+      },
+      {
+        question: "Is shrimp FCR the same on every farm?",
+        answer: "No. Seed quality, feed, water and feed tray management affect FCR in each pond.",
+      },
+      {
+        question: "What is a good vannamei shrimp FCR at each stage?",
+        answer: "Aim for 1.1–1.3 at starter (DOC 1–30), 1.2–1.4 at grower (DOC 31–70) and 1.3–1.5 at finisher (DOC 71 to harvest). An FCR above 1.6 signals a problem.",
+      },
+    ],
+    sources: fcrShrimpFarmingSources,
   },
   {
     slug: "shrimp-feed-index-calculation",
@@ -2127,6 +2185,7 @@ export const resourceArticles: ResourceArticle[] = [
         body: [
           "One tray result should not drive the whole feeding strategy. Look for patterns across multiple trays, recent water-quality movement, and recent sampling. This protects the farm from cutting feed too aggressively or continuing waste for too long.",
           "To establish your pond's target baseline ration before reading check trays, consult our practical Vannamei Feeding Rate Chart & Calculator, which calculates biomass-based quotas by average body weight.",
+          "When leftovers build up, compare feed with biomass gain. Start with [How do I calculate vannamei shrimp FCR?](/resources/fcr-shrimp-farming)",
         ],
       },
     ],
@@ -2344,6 +2403,7 @@ export const resourceArticles: ResourceArticle[] = [
         heading: "Use mortality to update decisions",
         body: [
           "After mortality is recorded, update population and biomass assumptions. Then review feeding and harvest plans. If the mortality pattern is abnormal, follow the farm's biosecurity and escalation process.",
+          "When you update estimated biomass after losses, review feed conversion too. Start with [How do I calculate vannamei shrimp FCR?](/resources/fcr-shrimp-farming)",
         ],
       },
     ],
@@ -2756,6 +2816,7 @@ export const resourceArticles: ResourceArticle[] = [
         heading: "Connect harvest to the full cycle",
         body: [
           "After harvest, compare total yield, size, survival, FCR, cost, revenue, and major events during the cycle. This turns the harvest into learning for the next stocking plan.",
+          "Include every partial harvest when you compare feed with biomass gain. Start with [How do I calculate vannamei shrimp FCR?](/resources/fcr-shrimp-farming)",
         ],
       },
     ],

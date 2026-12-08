@@ -1,16 +1,23 @@
 import type { ResourceArticle } from "../resourceLibrary";
+import { fcrShrimpFarmingSources } from "../fcrShrimpFarmingSources";
 import { defaultResourceAuthorVI, defaultNutritionReviewerVI } from "./metadata";
 
 export const article: ResourceArticle = {
   slug: "fcr-shrimp-farming",
   section: "Thức ăn & Kho bãi",
   label: "Hệ số thức ăn (FCR)",
-  author: defaultResourceAuthorVI,
+  author: { ...defaultResourceAuthorVI, type: "Organization" },
   reviewer: defaultNutritionReviewerVI,
-  title: "Tối ưu hóa hệ số FCR trong nuôi tôm: Cách tính toán và phân tích hệ số chuyển đổi thức ăn chuẩn xác",
-  description:
-    "Tìm hiểu bản chất hệ số chuyển đổi thức ăn (FCR) trong nuôi tôm thẻ chân trắng, lý do FCR quyết định lợi nhuận vụ nuôi, các nguyên nhân làm sai lệch số liệu FCR và cách trang trại cải thiện FCR thông qua quản lý thức ăn, ước tính sinh khối, ghi nhận tỷ lệ hao hụt và thu hoạch chính xác.",
   readTime: "7 phút đọc",
+  publishedAt: "2026-06-08",
+  relatedFeature: { label: "Phần mềm Quản lý Kho Thức ăn", href: "/vi/features/feed-inventory" },
+  title: "Cách tính FCR tôm thẻ chân trắng và mức theo giai đoạn",
+  seoTitle: "Cách tính FCR tôm thẻ chân trắng và mức theo giai đoạn",
+  description: "FCR bằng tổng thức ăn chia cho sinh khối tăng thêm. Mốc 1,1-1,3 ở giai đoạn đầu, 1,2-1,4 ở giai đoạn giữa và 1,3-1,5 ở giai đoạn cuối. Trên 1,6 cần xem lại.",
+  heading: "Bạn tính FCR cho tôm thẻ chân trắng thế nào?",
+  authorBlockLabel: "Tác giả và chuyên gia thẩm định",
+  quickAnswerLabel: "Trả lời nhanh",
+  updatedAt: "2026-12-09",
   tags: [
     "FCR",
     "cải thiện FCR",
@@ -23,120 +30,123 @@ export const article: ResourceArticle = {
     "kiểm tra nhá",
     "tối ưu chi phí thức ăn",
   ],
-  publishedAt: "2026-06-08",
   image: {
-    src: "/resources/images/shrimp-fcr-feed-conversion-ratio-farming.jpg",
-    alt: "Người nuôi tôm tính toán hệ số FCR bằng công thức chuyển đổi thức ăn, lượng thức ăn sử dụng, sinh khối tăng trưởng, chất lượng nước, kiểm tra sức ăn trên nhá và đánh giá FCR hàng tuần",
-    width: 1535,
-    height: 1024,
+    src: "/resources/images/vannamei-fcr-topic-17.webp",
+    alt: "Công thức tính FCR tôm thẻ chân trắng và mục tiêu theo giai đoạn",
+    width: 1440,
+    height: 810,
   },
-  updatedAt: "2026-09-12",
-  relatedFeature: { label: "Phần mềm Quản lý Kho Thức ăn", href: "/vi/features/feed-inventory" },
-  takeaways: [
-    "Hệ số FCR phản ánh lượng thức ăn đã dùng so với sinh khối tôm thu được, nhưng số liệu ghi chép thiếu sót sẽ dẫn đến kết quả sai lệch và đánh giá sai hiệu quả ao nuôi.",
-    "Tỷ lệ hao hụt ngầm, các đợt thu tỉa, chất lượng chài mẫu và sai số tồn kho thức ăn đều tác động trực tiếp đến tính chính xác của FCR.",
-    "FCR cần được đánh giá đồng bộ cùng tốc độ tăng trưởng (ADG), chất lượng nước, tỷ lệ sống (SR) và phản xạ ăn của tôm trên nhá/vó.",
-  ],
+  imageBeforeQuickAnswer: true,
+  keyTakeawaysAfterContent: true,
+  takeaways: ["FCR tôm thẻ chân trắng bằng tổng thức ăn chia cho sinh khối tăng thêm, với mục tiêu 1,1–1,3 ở giai đoạn đầu, 1,2–1,4 ở giai đoạn giữa và 1,3–1,5 ở giai đoạn cuối, còn trên 1,6 là dấu hiệu cần kiểm tra."],
   keyTakeaways: [
-    "Để tính FCR trong nuôi tôm, lấy tổng lượng thức ăn đã cho chia cho sinh khối tăng thêm trong cùng kỳ.",
-    "Tính cả các đợt thu tỉa vào sinh khối tăng thêm để không bỏ sót số tôm đã bắt khỏi ao.",
-    "Lấy số liệu từ sổ ghi lượng thức ăn thực tế đã cho xuống ao.",
-    "Nếu FCR tăng, kiểm tra thức ăn thừa trên nhá để xem tôm có ăn ít đi không.",
-  ],
-  faqs: [
-    {
-      question: "Công thức tính hệ số FCR trong nuôi tôm như thế nào?",
-      answer:
-        "Hệ số FCR (Feed Conversion Ratio) được tính bằng tổng lượng thức ăn đã sử dụng chia cho tổng sinh khối tôm tăng thêm. Để tính toán chính xác cho một ao nuôi thương phẩm, hãy cộng dồn toàn bộ sản lượng các đợt thu tỉa, sản lượng thu hoạch toàn bộ và sinh khối còn lại trong ao, sau đó trừ đi sinh khối tôm giống ban đầu khi thả (nếu có dữ liệu ghi chép đáng tin cậy).",
-    },
-    {
-      question: "Tại sao hệ số FCR trong ao tôm của tôi bị tăng cao bất thường?",
-      answer:
-        "FCR tăng cao thường do cho ăn dư thừa (overfeeding), tôm giảm ăn do thời tiết hoặc bệnh lý, sai số trong ước tính sinh khối, hao hụt tôm rớt đáy không được phát hiện, thiếu sót số liệu thu tỉa, tôm bị sốc do chất lượng nước suy giảm (tụt DO, khí độc NH3/NO2 tăng) hoặc thất thoát/chênh lệch kho cám. Cần kiểm tra đồng thời nhá (vó) cho ăn, nồng độ oxy hòa tan, khí độc, kết quả chài mẫu trọng lượng và lịch sử hao hụt trước khi quyết định điều chỉnh khẩu phần ăn.",
-    },
+    "Cách tính FCR tôm thẻ chân trắng là chia lượng thức ăn đã cho cho sinh khối tăng thêm trong cùng kỳ.",
+    "Cộng mọi đợt thu tỉa và trừ sinh khối đầu kỳ khi tính sinh khối tăng thêm.",
+    "Dùng mốc 1,1–1,3 ở giai đoạn đầu, 1,2–1,4 ở giai đoạn giữa và 1,3–1,5 ở giai đoạn cuối.",
+    "Khi FCR trên 1,6, xem nhá, nhật ký tôm chết, sinh khối và chất lượng nước.",
   ],
   sections: [
     {
-      heading: "Công thức cơ bản tính hệ số FCR trong ao nuôi tôm",
+      heading: "Công thức tính FCR cho tôm thẻ chân trắng là gì?",
       body: [
-        "Công thức chuẩn để tính hệ số chuyển đổi thức ăn là: FCR = Tổng lượng thức ăn đã dùng / Tổng sinh khối tôm tăng thêm. Ví dụ, nếu một ao nuôi sử dụng hết 10.000 kg thức ăn và thu được 8.000 kg sinh khối tôm tăng thêm, hệ số FCR của ao đó là 1,25 (nghĩa là cần 1,25 kg thức ăn để tạo ra 1 kg tôm thương phẩm).",
-        "Đối với ao nuôi tôm thương phẩm, sinh khối tăng thêm phải tính toàn bộ kết quả của cả vụ nuôi chứ không chỉ dựa vào lượng tôm còn lại trong ao ở thời điểm cuối vụ. Công thức thực tế tại trang trại là: FCR = Tổng lượng thức ăn sử dụng / (Sinh khối thu hoạch + Sinh khối còn lại − Sinh khối thả giống ban đầu). Nhiều trang trại xem sinh khối tôm giống (post-larvae) là một hiệu chỉnh nhỏ vì trọng lượng post rất bé, tuy nhiên việc đưa sinh khối giống vào tính toán sẽ giúp số liệu đạt độ chính xác khoa học cao nhất khi có sẵn dữ liệu.",
-        "Đối với các ao nuôi có thực hiện thu tỉa (thu san thưa), bắt buộc phải cộng dồn toàn bộ sản lượng của từng đợt thu tỉa vào tổng sinh khối thu hoạch. Nếu không tính thu tỉa, trang trại sẽ dồn toàn bộ lượng thức ăn đã tiêu tốn trong suốt vụ vào riêng đợt thu hoạch cuối cùng, khiến hệ số FCR bị đội lên rất cao so với hiệu quả chuyển đổi thức ăn thực tế của ao.",
-        "Trong thực tế quản lý đầm tôm thương phẩm, người nuôi cần phân biệt rõ giữa FCR sinh học (bFCR) và FCR kinh tế (eFCR). FCR sinh học đo lường hiệu quả chuyển hóa sinh học thực tế của đàn tôm (tính cả sinh khối tôm hao hụt nếu ước lượng được), trong khi FCR kinh tế chỉ tính trên lượng tôm thương phẩm thực tế bán được ra thị trường. eFCR chính là con số quyết định trực tiếp giá thành sản xuất (COGS) trên mỗi kg tôm của trang trại.",
+        "Lấy tổng thức ăn đã cho chia cho sinh khối tăng thêm, tức sinh khối tôm còn trong ao cuối kỳ cộng toàn bộ lượng tôm thu hoạch rồi trừ sinh khối đầu kỳ.",
+        "FCR cho bạn biết đã dùng bao nhiêu kilôgam thức ăn để tăng một kilôgam sinh khối tôm. Dùng số liệu thức ăn và sinh khối của cùng ao, cùng kỳ.",
+        "Sinh khối tăng thêm = sinh khối còn trong ao cuối kỳ + tổng sinh khối thu hoạch − sinh khối đầu kỳ.",
+        "Ví dụ, một ao đã dùng 10.000 kg thức ăn và tăng 8.000 kg sinh khối tôm, nên FCR = 10.000 ÷ 8.000 = 1,25.",
+        "Cộng mọi đợt thu tỉa vì tôm đã ra khỏi ao vẫn là sản lượng của kỳ đó. Trừ sinh khối đầu kỳ vì số tôm đó đã có sẵn. Phép tính dùng sinh khối trong ao và sản lượng đã ghi, không cộng lại sinh khối tôm chết.",
+        "Thức ăn có thể chiếm 50–70% chi phí vận hành. FCR thấp hơn thường nghĩa là bạn dùng ít thức ăn hơn cho mỗi kilôgam tôm tăng thêm. Xem thêm tăng trưởng và tỷ lệ sống để biết ao của bạn có đạt mục tiêu thu hoạch không.",
+        "FAO ghi nhận các cụm vi sinh trong hệ biofloc có thể bổ sung thức ăn cho tôm. So FCR giữa các hệ nuôi tương tự vì thức ăn tự nhiên và chất lượng nước cũng ảnh hưởng đến kết quả.",
+      ],
+    },
+    {
+      heading: "FCR tôm thẻ chân trắng bao nhiêu là tốt ở từng giai đoạn?",
+      body: [
+        "Mục tiêu là 1,1–1,3 ở giai đoạn đầu (DOC 1–30), 1,2–1,4 ở giai đoạn giữa (DOC 31–70) và 1,3–1,5 ở giai đoạn cuối (DOC 71 đến thu hoạch).",
+        "DOC là số ngày nuôi tính từ khi thả giống. Khi tôm lớn hơn, phần năng lượng dùng để duy trì cơ thể có thể tăng và phần dành cho tăng trưởng giảm đi. Vì vậy, ao có thể cần nhiều thức ăn hơn để tăng thêm một kilôgam tôm. Dùng các mức này làm mốc theo dõi cùng với xu hướng của ao bạn.",
       ],
       table: {
-        columns: ["Khung giá trị FCR", "Mức độ hiệu quả", "Tác động đến chi phí & Lợi nhuận trang trại", "Khuyến nghị hành động kỹ thuật"],
+        caption: "Bảng mục tiêu FCR tôm thẻ chân trắng theo giai đoạn",
+        compact: true,
+        columns: ["Giai đoạn", "DOC", "FCR mục tiêu"],
         rows: [
-          [
-            "Dưới 1,2 (< 1,2)",
-            "Xuất sắc vượt trội (Exceptional)",
-            "Chi phí thức ăn cực thấp, tối đa hóa biên lợi nhuận trên mỗi kg tôm thương phẩm.",
-            "Rà soát tính chuẩn xác của số liệu chài mẫu (MBW) và cân trọng lượng thu hoạch. Nếu dữ liệu chính xác, duy trì chế độ quạt khí và môi trường nước ổn định.",
-          ],
-          [
-            "1,2 – 1,4",
-            "Mục tiêu thương phẩm tiêu chuẩn (Commercial Target)",
-            "Hiệu quả chuyển hóa thức ăn tối ưu, kiểm soát chi phí sản xuất (COGS) xuất sắc.",
-            "Khung mục tiêu chuẩn cho tôm thẻ chân trắng thâm canh. Tiếp tục duy trì kỷ luật kiểm tra nhá (vó) và theo dõi sát các chỉ số chất lượng nước.",
-          ],
-          [
-            "1,5 – 1,7",
-            "Hiệu quả suy giảm / Nguy cơ rủi ro (Suboptimal)",
-            "Chi phí thức ăn vượt ngưỡng định mức, bào mòn đáng kể lợi nhuận ròng của vụ nuôi.",
-            "Kiểm tra kỹ thời gian tôm ăn hết trên nhá (vó), giảm cữ hoặc giảm lượng cho ăn ở bữa tôm ăn chậm; rà soát hao hụt ngầm rớt đáy và đo ngay nồng độ DO, khí độc NH3, NO2.",
-          ],
-          [
-            "Trên 1,8 (> 1,8)",
-            "Kém / Ngưỡng báo động đỏ (Critical)",
-            "Thất thoát thức ăn nghiêm trọng, nguy cơ thua lỗ cao và làm ô nhiễm mùn bã đáy ao nặng nề.",
-            "Cắt giảm ngay 20–30% lượng thức ăn, rà soát khẩn cấp mầm bệnh (EHP, phân trắng, đen mang) hoặc tôm chết đáy; tăng cường xi-phông, sục khí và cân nhắc thu hoạch nếu sức ăn không hồi phục.",
-          ],
+          ["Đầu", "1–30", "1,1–1,3"],
+          ["Giữa", "31–70", "1,2–1,4"],
+          ["Cuối", "71–thu hoạch", "1,3–1,5"],
+          ["Cần kiểm tra", "-", "Trên 1,6"],
         ],
       },
     },
     {
-      heading: "Ý nghĩa thực tế của hệ số FCR đối với quản lý trang trại tôm",
+      heading: "Vì sao FCR tôm có thể vượt 1,6?",
       body: [
-        "Hệ số chuyển đổi thức ăn là một trong những chỉ số sản xuất quan trọng hàng đầu vì chi phí thức ăn thường chiếm từ 50% đến 60% (thậm chí lên tới 70% ở các mô hình nuôi công nghệ cao) trong tổng chi phí vận hành ao tôm. Chỉ số FCR càng thấp thường đồng nghĩa với việc hạt thức ăn được chuyển hóa thành thịt tôm càng hiệu quả, trực tiếp gia tăng biên lợi nhuận. Tuy nhiên, con số này chỉ thực sự có giá trị quản lý nếu dữ liệu xuất kho thức ăn hàng ngày và ước tính sinh khối được ghi chép chuẩn xác.",
-        "Tài liệu của Tổ chức Lương thực và Nông nghiệp Liên Hợp Quốc (FAO) về tôm thẻ chân trắng chỉ ra rằng các hệ thống nuôi như biofloc hoặc hệ thống quản lý tuần hoàn có thể giảm bớt sự phụ thuộc vào thức ăn đạm cao và tối ưu hóa chi phí sản xuất nhờ tận dụng nguồn sinh khối vi sinh tự nhiên. Điều này khẳng định một nguyên lý vận hành cốt lõi: FCR gắn liền mật thiết với toàn bộ hệ sinh thái ao nuôi, từ hàm lượng oxy hòa tan và hệ vi sinh vật đáy ao đến chất lượng nước, chứ không đơn thuần chỉ phụ thuộc vào bảng định mức cho ăn trên giấy.",
+        "FCR trên 1,6 thường liên quan đến cho ăn dư, tôm chết không được ghi nhận hoặc chất lượng nước kém.",
+        "Đối chiếu lượng thức ăn thực tế xuống ao với thức ăn thừa trên nhá và sổ xuất nhập kho. Cho ăn dư làm tăng tử số FCR, còn chênh lệch tồn kho có thể làm sai lượng thức ăn ghi nhận.",
+        "Xem sổ tôm chết, oxy hòa tan (DO) gần sáng, amoniac, nitrit và số liệu cân mẫu gần nhất. Tôm chết dưới đáy dễ bị bỏ sót, còn ước tính sinh khối quá cao có thể làm FCR trông đẹp hơn thực tế.",
+        "Đối chiếu mọi [ghi chép thu tỉa](/vi/resources/shrimp-harvest-tracking) với đúng ao và đúng kỳ. Bỏ sót một đợt thu hoạch làm sinh khối tăng thêm bị ghi thấp và FCR trông cao hơn.",
+        "Xem FCR cùng trọng lượng trung bình (MBW), tăng trọng hằng ngày (ADG), tỷ lệ sống và chất lượng nước. FCR có thể thấp khi tôm ăn ít mà vẫn lớn quá chậm để đạt cỡ thu hoạch.",
       ],
     },
     {
-      heading: "Những nguyên nhân khiến số liệu FCR bị sai lệch",
+      heading: "Làm sao để giảm FCR cho tôm thẻ chân trắng?",
       body: [
-        "Chỉ số FCR có thể bị bóp méo nghiêm trọng khi việc luân chuyển cám giữa các kho hoặc xuất cám xuống ao không được ghi nhận kịp thời, tôm chết ngầm dưới đáy ao bị bỏ sót không hạch toán, khối lượng thu hoạch ghi chép thiếu hoặc kỹ thuật chài mẫu ước tính trọng lượng bình quân (MBW) và sinh khối quá cao so với thực tế. Các đợt thu tỉa cũng dễ gây nhiễu loạn FCR nếu sản lượng tôm bán ra không được liên kết đầy đủ vào dữ liệu vụ nuôi của chính ao đó.",
-        "Người nuôi cần tránh nhìn nhận FCR như một chỉ số độc lập tách rời. Một ao nuôi có tốc độ lớn chậm và lượng ăn vào ít có thể cho ra hệ số FCR nhìn qua tưởng chừng rất 'đẹp', nhưng lại kéo dài thời gian nuôi (DOC cao) và trượt mục tiêu kích cỡ thương phẩm của thị trường, làm tăng chi phí điện và nhân công. Ngược lại, một ao cho ăn quá nhiều dẫn đến nước ao ô nhiễm, đáy tích tụ chất thải và khí độc bùng phát sẽ đối mặt với tình trạng FCR tăng vọt và thua lỗ. Thành công thực sự đòi hỏi sự cân bằng tối ưu giữa tốc độ lớn hàng ngày (ADG), tỷ lệ sống (SR) và hệ số FCR.",
+        "Kiểm tra nhá mỗi cữ cho ăn, ghi số tôm chết hằng ngày và giữ oxy hòa tan trên 5 mg/L làm mục tiêu vận hành.",
+        "Bạn cũng có thể ghi tôm chết, lấy mẫu và thu hoạch từng ao trong [nhật ký trại tôm Shrimply](/vi/shrimp-farm-management-software). Orson giúp bạn xem FCR có tăng cùng lúc với cho ăn dư, thiếu nhật ký tôm chết hoặc DO giảm hay không.",
+      ],
+      ordered: true,
+      items: [
+        "Dùng [khẩu phần hằng ngày](/vi/resources/vannamei-feeding-rate) làm mức ban đầu và [kiểm tra nhá](/vi/resources/feed-tray-observations) mỗi cữ. Chỉnh lượng cho cữ sau theo sức ăn và thức ăn thừa để bớt lãng phí.",
+        "[Ghi số tôm chết](/vi/resources/shrimp-mortality-tracking) mỗi ngày. Nếu bạn ước tính số tôm sống quá cao, lượng thức ăn có thể vượt sức ăn thực tế của ao.",
+        "Giữ DO trên 5 mg/L, nhất là gần sáng, và theo dõi amoniac. Oxy thấp và amoniac cao có thể khiến tôm giảm ăn, chậm lớn, để thừa nhiều thức ăn hơn hoặc cần nhiều thức ăn hơn cho cùng mức tăng trọng.",
+        "Bắt mẫu ở vài vị trí để tính trọng lượng trung bình. Mẫu đại diện giúp bạn chỉnh khẩu phần và tránh FCR thấp giả do ước tính sinh khối quá cao.",
+        "Kiểm tra FCR mỗi tuần bằng số liệu thức ăn và sinh khối cùng kỳ. Nếu FCR tăng, xem nhá, tôm chết, nước và lấy mẫu trước khi chỉnh khẩu phần. Nếu giảm đột ngột, kiểm tra lại trọng lượng và sổ thu hoạch trước khi kết luận ao tốt lên.",
       ],
     },
     {
-      heading: "Cách phân tích và sử dụng FCR hàng tuần trong vận hành ao nuôi",
+      heading: "Chọn thức ăn thế nào để FCR thấp?",
       body: [
-        "Hãy coi FCR như một 'công cụ đặt câu hỏi chủ động' trong các buổi đánh giá kỹ thuật định kỳ. Nếu FCR hàng tuần có xu hướng tăng cao bất thường, hãy kiểm tra ngay phản xạ bắt mồi, lượng thức ăn thừa trên nhá (vó), nồng độ oxy hòa tan (DO) lúc rạng sáng, khí độc amonia (TAN), nitrit (NO2), dấu hiệu tôm hao hụt rớt đáy và độ chính xác của lần chài mẫu gần nhất. Việc cải thiện FCR trong nuôi tôm thương phẩm thường đến từ 4 trụ cột: kỷ luật ghi chép nhật ký xuất kho thức ăn thực tế, ước tính sinh khối sát với quần đàn, đánh giá nhá trung thực khách quan và xử lý sớm các biến động bất lợi của chất lượng nước. Ngược lại, nếu FCR đột ngột giảm sâu bất thường, cần rà soát lại xem số liệu sinh khối hoặc nhật ký thu hoạch có bị tính trùng lặp hay không trước khi vội kết luận ao nuôi đang đạt hiệu quả vượt trội.",
-        "Đọc [Tôm thẻ chân trắng cần bao nhiêu thức ăn mỗi ngày?](/vi/resources/vannamei-feeding-rate) để thiết lập khẩu phần thức ăn ban đầu dựa trên sinh khối thực tế, sau đó theo dõi kiểm tra nhá (vó), đối chiếu [Chất lượng nước ao nuôi tôm thẻ](/vi/resources/vannamei-water-quality-parameters) và cập nhật [Bảng đánh giá hiệu suất ao nuôi](/vi/resources/pond-performance) để điều chỉnh lượng thức ăn từng cữ một cách chuẩn xác nhất.",
+        "Chọn hàm lượng đạm và chất lượng viên phù hợp từng giai đoạn, rồi đánh giá thức ăn qua FCR đo được ở ao của bạn thay vì lời quảng cáo trên bao.",
+        "Dùng viên giữ được hình dạng đủ lâu cho tôm ăn. Viên rã nhanh có thể mất chất dinh dưỡng vào nước và làm bạn khó đọc lượng dư trên nhá. Chọn mức đạm phù hợp từng giai đoạn và theo dõi sức ăn, tăng trưởng.",
+        "Khi so hai loại thức ăn, ghi lượng đã cho, sinh khối đầu kỳ và cuối kỳ, cùng mọi đợt thu hoạch của từng ao. So ao có giai đoạn nuôi, chất lượng nước và mật độ tương tự. Xem cả tăng trưởng và tỷ lệ sống vì điều kiện ao cũng ảnh hưởng đến kết quả.",
       ],
     },
   ],
   checklist: [
-    "Ghi chép và sử dụng lượng thức ăn thực tế xuất ra ao (feed issued), không ước lượng theo số bao cám chung chung.",
-    "Cập nhật nhật ký hao hụt hàng ngày và sản lượng các đợt thu tỉa (partial harvest) kịp thời, chính xác.",
-    "Đối chiếu FCR đồng bộ với trọng lượng bình quân (MBW), tốc độ tăng trưởng ngày (ADG), sinh khối ao và chất lượng nước.",
-    "Điều tra nguyên nhân gốc rễ ngay khi FCR biến động đột ngột trước khi vội vàng tăng giảm lượng thức ăn cảm tính.",
+    "Dùng lượng thức ăn thật sự xuống ao và đối chiếu với sổ kho.",
+    "Ghi số tôm chết hằng ngày và cân mọi đợt thu tỉa.",
+    "Xem FCR cùng trọng lượng trung bình, tăng trọng hằng ngày, tỷ lệ sống và chất lượng nước.",
+    "Kiểm tra lại sổ khi FCR tăng hoặc giảm đột ngột.",
   ],
-  sources: [
+  recordWithShrimply: {
+    heading: "Ghi chép với Shrimply",
+    body: "Ghi lượng thức ăn, DO và tăng trưởng của tôm theo từng ao trong Shrimply, rồi dùng Orson để đọc xu hướng. Dùng thử miễn phí tối đa 10 ao.",
+    app: { href: "/vi/vannamei-shrimp-farming-app", label: "Ứng dụng nuôi tôm Shrimply" },
+    pricing: { href: "/pricing", label: "Xem các gói" },
+  },
+  faqs: [
     {
-      title: "Cultured Aquatic Species Information Programme: Penaeus vannamei",
-      publisher: "Food and Agriculture Organization of the United Nations (FAO)",
-      url: "https://www.fao.org/fishery/docs/DOCUMENT/aquaculture/CulturedSpecies/file/en/en_whitelegshrimp.htm",
+      question: "Công thức tính hệ số FCR trong nuôi tôm như thế nào?",
+      answer: "Chia tổng thức ăn đã cho cho sinh khối tăng thêm cùng kỳ. Cộng sinh khối còn trong ao cuối kỳ và tất cả đợt thu hoạch, kể cả thu tỉa, rồi trừ sinh khối đầu kỳ.",
     },
     {
-      title: "Shrimp Feed Management: Issues and Perspectives",
-      publisher: "Food and Agriculture Organization of the United Nations (FAO)",
-      url: "https://www.fao.org/fishery/docs/CDrom/T583/root/18.pdf",
+      question: "Tại sao hệ số FCR trong ao tôm của tôi bị tăng cao bất thường?",
+      answer: "FCR trên 1,6 là dấu hiệu cần kiểm tra việc cho ăn dư, tôm giảm ăn, ước tính sai sinh khối, bỏ sót tôm chết hoặc thu tỉa, chất lượng nước và chênh lệch tồn kho. Xem nhá, DO, amoniac, nitrit, số liệu lấy mẫu và nhật ký tôm chết trước khi chỉnh khẩu phần.",
     },
     {
-      title: "Comparative Analysis of Profitability and Resource Use Efficiency Between Penaeus monodon and Litopenaeus vannamei in India",
-      publisher: "Aquaculture Reports",
-      url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC8096089/",
+      question: "Khi nào nên tính FCR của tôm?",
+      answer: "Tính FCR cuối vụ khi thu hoạch. Khi cần tính giữa vụ, dùng lượng thức ăn lũy kế và sinh khối ước tính lúc lấy mẫu, tính cả mọi đợt thu hoạch trong cùng kỳ.",
+    },
+    {
+      question: "FCR có thể thấp hơn 1 không?",
+      answer: "Rất hiếm trong ao nuôi. Khoảng tham chiếu tốt là 1,1–1,5 tùy giai đoạn.",
+    },
+    {
+      question: "FCR có giống nhau ở mọi trại tôm không?",
+      answer: "Không. Chất lượng con giống, thức ăn, nước và cách quản lý nhá ảnh hưởng đến FCR từng ao.",
+    },
+    {
+      question: "FCR tôm thẻ chân trắng bao nhiêu là tốt ở từng giai đoạn?",
+      answer: "Mục tiêu là 1,1–1,3 ở giai đoạn đầu (DOC 1–30), 1,2–1,4 ở giai đoạn giữa (DOC 31–70) và 1,3–1,5 ở giai đoạn cuối (DOC 71 đến thu hoạch). FCR trên 1,6 là dấu hiệu cần kiểm tra.",
     },
   ],
+  sources: fcrShrimpFarmingSources,
 };

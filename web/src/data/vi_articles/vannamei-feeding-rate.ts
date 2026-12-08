@@ -109,7 +109,7 @@ export const article: ResourceArticle = {
       heading: "Dấu hiệu cho tôm ăn dư hoặc thiếu là gì?",
       body: [
         "Nhiều nhá liên tục dư thức ăn có thể báo cho ăn dư. Nhá luôn sạch mà tôm lớn chậm có thể báo thiếu thức ăn.",
-        "Thức ăn dư có thể làm đáy ao đen và hôi, hạ DO gần sáng và làm xấu hệ số chuyển đổi thức ăn (FCR). Dùng [cách tính FCR](/vi/resources/fcr-shrimp-farming) để so lượng thức ăn với phần sinh khối tăng thêm.",
+        "Thức ăn dư có thể làm đáy ao đen và hôi, hạ DO gần sáng và làm xấu hệ số chuyển đổi thức ăn (FCR). [Bạn tính FCR cho tôm thẻ chân trắng thế nào?](/vi/resources/fcr-shrimp-farming) Dùng hướng dẫn này để so lượng thức ăn với phần sinh khối tăng thêm.",
         "Nếu tôm tìm ăn ở mép ao hoặc kích cỡ ngày càng lệch, kiểm tra cách rải viên, dòng nước, vị trí nhá và cách lấy mẫu. Nếu số liệu thức ăn hoặc sinh khối nhảy đột ngột, kiểm tra nhật ký thức ăn, tôm chết, thu tỉa và lấy mẫu.",
       ],
     },

@@ -393,7 +393,7 @@ export default async function ResourceArticlePageTH({ params }: ResourcePageProp
             )}
             <div style={{ display: "flex", flexWrap: "wrap", gap: "14px", marginTop: "34px", alignItems: "center" }}>
               <span className="eyebrow" style={{ color: "var(--blue)" }}>{article.readTime}</span>
-              <ResourceEditorialLink locale="th" publishedAt={article.publishedAt} updatedAt={article.updatedAt} showUpdatedDate={article.slug === vannameiCycleBudget.slug || article.slug === vannameiBeginnerGuide.slug || article.slug === "vannamei-feeding-rate"} />
+              <ResourceEditorialLink locale="th" publishedAt={article.publishedAt} updatedAt={article.updatedAt} showUpdatedDate={article.slug === vannameiCycleBudget.slug || article.slug === vannameiBeginnerGuide.slug || article.slug === "vannamei-feeding-rate" || article.slug === "fcr-shrimp-farming"} />
             </div>
             {article.slug === "vannamei-stocking-density" ? (
               <div style={{ marginTop: "28px" }}>

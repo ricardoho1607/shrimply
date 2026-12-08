@@ -109,7 +109,7 @@ export const article: ResourceArticle = {
       heading: "Apa tanda pakan udang berlebih atau kurang?",
       body: [
         "Pakan yang sering tersisa di beberapa anco bisa menandakan pakan berlebih, sedangkan anco yang selalu habis disertai pertumbuhan lambat bisa menandakan pakan kurang.",
-        "Pakan berlebih bisa membuat dasar kolam gelap dan berbau, menekan DO menjelang subuh, dan memburukkan FCR. Pakai [cara menghitung FCR](/id/resources/fcr-shrimp-farming) untuk membandingkan pakan dengan pertambahan biomassa.",
+        "Pakan berlebih bisa membuat dasar kolam gelap dan berbau, menekan DO menjelang subuh, dan memburukkan FCR. [Bagaimana cara menghitung FCR udang vaname?](/id/resources/fcr-shrimp-farming) Pakai panduan ini untuk membandingkan pakan dengan pertambahan biomassa.",
         "Kalau udang sering mencari makan di tepi atau ukuran makin tidak rata, cek juga sebaran pelet, arus, letak anco, dan cara sampling. Kalau angka pakan atau biomassa melonjak tiba-tiba, cek catatan pakan, mortalitas, panen parsial, dan sampling yang mungkin terlewat.",
       ],
     },

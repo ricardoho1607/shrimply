@@ -104,7 +104,7 @@ export const article: Omit<ResourceArticle, "author" | "reviewer"> = {
       heading: "What are the signs of overfeeding or underfeeding?",
       body: [
         "Repeated leftovers on several trays can point to overfeeding, while consistently empty trays and slow growth can point to underfeeding.",
-        "Overfeeding can darken pond sludge, make it smell, lower pre-dawn DO, and worsen your feed conversion ratio (FCR). Use the [FCR calculation guide](/resources/fcr-shrimp-farming) to compare feed with biomass gain.",
+        "Overfeeding can darken pond sludge, make it smell, lower pre-dawn DO, and worsen your feed conversion ratio (FCR). [How do I calculate vannamei shrimp FCR?](/resources/fcr-shrimp-farming) Use this guide to compare feed with biomass gain.",
         "If shrimp look for feed at the edges or sizes grow less even, also check pellet distribution, water flow, tray locations, and sampling method. If the feed or biomass figures jump, check for missing feed, mortality, partial harvest, and sampling records.",
       ],
     },
