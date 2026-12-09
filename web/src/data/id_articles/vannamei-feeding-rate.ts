@@ -81,7 +81,7 @@ export const article: ResourceArticle = {
       body: [
         "Setelah udang melewati 3,5 gram, pakai hasil anco untuk mengatur pakan. Kalau beberapa anco berulang kali habis dan air stabil, kamu boleh naikkan sedikit. Kalau ada sisa yang konsisten, kurangi jatah berikutnya.",
         "Bagi 1,2% dari tiap pemberian pakan secara merata ke semua anco. Pada fase tengah pembesaran, cek setelah 1,5-2,0 jam. Pakai titik dan waktu cek yang konsisten. Hindari menaruh semua anco di satu arus kincir atau di tempat lumpur menumpuk.",
-        "Kalau sisa lebih dari 10% muncul di beberapa anco, kurangi jatah sesuai SOP kolam mu dan cek DO, suhu, pH, cuaca, dan perilaku udang. Kalau satu anco habis tapi yang lain banyak sisa, cek sebaran pakan, arus, dan waktu angkat. Bakteri yang mengurai pakan sisa memakai oksigen dan melepas amonia, sehingga DO turun dan amonia bisa naik. Lihat langkah tiap kondisi di [cara baca anco](/id/resources/feed-tray-observations).",
+        "Kalau sisa lebih dari 10% muncul di beberapa anco, kurangi jatah sesuai SOP kolam mu dan cek DO, suhu, pH, cuaca, dan perilaku udang. Kalau satu anco habis tapi yang lain banyak sisa, cek sebaran pakan, arus, dan waktu angkat. Bakteri yang mengurai pakan sisa memakai oksigen dan melepas amonia, sehingga DO turun dan amonia bisa naik. Untuk waktu cek dan aturan penyesuaian, lihat [Bagaimana cara baca anco (feed tray) udang vaname?](/id/resources/feed-tray-observations)",
       ],
     },
     {

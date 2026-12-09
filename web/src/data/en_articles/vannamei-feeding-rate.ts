@@ -76,7 +76,7 @@ export const article: Omit<ResourceArticle, "author" | "reviewer"> = {
       body: [
         "Once your shrimp pass 3.5 grams, adjust feed from the trays. If several trays keep coming up empty and the water is stable, you can increase feed a little. If feed keeps showing up on the trays, reduce the next meal.",
         "Split 1.2% of each meal evenly across your trays. In mid grow-out, check after 1.5-2.0 hours. Keep tray locations and check times consistent. Avoid putting all trays in one aerator current or over sludge.",
-        "If more than 10% remains on several trays, cut the next meal under your pond’s feeding procedure and check dissolved oxygen, temperature, pH, weather, and shrimp behaviour. If some trays are empty and others have leftovers, check feed spread, water flow, and timing. Bacteria breaking down leftovers use oxygen and release ammonia, which can lower DO and raise ammonia. See the [feed tray guide](/resources/feed-tray-observations) for what to do at each check.",
+        "If more than 10% remains on several trays, cut the next meal under your pond’s feeding procedure and check dissolved oxygen, temperature, pH, weather, and shrimp behaviour. If some trays are empty and others have leftovers, check feed spread, water flow, and timing. Bacteria breaking down leftovers use oxygen and release ammonia, which can lower DO and raise ammonia. For check times and adjustments, see [How do I read a vannamei shrimp feed tray?](/resources/feed-tray-observations)",
       ],
     },
     {

@@ -1,3 +1,4 @@
+import { article as feedTrayObservations } from "./en_articles/feed-tray-observations";
 import { fcrShrimpFarmingSources } from "./fcrShrimpFarmingSources";
 import { article as vannameiFeedingRate } from "./en_articles/vannamei-feeding-rate";
 import { article as vannameiBeginnerGuide } from "./en_articles/cara-budidaya-udang-vaname-pemula";
@@ -1719,7 +1720,7 @@ export const resourceArticles: ResourceArticle[] = [
         ],
         ordered: true,
         items: [
-          "Start with a [daily feed ration](/resources/vannamei-feeding-rate) and [read your feed trays](/resources/feed-tray-observations) at every feeding. Adjust the next meal to appetite and leftovers so less feed goes to waste.",
+          "Start with a [daily feed ration](/resources/vannamei-feeding-rate) and check feed trays at every feeding. Adjust the next meal to appetite and leftovers so less feed goes to waste. For check times and adjustments, see [How do I read a vannamei shrimp feed tray?](/resources/feed-tray-observations)",
           "Keep [daily mortality records](/resources/shrimp-mortality-tracking). An inflated estimate of shrimp still alive can lead you to feed more than your pond can consume.",
           "Aim for DO above 5 mg/L, especially before dawn, and monitor ammonia. Low oxygen and high ammonia can suppress appetite and slow growth, leaving more feed uneaten or raising the amount needed for the same weight gain.",
           "Sample shrimp from several spots to estimate mean body weight. A representative sample helps you set the ration and avoid an artificially low FCR caused by overstated biomass.",
@@ -2124,79 +2125,7 @@ export const resourceArticles: ResourceArticle[] = [
     ],
     sources: [sources.faoFeedRecords, sources.faoFeedManagement, sources.profitabilityReview],
   },
-  {
-    slug: "feed-tray-observations",
-    section: "Feed and Inventory",
-    label: "Feed and Inventory",
-    author: defaultResourceAuthor,
-    reviewer: defaultNutritionReviewer,
-    title: "Feed Tray Observations: Reading Shrimp Appetite Before Feed Becomes Waste",
-    description: "A practical guide to feed tray observations for shrimp farmers, including appetite checks, feeding adjustment, waste reduction, and water-quality risk.",
-    readTime: "6 min read",
-    tags: ["feed tray", "appetite", "anco", "feed response", "water quality"],
-    publishedAt: "2026-06-08",
-    image: {
-      src: "/resources/images/shrimp-feed-tray-observation-vannamei-pond.png",
-      alt: "Shrimp farmer checking a feed tray in a vannamei shrimp pond to monitor appetite and feed consumption",
-      width: 1448,
-      height: 1086,
-    },
-    updatedAt: "2026-09-12",
-    relatedFeature: { label: "Feed Management Software", href: "/shrimp-feed-management-software" },
-    takeaways: [
-      "Feed trays help farms observe appetite instead of guessing.",
-      "Tray results should be connected to water quality, weather, molting, and disease signals.",
-      "Consistent tray records can reduce waste and improve feed decisions.",
-    ],
-    keyTakeaways: [
-      "For shrimp feed tray observations, compare several trays because one tray may not reflect appetite across your pond.",
-      "Record feed tray leftovers regularly so you can see whether the pattern repeats.",
-      "Check dissolved oxygen, pH, and temperature alongside tray results because water conditions can make your shrimp eat less.",
-    ],
-    faqs: [
-      {
-        question: "How much should I feed shrimp each day?",
-        answer: "Use the farm feeding plan as a starting point, then adjust gradually using estimated biomass, shrimp size, feed-tray observations, recent sampling, water quality, weather, and mortality. Do not increase feed from appetite alone without checking whether growth and pond conditions support it.",
-      },
-      {
-        question: "What does leftover feed in a shrimp feed tray mean?",
-        answer: "Leftover feed can indicate overfeeding or reduced appetite from low oxygen, water-quality stress, molting, disease risk, or weather. Confirm the pattern across trays and recent pond records before making a major feeding change.",
-      },
-    ],
-    sections: [
-      {
-        heading: "What feed trays are trying to tell you",
-        body: [
-          "Feed trays are simple tools for checking whether shrimp are consuming feed as expected. They are not perfect biomass calculators, but they give technicians a direct appetite signal that can guide feeding adjustments.",
-          "FAO aquaculture methods describe feeding trays as tools used to supply feed and monitor feed consumption and growth. In shrimp farms, that observation is valuable because uneaten feed can quickly become a water-quality and cost problem.",
-          "If feed keeps showing up on the trays, see the [guide to why vannamei shrimp stop eating](/resources/udang-vaname-tidak-mau-makan) for what to check first.",
-        ],
-      },
-      {
-        heading: "How to interpret tray results",
-        body: [
-          "A clean tray may suggest strong appetite, but the farm should still compare it with growth and water quality. A tray with leftover feed may indicate overfeeding, low appetite, stress, poor DO, disease risk, molting, or weather-related behavior.",
-          "The best practice is to track tray observations consistently by pond and time, then review them alongside feed amount, DO, pH, temperature, and mortality.",
-          "Set the starting ration from your sampled weight before checking appetite. See [How much feed do vannamei shrimp need per day?](/resources/vannamei-feeding-rate)",
-        ],
-      },
-      {
-        heading: "Avoid overreacting to one tray",
-        body: [
-          "One tray result should not drive the whole feeding strategy. Look for patterns across multiple trays, recent water-quality movement, and recent sampling. This protects the farm from cutting feed too aggressively or continuing waste for too long.",
-          "To establish your pond's target baseline ration before reading check trays, consult our practical Vannamei Feeding Rate Chart & Calculator, which calculates biomass-based quotas by average body weight.",
-          "When leftovers build up, compare feed with biomass gain. Start with [How do I calculate vannamei shrimp FCR?](/resources/fcr-shrimp-farming)",
-        ],
-      },
-    ],
-    checklist: [
-      "Record tray checks at consistent times.",
-      "Average multiple tray observations before judging appetite.",
-      "Compare leftover feed with DO, pH, temperature, and mortality.",
-      "Use tray patterns to adjust feeding gradually.",
-    ],
-    sources: [sources.faoFeedManagement, sources.faoFeedRecords, sources.noaaNutrients],
-  },
+  { ...feedTrayObservations, author: { ...defaultResourceAuthor, type: "Organization" } },
   {
     slug: "water-quality-trends",
     section: "Water, Health, and Risk",

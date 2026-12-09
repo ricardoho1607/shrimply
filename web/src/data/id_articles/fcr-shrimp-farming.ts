@@ -92,7 +92,7 @@ export const article: ResourceArticle = {
       ],
       ordered: true,
       items: [
-        "Pakai [dosis pakan harian](/id/resources/vannamei-feeding-rate) sebagai titik awal dan [baca anco](/id/resources/feed-tray-observations) setiap kali memberi pakan. Sesuaikan porsi berikutnya dengan sisa pakan dan nafsu makan supaya lebih sedikit pelet terbuang.",
+        "Pakai [dosis pakan harian](/id/resources/vannamei-feeding-rate) sebagai titik awal dan cek anco setiap kali memberi pakan. Sesuaikan porsi berikutnya dengan sisa pakan dan nafsu makan supaya lebih sedikit pelet terbuang. Untuk waktu cek dan aturan penyesuaian, lihat [Bagaimana cara baca anco (feed tray) udang vaname?](/id/resources/feed-tray-observations)",
         "Isi [catatan kematian](/id/resources/shrimp-mortality-tracking) setiap hari. Kalau perkiraan jumlah udang hidup terlalu tinggi, dosis berdasarkan biomassa bisa melebihi yang mampu dimakan udang mu.",
         "Jaga oksigen terlarut (DO) di atas 5 mg/L sebagai target kerja, terutama menjelang subuh, dan pantau amonia. Oksigen rendah dan amonia tinggi bisa menekan nafsu makan dan pertumbuhan, sehingga lebih banyak pakan tersisa atau dibutuhkan untuk pertambahan bobot yang sama.",
         "Ambil sampel dari beberapa titik kolam untuk memperkirakan bobot rata-rata udang (MBW). Sampel yang mewakili kolam membantu kamu menetapkan dosis dan menghindari FCR yang tampak rendah karena biomassa ditaksir terlalu tinggi.",

@@ -94,7 +94,7 @@ export const article: ResourceArticle = {
       ],
       ordered: true,
       items: [
-        "Dùng [khẩu phần hằng ngày](/vi/resources/vannamei-feeding-rate) làm mức ban đầu và [kiểm tra nhá](/vi/resources/feed-tray-observations) mỗi cữ. Chỉnh lượng cho cữ sau theo sức ăn và thức ăn thừa để bớt lãng phí.",
+        "Dùng [khẩu phần hằng ngày](/vi/resources/vannamei-feeding-rate) làm mức ban đầu và kiểm tra nhá mỗi cữ. Chỉnh lượng cho cữ sau theo sức ăn và thức ăn thừa để bớt lãng phí. Để xem giờ kiểm tra và cách chỉnh cữ, đọc [Bạn đọc nhá thức ăn của tôm thẻ chân trắng thế nào?](/vi/resources/feed-tray-observations)",
         "[Ghi số tôm chết](/vi/resources/shrimp-mortality-tracking) mỗi ngày. Nếu bạn ước tính số tôm sống quá cao, lượng thức ăn có thể vượt sức ăn thực tế của ao.",
         "Giữ DO trên 5 mg/L, nhất là gần sáng, và theo dõi amoniac. Oxy thấp và amoniac cao có thể khiến tôm giảm ăn, chậm lớn, để thừa nhiều thức ăn hơn hoặc cần nhiều thức ăn hơn cho cùng mức tăng trọng.",
         "Bắt mẫu ở vài vị trí để tính trọng lượng trung bình. Mẫu đại diện giúp bạn chỉnh khẩu phần và tránh FCR thấp giả do ước tính sinh khối quá cao.",

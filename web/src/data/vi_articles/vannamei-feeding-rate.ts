@@ -81,7 +81,7 @@ export const article: ResourceArticle = {
       body: [
         "Khi tôm qua 3,5 g, bạn chỉnh thức ăn theo nhá. Nếu nhiều nhá hết thức ăn liên tiếp và nước ổn định, bạn có thể tăng nhẹ. Nếu thức ăn liên tục còn dư, giảm cữ tiếp theo.",
         "Chia đều 1,2% mỗi cữ vào các nhá. Giữa giai đoạn nuôi lớn, kiểm tra sau 1,5-2,0 giờ. Giữ vị trí nhá và giờ kiểm tra ổn định. Tránh đặt mọi nhá trong cùng luồng quạt hoặc trên chỗ dồn bùn.",
-        "Nếu nhiều nhá dư hơn 10%, giảm cữ kế theo quy trình ao bạn và kiểm tra DO, nhiệt độ, pH, thời tiết và hoạt động của tôm. Nếu nhá chỗ hết chỗ còn, kiểm tra cách rải, dòng nước và giờ nhấc nhá. Vi khuẩn phân hủy thức ăn thừa dùng oxy và giải phóng amoniac, làm DO có thể giảm và amoniac tăng. Xem [cách đọc nhá](/vi/resources/feed-tray-observations) để xử lý từng tình huống.",
+        "Nếu nhiều nhá dư hơn 10%, giảm cữ kế theo quy trình ao bạn và kiểm tra DO, nhiệt độ, pH, thời tiết và hoạt động của tôm. Nếu nhá chỗ hết chỗ còn, kiểm tra cách rải, dòng nước và giờ nhấc nhá. Vi khuẩn phân hủy thức ăn thừa dùng oxy và giải phóng amoniac, làm DO có thể giảm và amoniac tăng. Để xem giờ kiểm tra và cách chỉnh cữ, đọc [Bạn đọc nhá thức ăn của tôm thẻ chân trắng thế nào?](/vi/resources/feed-tray-observations)",
       ],
     },
     {
