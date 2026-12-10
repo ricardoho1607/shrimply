@@ -2698,9 +2698,6 @@ export const resourceArticles: ResourceArticle[] = [
     tags: ["when to harvest shrimp", "shrimp harvest", "partial harvest", "buyer", "shrimp price", "revenue", "cycle performance"],
     publishedAt: "2026-06-08",
     updatedAt: "2026-12-10",
-    updatedAt: "2026-12-10",
-    updatedAt: "2026-12-10",
-    updatedAt: "2026-12-10",
     image: {
       src: "/resources/images/shrimp-harvest-tracking-partial-final-harvest.jpg",
       alt: "Shrimp harvest tracking infographic showing partial harvest, final harvest, buyer records, sale weight, price, revenue, and cycle performance",
@@ -2708,9 +2705,6 @@ export const resourceArticles: ResourceArticle[] = [
       height: 941,
     },
     relatedFeature: { label: "Shrimp Harvest Tracking Software", href: "/features/shrimp-harvest-tracking" },
-    quickAnswerLabel: "Quick Answer",
-    quickAnswerLabel: "Quick Answer",
-    quickAnswerLabel: "Quick Answer",
     quickAnswerLabel: "Quick Answer",
     takeaways: [
       "Plan partial harvest for DOC 60–80, size 100–80. Plan final harvest for DOC 90–100, size 50–40. If you're aiming for size 30, plan for DOC 100–120. DOC means days since stocking, and size means shrimp per kg. The bigger your shrimp, the fewer fit in a kg. Check the size from sampling, your pond conditions, and the buyer's schedule before setting the date.",
