@@ -96,6 +96,7 @@ export const article: Omit<ResourceArticle, "author" | "reviewer"> = {
       heading: "What should you check in the water and weather before feeding?",
       body: [
         "Check dissolved oxygen (DO), temperature, pH, salinity, and changes in the weather before feeding.",
+        "If your shrimp start eating less, check the water before you change the feed ration. [What DO, pH, temperature and salinity do vannamei need?](/resources/vannamei-water-quality-parameters)",
         "If DO is below 4 mg/L, below your pond’s safe target, or falling fast, increase aeration, delay or cut feed, and measure again before feeding. Check especially before dawn and after severe weather.",
         "Temperature changes and moulting affect appetite. After heavy rain or a plankton shift, compare pH, salinity, and tray readings with your normal results. Check pellet quality and storage if consumption drops suddenly.",
       ],

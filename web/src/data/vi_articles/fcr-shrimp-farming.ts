@@ -90,6 +90,7 @@ export const article: ResourceArticle = {
       heading: "Làm sao để giảm FCR cho tôm thẻ chân trắng?",
       body: [
         "Kiểm tra nhá mỗi cữ cho ăn, ghi số tôm chết hằng ngày và giữ oxy hòa tan trên 5 mg/L làm mục tiêu vận hành.",
+        "Nếu tôm ăn ít đi, bạn hãy kiểm tra nước trước khi đổi khẩu phần. [DO, pH, nhiệt độ và độ mặn ao tôm thẻ bao nhiêu là tốt?](/vi/resources/vannamei-water-quality-parameters)",
         "Bạn cũng có thể ghi tôm chết, lấy mẫu và thu hoạch từng ao trong [nhật ký trại tôm Shrimply](/vi/shrimp-farm-management-software). Orson giúp bạn xem FCR có tăng cùng lúc với cho ăn dư, thiếu nhật ký tôm chết hoặc DO giảm hay không.",
       ],
       ordered: true,

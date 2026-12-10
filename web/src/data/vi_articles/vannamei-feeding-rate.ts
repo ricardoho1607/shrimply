@@ -101,6 +101,7 @@ export const article: ResourceArticle = {
       heading: "Cần kiểm tra gì về nước và thời tiết trước khi cho ăn?",
       body: [
         "Kiểm tra oxy hòa tan (DO), nhiệt độ, pH, độ mặn và thay đổi thời tiết trước khi rải thức ăn.",
+        "Nếu tôm ăn ít đi, bạn hãy kiểm tra nước trước khi đổi khẩu phần. [DO, pH, nhiệt độ và độ mặn ao tôm thẻ bao nhiêu là tốt?](/vi/resources/vannamei-water-quality-parameters)",
         "Nếu DO dưới 4 mg/L, dưới mức an toàn của ao bạn hoặc giảm nhanh, tăng sục khí, hoãn hoặc giảm cữ ăn và đo lại trước khi cho ăn. Chú ý gần sáng và sau thời tiết xấu.",
         "Thay đổi nhiệt độ và lột xác ảnh hưởng sức ăn. Sau mưa lớn hoặc biến động tảo, so pH, độ mặn và kết quả nhá với mức bình thường. Kiểm tra chất lượng và cách bảo quản viên nếu tôm đột ngột ăn ít.",
       ],

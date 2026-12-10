@@ -88,6 +88,7 @@ export const article: ResourceArticle = {
       heading: "Bagaimana cara menurunkan FCR udang vaname?",
       body: [
         "Turunkan FCR dengan cek anco setiap pemberian pakan, mencatat kematian setiap hari, dan menjaga DO di atas 5 mg/L.",
+        "Kalau udang mu makan lebih sedikit, cek air sebelum mengubah jatah pakan. [Berapa DO, pH, suhu, dan salinitas normal untuk udang vaname?](/id/resources/vannamei-water-quality-parameters)",
         "Di [catatan tambak di Shrimply](/id/shrimp-farm-management-software), kamu juga bisa mencatat kematian, sampling, dan panen per kolam. Orson membantu kamu membaca tren FCR dan memeriksa apakah kenaikannya bertepatan dengan pakan berlebih, catatan kematian yang kosong, atau DO yang turun.",
       ],
       ordered: true,

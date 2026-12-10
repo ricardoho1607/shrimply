@@ -31,11 +31,18 @@ test('resource page supports inline markdown links in tables and content', () =>
 });
 
 test('Vannamei water-quality guide uses contextual ranges and a dedicated image', () => {
-  assert.match(resourceLibrary, /vannamei-water-quality-parameters-infographic\.png/);
-  assert.match(resourceLibrary, /10–25 ppt growth-favourable reference/);
-  assert.match(resourceLibrary, /practical references, not universal pass-or-fail limits/i);
-  assert.doesNotMatch(resourceLibrary, /Shrimply automatically calculates toxic un-ionized NH₃/);
-  assert.doesNotMatch(resourceLibrary, /molasses \(5–10 kg\/ha\)/);
+  const start = resourceLibrary.indexOf('slug: "vannamei-water-quality-parameters"');
+  const end = resourceLibrary.indexOf('slug: "shrimp-pond-water-colour-algae"', start);
+  assert.ok(start >= 0 && end > start);
+  const guide = resourceLibrary.slice(start, end);
+  const imagePath = '/resources/images/vannamei-water-quality-topic-19.webp';
+  assert.ok(guide.includes(imagePath));
+  assert.ok(fs.existsSync(path.join(__dirname, '../../../public', imagePath)));
+  assert.match(guide, /10 to 25 ppt as a growth reference/);
+  assert.match(guide, /5 to 35 ppt can support grow-out if your shrimp are acclimated/);
+  assert.match(guide, /Risk changes with shrimp size, temperature, salinity and exposure time/);
+  assert.doesNotMatch(guide, /Shrimply automatically calculates toxic un-ionized NH₃/);
+  assert.doesNotMatch(guide, /molasses \(5–10 kg\/ha\)/);
 });
 
 test('resource articles place author & editorial review at bottom of article before related pages', () => {

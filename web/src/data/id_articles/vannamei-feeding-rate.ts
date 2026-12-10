@@ -101,6 +101,7 @@ export const article: ResourceArticle = {
       heading: "Apa yang harus kamu cek di air dan cuaca sebelum memberi pakan?",
       body: [
         "Cek DO (oksigen terlarut), suhu, pH, salinitas, dan perubahan cuaca sebelum menebar pakan.",
+        "Kalau udang mu makan lebih sedikit, cek air sebelum mengubah jatah pakan. [Berapa DO, pH, suhu, dan salinitas normal untuk udang vaname?](/id/resources/vannamei-water-quality-parameters)",
         "Kalau DO turun di bawah 4 mg/L, di bawah target aman kolam mu, atau sedang turun cepat, tambah aerasi, tunda atau kurangi pakan, dan ukur lagi sebelum lanjut. Cek terutama menjelang subuh dan setelah cuaca ekstrem.",
         "Perubahan suhu dan ganti kulit (moulting) bisa mengubah nafsu makan. Setelah hujan lebat atau perubahan plankton, bandingkan pH, salinitas, dan respons anco dengan kondisi normal. Cek juga mutu dan penyimpanan pelet kalau konsumsi tiba-tiba turun.",
       ],
