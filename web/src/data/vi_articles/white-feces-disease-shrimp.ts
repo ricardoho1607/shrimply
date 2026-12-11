@@ -5,12 +5,16 @@ export const article: ResourceArticle = {
   slug: "white-feces-disease-shrimp",
   section: "Chất lượng nước, Sức khỏe & Rủi ro",
   label: "Bệnh phân trắng (WFD)",
-  author: defaultResourceAuthorVI,
+  author: { ...defaultResourceAuthorVI, type: "Organization" },
   reviewer: defaultTechnicalReviewerVI,
-  title: "Bệnh Phân Trắng Trên Tôm Thẻ Chân Trắng (WFD): Nguyên Nhân, Phản Ứng Khẩn Cấp Và Giải Pháp Phòng Ngừa Bền Vững",
-  description:
-    "Cẩm nang toàn diện về bệnh phân trắng trên tôm thẻ chân trắng (WFD / WFS): nhận diện sớm sợi phân trắng nổi góc ao, mối liên hệ đồng nhiễm giữa vi bào tử trùng EHP và vi khuẩn Vibrio, kiểm soát chất lượng nước, ứng phó khẩn cấp và sử dụng vi sinh Bacillus bảo vệ đường ruột.",
-  readTime: "9 phút đọc",
+  title: "Cách xử lý bệnh phân trắng trên tôm thẻ chân trắng",
+  seoTitle: "Cách xử lý bệnh phân trắng trên tôm thẻ chân trắng",
+  heading: "Bạn xử lý bệnh phân trắng trên tôm thẻ chân trắng thế nào?",
+  description: "Tôm thẻ bị phân trắng? Giảm 30 đến 50% thức ăn, giữ DO trên 5 mg/L, nâng độ kiềm lên 120 đến 150 ppm và tránh tự ý dùng kháng sinh khi thiếu kết quả xét nghiệm.",
+  quickAnswerLabel: "Trả lời nhanh",
+  quickAnswer: "Bước đầu khi tôm thẻ bị phân trắng là giảm 30 đến 50% thức ăn, giữ DO trên 5 mg/L và nâng dần độ kiềm lên 120 đến 150 ppm trong khi xi phông đáy ao.",
+  authorBlockLabel: "Tác giả và chuyên gia thẩm định",
+  readTime: "6 phút đọc",
   tags: [
     "bệnh phân trắng tôm thẻ",
     "bệnh phân trắng",
@@ -24,108 +28,151 @@ export const article: ResourceArticle = {
     "sức khỏe đường ruột tôm",
   ],
   publishedAt: "2026-06-12",
-  updatedAt: "2026-09-13",
+  updatedAt: "2026-12-12",
   image: {
-    src: "/resources/images/white-feces-disease-wfd-shrimp-guide.png",
-    alt: "Cẩm nang quản lý bệnh phân trắng trên tôm thẻ chân trắng (WFD): triệu chứng lâm sàng, rủi ro đồng nhiễm EHP và Vibrio, thông số môi trường nước, quy trình ứng phó khẩn cấp và giải pháp men vi sinh",
-    width: 1672,
-    height: 941,
+    src: "/resources/images/white-feces-protocol-topic-20.webp",
+    alt: "Bảng xử lý phân trắng ở tôm thẻ: giảm 30 đến 50% thức ăn, giữ DO trên 5 mg/L, nâng độ kiềm lên 120 đến 150 ppm, xi phông đáy, tách dụng cụ và tránh tự ý dùng kháng sinh.",
+    width: 1440,
+    height: 810,
   },
+  imageBeforeQuickAnswer: true,
   relatedFeature: { label: "Hệ thống cảnh báo dịch bệnh & an toàn sinh học", href: "/vi/features/disease-alerts" },
   takeaways: [
-    "Bệnh phân trắng (WFD/WFS) là một hội chứng đa yếu tố (Multifactorial syndrome) liên quan chặt chẽ đến sự tổn thương hệ vi nhung mao gan tụy và suy thoái hệ sinh thái ao nuôi, không đơn thuần do một mầm bệnh duy nhất.",
-    "Tải lượng hữu cơ cao, thức ăn thừa thối rữa đáy ao, biến thiên pH/độ kiềm, oxy hòa tan DO sụt giảm, tích tụ amonia/nitrit và sự đồng nhiễm giữa bào tử EHP với vi khuẩn Vibrio độc lực cao tạo nên tác động cộng hưởng bùng phát bệnh.",
-    "Phòng ngừa dài hạn phụ thuộc vào quy trình cải tạo ao triệt để, kiểm tra giống sạch bệnh (SPF/PCR), duy trì ổn định môi trường hóa lý, kiểm soát nhá ăn nghiêm ngặt và bổ sung chủng vi sinh Bacillus chất lượng cao thường xuyên.",
+    "Bước đầu khi tôm thẻ bị phân trắng là giảm 30 đến 50% thức ăn, giữ DO trên 5 mg/L và nâng dần độ kiềm lên 120 đến 150 ppm trong khi xi phông đáy ao.",
   ],
+  keyTakeawaysAfterContent: true,
   keyTakeaways: [
-    "Nếu nghi bệnh phân trắng trên tôm, kiểm tra mặt ao và nhá ăn xem có sợi phân trắng không.",
-    "Giảm khẩu phần khi tôm ăn ít để thức ăn thừa không tích tụ dưới đáy ao.",
-    "Kiểm tra oxy hòa tan, pH, amoniac và nitrit để tìm dấu hiệu tôm bị stress do chất lượng nước.",
-    "Khi thấy dấu hiệu phân trắng, nhờ phòng xét nghiệm kiểm tra EHP và Vibrio nếu có dịch vụ, vì chỉ nhìn phân trắng thì chưa biết được nguyên nhân.",
-  ],
-  faqs: [
-    {
-      question: "Dấu hiệu cảnh báo sớm nhất của bệnh phân trắng (WFD) trên tôm thẻ là gì?",
-      answer:
-        "Dấu hiệu dễ nhận thấy nhất bằng mắt thường là những sợi phân trắng nổi thành bè trên mặt nước (thường trôi dạt về góc cuối hướng gió, ven bờ hoặc góc tụ quạt nước) và các đoạn phân trắng dính bám trên nhá ăn. Tuy nhiên, trước đó 2–3 ngày, đàn tôm đã có những chỉ dấu báo động sớm: tôm giảm ăn đột ngột, thức ăn dư thừa trên nhá, đường ruột tôm teo nhỏ, rỗng ruột hoặc xuất hiện các đoạn màu trắng sữa đứt khúc, khối gan tụy nhợt nhạt teo tóp, tôm mềm vỏ, phân đàn rõ rệt và tốc độ tăng trưởng ngày (ADG) bị chững lại.",
-    },
-    {
-      question: "Bệnh phân trắng có phải chỉ do duy nhất một loại vi khuẩn gây ra không?",
-      answer:
-        "Không. Các công trình nghiên cứu khoa học quốc tế khẳng định bệnh phân trắng là hội chứng đa nguyên nhân. Thử nghiệm gây nhiễm trong phòng thí nghiệm chứng minh sự tương tác cộng hưởng bệnh lý (Synergistic relationship) giữa vi bào tử trùng Enterocytozoon hepatopenaei (EHP), loài ký sinh gây bong tróc tế bào biểu mô ống gan tụy biến dạng thành thể ATM, và các chủng vi khuẩn Vibrio parahaemolyticus hoặc Vibrio spp. độc lực cao, dưới sự kích hoạt của môi trường nước ô nhiễm nhiều chất hữu cơ và mất cân bằng hệ vi sinh đường ruột (Gut dysbiosis).",
-    },
-    {
-      question: "Các bước xử lý khẩn cấp đầu tiên khi phát hiện phân trắng nổi mặt nước là gì?",
-      answer:
-        "Thực hiện ngay 3 hành động khẩn cấp: 1) Cắt giảm ngay 30–50% lượng thức ăn hàng ngày hoặc ngưng cho ăn 1 cữ để chặn đứng tích tụ chất hữu cơ thối rữa đáy ao; 2) Vận hành tối đa dàn quạt nước và hệ thống oxy đáy 24/24 để duy trì DO > 5,0 mg/L, đồng thời xả đáy xi-phông nhẹ nhàng để loại bỏ sợi phân trắng và bùn thải; 3) Thiết lập rào cản an toàn sinh học cách ly ao bệnh, không dùng chung vợt, nhá ăn, dây xi-phông sang ao khác và sát trùng dụng cụ bằng chlorine hoặc thuốc tím nồng độ cao.",
-    },
+    "Bước đầu xử lý phân trắng ở tôm thẻ là giảm 30 đến 50% thức ăn để bớt thức ăn thừa ở đáy.",
+    "Giữ DO trên 5 mg/L để tôm của bạn có đủ oxy.",
+    "Nâng dần độ kiềm lên 120 đến 150 ppm để pH ổn định hơn.",
+    "Xi phông đáy cẩn thận để loại bỏ bùn, phân và tôm chết.",
+    "Tách dụng cụ của ao có dấu hiệu bệnh để chất thải bám trên đó không theo sang ao khác.",
   ],
   sections: [
     {
-      heading: "Bản chất thực sự của hội chứng phân trắng (WFD / WFS) trên tôm",
+      heading: "Vì sao tôm thẻ bị phân trắng?",
       body: [
-        "Hội chứng phân trắng (White Feces Disease - WFD hoặc White Feces Syndrome - WFS) là bệnh lý tiêu hóa thường xuất hiện từ ngày nuôi thứ 40 đến 80 khi sinh khối tôm tăng nhanh và tải lượng chất thải hữu cơ trong ao nuôi bắt đầu tích tụ lớn. Khi bệnh xảy ra, người nuôi quan sát thấy các sợi phân tôm màu trắng nổi lềnh bềnh trên mặt nước dạt về góc ao hoặc bám vào thành nhá kiểm tra thức ăn.",
-        "Tôm mắc bệnh có biểu hiện đường ruột rỗng, ruột đứt khúc lượn sóng hoặc chứa dịch màu trắng đục, gan tụy teo nhạt màu, vỏ mềm mỏng óp cơ, tôm chậm lớn phân đàn nghiêm trọng và xuất hiện hao hụt rải rác chìm dưới đáy ao. Nếu không xử lý kịp thời, hệ số FCR sẽ tăng vọt và chi phí vụ nuôi bị đội lên nhanh chóng.",
-        "Về mặt bệnh học, các sợi phân trắng thực chất là sự tích tụ của các tế bào biểu mô vi nhung mao ống gan tụy bị bong tróc, hoại tử và biến tính (Aggregated Transformed Microvilli - ATM), kết hợp với dịch nhầy đường ruột và vi khuẩn. Đây là tổn thương mô học nghiêm trọng, làm mất hoàn toàn khả năng tiêu hóa và hấp thu dinh dưỡng của tôm.",
+        "Bệnh phân trắng có thể xảy ra khi nhiều yếu tố cùng xuất hiện, như EHP, Vibrio gây bệnh, đáy ao bẩn và chất lượng nước giảm.",
+        "[EHP](/vi/resources/ehp-shrimp-disease) làm tổn thương gan tụy, cơ quan giúp tôm tiêu hóa thức ăn. Gan tụy bị tổn thương thì tiêu hóa và sức khỏe đường ruột cũng giảm. Vibrio có thể tận dụng lúc tôm yếu. Một nghiên cứu trên PLOS ONE ghi nhận phân trắng ở tôm đã nhiễm EHP khi tiếp xúc với một chủng Vibrio parahaemolyticus cụ thể.",
+        "Khi thành phần và số lượng vi khuẩn đường ruột thay đổi, hệ vi khuẩn có thể mất cân bằng. Thức ăn thừa và chất thải tích lại tạo điều kiện cho Vibrio phát triển. Vi khuẩn phân hủy cũng tiêu thụ oxy khi chất thải phân rã.",
+        "Kiểm tra [chất lượng nước ao của bạn](/vi/resources/vannamei-water-quality-parameters) nếu DO (oxy hòa tan) dưới 3,0 mg/L, độ kiềm dưới 80 ppm hoặc pH dao động hơn 0,5 trong ngày. DO thấp khiến tôm khó lấy đủ oxy, còn độ kiềm thấp làm pH dễ thay đổi. Nghiên cứu trên Scientific Reports cũng ghi nhận khác biệt về nước và hệ vi khuẩn giữa ao khỏe và ao có dấu hiệu bệnh.",
       ],
     },
     {
-      heading: "Cơ chế đồng nhiễm: Sự kết hợp nguy hiểm giữa vi bào tử trùng EHP và vi khuẩn Vibrio",
+      heading: "Làm sao biết tôm bị phân trắng?",
       body: [
-        "Nghiên cứu đăng trên tạp chí khoa học PLOS ONE đã tái lập thành công hội chứng phân trắng trên tôm thẻ chân trắng thông qua thử nghiệm cảm nhiễm kết hợp: tôm đã nhiễm sẵn vi bào tử trùng EHP khi tiếp xúc với chủng vi khuẩn Vibrio parahaemolyticus sẽ bùng phát các triệu chứng phân trắng điển hình và tỷ lệ chết tăng cao.",
-        "Bào tử EHP ký sinh trong tế bào biểu mô gan tụy làm tổn thương cấu trúc thành ruột và phá vỡ hàng rào miễn dịch tự nhiên. Điều này tạo điều kiện thuận lợi cho các loài vi khuẩn cơ hội thuộc chi Vibrio xâm nhập sâu vào mô mạch máu, tiết ra các độc tố hoại tử tế bào làm đường ruột tôm viêm loét nặng nề.",
-        "Đồng thời, sự suy giảm tính đa dạng sinh học của hệ vi sinh đường ruột (Dysbiosis) làm mất đi các vi khuẩn có lợi cạnh tranh, biến đường ruột tôm thành môi trường thuận lợi cho vi khuẩn kỵ khí sinh độc tố phát triển mạnh.",
+        "Dấu hiệu là sợi phân trắng nhạt nổi trên nước hoặc đọng trong nhá ăn, và tôm có thể giảm ăn 2 đến 3 ngày trước đó.",
+        "Kiểm tra các góc nước ít lưu thông, nơi dòng quạt nước đẩy chất thải tới và tất cả nhá ăn. Xem [ghi chép kiểm tra nhá ăn](/vi/resources/feed-tray-observations) để biết tôm của bạn bắt đầu bỏ thừa thức ăn lúc nào.",
+        "Khi lấy mẫu, xem ruột có rỗng hoặc trắng ngả vàng, gan tụy có nhỏ và nhạt màu, vỏ có mềm và kích cỡ có ngày càng không đều hay không. Xem mức tăng trọng mỗi ngày (ADG) có chậm đi, hệ số chuyển đổi thức ăn (FCR) có tăng hay tôm có chết rải rác kéo dài không. Các dấu hiệu này giúp bạn chọn mẫu để kiểm tra.",
       ],
     },
     {
-      heading: "Các chỉ số môi trường nước thúc đẩy bùng phát bệnh phân trắng",
+      heading: "Phân trắng và ruột trắng khác nhau thế nào?",
       body: [
-        "Sự bùng phát phân trắng không diễn ra ngẫu nhiên mà luôn có các dấu hiệu báo trước từ xu hướng biến động chất lượng nước trong 3 đến 5 ngày trước đó. Việc theo dõi chặt chẽ dữ liệu giúp người nuôi can thiệp trước khi triệu chứng phân trắng xuất hiện rõ ràng.",
-        "Các thông số môi trường rủi ro cao bao gồm: oxy hòa tan (DO) ban đêm và rạng sáng tụt xuống dưới 3,5 mg/L, độ kiềm (Alkalinity) dưới 100 ppm làm giảm khả năng đệm nước, độ trong đĩa Secchi giảm nhanh (< 25 cm) do tảo tàn hoặc bùng phát tảo độc, hàm lượng amonia tự do (TAN) và nitrit (NO₂⁻) tăng cao, và mật độ khuẩn Vibrio trên đĩa thạch TCBS (đặc biệt là khuẩn lạc màu xanh) vượt ngưỡng an toàn (> 10³ CFU/mL). Chi tiết xem tại [Bảng chỉ số chất lượng nước ao tôm thẻ](/vi/resources/vannamei-water-quality-parameters).",
-        "Tải lượng hữu cơ đáy ao (TOM) tăng cao do cho ăn dư thừa là nguồn cơ chất dồi dào nuôi dưỡng khuẩn Vibrio. Khi kết hợp với sự xáo trộn môi trường do thời tiết nắng nóng gay gắt hoặc mưa dầm làm pH biến thiên mạnh (> 0,5 đơn vị/ngày), sức đề kháng của tôm bị suy giảm nghiêm trọng, kích hoạt mầm bệnh phân trắng bùng phát (xem thêm tại [Phân tích xu hướng chất lượng nước ao tôm](/vi/resources/water-quality-trends)).",
+        "Phân trắng là phân màu trắng nổi trên nước hoặc nằm trong nhá ăn, còn ruột trắng là ruột tôm nhạt màu hoặc trắng khi bạn lấy mẫu, và hai dấu hiệu thường xuất hiện cùng nhau.",
+        "Ruột có thể trắng khi rỗng hoặc bị tổn thương. Dấu hiệu này có thể đi cùng phân trắng, EHP hoặc vấn đề liên quan đến Vibrio. Chỉ nhìn màu ruột thì chưa biết được nguyên nhân.",
+        "Nếu ruột tôm của bạn trắng trước khi thấy phân trắng, hãy kiểm tra ao ngay. Giảm thức ăn, đo DO, kiểm tra đáy và lấy mẫu tôm. Nếu có phòng xét nghiệm, hãy yêu cầu PCR tìm EHP và đếm Vibrio.",
       ],
     },
     {
-      heading: "Phác đồ phản ứng khẩn cấp tại bờ ao khi phát hiện phân trắng",
+      heading: "Bạn xử lý thế nào khi tôm bị phân trắng?",
       body: [
-        "Bước 1: Giảm tải áp lực lên hệ tiêu hóa của tôm và môi trường ao nuôi bằng cách giảm ngay 30–50% khẩu phần ăn hàng ngày. Tuyệt đối không cố ép tôm ăn khi tôm đang bệnh. Việc cho ăn dư thừa lúc này chỉ làm trầm trọng thêm tình trạng ô nhiễm đáy và nuôi dưỡng vi khuẩn có hại.",
-        "Bước 2: Tăng cường sục khí oxy đáy và chạy tối đa quạt nước để duy trì DO luôn trên 5,0 mg/L. Môi trường giàu oxy giúp tôm duy trì trao đổi chất và ức chế các dòng vi khuẩn yếm khí sinh độc tố dưới đáy ao. Tiến hành xi-phông đáy ao nhẹ nhàng để loại bỏ phân trắng và xác tôm chết, kết hợp bổ sung khoáng tạt và vôi dolomite để ổn định độ kiềm 120–150 ppm.",
-        "Bước 3: Cô lập ao nuôi (Quarantine) để ngăn chặn nguy cơ lây lan chéo sang các ao lân cận. Nghiêm cấm dùng chung thiết bị (nhá ăn, vợt vớt, chài mẫu, dây xi-phông) giữa các ao. Nhân viên phải sát trùng ủng và tay chân bằng cồn hoặc dung dịch khử trùng trước và sau khi thao tác tại ao bệnh (tham khảo thêm tại [Hệ thống cảnh báo dịch bệnh tôm](/vi/resources/shrimp-disease-alerts)).",
+        "Giảm 30 đến 50% thức ăn hoặc ngưng cho ăn một lúc nếu nhá còn dư, giữ DO trên 5 mg/L, xi phông đáy và nâng dần độ kiềm lên 120 đến 150 ppm.",
+        "Trước tiên, kiểm tra dấu hiệu xuất hiện ở những chỗ nào. So lượng thức ăn tôm tiêu thụ với ghi chép 3 đến 5 ngày trước và theo dõi tôm chết mỗi ngày. Lấy mẫu tôm. Nếu có phòng xét nghiệm, yêu cầu PCR tìm EHP và đếm Vibrio bằng môi trường TCBS.",
+        "Thức ăn thừa phân hủy dưới đáy, nuôi Vibrio và làm hao oxy. Điều chỉnh [lượng thức ăn mỗi ngày](/vi/resources/vannamei-feeding-rate) theo kết quả kiểm tra nhá. Đo lại DO, amoniac và nitrit sau khi xử lý. Độ kiềm giúp pH ít dao động, nên nâng từ từ và đo lại pH để tôm của bạn ít bị sốc.",
+        "Tách dụng cụ và chặn nước xả chảy sang ao khác vì cả hai có thể mang mầm bệnh. Tránh tùy tiện dùng chất sát trùng mạnh trong ao đang nuôi vì có thể làm tôm căng thẳng và ảnh hưởng đến vi khuẩn phân hủy chất thải. Nếu tôm chết ngày càng nhiều, hãy liên hệ chuyên gia sức khỏe thủy sản.",
+      ],
+      table: {
+        caption: "Bảng xử lý bệnh phân trắng",
+        compact: true,
+        columns: [
+          "Mục kiểm tra",
+          "Việc cần làm",
+        ],
+        rows: [
+          [
+            "Thức ăn",
+            "Giảm 30 đến 50% hoặc ngưng cho ăn một lúc nếu nhá còn dư.",
+          ],
+          [
+            "DO",
+            "Giữ trên 5 mg/L bằng cách chạy tối đa hệ thống sục khí.",
+          ],
+          [
+            "Độ kiềm",
+            "Nâng dần lên 120 đến 150 ppm.",
+          ],
+          [
+            "Xi phông đáy",
+            "Xi phông kỹ và cẩn thận để loại bỏ bùn, phân và tôm chết.",
+          ],
+          [
+            "Dụng cụ",
+            "Tách riêng dụng cụ từng ao. Khử trùng lưới, nhá ăn, xô và ống.",
+          ],
+          [
+            "Kháng sinh",
+            "Tránh tự ý dùng. Điều trị cần chẩn đoán từ phòng xét nghiệm và chuyên gia có thẩm quyền.",
+          ],
+        ],
+      },
+      afterTable: "Nếu ao của bạn dùng 100 kg thức ăn mỗi ngày, giảm 30 đến 50% thì còn 50 đến 70 kg mỗi ngày. Như vậy, 30 đến 50 kg thức ăn mỗi ngày sẽ không vào ao, nơi phần dư có thể phân hủy dưới đáy và nuôi Vibrio.",
+    },
+    {
+      heading: "Bạn có nên dùng kháng sinh khi tôm bị phân trắng?",
+      body: [
+        "Tránh tự ý dùng kháng sinh vì phân trắng liên quan đến nhiều yếu tố và không do một loại vi khuẩn duy nhất.",
+        "Dùng sai kháng sinh có thể diệt vi khuẩn có ích trong ruột, làm tăng vi khuẩn kháng thuốc và để lại dư lượng khi thu hoạch. Chỉ cân nhắc điều trị sau khi có chẩn đoán từ phòng xét nghiệm và có bác sĩ thú y hoặc chuyên gia có thẩm quyền giám sát.",
+        "Nếu dùng chất bổ sung hoặc [men vi sinh Bacillus](/vi/resources/probiotik-udang-vaname), hãy theo hướng dẫn trên nhãn và của chuyên gia. Kết quả phụ thuộc vào chủng và số bào tử còn sống khi dùng. Nghiên cứu trên npj Biofilms and Microbiomes năm 2024 thử một hỗn hợp cụ thể chứa Bacillus subtilis. Kết quả áp dụng cho hỗn hợp đã thử.",
       ],
     },
     {
-      heading: "Phục hồi chức năng gan ruột và kiểm soát vi khuẩn bằng giải pháp sinh học",
+      heading: "Bạn phòng phân trắng cho vụ sau thế nào?",
       body: [
-        "Không có loại 'thuốc tiên' nào có thể dập tắt bệnh phân trắng ngay lập tức. Chiến lược hồi phục bền vững phải dựa trên nguyên lý giải độc gan tụy, tái thiết hệ nhung mao ruột và cân bằng lại hệ vi sinh vật đường ruột.",
-        "Trộn vào thức ăn các chế phẩm hỗ trợ đường ruột: bổ sung axit hữu cơ (axit formic, axit butyric) để hạ pH đường ruột ức chế khuẩn Vibrio, kết hợp chiết xuất thảo dược bảo vệ tế bào gan (như cao diệp hạ châu, silymarin), beta-glucan tăng cường miễn dịch và vitamin C chống stress. Chia nhỏ lượng thức ăn thành nhiều cữ nhỏ để tôm hấp thu tối đa mà không gây quá tải cho đường ruột đang bị viêm loét.",
-        "Nghiêm cấm tuyệt đối việc lạm dụng kháng sinh trôi nổi không rõ nguồn gốc để tạt xuống ao hoặc trộn ăn bừa bãi. Kháng sinh phổ rộng sẽ tiêu diệt sạch cả vi khuẩn có lợi trong ruột tôm, làm teo gan tụy nhanh hơn, gây lờn thuốc kháng sinh (AMR) và tồn dư hóa chất khiến tôm bị cấm xuất khẩu.",
-      ],
-    },
-    {
-      heading: "Vai trò của men vi sinh Bacillus trong phòng ngừa chủ động",
-      body: [
-        "Các chủng vi sinh vật có ích thuộc chi Bacillus (như Bacillus subtilis, Bacillus licheniformis, Bacillus amyloliquefaciens) đóng vai trò nền tảng trong việc kiểm soát bệnh phân trắng nhờ khả năng tiết enzyme phân giải chất hữu cơ và sản sinh bacteriocin ức chế vi khuẩn Vibrio.",
-        "Các công trình nghiên cứu hiện đại khẳng định việc bổ sung vi sinh Bacillus vào môi trường nước và thức ăn từ đầu vụ nuôi giúp thiết lập quần thể vi sinh vật cạnh tranh vị trí bám dính trên niêm mạc ruột tôm, ngăn ngừa sự khu trú của khuẩn gây hại và ổn định chất lượng nước ao nuôi thâm canh.",
-        "Vi sinh phải được sử dụng như một chương trình phòng vệ chủ động, duy trì tạt định kỳ hàng tuần từ khi thả giống, chứ không phải giải pháp 'chữa cháy' thụ động chỉ được sử dụng khi đáy ao đã bị đen thối và tôm đã nổi phân trắng khắp mặt nước.",
-      ],
-    },
-    {
-      heading: "Chiến lược phòng bệnh phân trắng tổng thể từ đầu vụ",
-      body: [
-        "Cải tạo đáy ao kỹ lưỡng: nạo vét bùn đáy triệt để, phơi khô đáy ao, xử lý vôi nóng CaO (nâng pH đất > 12 để kích nổ và tiêu diệt bào tử EHP cứng đầu), sau đó khử trùng bằng chlorine hoặc hóa chất sát khuẩn được phép sử dụng.",
-        "Chọn tôm giống sạch bệnh (SPF) từ các trại sản xuất uy tín có chứng nhận xét nghiệm PCR âm tính với EHP, WSSV và AHPND. Loại bỏ ngay những lô giống có đường ruột mảnh nhỏ, gan tụy teo nhạt màu hoặc tỷ lệ dị hình cao.",
-        "Quản lý lượng thức ăn chặt chẽ thông qua việc theo dõi sức ăn trên nhá kết hợp chài mẫu kiểm tra trọng lượng bình quân (MBW). Tránh tối đa hiện tượng cho ăn dư thừa, nguyên nhân số một tạo môi trường cho bệnh phân trắng phát tác (tham khảo chi tiết kỹ thuật tại [Hướng dẫn kiểm tra nhá và sức ăn của tôm](/vi/resources/feed-tray-observations) và [Khắc phục tôm chậm lớn và suy giảm ADG](/vi/resources/slow-shrimp-growth-adg-troubleshooting)).",
+        "Hãy làm sạch đáy ao trước khi thả, chọn tôm giống SPF có kết quả PCR âm tính với EHP và kiểm tra nhá ăn mỗi ngày sau khi thả.",
+        "Dọn bùn, phơi khô và sát trùng đáy khi ao trống rồi lọc nước cấp. Việc này giảm chất thải tồn đọng và mầm bệnh theo nước vào ao. SPF nghĩa là sạch các mầm bệnh cụ thể, nên bạn cần xem kết quả PCR EHP của lô giống nhận được.",
+        "Đừng tăng thức ăn khi nhá còn dư. Mỗi tuần kiểm tra nhá ăn, phân trắng, màu ruột, ADG, FCR, DO, pH, độ kiềm, amoniac, nitrit và [ghi chép tôm chết](/vi/resources/shrimp-mortality-tracking). So các ghi chép để thấy những thay đổi xảy ra cùng lúc.",
       ],
     },
   ],
-  checklist: [
-    "Quan sát sợi phân trắng nổi góc cuối gió và bám dính trên nhá ăn vào mỗi ca kiểm tra buổi sáng.",
-    "Theo dõi độ đầy đường ruột, phân tôm chìm hay nổi, độ teo của gan tụy và tỷ lệ tôm mềm vỏ khi kiểm tra nhá.",
-    "Kiểm tra định kỳ DO rạng sáng, độ kiềm, pH sáng chiều, amonia TAN, nitrit NO₂⁻ và đếm khuẩn Vibrio trên đĩa thạch TCBS.",
-    "Cắt giảm ngay 30–50% lượng thức ăn khi phát hiện tôm ăn chậm hoặc xuất hiện phân trắng rải rác.",
-    "Tăng cường tối đa quạt nước và sục khí đáy để giữ DO > 5,0 mg/L liên tục trong giai đoạn xử lý ao.",
-    "Xi-phông đáy ao cẩn thận để loại bỏ phân trắng và bùn cặn, cô lập tuyệt đối thiết bị dụng cụ giữa các ao.",
-    "Bổ sung axit hữu cơ, thảo dược bổ gan và men vi sinh Bacillus vào thức ăn theo hướng dẫn của chuyên gia.",
+  checklist: [],
+  recordWithShrimply: {
+    heading: "Ghi lại với Shrimply",
+    body: "Ghi kết quả kiểm tra nhá ăn, phân trắng, DO và tôm chết theo từng ao trong Shrimply để Orson giúp bạn đọc xu hướng. Dùng thử miễn phí cho tối đa 10 ao. Ghi thêm pH, độ kiềm, amoniac, nitrit và việc dùng men vi sinh theo ao mỗi ngày. So với ghi chép 3 đến 5 ngày trước để phát hiện tôm giảm ăn 2 đến 3 ngày trước khi thấy phân trắng.",
+    app: {
+      href: "/vi/vannamei-shrimp-farming-app",
+      label: "Ứng dụng nuôi tôm Shrimply",
+    },
+    pricing: {
+      href: "/pricing",
+      label: "Xem các gói Shrimply",
+    },
+  },
+  faqs: [
+    {
+      question: "Tôm thẻ có dấu hiệu sớm nào khi bị phân trắng?",
+      answer: "Tôm có thể giảm ăn ở nhá 2 đến 3 ngày trước khi sợi phân trắng nổi trên mặt nước hoặc đọng trong nhá ăn.",
+    },
+    {
+      question: "Bệnh phân trắng có do một vi sinh vật duy nhất không?",
+      answer: "Phân trắng có thể do EHP, Vibrio và điều kiện ao cùng tác động. DO dưới 3,0 mg/L và độ kiềm dưới 80 ppm có thể khiến tôm của bạn căng thẳng hơn.",
+    },
+    {
+      question: "Bạn nên làm gì ngay khi thấy phân trắng?",
+      answer: "Giảm 30 đến 50% thức ăn, giữ DO trên 5 mg/L, nâng dần độ kiềm lên 120 đến 150 ppm, xi phông đáy và tách riêng dụng cụ.",
+    },
+    {
+      question: "Phân trắng và ruột trắng khác nhau ở điểm nào?",
+      answer: "Phân trắng là phân màu trắng nhìn thấy được, còn ruột trắng là ruột nhạt hoặc trắng khi lấy mẫu. Hai dấu hiệu thường đi cùng nhau và cần kiểm tra ao theo cùng các bước ban đầu.",
+    },
+    {
+      question: "Phân trắng có lây sang ao khác không?",
+      answer: "Mầm bệnh liên quan có thể theo nước và dụng cụ sang ao khác. Tách riêng và khử trùng dụng cụ của ao có dấu hiệu bệnh.",
+    },
+    {
+      question: "Tôm bị phân trắng có còn thu hoạch được không?",
+      answer: "Bạn vẫn có thể thu hoạch nếu tôm đạt cỡ bán mong muốn, dù tôm thường lớn chậm hơn. Hãy quyết định dựa vào tình trạng tôm và ý kiến chuyên gia.",
+    },
   ],
   sources: [
     {
@@ -155,8 +202,9 @@ export const article: ResourceArticle = {
     },
     {
       title: "The Role of Probiotics in Vannamei Shrimp Aquaculture Performance",
-      publisher: "Fish and Shellfish Immunology Reports",
-      url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC10082739/",
+      publisher: "Veterinary World",
+      url: "https://www.veterinaryworld.org/Vol.16/March-2023/26.html",
     },
+    { title: "Penaeus vannamei species fact sheet", publisher: "FAO", url: "https://www.fao.org/fishery/docs/CDrom/aquaculture/I1129m/file/en/en_whitelegshrimp.htm" },
   ],
 };

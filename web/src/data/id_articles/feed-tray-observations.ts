@@ -115,6 +115,7 @@ export const article: ResourceArticle = {
         "Usus penuh, padat, dan cokelat gelap menunjukkan udang baru makan dengan baik. Usus kosong, putus-putus, atau putih pucat bisa terkait stres atau gangguan pencernaan, termasuk infeksi.",
         "Hepatopankreas, organ pencernaan di kepala, biasanya padat dan cokelat kehitaman pada udang sehat. Kalau pucat, bengkak, atau lembek, periksa lebih lanjut karena organ ini membantu mencerna dan menyimpan nutrisi.",
         "Kotoran padat dan tenggelam biasanya normal. Kotoran lembek, berlendir, atau putih bisa jadi tanda awal gangguan seperti berak putih. Cek apakah tanda itu muncul di beberapa anco.",
+        "Kalau kamu lihat kotoran putih, baca panduan ini. [Bagaimana cara mengatasi berak putih (white feces) pada udang vaname?](/id/resources/white-feces-disease-shrimp)",
         "Cangkang lepas menandakan udang sedang ganti kulit. Kalau banyak cangkang muncul bersamaan, cek apakah nafsu makan juga turun sebelum mengubah pakan.",
       ],
     },

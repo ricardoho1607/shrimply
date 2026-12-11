@@ -10,7 +10,7 @@ export const article: ResourceArticle = {
   title: "Chất lượng nước ao tôm thẻ: DO, pH và nhiệt độ",
   seoTitle: "Chất lượng nước ao tôm thẻ: DO, pH và nhiệt độ",
   heading: "DO, pH, nhiệt độ và độ mặn ao tôm thẻ bao nhiêu là tốt?",
-  description: "Nước ao tôm thẻ: DO trên 5 mg/L, pH 7,8 đến 8,3, nhiệt độ 28 đến 32°C, độ mặn 10 đến 25 ppt, độ kiềm 100 đến 160 mg/L và NH3 dưới 0,05 mg/L khi nuôi tôm.",
+  description: "Nước ao tôm thẻ: DO trên 5 mg/L, pH 7,5 đến 8,5, nhiệt độ 28 đến 32°C, độ mặn 10 đến 25 ppt, độ kiềm 100 đến 160 mg/L và NH3 dưới 0,05 mg/L khi nuôi tôm.",
   quickAnswerLabel: "Trả lời nhanh",
   intro: "Bạn hãy so số đo với xu hướng của ao, giờ và độ sâu lấy mẫu, cách tôm bơi và bắt mồi rồi mới đánh giá nước có an toàn không.",
   authorBlockLabel: "Tác giả và chuyên gia thẩm định",
@@ -31,7 +31,7 @@ export const article: ResourceArticle = {
     "giám sát chất lượng nước ao tôm",
   ],
   publishedAt: "2026-08-31",
-  updatedAt: "2026-12-11",
+  updatedAt: "2026-12-12",
   image: {
     src: "/resources/images/vannamei-water-quality-topic-19.webp",
     alt: "Thẻ chất lượng nước ao tôm thẻ gồm DO, pH, nhiệt độ, độ mặn, độ kiềm, amoniac và nitrit",
@@ -40,10 +40,10 @@ export const article: ResourceArticle = {
   },
   imageBeforeQuickAnswer: true,
   relatedFeature: { label: "Phần Mềm Giám Sát Nước", href: "/vi/features/water-quality-monitoring" },
-  takeaways: ["Mốc chất lượng nước ao tôm thẻ là DO trên 5 mg/L, pH 7,8 đến 8,3, nhiệt độ 28 đến 32°C, độ mặn 10 đến 25 ppt, độ kiềm 100 đến 160 mg/L và NH3 dưới 0,05 mg/L."],
+  takeaways: ["Mốc chất lượng nước ao tôm thẻ là DO trên 5 mg/L, pH 7,5 đến 8,5, nhiệt độ 28 đến 32°C, độ mặn 10 đến 25 ppt, độ kiềm 100 đến 160 mg/L và NH3 dưới 0,05 mg/L."],
   keyTakeawaysAfterContent: true,
   keyTakeaways: [
-    "Khi kiểm tra chất lượng nước ao tôm thẻ, dùng pH 7,8 đến 8,3 làm mốc với dao động nhỏ trong ngày.",
+    "Khi kiểm tra chất lượng nước ao tôm thẻ, dùng pH 7,5 đến 8,5 làm mốc với dao động nhỏ trong ngày.",
     "Đo DO trước bình minh và giữ trên 5 mg/L.",
     "Dùng 28 đến 32°C làm mốc nhiệt độ.",
     "Dùng 10 đến 25 ppt làm mốc độ mặn cho tăng trưởng.",
@@ -63,9 +63,9 @@ export const article: ResourceArticle = {
     {
       heading: "pH nước ao tôm bao nhiêu là bình thường?",
       body: [
-        "pH bình thường của ao tôm thẻ là 7,8 đến 8,3, với mức dao động trong ngày ổn định.",
+        "pH bình thường của ao tôm thẻ là 7,5 đến 8,5, với mức dao động trong ngày ổn định.",
         "Ban ngày tảo lấy carbon dioxide nên pH tăng. Ban đêm hô hấp thải carbon dioxide làm pH giảm. Độ kiềm giúp hãm mức dao động này. Nếu chênh lệch sáng chiều lớn dần, bạn hãy kiểm tra độ kiềm, thời tiết và [màu nước ao](/vi/resources/shrimp-pond-water-colour-algae).",
-        "Khoảng rộng 7,5 đến 8,5 nhìn chung có thể chấp nhận được. Dùng 7,8 đến 8,3 làm mốc thực tế. Kiểm tra sớm nếu pH thường xuyên gần hoặc xuống dưới 7,0 hay gần hoặc lên trên 9,0.",
+        "Giữ chênh lệch pH sáng và chiều dưới 0,5. Kiểm tra ao nếu pH thường xuyên gần hoặc xuống dưới 7,0, hoặc pH buổi chiều gần 9,0. pH trên 9,5 có thể gây hại cho tôm của bạn.",
       ],
     },
     {
@@ -136,7 +136,7 @@ export const article: ResourceArticle = {
           ],
           [
             "Độ pH",
-            "7,8 đến 8,3 với dao động trong ngày ổn định",
+            "7,5 đến 8,5 với dao động trong ngày ổn định",
             "Chênh lệch sáng - chiều giãn rộng hoặc dao động ra ngoài ngưỡng cơ sở của ao",
             "Biến động đột ngột, nhiều lần đo chạm ngưỡng < 7,0 hoặc > 9,0, hoặc tôm có biểu hiện bất thường. Độ kiềm, mật độ tảo, hô hấp quần thể, mưa lớn, độ mặn, nhiệt độ và hiệu chuẩn máy đo.",
             "Lúc mặt trời mọc và giữa buổi chiều tại các vị trí lấy mẫu cố định",
@@ -256,7 +256,7 @@ export const article: ResourceArticle = {
   faqs: [
     {
       question: "Các thông số chất lượng nước lý tưởng cho tôm thẻ chân trắng là bao nhiêu?",
-      answer: "Mốc nuôi thương phẩm là DO trên 5 mg/L, pH 7,8 đến 8,3, nhiệt độ 28 đến 32°C, độ mặn 10 đến 25 ppt, độ kiềm 100 đến 160 mg/L và NH3 dưới 0,05 mg/L. So các mốc với chỉ số thường thấy trong ao của bạn và tập tính của tôm.",
+      answer: "Mốc nuôi thương phẩm là DO trên 5 mg/L, pH 7,5 đến 8,5, nhiệt độ 28 đến 32°C, độ mặn 10 đến 25 ppt, độ kiềm 100 đến 160 mg/L và NH3 dưới 0,05 mg/L. So các mốc với chỉ số thường thấy trong ao của bạn và tập tính của tôm.",
     },
     {
       question: "Hàm lượng amoniac an toàn trong ao nuôi tôm là bao nhiêu?",
@@ -276,7 +276,7 @@ export const article: ResourceArticle = {
     },
     {
       question: "Độ pH lý tưởng cho ao tôm thẻ chân trắng là bao nhiêu và mức biến động ngày đêm nào là an toàn?",
-      answer: "Mốc pH là 7,8 đến 8,3, với mức dao động từ sáng đến chiều nhỏ và ổn định. Nếu dao động lớn dần hoặc pH thường xuyên gần hay vượt các mốc 7,0 và 9,0, kiểm tra độ kiềm, tảo, thời tiết và hiệu chuẩn máy.",
+      answer: "Mốc pH là 7,5 đến 8,5, với mức dao động từ sáng đến chiều nhỏ và ổn định. Nếu dao động lớn dần hoặc pH thường xuyên gần hay vượt các mốc 7,0 và 9,0, kiểm tra độ kiềm, tảo, thời tiết và hiệu chuẩn máy.",
     },
     {
       question: "DO trong ao thấp nhất vào lúc nào?",

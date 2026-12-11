@@ -88,7 +88,7 @@ export const article: ResourceArticle = {
         "Disparitas ukuran ekstrem: Dalam satu kali tarikan jala sampling, terlihat variasi bobot tubuh yang sangat timpang (udang kerdil 4 gram bercampur udang 12 gram).",
         "Pembengkakan nilai FCR: Pakan di anco terus habis dikonsumsi, namun biomassa panen tidak bertambah secara proporsional akibat malabsorpsi pakan.",
         "Atrofi hepatopankreas: Pengamatan mikroskopis menunjukkan tubulus hepatopankreas mengecil, pucat, kehilangan droplet lipid, dan dipenuhi vakuola spora.",
-        "Kotoran putih mengambang (opsional): Feses putih terapung dapat teramati di permukaan tepi pematang jika terjadi koinfeksi sekunder dengan bakteri Vibrio.",
+        "Kotoran putih mengambang (opsional): Feses putih terapung dapat teramati di permukaan tepi pematang jika terjadi koinfeksi sekunder dengan bakteri Vibrio. Kalau kamu lihat kotoran putih, baca panduan ini. [Bagaimana cara mengatasi berak putih (white feces) pada udang vaname?](/id/resources/white-feces-disease-shrimp)",
       ],
     },
     {

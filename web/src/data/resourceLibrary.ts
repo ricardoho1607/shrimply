@@ -183,8 +183,8 @@ const sources = {
   },
   probioticsReview: {
     title: "The Role of Probiotics in Vannamei Shrimp Aquaculture Performance",
-    publisher: "Fish and Shellfish Immunology Reports",
-    url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC10082739/",
+    publisher: "Veterinary World",
+    url: "https://www.veterinaryworld.org/Vol.16/March-2023/26.html",
   },
   wfsMultifactorialReview: {
     title: "White Feces Syndrome, A Multifactorial Syndrome of Cultured Shrimp: A Mini Review",
@@ -344,7 +344,7 @@ export const resourceArticles: ResourceArticle[] = [
     title: "Vannamei Pond Water Quality: DO, pH and Temperature",
     seoTitle: "Vannamei Pond Water Quality: DO, pH and Temperature",
     heading: "What DO, pH, temperature and salinity do vannamei need?",
-    description: "Vannamei targets: DO above 5 mg/L, pH 7.8 to 8.3, 28 to 32°C, salinity 10 to 25 ppt, alkalinity 100 to 160 mg/L, and free ammonia below 0.05 mg/L in grow-out.",
+    description: "Vannamei targets: DO above 5 mg/L, pH 7.5 to 8.5, 28 to 32°C, salinity 10 to 25 ppt, alkalinity 100 to 160 mg/L, and free ammonia below 0.05 mg/L in grow-out.",
     quickAnswerLabel: "Quick Answer",
     intro: "Compare each reading with your pond's usual trend, sampling time and depth, and how your shrimp are moving and eating before you judge whether the water is safe.",
     authorBlockLabel: "Author and Expert Reviewer",
@@ -365,7 +365,7 @@ export const resourceArticles: ResourceArticle[] = [
       "water quality monitoring",
     ],
     publishedAt: "2026-08-31",
-    updatedAt: "2026-12-11",
+    updatedAt: "2026-12-12",
     image: {
       src: "/resources/images/vannamei-water-quality-topic-19.webp",
       alt: "Vannamei pond water quality reference card for DO, pH, temperature, salinity, alkalinity, ammonia and nitrite",
@@ -374,10 +374,10 @@ export const resourceArticles: ResourceArticle[] = [
     },
     imageBeforeQuickAnswer: true,
     relatedFeature: { label: "Water Quality Software", href: "/shrimp-water-quality-monitoring-software" },
-    takeaways: ["Practical water quality targets for vannamei ponds are DO above 5 mg/L, pH 7.8 to 8.3, temperature 28 to 32°C, salinity 10 to 25 ppt, alkalinity 100 to 160 mg/L, and NH3 below 0.05 mg/L."],
+    takeaways: ["Practical water quality targets for vannamei ponds are DO above 5 mg/L, pH 7.5 to 8.5, temperature 28 to 32°C, salinity 10 to 25 ppt, alkalinity 100 to 160 mg/L, and NH3 below 0.05 mg/L."],
     keyTakeawaysAfterContent: true,
     keyTakeaways: [
-      "For vannamei pond water quality, aim for pH 7.8 to 8.3 with a small daily swing.",
+      "For vannamei pond water quality, aim for pH 7.5 to 8.5 with a small daily swing.",
       "Check DO before dawn and keep it above 5 mg/L.",
       "Use 28 to 32°C as your temperature reference.",
       "Use 10 to 25 ppt as your growth reference for salinity.",
@@ -397,9 +397,9 @@ export const resourceArticles: ResourceArticle[] = [
       {
         heading: "What pH is normal for a shrimp pond?",
         body: [
-          "Normal pH for a vannamei pond is 7.8 to 8.3 with a steady daily swing.",
+          "Normal pH for a vannamei pond is 7.5 to 8.5 with a steady daily swing.",
           "In daylight algae take up carbon dioxide, so pH rises. At night respiration releases carbon dioxide and pH drops. Alkalinity cushions that swing. If the gap from morning to afternoon widens, check alkalinity, weather and [pond water colour](/resources/shrimp-pond-water-colour-algae).",
-          "A broad range of 7.5 to 8.5 is generally acceptable. Use 7.8 to 8.3 as your practical target. Investigate if pH repeatedly nears or crosses the lower limit of 7.0 or the upper limit of 9.0.",
+          "Keep the daily pH swing below 0.5. Check the pond if pH repeatedly nears or drops below 7.0, or if afternoon pH approaches 9.0. Above 9.5, pH can harm your shrimp.",
         ],
       },
       {
@@ -470,7 +470,7 @@ export const resourceArticles: ResourceArticle[] = [
             ],
             [
               "pH",
-              "7.8 to 8.3 with a steady daily swing",
+              "7.5 to 8.5 with a steady daily swing",
               "A widening morning-to-afternoon swing or movement outside the pond baseline",
               "Rapid change, repeated values near < 7.0 or > 9.0, or abnormal shrimp behaviour. Alkalinity, algae, respiration, rain, salinity, temperature, and test calibration.",
               "Near sunrise and mid-afternoon at consistent locations",
@@ -590,7 +590,7 @@ export const resourceArticles: ResourceArticle[] = [
     faqs: [
       {
         question: "What are the ideal water quality parameters for Vannamei shrimp?",
-        answer: "Practical grow-out targets are DO above 5 mg/L, pH 7.8 to 8.3, temperature 28 to 32°C, salinity 10 to 25 ppt, alkalinity 100 to 160 mg/L, and NH3 below 0.05 mg/L. Compare them with what is usual for your pond and how your shrimp behave.",
+        answer: "Practical grow-out targets are DO above 5 mg/L, pH 7.5 to 8.5, temperature 28 to 32°C, salinity 10 to 25 ppt, alkalinity 100 to 160 mg/L, and NH3 below 0.05 mg/L. Compare them with what is usual for your pond and how your shrimp behave.",
       },
       {
         question: "What is the safe ammonia level for shrimp ponds?",
@@ -610,7 +610,7 @@ export const resourceArticles: ResourceArticle[] = [
       },
       {
         question: "What is the ideal pH for Vannamei ponds and how much daily fluctuation is safe?",
-        answer: "Aim for pH 7.8 to 8.3 with a steady, small swing from morning to afternoon. If the swing widens or pH repeatedly nears or crosses the lower limit of 7.0 or the upper limit of 9.0, check alkalinity, algae, weather and meter calibration.",
+        answer: "Aim for pH 7.5 to 8.5 with a steady, small swing from morning to afternoon. If the swing widens or pH repeatedly nears or crosses the lower limit of 7.0 or the upper limit of 9.0, check alkalinity, algae, weather and meter calibration.",
       },
       {
         question: "When is pond DO at its lowest?",
@@ -2372,104 +2372,163 @@ export const resourceArticles: ResourceArticle[] = [
     slug: "white-feces-disease-shrimp",
     section: "Water, Health, and Risk",
     label: "Disease Risk",
-    author: defaultResourceAuthor,
+    author: { ...defaultResourceAuthor, type: "Organization" },
     reviewer: defaultTechnicalReviewer,
-    title: "White Feces Disease in Shrimp (WFD): Causes, Response, and Prevention",
-    description: "A deep dive into shrimp white feces disease, WFD, or white feces syndrome, including signs, pond parameters, EHP and Vibrio risk, treatment response, Bacillus probiotics, and prevention.",
-    readTime: "9 min read",
+    title: "How to Manage White Feces in Vannamei Shrimp",
+    seoTitle: "How to Manage White Feces in Vannamei Shrimp",
+    heading: "How do you manage white feces in vannamei shrimp?",
+    description: "To manage white feces in vannamei, cut feed by 30 to 50 percent, keep DO above 5 mg/L, raise alkalinity to 120 to 150 ppm. Avoid unsupervised antibiotic use.",
+    quickAnswerLabel: "Quick Answer",
+    quickAnswer: "The first response to white feces in vannamei shrimp is to cut feed by 30 to 50 percent, keep DO above 5 mg/L, and gradually raise alkalinity to 120 to 150 ppm while siphoning the pond bottom.",
+    authorBlockLabel: "Author and Expert Reviewer",
+    readTime: "6 min read",
     tags: ["white feces disease", "WFD", "WFS", "EHP", "Vibrio", "Bacillus", "probiotics"],
     publishedAt: "2026-06-12",
+    updatedAt: "2026-12-12",
     image: {
-      src: "/resources/images/white-feces-disease-wfd-shrimp-guide.png",
-      alt: "White feces disease WFD shrimp farming guide showing symptoms, EHP and Vibrio risk factors, pond water parameters, immediate response, and prevention steps",
-      width: 1672,
-      height: 941,
+      src: "/resources/images/white-feces-protocol-topic-20.webp",
+      alt: "Vannamei white feces response card: cut feed by 30 to 50 percent, keep DO above 5 mg/L, raise alkalinity to 120 to 150 ppm, siphon the bottom, separate gear, and avoid unsupervised antibiotics.",
+      width: 1440,
+      height: 810,
     },
+    imageBeforeQuickAnswer: true,
     relatedFeature: { label: "Disease Alerts", href: "/features/disease-alerts" },
     takeaways: [
-      "White feces disease is better treated as a multifactorial gut-health and pond-stability problem, not a single-pathogen event.",
-      "High organic load, feed waste, unstable pH or alkalinity, low dissolved oxygen, ammonia or nutrient buildup, EHP, Vibrio, and gut dysbiosis can work together.",
-      "Long-term prevention depends on clean pond preparation, strong seed screening, stable water quality, careful feeding, biosecurity, and routine use of proven probiotics or feed additives.",
+      "The first response to white feces in vannamei shrimp is to cut feed by 30 to 50 percent, keep DO above 5 mg/L, and gradually raise alkalinity to 120 to 150 ppm while siphoning the pond bottom.",
     ],
+    keyTakeawaysAfterContent: true,
     keyTakeaways: [
-      "If you suspect white feces disease in shrimp, check the pond surface and feed trays for white fecal strings.",
-      "Reduce the ration when your shrimp eat less so uneaten feed does not build up on the pond bottom.",
-      "Check dissolved oxygen, pH, ammonia, and nitrite for signs of water-quality stress in your pond.",
-      "If you see signs of white feces disease, ask a lab to test for EHP and Vibrio where testing is available, since white feces alone cannot tell you the cause.",
+      "Start managing white feces in vannamei shrimp by cutting feed by 30 to 50 percent to reduce leftovers on the bottom.",
+      "Keep DO above 5 mg/L so your shrimp get enough oxygen.",
+      "Raise alkalinity gradually to 120 to 150 ppm to steady pH.",
+      "Siphon the bottom carefully to remove sludge, feces, and dead shrimp.",
+      "Keep equipment from affected ponds separate so waste on the gear stays out of other ponds.",
     ],
     sections: [
       {
-        heading: "What WFD actually is",
+        heading: "What causes white feces in vannamei shrimp?",
         body: [
-          "White feces disease, often called white feces syndrome, is recognized on farms when white fecal strings float on the pond surface or appear in feed trays. Affected shrimp may show a pale or empty gut, yellow-white intestinal tract, weak appetite, slow growth, size variation, soft shell, chronic mortality, and poor FCR.",
-          "The important point for farm teams is that WFD is a syndrome, not a simple diagnosis from one visual sign. Research reviews describe it as multifactorial. Different studies connect WFD or WFS with EHP, Vibrio species, gut microbiome imbalance, damaged hepatopancreas tissue, pond bacterial shifts, and deteriorating water quality.",
-          "That means a farm response should not stop at naming the disease. The manager needs to ask: what changed in appetite, feed waste, water quality, organic load, pond bottom condition, Vibrio pressure, EHP risk, and recent biosecurity?",
+          "White feces syndrome can develop when several factors come together, including EHP, disease-causing Vibrio, a dirty pond bottom, and declining water quality.",
+          "[EHP](/resources/ehp-shrimp-disease) damages the hepatopancreas, an organ your shrimp use to digest feed. When it is damaged, digestion and gut health suffer. Vibrio can take advantage when your shrimp are weakened. A PLOS ONE study reproduced white feces in shrimp that already had EHP and were exposed to a particular strain of Vibrio parahaemolyticus.",
+          "When the types and numbers of gut bacteria shift, the community can fall out of balance. This is called dysbiosis. Leftover feed and waste give bacteria such as Vibrio more to feed on. Decomposing bacteria also use up oxygen as the waste breaks down.",
+          "Check [your pond water quality](/resources/vannamei-water-quality-parameters) when DO (dissolved oxygen) drops below 3.0 mg/L, alkalinity falls below 80 ppm, or daily pH swings exceed 0.5. Low DO makes it harder for shrimp to get oxygen, and low alkalinity makes pH easier to shift. A Scientific Reports study also found differences in water quality and bacterial communities between healthy and affected ponds.",
         ],
       },
       {
-        heading: "Why one cause is rarely enough",
+        heading: "How can you tell if your shrimp have white feces?",
         body: [
-          "A PLOS ONE infection study reproduced WFS in whiteleg shrimp when shrimp were pre-infected with EHP and then challenged with a particular Vibrio parahaemolyticus isolate. The authors concluded that the result showed a synergistic relationship between EHP and the Vibrio isolate.",
-          "That finding is useful for farms because it explains why some ponds with EHP do not always show WFD, and why some Vibrio counts alone do not predict the whole problem. The disease expression can depend on the condition of the shrimp gut, hepatopancreas, pond environment, and microbial community at the same time.",
-          "More recent probiotic research also supports the co-infection and microbiome view. A 2024 npj Biofilms and Microbiomes paper validated a three-Vibrio pathogen cocktail in WFS etiology and tested a designed probiotic mix including Bacillus subtilis as part of the prevention strategy.",
+          "Look for pale white fecal strings floating or collecting in feed trays, with appetite sometimes dropping 2 to 3 days before you see them.",
+          "Check still corners, the areas where paddlewheel currents carry debris, and every feed tray. Use your [feed tray observations](/resources/feed-tray-observations) to see when your shrimp started leaving feed.",
+          "When you sample, check for an empty or whitish-yellow gut, a small, pale hepatopancreas, soft shells, and increasingly uneven sizes. Check whether average daily weight gain (ADG) has slowed, feed conversion ratio (FCR) has risen, or low-level mortality keeps going. These signs help you choose samples for examination.",
         ],
       },
       {
-        heading: "Parameters and pond conditions that raise WFD risk",
+        heading: "How are white feces and white gut disease different?",
         body: [
-          "Farmers should watch WFD risk through the pond trend, not only a single water test. Research on bacterial communities during WFD outbreaks found disease events coincided with sudden water-parameter changes, pond bacterial shifts, and appetite decline two to three days before visible disease.",
-          "The most important parameters to review are dissolved oxygen, pH, alkalinity, temperature, salinity, ammonia, nitrite, phosphate, turbidity, suspended solids, organic matter, feed tray leftovers, and Vibrio pressure. In the same Scientific Reports study, healthy and diseased pond separation was influenced by presumptive pathogenic Vibrio, ammonium, phosphate, pH, temperature, and turbidity, while nitrite, nitrate, reactive silicate, and salinity also contributed to pond differences.",
-          "Low oxygen and weak buffering make the situation worse. The paper also notes earlier reports where dissolved oxygen below 3.0 mg/L and alkalinity below 80 ppm were associated with peak mortality during WFD outbreaks. For practical management, farms should not wait until DO is critically low; appetite drops, cloudy water, rising organic load, or unstable pH should trigger review earlier.",
+          "White feces are white droppings you see on the water or in feed trays, while white gut is a pale or white intestine you see when you sample shrimp, and they often appear together.",
+          "A gut can look white when it is empty or affected. This sign can occur with white feces, EHP, or Vibrio-related problems. Gut color alone cannot establish the cause.",
+          "If your shrimp have pale guts before you see white feces, check the pond now. Cut feed, measure DO, inspect the bottom, and take shrimp samples. If a lab is available, ask for EHP PCR and a Vibrio count.",
         ],
       },
       {
-        heading: "Immediate response when white feces appear",
+        heading: "How do you respond to white feces in shrimp?",
         body: [
-          "First, confirm the pattern. Check multiple pond areas and feed trays, sample shrimp for gut condition, compare appetite against the previous three to five days, and record mortality. If diagnostic support is available, test for EHP and relevant Vibrio instead of relying on visual signs only.",
-          "Second, reduce the pond stress load. Adjust feeding based on tray response, remove excess organic material where the farm system allows it, strengthen aeration, stabilize alkalinity and pH carefully, and review ammonia and nitrite. Avoid aggressive chemical action that shocks shrimp or collapses the pond microbial balance.",
-          "Third, isolate the risk operationally. Keep equipment, nets, siphon tools, boots, and personnel movement controlled between affected and unaffected ponds. WFD material and fecal strings can carry microbial risk, so pond-to-pond transfer through tools or water handling should be treated seriously.",
+          "Cut feed by 30 to 50 percent or pause briefly if feed remains in the trays, keep DO above 5 mg/L, siphon the pond bottom, and gradually raise alkalinity to 120 to 150 ppm.",
+          "Check how widespread the signs are first. Compare feed intake with your records from 3 to 5 days earlier and track daily mortality. Take shrimp samples. If a lab is available, ask for EHP PCR and a Vibrio count using TCBS agar.",
+          "Uneaten feed decays on the bottom, feeds Vibrio, and uses up oxygen. Adjust [your daily ration](/resources/vannamei-feeding-rate) based on what you see in the trays. Recheck DO, ammonia, and nitrite after you act. Alkalinity buffers pH swings, so raise it gradually and check pH to avoid stressing your shrimp.",
+          "Keep gear separate and stop discharge from entering other ponds because both can carry pathogens. Avoid using harsh disinfectants indiscriminately in stocked ponds. They can add stress and disrupt bacteria that break down waste. If mortality keeps rising, contact an aquatic animal health specialist.",
+        ],
+        table: {
+          caption: "White feces response protocol",
+          compact: true,
+          columns: [
+            "What to check",
+            "What to do",
+          ],
+          rows: [
+            [
+              "Feed",
+              "Cut by 30 to 50 percent or pause feeding briefly if feed remains in the trays.",
+            ],
+            [
+              "DO",
+              "Keep it above 5 mg/L with maximum aeration.",
+            ],
+            [
+              "Alkalinity",
+              "Gradually raise it to 120 to 150 ppm.",
+            ],
+            [
+              "Bottom siphoning",
+              "Siphon intensively and carefully to remove sludge, feces, and dead shrimp.",
+            ],
+            [
+              "Equipment",
+              "Keep equipment separate between ponds. Sterilize nets, feed trays, buckets, and hoses.",
+            ],
+            [
+              "Antibiotics",
+              "Avoid unsupervised use. Medication requires a lab diagnosis and an authorized specialist.",
+            ],
+          ],
+        },
+        afterTable: "If you feed 100 kg a day, a 30 to 50 percent cut brings the ration down to 50 to 70 kg a day. That keeps 30 to 50 kg of feed a day out of the pond, where any uneaten portion could decay on the bottom and feed Vibrio.",
+      },
+      {
+        heading: "Can you use antibiotics for white feces?",
+        body: [
+          "Avoid unsupervised antibiotics for white feces because the syndrome involves several factors and cannot be traced to a single bacterial infection.",
+          "The wrong antibiotic can damage helpful gut bacteria, select for resistant bacteria, and leave residues at harvest. Only consider medication after a lab diagnosis and under a veterinarian or authorized specialist.",
+          "If you use supplements or [Bacillus probiotics](/resources/probiotik-udang-vaname), follow the product label and your specialist's advice. The strain and how many spores are still alive when you apply it affect the result. A 2024 npj Biofilms and Microbiomes study tested a particular mix containing Bacillus subtilis. Its results apply to that mix.",
         ],
       },
       {
-        heading: "Treatment support: what is realistic",
+        heading: "How do you prevent white feces in the next cycle?",
         body: [
-          "There is no responsible one-step cure for WFD that should be promised across all farms. A realistic treatment response supports the shrimp gut, lowers pathogen pressure, improves water stability, and removes the management conditions that allowed the outbreak to expand.",
-          "A practical support program may include feed reduction during weak appetite, gut-support feed additives, vitamin or immunostimulant support where already approved by the farm veterinarian or technical advisor, water-quality correction, pond-bottom management, and probiotic use. The exact product, dose, and timing should follow local regulation, label instructions, and professional diagnosis.",
-          "Antibiotics should not be used casually. WFD is not always a simple bacterial infection, and antibiotic misuse can damage farm credibility, residue compliance, pond microbiota, and future disease control. If antibiotics are considered, that decision should come from diagnostic evidence and local veterinary guidance.",
-        ],
-      },
-      {
-        heading: "Bacillus and probiotic prevention",
-        body: [
-          "Bacillus-based probiotics are useful because they can support pond microbial stability and organic matter processing, and some strains can directly antagonize pathogens. The important word is strain. A product should be selected for evidence, viability, storage quality, and farm fit, not just because the label says probiotic.",
-          "A 2024 designed-probiotic WFS study used a mix that included Bacillus subtilis along with Ruegeria, Nioella, and Streptomyces strains. The authors reported protection through gut microbiome stability, pathogen antagonism, and shrimp immune pathway activation. This does not mean every Bacillus product will prevent WFD, but it supports the long-term strategy of building a more resilient gut and pond microbiome.",
-          "Separate pond-water probiotic work in Pacific white shrimp ponds found that probiotic water additives reduced ammonia and total Vibrio counts while improving dissolved oxygen under minimum-water-exchange conditions. That aligns with the farm logic: probiotics work best as part of a prevention program before the pond becomes overloaded, not as a last-minute rescue after appetite has already crashed.",
-        ],
-      },
-      {
-        heading: "Long-term prevention plan",
-        body: [
-          "Prevention starts before stocking. Use clean pond preparation, remove sludge, dry and disinfect where appropriate, screen post-larvae for major pathogens including EHP when available, and avoid stocking seed with weak gut condition or unknown health status.",
-          "During culture, keep feeding disciplined. Use feed trays, avoid pushing feed when appetite drops, record feed by pond, and compare feed response with DO, pH, ammonia, nitrite, and weather. Overfeeding is one of the fastest ways to create the organic load that favors microbial instability.",
-          "Build a routine WFD risk review. At least weekly, review appetite, white feces observations, gut color, soft shell, mortality, growth, FCR movement, DO, pH, alkalinity, ammonia, nitrite, salinity, turbidity, and recent probiotic or additive use. The goal is early correction while shrimp are still eating, not a late response after growth has stalled.",
-        ],
-      },
-      {
-        heading: "How Shrimply records help",
-        body: [
-          "WFD is exactly the kind of problem that becomes clearer when pond records are connected. Feed logs show whether appetite dropped before white feces appeared. Water-quality trends show whether pH, DO, ammonia, nitrite, or turbidity shifted. Sampling shows whether MBW and ADG slowed. Mortality logs show whether the issue is chronic or acute.",
-          "For Orson AI and disease alerts, the strongest input is not one note that says WFD. The useful input is the last several water-quality records, sampling results, feed tray observations, mortality entries, feed changes, and treatments. That gives the farm a better chance of separating a gut-health problem from a water-quality problem, a feed-management problem, or a biosecurity failure.",
+          "Start before stocking with a clean pond bottom and SPF postlarvae that test negative for EHP by PCR, then use feed trays every day after stocking.",
+          "Remove sludge, dry and disinfect the empty pond bottom, and filter incoming water. This cuts waste buildup and the chance of bringing in pathogens with water. SPF means free of specific pathogens, so check the EHP PCR result for the batch you receive.",
+          "Hold off on raising feed when trays have leftovers. Each week, review trays, white feces, gut color, ADG, FCR, DO, pH, alkalinity, ammonia, nitrite, and [mortality records](/resources/shrimp-mortality-tracking). Comparing records helps you see changes that happen together.",
         ],
       },
     ],
-    checklist: [
-      "Check white fecal strings, pale gut, appetite drop, soft shell, mortality, MBW slowdown, and FCR movement together.",
-      "Review DO, pH, alkalinity, ammonia, nitrite, phosphate, turbidity, salinity, temperature, organic load, and feed tray leftovers.",
-      "Test for EHP and relevant Vibrio where diagnostic support is available.",
-      "Reduce feed during weak appetite and correct water quality gradually.",
-      "Strengthen aeration, pond-bottom management, and equipment biosecurity.",
-      "Use Bacillus or multi-strain probiotics as a planned prevention tool, not only as a crisis response.",
-      "Record every action so the next pond review can compare response against appetite, water quality, growth, and mortality.",
+    checklist: [],
+    recordWithShrimply: {
+      heading: "Record it with Shrimply",
+      body: "Record feed tray checks, white feces, DO, and mortality by pond in Shrimply, and Orson can help you read the trends. Try it free for up to 10 ponds. Also log pH, alkalinity, ammonia, nitrite, and probiotic use by pond each day. Compare with the records from 3 to 5 days earlier to catch appetite drops 2 to 3 days before white feces appear.",
+      app: {
+        href: "/vannamei-shrimp-farming-app",
+        label: "Shrimply shrimp farming app",
+      },
+      pricing: {
+        href: "/pricing",
+        label: "See Shrimply plans",
+      },
+    },
+    faqs: [
+      {
+        question: "What are the early signs of white feces in vannamei shrimp?",
+        answer: "Appetite at the feed tray can drop 2 to 3 days before white fecal strings appear on the surface or in the trays.",
+      },
+      {
+        question: "Does a single microorganism cause white feces?",
+        answer: "White feces can result from a mix of EHP, Vibrio, and pond conditions. DO below 3.0 mg/L and alkalinity below 80 ppm can add to your shrimp's stress.",
+      },
+      {
+        question: "What should you do first when you see white feces?",
+        answer: "Cut feed by 30 to 50 percent, keep DO above 5 mg/L, gradually raise alkalinity to 120 to 150 ppm, siphon the bottom, and separate equipment.",
+      },
+      {
+        question: "What is the difference between white feces and white gut?",
+        answer: "White feces are visible white droppings, while white gut is a pale or white intestine you see when sampling. They often occur together and call for the same initial pond checks.",
+      },
+      {
+        question: "Can white feces spread to other ponds?",
+        answer: "Pathogens involved can reach other ponds in water or on equipment. Separate and sterilize gear used in affected ponds.",
+      },
+      {
+        question: "Can you still harvest shrimp with white feces?",
+        answer: "You can still harvest if your shrimp reach the market size you are aiming for, although growth usually slows. Base the decision on shrimp condition and advice from a specialist.",
+      },
     ],
     sources: [
       sources.wfsMultifactorialReview,
@@ -2478,6 +2537,7 @@ export const resourceArticles: ResourceArticle[] = [
       sources.wfsDesignedProbiotics,
       sources.probioticAmmoniaShrimpPonds,
       sources.probioticsReview,
+      { title: "Penaeus vannamei species fact sheet", publisher: "FAO", url: "https://www.fao.org/fishery/docs/CDrom/aquaculture/I1129m/file/en/en_whitelegshrimp.htm" },
     ],
   },
   {
@@ -2523,7 +2583,7 @@ export const resourceArticles: ResourceArticle[] = [
         heading: "What farmers usually see",
         body: [
           "The most common warning sign is a pond that stops gaining weight as expected. MBW may move slowly, ADG may flatten, feed response may weaken, and size variation can become more obvious at sampling or harvest.",
-          "Some ponds show pale or empty gut, soft shell, poor appetite, or white fecal strings, but these signs are not consistent enough to diagnose EHP by sight. The WOAH disease card notes that external signs are often absent except for growth retardation over time, while white feces can appear in some cases and not others.",
+          "Some ponds show pale or empty gut, soft shell, poor appetite, or white fecal strings, but these signs are not consistent enough to diagnose EHP by sight. The WOAH disease card notes that external signs are often absent except for growth retardation over time, while white feces can appear in some cases and not others. If you see white droppings, start here. [How do you manage white feces in vannamei shrimp?](/resources/white-feces-disease-shrimp)",
           "That is why the farm should treat EHP suspicion as a trend problem. A single observation is weak. A pattern across MBW, ADG, FCR, appetite, pond history, and lab results is much stronger.",
         ],
       },

@@ -115,6 +115,7 @@ export const article: ResourceArticle = {
         "Ruột đầy, đặc và nâu sẫm cho thấy tôm vừa ăn tốt. Ruột rỗng, đứt đoạn hoặc trắng nhợt có thể liên quan đến stress hoặc rối loạn tiêu hóa, kể cả nhiễm trùng.",
         "Gan tụy là cơ quan tiêu hóa ở đầu. Ở tôm khỏe, cơ quan này thường chắc và nâu sẫm. Nếu nhợt, sưng hoặc mềm, kiểm tra kỹ vì nó giúp tiêu hóa và dự trữ dinh dưỡng.",
         "Phân đặc và chìm thường là bình thường. Phân mềm, nhớt hoặc trắng có thể là dấu hiệu sớm của vấn đề như hội chứng phân trắng. Xem dấu hiệu đó có ở nhiều nhá không.",
+        "Nếu bạn thấy phân trắng, hãy xem các bước xử lý ban đầu trong bài này. [Bạn xử lý bệnh phân trắng trên tôm thẻ chân trắng thế nào?](/vi/resources/white-feces-disease-shrimp)",
         "Vỏ rụng cho thấy tôm đang lột xác. Nếu nhiều vỏ xuất hiện cùng lúc, kiểm tra xem sức ăn có giảm trước khi đổi khẩu phần.",
       ],
     },

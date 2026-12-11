@@ -113,6 +113,7 @@ export const article: ResourceArticle = {
         "A full, solid, dark brown gut shows the shrimp has eaten well. An empty, broken-looking, or pale gut can point to stress or digestive trouble, including infection.",
         "The hepatopancreas is the digestive organ in the head. It is usually firm and dark brown in healthy shrimp. Check further if it looks pale, swollen, or soft because it helps digest and store nutrients.",
         "Solid droppings that sink are usually normal. Soft, slimy, or white droppings can be an early sign of a problem such as white feces syndrome. Check whether several trays show it.",
+        "If you see white droppings, start here. [How do you manage white feces in vannamei shrimp?](/resources/white-feces-disease-shrimp)",
         "Shed shells show that shrimp are moulting. If many shells appear together, check whether appetite also falls before changing feed.",
       ],
     },

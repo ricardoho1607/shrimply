@@ -10,7 +10,7 @@ export const article: ResourceArticle = {
   title: "Kualitas Air Tambak Udang Vaname: DO, pH dan Suhu",
   seoTitle: "Kualitas Air Tambak Udang Vaname: DO, pH dan Suhu",
   heading: "Berapa DO, pH, suhu, dan salinitas normal untuk udang vaname?",
-  description: "Udang vaname: DO di atas 5 mg/L, pH 7,8 sampai 8,3, suhu 28 sampai 32°C, salinitas 10 sampai 25 ppt, alkalinitas 100 sampai 160 mg/L, NH3 di bawah 0,05 mg/L.",
+  description: "Udang vaname: DO di atas 5 mg/L, pH 7,5 sampai 8,5, suhu 28 sampai 32°C, salinitas 10 sampai 25 ppt, alkalinitas 100 sampai 160 mg/L, NH3 di bawah 0,05 mg/L.",
   quickAnswerLabel: "Jawaban Singkat",
   intro: "Bandingkan hasil ukur dengan tren kolam mu, jam dan kedalaman ukur, serta perilaku dan nafsu makan udang mu sebelum menyimpulkan airnya aman.",
   authorBlockLabel: "Penulis dan Peninjau Ahli",
@@ -31,7 +31,7 @@ export const article: ResourceArticle = {
     "monitoring kualitas air",
   ],
   publishedAt: "2026-08-31",
-  updatedAt: "2026-12-11",
+  updatedAt: "2026-12-12",
   image: {
     src: "/resources/images/vannamei-water-quality-topic-19.webp",
     alt: "Kartu acuan kualitas air tambak udang vaname untuk DO, pH, suhu, salinitas, alkalinitas, amonia, dan nitrit",
@@ -40,10 +40,10 @@ export const article: ResourceArticle = {
   },
   imageBeforeQuickAnswer: true,
   relatedFeature: { label: "Software Kualitas Air", href: "/id/features/water-quality-monitoring" },
-  takeaways: ["Kualitas air tambak udang vaname yang normal adalah DO di atas 5 mg/L, pH 7,8 sampai 8,3, suhu 28 sampai 32°C, salinitas 10 sampai 25 ppt, alkalinitas 100 sampai 160 mg/L, dan NH3 di bawah 0,05 mg/L."],
+  takeaways: ["Kualitas air tambak udang vaname yang normal adalah DO di atas 5 mg/L, pH 7,5 sampai 8,5, suhu 28 sampai 32°C, salinitas 10 sampai 25 ppt, alkalinitas 100 sampai 160 mg/L, dan NH3 di bawah 0,05 mg/L."],
   keyTakeawaysAfterContent: true,
   keyTakeaways: [
-    "Acuan kualitas air tambak udang vaname untuk pH adalah 7,8 sampai 8,3 dengan ayunan harian kecil.",
+    "Acuan kualitas air tambak udang vaname untuk pH adalah 7,5 sampai 8,5 dengan ayunan harian kecil.",
     "Cek DO sebelum subuh dan jaga di atas 5 mg/L.",
     "Pakai 28 sampai 32°C sebagai acuan suhu.",
     "Pakai 10 sampai 25 ppt sebagai acuan salinitas untuk pertumbuhan.",
@@ -63,9 +63,9 @@ export const article: ResourceArticle = {
     {
       heading: "Berapa pH air tambak udang yang normal?",
       body: [
-        "pH normal air tambak udang vaname adalah 7,8 sampai 8,3 dengan pergerakan harian yang terkendali.",
+        "pH normal air tambak udang vaname adalah 7,5 sampai 8,5 dengan pergerakan harian yang terkendali.",
         "Siang hari alga mengambil karbon dioksida sehingga pH naik. Malam hari respirasi melepaskan karbon dioksida sehingga pH turun. Alkalinitas membantu meredam ayunan ini. Kalau selisih pagi dan sore makin lebar, cek alkalinitas, cuaca, dan [warna air tambak](/id/resources/shrimp-pond-water-colour-algae).",
-        "Rentang 7,5 sampai 8,5 masih bisa diterima secara umum. Pakai 7,8 sampai 8,3 sebagai target praktis. Cek segera kalau pH berulang mendekati atau melewati batas bawah 7,0 atau batas atas 9,0.",
+        "Jaga selisih pH pagi dan sore di bawah 0,5. Cek segera kalau pH berulang mendekati atau melewati batas bawah 7,0, atau kalau pH sore mendekati 9,0. Di atas 9,5, pH bisa membahayakan udang mu.",
       ],
     },
     {
@@ -136,7 +136,7 @@ export const article: ResourceArticle = {
           ],
           [
             "pH",
-            "7,8 sampai 8,3 dengan pergerakan harian terkendali",
+            "7,5 sampai 8,5 dengan pergerakan harian terkendali",
             "Fluktuasi pagi-ke-sore yang melebar atau menyimpang dari baseline kolam",
             "Perubahan cepat, nilai berulang mendekati < 7,0 atau > 9,0, atau perilaku udang abnormal. Alkalinitas, kepadatan alga, respirasi, hujan, salinitas, suhu, dan kalibrasi alat ukur.",
             "Menjelang matahari terbit dan tengah sore di titik sampling yang konsisten",
@@ -259,7 +259,7 @@ export const article: ResourceArticle = {
   faqs: [
     {
       question: "Apa saja parameter kualitas air yang ideal untuk udang vaname?",
-      answer: "Acuan praktis pembesaran adalah DO di atas 5 mg/L, pH 7,8 sampai 8,3, suhu 28 sampai 32°C, salinitas 10 sampai 25 ppt, alkalinitas 100 sampai 160 mg/L, dan NH3 di bawah 0,05 mg/L. Bandingkan dengan pola normal kolam mu dan perilaku udang mu.",
+      answer: "Acuan praktis pembesaran adalah DO di atas 5 mg/L, pH 7,5 sampai 8,5, suhu 28 sampai 32°C, salinitas 10 sampai 25 ppt, alkalinitas 100 sampai 160 mg/L, dan NH3 di bawah 0,05 mg/L. Bandingkan dengan pola normal kolam mu dan perilaku udang mu.",
     },
     {
       question: "Berapa kadar amonia yang aman untuk tambak udang?",
@@ -279,7 +279,7 @@ export const article: ResourceArticle = {
     },
     {
       question: "Berapa pH ideal untuk kolam vaname dan berapa fluktuasi harian yang aman?",
-      answer: "Target praktis pH adalah 7,8 sampai 8,3 dengan perubahan pagi ke sore yang stabil dan relatif kecil. Kalau ayunannya melebar atau pH berulang mendekati atau melewati 7,0 di sisi bawah atau 9,0 di sisi atas, cek alkalinitas, alga, cuaca, dan kalibrasi alat.",
+      answer: "Target praktis pH adalah 7,5 sampai 8,5 dengan perubahan pagi ke sore yang stabil dan relatif kecil. Kalau ayunannya melebar atau pH berulang mendekati atau melewati 7,0 di sisi bawah atau 9,0 di sisi atas, cek alkalinitas, alga, cuaca, dan kalibrasi alat.",
     },
     {
       question: "Kapan DO tambak paling rendah?",

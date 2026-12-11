@@ -88,7 +88,7 @@ export const article: ResourceArticle = {
         "Phân đàn kích cỡ gay gắt (Severe size disparity): Chênh lệch size tôm trong cùng ao vượt quá 30–40%.",
         "Hệ số FCR tăng vọt bất thường: Lượng thức ăn tiêu thụ lớn nhưng không tạo ra sinh khối tôm tăng trưởng.",
         "Tế bào ống gan tụy teo tóp: Soi tươi dưới kính hiển vi thấy ống gan tụy rỗng giọt dầu (Lipid droplets) và xuất hiện nhiều thể bào tử.",
-        "Xuất hiện phân trắng nổi mặt ao: Thường xuyên xảy ra khi EHP kết hợp với vi khuẩn Vibrio gây tổn thương hoại tử biểu mô ruột.",
+        "Xuất hiện phân trắng nổi mặt ao: Thường xuyên xảy ra khi EHP kết hợp với vi khuẩn Vibrio gây tổn thương hoại tử biểu mô ruột. Nếu bạn thấy phân trắng, hãy xem các bước xử lý ban đầu trong bài này. [Bạn xử lý bệnh phân trắng trên tôm thẻ chân trắng thế nào?](/vi/resources/white-feces-disease-shrimp)",
       ],
     },
     {
