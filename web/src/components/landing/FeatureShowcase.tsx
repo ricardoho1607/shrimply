@@ -10,6 +10,7 @@ export default function FeatureShowcase({ copy: c, locale }: { copy: LandingCopy
   const [interactive, setInteractive] = useState(false);
   const showcaseRef = useRef<HTMLDivElement | null>(null);
   const stageRef = useRef<HTMLDivElement | null>(null);
+  const panelsRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     const showcase = showcaseRef.current;
@@ -27,13 +28,12 @@ export default function FeatureShowcase({ copy: c, locale }: { copy: LandingCopy
     if (!interactive) return;
     const showcase = showcaseRef.current;
     const stage = stageRef.current;
-    if (!showcase || !stage) return;
+    const panels = panelsRef.current;
+    if (!showcase || !stage || !panels) return;
 
     let frame = 0;
     const update = () => {
       frame = 0;
-      // Narrow screens show the complete examples in normal page flow.
-      if (stage.offsetHeight === showcase.offsetHeight) return;
       const distance = Math.max(1, showcase.offsetHeight - stage.offsetHeight);
       const progress = Math.min(1, Math.max(0, -showcase.getBoundingClientRect().top / distance));
       const travel = progress * Math.max(0, c.features.length - 1);
@@ -46,10 +46,18 @@ export default function FeatureShowcase({ copy: c, locale }: { copy: LandingCopy
     const scheduleUpdate = () => {
       if (!frame) frame = window.requestAnimationFrame(update);
     };
-    const resizeObserver = new ResizeObserver(scheduleUpdate);
+    // All four examples share a grid cell, so its natural height fits the tallest one.
+    const resizeObserver = new ResizeObserver(() => {
+      const style = getComputedStyle(stage);
+      const available = stage.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
+      const scale = Math.min(1, available / Math.max(1, panels.offsetHeight));
+      panels.style.setProperty('--feature-scale', String(scale));
+      scheduleUpdate();
+    });
 
     resizeObserver.observe(showcase);
     resizeObserver.observe(stage);
+    resizeObserver.observe(panels);
     window.addEventListener('scroll', scheduleUpdate, { passive: true });
     window.addEventListener('resize', scheduleUpdate);
     update();
@@ -64,9 +72,9 @@ export default function FeatureShowcase({ copy: c, locale }: { copy: LandingCopy
 
   return <div className="showcase" ref={showcaseRef}>
     <div className="feature-scroll-stage" ref={stageRef}>
-      <div className="feature-panels">
+      <div className="feature-panels" ref={panelsRef}>
         {c.features.map((f, index) => <div key={f.id} id={`feature-panel-${f.id}`}
-          className="feature-content" data-active={active === index}>
+          className="feature-content" aria-hidden={active !== index}>
       <div className="feature-copy">
         <span className="feature-number">{f.number} / {f.label}</span>
         <h3>{f.title}</h3><p>{f.description}</p><ul>{f.points.map(point => <li key={point}>{point}</li>)}</ul>
@@ -79,7 +87,7 @@ export default function FeatureShowcase({ copy: c, locale }: { copy: LandingCopy
         <div className="chart-heading">{f.chartLabel}<span>{f.id === 'growth' || f.id === 'finance' ? c.thisCycle : c.lastDays}</span></div>
         <div className="bar-chart" role="img" aria-label={`${f.chartLabel}: ${f.values.map((value, i) => `${f.dates[i]} ${value} ${f.unit}`).join(', ')}`}>
           {f.values.map((value, i) => <div className="bar-column" key={i}><span>{value}{f.id === 'finance' ? '%' : ''}</span>
-            <div className="chart-bar" style={{ height: `${Math.max(20, Number(value) / Math.max(...f.values.map(Number)) * 115)}px`, opacity: .42 + i * .145 }} />
+            <div className="chart-bar" style={{ height: `calc(var(--bar-height, 115px) * ${Math.max(20 / 115, Number(value) / Math.max(...f.values.map(Number)))})`, opacity: .42 + i * .145 }} />
             <small>{f.dates[i]}</small></div>)}
         </div><div className="panel-footer">{c.panelFooter}</div>
       </div><span className="demo-caption">{c.sampleCaption}</span></div>

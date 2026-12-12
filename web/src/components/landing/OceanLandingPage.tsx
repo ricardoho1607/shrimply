@@ -27,13 +27,6 @@ export default function OceanLandingPage({ locale = 'en' }: { locale?: LandingLo
     <Navigation />
     <a className="skip-link" href="#platform">{c.explore}</a>
     <UnderwaterHero locale={locale} copy={c} startHref={startHref} />
-    <nav className="feature-links wrap" aria-label={c.explore}>
-      {c.features.map(feature => (
-        <Link key={feature.id} href={landingPath(locale, `/features/${feature.path}`)}>
-          {feature.label}
-        </Link>
-      ))}
-    </nav>
     <section id="platform" className="section wrap">
       <div className="section-heading"><div><div className="eyebrow">{c.platformEyebrow}</div><h2>{c.platformTitle}<br /><span>{c.platformAccent}</span></h2></div><p className="section-intro">{c.platformIntro}</p></div>
       <FeatureShowcase copy={c} locale={locale} />

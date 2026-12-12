@@ -120,3 +120,14 @@ test('feature showcase advances with page scroll and has no clickable menu tabs'
   assert.doesNotMatch(showcase, /role="tab(?:list)?"/);
   assert.doesNotMatch(showcase, /className="feature-tab"/);
 });
+
+test('the feature stage stays pinned on phones and short screens', () => {
+  const css = postcss.parse(fs.readFileSync(path.join(__dirname, 'ocean-home.css'), 'utf8'));
+  const positions = [];
+  css.walkRules(rule => {
+    if (rule.selectors.includes('.ocean-home .feature-scroll-stage')) {
+      rule.walkDecls('position', decl => positions.push(decl.value));
+    }
+  });
+  assert.deepEqual([...new Set(positions)], ['sticky']);
+});
