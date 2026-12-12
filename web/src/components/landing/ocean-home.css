@@ -1268,15 +1268,33 @@
 }}
 
 .ocean-home h2,.ocean-home .feature-copy h3,.ocean-home .steps h3 {
-  font-family: var(--sans);
-  letter-spacing: -.045em;
-  font-weight: 600;
-  line-height: 1.17;
+  font-family: var(--serif);
+  letter-spacing: normal;
+}
+
+.ocean-home h2,.ocean-home .orson-copy h2,.ocean-home .final-cta h2 {
+  font-weight: 300;
+  line-height: 1.1;
 }
 
 .ocean-home h2>span {
-  font: italic 500 1.17em/1.02 var(--serif);
-  letter-spacing: -.035em;
+  font-style: italic;
+}
+
+.ocean-home .feature-copy h3,.ocean-home .steps h3 {
+  font-weight: 400;
+  line-height: 1.25;
+}
+
+.ocean-home .eyebrow {
+  font-weight: 400;
+  letter-spacing: .3em;
+}
+
+.ocean-home .panel-metrics strong,.ocean-home .panel-metrics b,.ocean-home .insight-pair strong,.ocean-home .bar-column>span {
+  font-family: var(--sans);
+  font-weight: 400;
+  letter-spacing: normal;
 }
 
 .ocean-theme[lang="th"] .ocean-home :is(h2,h3,h2>span) {
@@ -1315,16 +1333,15 @@
 
 .ocean-home .farm-copy h1 {
   margin: 24px 0 22px;
-  font: 600 clamp(44px, 5.55vw, 90px)/1.1 var(--sans);
-  letter-spacing: -.063em;
+  font: 400 clamp(48px, 5.8vw, 90px)/1.02 var(--serif);
+  letter-spacing: -.025em;
   text-wrap: balance;
 }
 
 .ocean-home .farm-copy h1 span {
   display: block;
-  font: italic 500 1.25em/.98 var(--serif);
+  font-style: italic;
   color: #246f9f;
-  letter-spacing: -.04em;
 }
 
 .ocean-home .farm-copy p {
@@ -1502,7 +1519,7 @@
     min-height: clamp(550px, calc(100svh - 110px), 755px);
   }
   .ocean-home .farm-copy { width: 100%; }
-  .ocean-home .farm-copy h1 { font-size: clamp(34px, 11vw, 62px); margin: 16px 0; }
+  .ocean-home .farm-copy h1 { font-size: clamp(38px, 12vw, 47px); margin: 16px 0; }
   .ocean-home .farm-copy p { max-width: 27em; font-size: 15px; }
   .ocean-home .farm-copy .eyebrow { font-size: 10px; letter-spacing: .13em; }
   .ocean-home .hero-actions { gap: 10px; margin-top: 24px; }
