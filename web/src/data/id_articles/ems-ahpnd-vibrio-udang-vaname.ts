@@ -36,6 +36,7 @@ export const article: ResourceArticle = {
         "Gejala Vibrio penyebab AHPND meliputi udang lemas, tidak mau makan, hepatopankreas pucat dan menyusut, dan kematian mendadak di awal siklus.",
         "Kalau kematian memuncak sebelum subuh, segera ukur oksigen terlarut (DO), terutama dekat dasar kolam mu. Sepanjang malam, udang dan mikroba terus memakai oksigen sementara alga berhenti menghasilkan oksigen tanpa cahaya. Cocokkan hasilnya dengan [panduan kualitas air kolam vaname](/id/resources/vannamei-water-quality-parameters).",
         "Kematian di awal siklus yang disertai nafsu makan turun dan hepatopankreas pucat patut dicurigai sebagai AHPND. Waktu kematian saja belum cukup. Minta laboratorium memeriksa sampel udang untuk memastikan penyebabnya.",
+        "Kalau anco mendadak turun dan kematian naik, minta lab juga memeriksa [penyakit bintik putih](/id/resources/white-spot-syndrome-virus-shrimp).",
       ],
       items: [
         "Cek beberapa anco untuk melihat apakah sisa pakan bertambah.",

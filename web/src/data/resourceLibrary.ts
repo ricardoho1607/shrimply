@@ -1,3 +1,4 @@
+import { whiteSpotImage, whiteSpotSources } from "./whiteSpotResource";
 import { article as feedTrayObservations } from "./en_articles/feed-tray-observations";
 import { fcrShrimpFarmingSources } from "./fcrShrimpFarmingSources";
 import { article as vannameiFeedingRate } from "./en_articles/vannamei-feeding-rate";
@@ -13,6 +14,8 @@ import { article as shrimpPondAmmonia } from "./en_articles/cara-menurunkan-amon
 import { article as vannameiMolting } from "./en_articles/udang-vaname-moulting";
 
 import { article as vannameiHarvest } from "./en_articles/kapan-panen-udang-vaname";
+const whiteSpotAnswer = "White spot syndrome virus (WSSV) can kill 80-100% of the vannamei shrimp in your pond in 3-10 days, so isolate the pond and request PCR testing before you see 0.5-2 mm white spots.";
+
 export type ResourceSource = {
   title: string;
   publisher: string;
@@ -240,36 +243,6 @@ const sources = {
     title: "Robins McIntosh on Everything You Need to Know About EHP and Shrimp Farming, Part 2",
     publisher: "Responsible Seafood Advocate",
     url: "https://www.globalseafood.org/advocate/robins-mcintosh-on-everything-you-need-to-know-about-ehp-and-shrimp-farming-part-2/",
-  },
-  woahWssvManual: {
-    title: "Infection with White Spot Syndrome Virus",
-    publisher: "World Organisation for Animal Health",
-    url: "https://www.woah.org/fileadmin/Home/eng/Health_standards/aahm/current/2.2.08_WSSV.pdf",
-  },
-  wssvWaterTransmission: {
-    title: "The Way of Water: Unravelling White Spot Syndrome Virus (WSSV) Transmission Dynamics in Shrimp Aquaculture",
-    publisher: "Viruses",
-    url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC10534367/",
-  },
-  wssvBiologyDiagnosis: {
-    title: "Biology, Host Range, Pathogenesis and Diagnosis of White Spot Syndrome Virus",
-    publisher: "Indian Journal of Virology",
-    url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC3550756/",
-  },
-  wssvMolecularDetection: {
-    title: "A Review on Molecular Detection Techniques of White Spot Syndrome Virus",
-    publisher: "Aquaculture Reports",
-    url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC10029913/",
-  },
-  wssvCfspFactSheet: {
-    title: "White Spot Disease",
-    publisher: "Center for Food Security and Public Health",
-    url: "https://www.cfsph.iastate.edu/Factsheets/pdfs/white-spot-disease.pdf",
-  },
-  wssvTransmissionDynamics: {
-    title: "Analyzing Transmission Dynamics of White Spot Syndrome Virus in Pacific White Shrimp",
-    publisher: "Responsible Seafood Advocate",
-    url: "https://www.globalseafood.org/advocate/analyzing-transmission-dynamics-of-white-spot-syndrome-virus-in-pacific-white-shrimp/",
   },
   profitabilityReview: {
     title: "Comparative Analysis of Profitability and Resource Use Efficiency Between Penaeus monodon and Litopenaeus vannamei in India",
@@ -2658,116 +2631,136 @@ export const resourceArticles: ResourceArticle[] = [
     slug: "white-spot-syndrome-virus-shrimp",
     section: "Water, Health, and Risk",
     label: "Disease Risk",
-    author: defaultResourceAuthor,
-    reviewer: defaultTechnicalReviewer,
-    title: "WSSV in Shrimp: White Spot Syndrome Virus Response and Prevention",
-    description: "A practical guide to WSSV in shrimp and white spot syndrome virus in vannamei, including early signs, rapid mortality risk, pond parameters, PCR confirmation, emergency response, and biosecurity prevention.",
-    readTime: "9 min read",
-    tags: ["WSSV", "white spot syndrome virus", "white spot disease", "PCR", "mortality", "biosecurity", "shrimp disease"],
+    author: { ...defaultResourceAuthor, type: "Organization" },
+    title: "What is white spot disease in vannamei shrimp?",
+    seoTitle: "White Spot Disease in Vannamei Shrimp: Signs and Action",
+    description: "White spots of 0.5-2 mm can appear late. WSSV can cause 80-100% mortality in 3-10 days. Isolate your pond and request a PCR test right away. There is no cure.",
+    quickAnswerLabel: "Quick Answer",
+    quickAnswer: whiteSpotAnswer,
+    readTime: "6 min read",
+    tags: ["WSSV", "PCR", "white spot disease in vannamei shrimp", "white spot symptoms", "pond isolation", "emergency harvest"],
     publishedAt: "2026-06-13",
-    updatedAt: "2026-07-09",
-    image: {
-      src: "/resources/images/white-spot-syndrome-virus-wssv-shrimp-guide.png",
-      alt: "White spot syndrome virus WSSV shrimp farming guide showing early detection, PCR confirmation, pond-to-pond containment, risk parameters, and prevention steps",
-      width: 1671,
-      height: 941,
-    },
+    updatedAt: "2026-12-13",
+    image: { ...whiteSpotImage, alt: "White spot disease in vannamei shrimp, from a 30-50% drop in feeding to isolation and PCR" },
+    imageBeforeQuickAnswer: true,
     relatedFeature: { label: "Disease Alerts", href: "/features/disease-alerts" },
-    takeaways: [
-      "WSSV is one of the fastest-moving viral diseases in shrimp farming and can cause severe pond losses if response is delayed.",
-      "White spots may appear, but farms should not wait for perfect visual signs. Sudden appetite drop, abnormal swimming, rising mortality, and PCR confirmation matter more.",
-      "There is no reliable in-pond cure for WSSV, so the correct response is rapid containment, movement control, lab testing, emergency harvest review, and strict prevention for future cycles.",
-    ],
+    takeaways: [whiteSpotAnswer],
+    keyTakeawaysAfterContent: true,
     keyTakeaways: [
-      "If feed suddenly goes uneaten and deaths rise, report suspected white spot syndrome virus (WSSV) in shrimp to the farm lead right away.",
-      "Isolate the suspect pond immediately to keep its water, shrimp, and equipment from moving to healthy ponds.",
-      "Ask a lab to confirm suspected WSSV with a PCR test because white spots alone cannot identify the cause.",
-      "Choose post-larvae that have been screened for WSSV by PCR before stocking.",
+      "White spot disease in vannamei shrimp can cause 80-100% mortality in 3-10 days.",
+      "With a 30-50% feed drop, check the central drain even for 1-2 deaths. Acute losses in appetite can exceed 80%.",
+      "Isolate and request PCR before 0.5-2 mm spots appear.",
+      "Lock both water gates. Stop feed or cut it by 70-80% and assess harvest that day.",
+      "There is no cure. Confirm separate chlorine references with your specialist for closure (30-40 ppm), harvest effluent (30-50 ppm) and reservoir water (20-30 ppm).",
     ],
     sections: [
       {
-        heading: "What WSSV actually is",
+        heading: "What does white spot disease do to my shrimp?",
         body: [
-          "White Spot Syndrome Virus, or WSSV, is a highly contagious viral pathogen of shrimp and other crustaceans. It affects penaeid shrimp including vannamei and is treated globally as one of the most serious disease threats in shrimp aquaculture.",
-          "WSSV is different from slow-growth problems such as EHP. A farm may see weak appetite, abnormal behavior, and rising mortality over a short period, which makes speed of response more important than waiting for a perfect visual diagnosis.",
-          "Because WSSV can move through animals, water, equipment, and crustacean carriers, every suspected case should be treated as both a pond-health problem and a biosecurity problem.",
+          "WSSV is highly contagious and can kill 80-100% of your shrimp in 3-10 days.",
+          "WSSV is a double-stranded DNA virus in the Nimaviridae family. WOAH lists infection with WSSV as a disease of concern. While [EHP](/resources/ehp-shrimp-disease) usually causes slow, uneven growth, WSSV can cause sudden losses. Shrimp that eat infected carcasses are exposed too. Water, wet nets and crabs can carry the virus to another pond before spots appear.",
+          "For a pond of 100,000 shrimp, 100,000 × 80% means 80,000 deaths. At 100%, you lose all 100,000 in 3-10 days. This illustrates the risk, not a forecast for your pond. Waiting one day for spots could cost you the chance to harvest.",
         ],
       },
       {
-        heading: "What farmers usually see",
+        heading: "What are the first signs of white spot disease?",
         body: [
-          "Early field signs can include sudden appetite drop, lethargy, shrimp gathering near pond edges, surface swimming, reddish discoloration, loose shell, and rapid mortality. White spots under the carapace may appear, but they are not always obvious in vannamei.",
-          "That means farms should not wait for white spots before escalating. Appetite collapse and abnormal mortality are often more useful operational signals, especially when they appear together with recent weather stress, water instability, or nearby outbreak risk.",
-          "WSSV can resemble other acute disease events, so visual signs should trigger containment and testing rather than a final diagnosis by eye.",
+          "Feed intake on your [trays](/resources/feed-tray-observations) may drop 30-50% in 24-48 hours, with sluggish shrimp at the surface or along the banks.",
+          "Look for reddish bodies, loose shells and a pale digestive gland (hepatopancreas). White calcium deposits 0.5-2 mm across inside the shell over the head may appear late, look faint or never show. [EMS/AHPND](/resources/ems-ahpnd-vibrio-udang-vaname) can also cause poor feeding and rapid deaths. Use these stages to guide your response while you seek a diagnosis.",
+        ],
+        table: {
+          columns: ["Stage", "What you see", "Feed and losses", "What to do"],
+          rows: [
+            ["Early", "Slow feeding response", "Intake down 30-50%, possibly just 1-2 dead shrimp at the central drain screen", "Close water gates, check temperature and DO, call the PCR lab"],
+            ["Acute", "Red, loose-shelled shrimp gather at the edge", "Intake down over 80%, deaths rising fast", "Isolate fully, install bird netting and check size"],
+            ["Terminal", "Possible 0.5-2 mm spots, dying shrimp float or lie on the bottom", "Mortality can reach 80-100% in 3-10 days", "Harvest if cleared or close the pond under official supervision (30-40 ppm chlorine)"],
+          ],
+        },
+      },
+      {
+        heading: "What can trigger a white spot outbreak in my pond?",
+        body: [
+          "Watch for temperatures below 27°C, especially 22-26°C, dissolved oxygen (DO) below 4 mg/L at dawn and a morning to afternoon pH change above 0.5.",
+          "Rain can drop temperature and salinity abruptly. Regulating salt costs your shrimp energy, while bacteria breaking down bottom sludge use oxygen. Stress can weaken immune defences and favourable temperatures can speed up viral replication if WSSV is present. Compare [water readings](/resources/vannamei-water-quality-parameters) at the same times and check for gaps where crabs enter. These are warning signs, not fixed outbreak thresholds.",
         ],
       },
       {
-        heading: "Parameters and conditions that raise risk",
+        heading: "How can I confirm WSSV?",
         body: [
-          "The most important pond conditions to review are temperature stress, salinity shifts, unstable pH, low dissolved oxygen, high organic load, heavy sludge, recent rain or weather shock, and sudden changes in water exchange.",
-          "These parameters do not create the virus from nothing, but they can stress shrimp, weaken pond stability, increase exposure pressure, and make a viral outbreak easier to miss until mortality accelerates.",
-          "Farm teams should also review incoming water source, wild crustaceans, crabs, birds, shared equipment, harvest gear, staff movement, and nearby outbreak history. In WSSV prevention, pond biology and farm movement control are part of the same system.",
+          "Ask a lab for a WSSV PCR test using WOAH guidance because spots alone cannot confirm infection.",
+          "Call first. Select live shrimp showing signs as old carcasses deteriorate. Follow the lab’s directions for preserving samples in 95% alcohol or its preferred preservative. Label the pond, date and days of culture (DOC). Follow local transport rules. Nested or real-time PCR can detect viral DNA.",
         ],
       },
       {
-        heading: "Diagnosis and confirmation",
+        heading: "What should I do as soon as I suspect white spot?",
         body: [
-          "WSSV should be confirmed with PCR or another approved diagnostic method where available. WOAH diagnostic guidance covers molecular and histological approaches because visual signs alone are not specific enough for confident diagnosis.",
-          "A practical farm response should collect the right samples quickly, record the pond and time of observation, and connect the lab result back to mortality, appetite, water quality, weather, and recent pond movement records.",
-          "If the farm has access to rapid screening, suspected ponds should be tested before movement decisions are relaxed. A negative or unclear result should still be interpreted with the full pond history and advice from qualified aquatic animal health support.",
+          "Isolate the pond completely, lock the inlet and outlet, stop feeding or cut feed by 70-80%, request PCR and assess emergency harvest that day.",
+          "Notify your farm manager and aquatic health authority. Keep infected water contained. Keep shrimp, sludge, nets and buckets in the affected area. Restrict staff and vehicles, disinfect boots and tools and use bird netting to stop birds carrying carcasses away.",
+          "Bacteria use oxygen as they break down uneaten feed. Keep aeration running and recheck DO. In Shrimply, log when tray intake fell, [central drain deaths](/resources/shrimp-mortality-tracking), dawn temperature, DO and morning and afternoon pH by pond. Add PCR results and equipment movements to your notes. Ask Orson to compare the last 3-5 days to see what changed first. Isolate immediately even if your records are incomplete.",
         ],
       },
       {
-        heading: "Immediate response when WSSV is suspected",
+        heading: "When should I harvest and when should I close the pond?",
         body: [
-          "Notify the farm lead immediately, isolate the suspect pond operationally, and stop unnecessary movement of water, shrimp, sludge, nets, trays, boots, harvest tools, vehicles, and staff from the suspect pond to clean ponds.",
-          "Review mortality speed, shrimp size, buyer options, local rules, and food safety requirements before considering emergency harvest. Emergency harvest is a business and biosecurity decision, not a casual pond-management step.",
-          "Record every action: when appetite dropped, when mortality began, which tools entered the pond, whether water was moved, what tests were sent, and what containment steps were applied. In WSSV, the response timeline matters.",
+          "Consider [emergency harvest](/resources/shrimp-harvest-tracking) if enough shrimp survive at market size, for example size 100 or larger shrimp (100 per kg or fewer) or mean body weight (MBW) above the 8-10 g range.",
+          "Get official clearance and check food safety first. Keep harvest gear separate and disinfect it afterwards. Hold harvest wastewater in a treatment facility. The field reference for this effluent is 30-50 ppm chlorine before discharge.",
+          "If shrimp are small and deaths are out of control, discuss pond closure with the authority. The closure reference is 30-40 ppm chlorine. Keep the water contained. The three chlorine ranges here cover different situations. Have a specialist set the product, dose and contact time for local rules and organic load. Release water only after treatment, residual chlorine checks and official clearance.",
         ],
       },
       {
-        heading: "Treatment reality",
+        heading: "Can I treat white spot disease?",
         body: [
-          "There is no dependable in-pond cure for WSSV. Antibiotics do not treat viruses, and casual antibiotic use can create residue, compliance, microbiome, and resistance problems without addressing the infection.",
-          "Probiotics, vitamins, minerals, and immunostimulants may support general shrimp condition or pond stability, but they should not be presented as a cure for WSSV. Once a pond is strongly suspected, containment and protection of other ponds matter more than rescue claims.",
-          "The most responsible plan is fast detection, strict movement control, lab confirmation, careful harvest decision-making, and prevention before the next cycle.",
+          "There is no proven pond cure for WSSV. Antibiotics target bacteria and cannot treat viruses. Misuse risks residues and antibiotic resistance.",
+          "Vitamin C, minerals, probiotics, herbs and beta-glucans cannot cure WSSV either. Focus on preventing spread to your other ponds.",
         ],
       },
       {
-        heading: "Long-term prevention plan",
+        heading: "How do I prevent white spot disease?",
         body: [
-          "Prevention starts before stocking. Use PCR-screened PL, verify hatchery biosecurity, avoid risky seed sources, and keep batch records so any later outbreak can be traced back to stocking source and pond history.",
-          "Control the water and carrier pathway. Treat or disinfect inlet water where practical, control crabs and wild crustaceans, reduce bird access, screen reservoirs where needed, and avoid moving untreated water from high-risk areas into culture ponds.",
-          "Keep pond-level biosecurity simple and strict: dedicated tools by pond or zone, controlled staff movement, disinfected harvest gear, clean boots and vehicles, careful sludge handling, and clear rules for what happens when mortality rises.",
-        ],
-      },
-      {
-        heading: "How Shrimply records help",
-        body: [
-          "WSSV response depends on time. Shrimply helps connect mortality, appetite, feed response, water quality, sampling, pond notes, weather-related observations, lab results, treatments, and biosecurity actions in one operating record.",
-          "For Orson AI and disease alerts, the useful input is the last several water-quality records, feed tray or appetite notes, mortality entries, sampling records, recent pond-to-pond movement, and any PCR result. That context helps the farm act faster and protects unaffected ponds from avoidable exposure.",
+          "Choose [SPF postlarvae](/resources/cara-memilih-benur-vaname) with a negative WSSV PCR report for your batch, screen reservoir water at 200-300 microns, use a crab fence at least 50 cm high and dedicate tools to each pond.",
+          "SPF means specific pathogen free. Keep the hatchery certificate. Let solids settle in the reservoir. The pre-stocking reservoir reference is 20-30 ppm chlorine. Have a specialist check the water before filling your pond. Screens catch carriers such as crustacean larvae but free virus can pass through.",
+          "Use smooth fencing, colour-code trays, nets and buckets and provide a footbath and handwashing station. Manage black sludge separately. Between crops, dry the bottom and discuss liming to a soil pH above 11 with your technician. This applies only to the empty pond bottom.",
         ],
       },
     ],
-    checklist: [
-      "Watch sudden appetite drop, abnormal swimming, reddish body, weak shrimp, loose shell, and rising mortality.",
-      "Do not wait for visible white spots before escalating a suspected WSSV event.",
-      "Confirm suspected cases with PCR or approved lab testing where available.",
-      "Stop movement of tools, water, shrimp, sludge, harvest equipment, boots, vehicles, and people from suspect ponds to clean ponds.",
-      "Review emergency harvest only with farm leadership, buyer requirements, and local compliance in mind.",
-      "Use PCR-screened PL, verified hatchery sources, treated inlet water, and stronger reservoir control.",
-      "Control crabs, wild crustaceans, birds, shared equipment, and staff movement as part of routine WSSV prevention.",
-      "Keep pond-specific records of mortality, appetite, water quality, lab results, and response actions.",
+    checklist: [],
+    recordWithShrimply: {
+      heading: "Record it with Shrimply",
+      body: "Record feed tray checks, mortality, temperature and DO for each pond in Shrimply. Orson helps you read the trends. Try it free for up to 10 ponds.",
+      app: { href: "/vannamei-shrimp-farming-app", label: "Explore the Shrimply app" },
+      pricing: { href: "/pricing", label: "See Shrimply plans" },
+    },
+    faqs: [
+      {
+        question: "What is the earliest sign of WSSV?",
+        answer: "Intake can fall 30-50% with only 1-2 dead shrimp at the central drain. In the acute stage it can fall by over 80%.",
+      },
+      {
+        question: "Which water conditions should I watch?",
+        answer: "Watch for temperatures below 27°C, especially 22-26°C, dawn DO below 4 mg/L, pH swings above 0.5 and sudden salinity drops.",
+      },
+      {
+        question: "Can antibiotics cure WSSV?",
+        answer: "No. There is no cure and antibiotics do not work against viruses.",
+      },
+      {
+        question: "What should I do if I suspect an outbreak?",
+        answer: "Isolate, notify the authority, contain the water, stop feed or cut it by 70-80% and request PCR. Mortality can reach 80-100% in 3-10 days.",
+      },
+      {
+        question: "Should I harvest or close the pond?",
+        answer: "Assess an authorised harvest at size 100 or larger shrimp or MBW above 8-10 g. For small shrimp with uncontrolled losses, discuss closure (30-40 ppm chlorine) with officials. Harvest wastewater has a separate range of 30-50 ppm.",
+      },
+      {
+        question: "Is it safe for people to eat affected shrimp?",
+        answer: "WSSV affects shrimp and other crustaceans and does not infect humans. Never sell shrimp found dead in a mass die-off. Follow expert advice and food safety rules for any harvest.",
+      },
+      {
+        question: "How do I tell WSSV spots from ordinary marks?",
+        answer: "Spots of 0.5-2 mm inside the shell alongside a sharp feed drop and rapid deaths raise suspicion. Mineral deposits can look similar. Confirm with PCR.",
+      },
     ],
-    sources: [
-      sources.woahWssvManual,
-      sources.wssvWaterTransmission,
-      sources.wssvBiologyDiagnosis,
-      sources.wssvMolecularDetection,
-      sources.wssvCfspFactSheet,
-      sources.wssvTransmissionDynamics,
-      sources.worldfishDisease,
-    ],
+    sources: whiteSpotSources,
   },
   vannameiHarvest,
   {
