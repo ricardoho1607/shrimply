@@ -1,30 +1,30 @@
 'use client';
 
-import { useState } from 'react';
-import { ArrowDown, ArrowRight, Waves } from 'lucide-react';
+import { useRef, useState } from 'react';
+import { ArrowDown, ArrowRight, Waves, X } from 'lucide-react';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import PondSummaryCard from '../PondSummaryCard';
 import type { LandingCopy } from './copy';
+import type { LandingLocale } from './publicRoutes';
+import { examplePonds } from './examplePonds';
 
-const ponds = [
-  {
-    id: 'A1', day: 65, weight: '18.5', survival: '92.4', biomass: '1,580', adg: '0.29',
-    waterLogged: true, feedLogged: false,
-  },
-  {
-    id: 'A2', day: 42, weight: '8.8', survival: '95.0', biomass: '836', adg: '0.21',
-    waterLogged: false, feedLogged: true,
-  },
-  {
-    id: 'A3', day: 83, weight: '25.4', survival: '90.1', biomass: '2,289', adg: '0.31',
-    waterLogged: true, feedLogged: true,
-  },
-];
+const PondPreviewDetails = dynamic(() => import('./PondPreviewDetails'));
 
-export default function UnderwaterHero({ copy: c, startHref }: { copy: LandingCopy; startHref: string }) {
+type Props = { copy: LandingCopy; startHref: string; locale: LandingLocale };
+
+export default function UnderwaterHero({ copy: c, startHref, locale }: Props) {
   const [active, setActive] = useState(0);
-  const pond = ponds[active];
-  const next = (active + 1) % ponds.length;
+  const [detailsOpen, setDetailsOpen] = useState(false);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const pond = examplePonds[active];
+  const name = `${c.pond} ${pond.id}`;
+  const feedLogged = pond.latest.feed !== null;
+
+  function openDetails() {
+    setDetailsOpen(true);
+    dialog.current?.showModal();
+  }
 
   return (
     <section className="farm-hero" aria-label={c.journeyLabel}>
@@ -44,7 +44,7 @@ export default function UnderwaterHero({ copy: c, startHref }: { copy: LandingCo
         </div>
 
         <nav className="pond-navigation" aria-label={c.jumpLabel}>
-          {ponds.map(({ id }, index) => (
+          {examplePonds.map(({ id }, index) => (
             <button key={id} type="button" aria-pressed={active === index}
               aria-controls="pond-preview" onClick={() => setActive(index)}>
               <span>{c.pond} {id}</span>
@@ -55,21 +55,33 @@ export default function UnderwaterHero({ copy: c, startHref }: { copy: LandingCo
         <div className="pond-preview" id="pond-preview" aria-live="polite" aria-atomic="true">
           <PondSummaryCard
             className="example-pond-card"
-            name={`${c.pond} ${pond.id}`}
-            day={`DOC ${pond.day}`}
+            name={name}
+            day={`DOC ${pond.metrics.doc}`}
             risk={<small className="sample-label">{c.exampleShort}</small>}
             metrics={[
-              { label: c.avgWeight, value: pond.weight, unit: 'g' },
-              { label: c.survival, value: pond.survival, unit: '%', color: '#16a34a' },
-              { label: c.biomass, value: pond.biomass, unit: 'kg' },
-              { label: 'ADG', value: pond.adg, unit: 'g/d' },
+              { label: c.avgWeight, value: pond.latest.weight.toFixed(1), unit: 'g' },
+              { label: c.survival, value: pond.metrics.sr.toFixed(1), unit: '%', color: '#16a34a' },
+              { label: c.biomass, value: pond.metrics.biomass.toLocaleString('en', { maximumFractionDigits: 0 }), unit: 'kg' },
+              { label: 'ADG', value: pond.metrics.adg.toFixed(2), unit: 'g/d' },
             ]}
-            water={{ logged: pond.waterLogged, label: pond.waterLogged ? c.waterLogged : c.waterNotLogged }}
-            feed={{ logged: pond.feedLogged, label: pond.feedLogged ? c.feedLogged : c.feedNotLogged }}
-            nextPond={{ label: `${c.jumpLabel} · ${c.pond} ${ponds[next].id}`, onClick: () => setActive(next) }}
+            water={{ logged: Boolean(pond.water), label: pond.water ? c.waterLogged : c.waterNotLogged }}
+            feed={{ logged: feedLogged, label: feedLogged ? c.feedLogged : c.feedNotLogged }}
+            detailsAction={{ label: `${c.pondDetails} · ${name}`, onClick: openDetails }}
           />
         </div>
       </div>
+      <dialog className="pond-dialog" ref={dialog} aria-labelledby="pond-title"
+        onClose={() => setDetailsOpen(false)}
+        onClick={event => { if (event.target === event.currentTarget) dialog.current?.close(); }}>
+        <div className="pond-dialog-header">
+          <h2 id="pond-title">{name}</h2>
+          <span>{c.example}</span>
+          <button type="button" onClick={() => dialog.current?.close()} aria-label={c.closePondDetails}>
+            <X size={20} />
+          </button>
+        </div>
+        {detailsOpen && <PondPreviewDetails pond={pond} locale={locale} copy={c} />}
+      </dialog>
     </section>
   );
 }

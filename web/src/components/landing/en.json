@@ -26,6 +26,8 @@
   "scroll": "Scroll to move through your farm",
   "scrollEnd": "Keep scrolling to explore Shrimply",
   "journeyLabel": "Explore three example ponds",
+  "pondDetails": "View pond details",
+  "closePondDetails": "Close pond details",
   "jumpLabel": "Jump to a pond",
   "foundationLabel": "ONE FARM. ONE CONNECTED PICTURE.",
   "foundation": [

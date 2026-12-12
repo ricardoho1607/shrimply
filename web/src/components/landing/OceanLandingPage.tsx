@@ -29,7 +29,7 @@ export default function OceanLandingPage({ locale = 'en' }: { locale?: LandingLo
   return <main className="ocean-home">
     <Navigation />
     <a className="skip-link" href="#platform">{c.explore}</a>
-    <UnderwaterHero copy={c} startHref={startHref} />
+    <UnderwaterHero locale={locale} copy={c} startHref={startHref} />
     <nav className="feature-links wrap" aria-label={c.explore}>
       {c.features.map((feature, index) => {
         const Icon = featureIcons[index];

@@ -1,8 +1,9 @@
 "use client";
 import type { PondDetailViewModel } from './usePondDetail';
-type Props = Pick<PondDetailViewModel,
-  'copy'
-  | 'metrics'>;
+type Props = {
+  copy: PondDetailViewModel['copy'];
+  metrics: Pick<NonNullable<PondDetailViewModel['metrics']>, 'doc' | 'biomass' | 'adg' | 'sr'> | null;
+};
 export function PondMetricSummary({ copy, metrics }: Props) {
   return (<><div className="glass-card animate-fade-up animate-delay-1 dashboard-summary-panel pond-detail-summary">
     {[

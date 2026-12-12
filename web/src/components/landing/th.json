@@ -26,6 +26,8 @@
   "scroll": "เลื่อนเพื่อสำรวจฟาร์มของคุณ",
   "scrollEnd": "เลื่อนต่อเพื่อสำรวจ Shrimply",
   "journeyLabel": "สำรวจบ่อตัวอย่างทั้งสามบ่อ",
+  "pondDetails": "ดูรายละเอียดบ่อ",
+  "closePondDetails": "ปิดรายละเอียดบ่อ",
   "jumpLabel": "เลือกบ่อ",
   "foundationLabel": "หนึ่งฟาร์ม หนึ่งภาพรวมที่เชื่อมถึงกัน",
   "foundation": [

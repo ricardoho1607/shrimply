@@ -1756,3 +1756,80 @@
   .ocean-home .farm-copy .button { padding-inline: 10px; font-size: 12px; gap: 5px; }
   .ocean-home .feature-panels .product-panel { padding: 12px 10px; }
 }
+
+body:has(.ocean-theme):has(.pond-dialog[open]) { overflow: hidden; }
+
+.ocean-home .pond-dialog {
+  margin: auto;
+  width: min(1040px, 94vw);
+  max-width: 100vw;
+  max-height: 92dvh;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 0;
+  border-radius: 22px;
+  background: #f1f5f9;
+  color: #1b3045;
+  box-shadow: 0 24px 100px #0d213745;
+}
+
+.ocean-home .pond-dialog::backdrop {
+  background: #0d213780;
+  backdrop-filter: blur(5px);
+}
+
+.ocean-home .pond-dialog-header {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 20px 12px 26px;
+  background: white;
+  border-bottom: 1px solid var(--border);
+}
+
+.ocean-home .pond-dialog-header h2 {
+  margin: 0;
+  font: 650 21px/1.3 var(--sans);
+  letter-spacing: -.02em;
+}
+
+.ocean-home .pond-dialog-header span {
+  padding: 5px 9px;
+  border-radius: 12px;
+  color: #0f4c75;
+  background: #eaf4fb;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: .04em;
+}
+
+.ocean-home .pond-dialog-header button {
+  margin-left: auto;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  color: #0f4c75;
+  background: #f1f5f9;
+}
+
+.ocean-home .pond-dialog-header button:hover { background: #dcecf6; }
+
+@media (max-width: 640px) {
+  .ocean-home .pond-dialog {
+    width: 100%;
+    height: 100dvh;
+    max-height: 100dvh;
+    border-radius: 0;
+  }
+  .ocean-home .pond-dialog-header {
+    padding: calc(8px + env(safe-area-inset-top)) 12px 8px 16px;
+    gap: 10px;
+  }
+  .ocean-home .pond-dialog-header h2 { font-size: 18px; }
+}
