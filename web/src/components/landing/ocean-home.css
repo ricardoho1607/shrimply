@@ -1,6 +1,6 @@
 /* Only the four marketing homepages use these styles. */
 .ocean-theme .ocean-home #navbar {
-  background: #fff !important;
+  background: rgba(248, 250, 251, .97) !important;
   border: 0;
   min-height: 80px;
   padding-block: 16px !important;
@@ -9,18 +9,18 @@
 
 .ocean-theme .ocean-home #navbar .get-started-link {
   color: white;
-  background: #073548;
+  background: #0f4c75;
   padding: 14px 22px;
   border-radius: 32px;
 }
 
-.ocean-theme .ocean-home #navbar :is(.signin-link,.nav-link) { color: #244351; }
-.ocean-theme .ocean-home #navbar :is(.signin-link,.nav-link):hover { color: #007574; }
-.ocean-theme .ocean-home #navbar .get-started-link:hover { background: #046666; }
+.ocean-theme .ocean-home #navbar :is(.signin-link,.nav-link) { color: #244e6b; }
+.ocean-theme .ocean-home #navbar :is(.signin-link,.nav-link):hover { color: #3282b8; }
+.ocean-theme .ocean-home #navbar .get-started-link:hover { background: #176391; }
 .ocean-theme .ocean-home #navbar .mobile-menu-button {
   border-radius: 28px;
   box-shadow: none;
-  border: 1px solid #d1e0e2;
+  border: 1px solid #dce5ea;
 }
 
 .ocean-theme .ocean-home :is(.farm-hero, .feature-links, .capabilities) .lucide {
@@ -117,7 +117,7 @@
 }
 
 .ocean-home .desktop-nav a:hover,.ocean-home .text-link:hover {
-  color: #057776
+  color: #3282b8
 }
 
 .ocean-home .nav-actions {
@@ -131,7 +131,7 @@
   gap: 20px;
   padding: 19px 25px;
   border-radius: 40px;
-  background: #073548;
+  background: #0f4c75;
   color: #fff;
   font-size: 14px;
   font-weight: 650;
@@ -152,7 +152,7 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  color: #087373;
+  color: #386b87;
   font-size: 12px;
   font-weight: 700;
   letter-spacing: 1.8px
@@ -180,12 +180,12 @@
 }
 
 .ocean-home h2 span {
-  color: #047575
+  color: #246f9f
 }
 
 .ocean-home .section-intro {
   max-width: 460px;
-  color: #486470;
+  color: #526e80;
   line-height: 1.8
 }
 
@@ -196,7 +196,7 @@
   padding: 35px 0;
   border-top: 1px solid var(--border);
   font-size: 13px;
-  color: #486470
+  color: #526e80
 }
 
 .ocean-home .footer img {
@@ -328,7 +328,7 @@
   left: 0;
   right: 0;
   height: 3px;
-  background: #078382;
+  background: #3282b8;
   border-radius: 3px 3px 0 0
 }
 
@@ -392,13 +392,13 @@
 .ocean-home .feature-copy li svg {
   flex-shrink: 0;
   margin-top: 2px;
-  color: #057776
+  color: #3282b8
 }
 
 .ocean-home .product-stage {
   padding: 34px 28px 19px;
   border-radius: 11px;
-  background: #e3f4f0
+  background: #edf3f7
 }
 
 .ocean-home .product-panel {
@@ -423,7 +423,7 @@
 }
 
 .ocean-home .panel-icon {
-  color: #057776;
+  color: #3282b8;
   display: flex
 }
 
@@ -528,7 +528,7 @@
   width: 100%;
   max-width: 45px;
   border-radius: 4px 4px 0 0;
-  background: #078382
+  background: #3282b8
 }
 
 .ocean-home .bar-column small {
@@ -575,7 +575,7 @@
 }
 
 .ocean-home .capabilities>a>svg {
-  color: #057776
+  color: #3282b8
 }
 
 .ocean-home .capabilities h4 {
@@ -603,13 +603,13 @@
 }
 
 .ocean-home .capabilities a:hover>span {
-  color: #057776
+  color: #3282b8
 }
 
 .ocean-home .orson-section {
-  background: #073748;
+  background: linear-gradient(135deg, #d5edfc, #bbe1fa 65%, #a7d4f1);
   padding: 84px 0;
-  color: #fff
+  color: #0f4c75
 }
 
 .ocean-home .orson-grid {
@@ -647,7 +647,7 @@
 }
 
 .ocean-home .orson-copy .eyebrow {
-  color: #97f4e6
+  color: #246f9f
 }
 
 .ocean-home .orson-copy h2 {
@@ -658,11 +658,11 @@
 }
 
 .ocean-home .orson-copy h2 span {
-  color: #97f4e6
+  color: #246f9f
 }
 
 .ocean-home .orson-copy>p {
-  color: #d9ebef;
+  color: #365f7c;
   font-size: 16px;
   line-height: 1.85;
   max-width: 410px;
@@ -683,7 +683,7 @@
   align-items: center;
   gap: 8px;
   font-size: 12px;
-  color: #d9ebef;
+  color: #365f7c;
   margin-top: 25px
 }
 
@@ -721,7 +721,7 @@
 
 .ocean-home .question {
   margin-left: 40px;
-  background: #07676a;
+  background: #0f4c75;
   color: #fff;
   padding: 17px 20px;
   border-radius: 11px 11px 3px 11px;
@@ -795,7 +795,7 @@
 }
 
 .ocean-home .next-check svg {
-  color: #057776;
+  color: #3282b8;
   flex-shrink: 0;
   margin-top: 3px
 }
@@ -809,7 +809,7 @@
 .ocean-home .conversation-caption {
   text-align: center;
   font-size: 12px;
-  color: #486470
+  color: #526e80
 }
 
 .ocean-home .steps {
@@ -828,7 +828,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  color: #057776
+  color: #3282b8
 }
 
 .ocean-home .step-top>span {
@@ -883,7 +883,7 @@
   justify-content: space-between;
   gap: 50px;
   border-radius: 12px;
-  background: #e4f7f3;
+  background: #e8f2f8;
   margin-bottom: 60px
 }
 
@@ -898,7 +898,7 @@
 }
 
 .ocean-home .final-cta h2 span {
-  color: #057776
+  color: #3282b8
 }
 
 .ocean-home .final-cta p {
@@ -1288,11 +1288,10 @@
 
 /* The three markers sit on the foreground, far and left ponds. */
 .ocean-home .farm-hero {
-  color: white;
+  color: #0f4c75;
   background:
-    linear-gradient(90deg, #032538c9, #03253885 33%, transparent 70%),
-    linear-gradient(0deg, #00273366, transparent 48%),
-    #053b4b url('/assets/farm-dawn.webp') 50% top / cover no-repeat;
+    linear-gradient(90deg, #f1f7f6fc 2%, #edf5f5f0 28%, #e8f3f4bd 46%, transparent 72%),
+    #d6e8e7 url('/assets/farm-dawn.webp') 50% top / cover no-repeat;
 }
 
 .ocean-home .farm-layout {
@@ -1308,7 +1307,7 @@
 }
 
 .ocean-home .farm-copy .eyebrow {
-  color: #b4f4ec;
+  color: #244e6b;
   font-size: 11px;
   letter-spacing: .17em;
   font-weight: 700;
@@ -1324,7 +1323,7 @@
 .ocean-home .farm-copy h1 span {
   display: block;
   font: italic 500 1.25em/.98 var(--serif);
-  color: #97f4e6;
+  color: #246f9f;
   letter-spacing: -.04em;
 }
 
@@ -1332,7 +1331,7 @@
   max-width: 27em;
   font-size: clamp(16px, 1.3vw, 20px);
   line-height: 1.65;
-  color: #edf8fb;
+  color: #244e6b;
   text-wrap: pretty;
 }
 
@@ -1348,28 +1347,29 @@
   gap: 14px;
   padding: 0 24px;
   min-height: 54px;
-  background: #93f3e2;
-  color: #073342;
+  background: #0f4c75;
+  color: #fff;
 }
 
 .ocean-home .farm-copy .button:hover {
-  background: #c1fff4;
+  background: #176391;
 }
 
 .ocean-home .farm-copy .explore {
-  color: white;
-  background: #082d4052;
-  border: 1px solid #ffffff82;
+  color: #0f4c75;
+  background: #f8fafbbf;
+  border: 1px solid #0f4c7559;
   backdrop-filter: blur(8px);
 }
 
 .ocean-home .farm-copy .explore:hover {
-  background: #0a354ad9;
-  border-color: white;
+  background: #fff;
+  border-color: #3282b8;
 }
 
-.ocean-home .farm-hero :is(a, button):focus-visible {
-  outline-color: white;
+.ocean-home .pond-navigation button:focus-visible {
+  outline-color: #0f4c75;
+  box-shadow: 0 0 0 6px white;
 }
 
 .ocean-home .pond-navigation button {
@@ -1379,7 +1379,7 @@
   align-items: center;
   gap: 6px;
   min-height: 44px;
-  color: white;
+  color: #0f4c75;
   border-radius: 30px;
   font-size: 12px;
   font-weight: 650;
@@ -1396,7 +1396,7 @@
   margin: 9px;
   background: white;
   border: 2px solid white;
-  box-shadow: 0 0 0 6px #ffffff45, 0 0 0 7px #ffffffa3, 0 2px 14px #00273099;
+  box-shadow: 0 0 0 6px #ffffff45, 0 0 0 7px #ffffffa3, 0 2px 14px #0f4c7599;
   border-radius: 50%;
   transition: transform .2s;
 }
@@ -1405,22 +1405,21 @@
   opacity: 1;
   padding: 7px 12px;
   border-radius: 30px;
-  background: #032633ab;
+  background: #f8fafbe8;
   backdrop-filter: blur(10px);
   border: 1px solid #ffffff54;
-  transition: background .2s;
 }
 
 .ocean-home .pond-navigation button[aria-pressed=true]::before {
-  background: #42e9c8;
-  box-shadow: 0 0 0 7px #71f3d954, 0 0 0 8px #aaffec, 0 0 0 14px #71f3d92e;
+  background: #3282b8;
+  box-shadow: 0 0 0 7px #3282b854, 0 0 0 8px #bbe1fa, 0 0 0 14px #3282b82e;
 }
 
 .ocean-home .pond-navigation button:hover::before { transform: scale(1.25); }
-.ocean-home .pond-navigation button:hover>span { background: #062d3f; }
+.ocean-home .pond-navigation button:hover>span { background: #eaf4fb; }
 .ocean-home .pond-navigation button[aria-pressed=true]>span {
-  color: #043742;
-  background: #a6f9e9;
+  color: white;
+  background: #0f4c75;
 }
 
 .ocean-home .pond-preview {
@@ -1432,27 +1431,25 @@
 
 /* Use the dashboard layout with higher contrast over the photograph. */
 .ocean-home .example-pond-card {
-  --primary: #a6f9e9;
-  --text-primary: white;
-  --text-muted: #d2e8ec;
-  --text-faint: #def4f7;
+  --primary: #0f4c75;
+  --text-primary: #1b262c;
+  --text-muted: #45586a;
+  --text-faint: #526575;
   --weight-semibold: 600;
-  --border: #ffffff36;
-  --bg-mid: #ffffff16;
-  --gradient-dim: #77ebd41f;
-  background: #062937d6;
-  border: 1px solid #ffffff57;
+  --border: #0f4c751a;
+  --bg-mid: #f1f5f9;
+  --gradient-dim: linear-gradient(135deg, #0f4c751f, #3282b80f);
+  background: #f2f8f9e6;
+  border: 1px solid var(--border);
   border-radius: 16px;
-  box-shadow: 0 14px 45px #021d3040;
+  box-shadow: 0 10px 30px #0f4c751f;
   backdrop-filter: blur(22px);
 }
 
 .ocean-home .sample-label { color: var(--text-muted); font-size: 11px; }
-.ocean-home .example-pond-card [data-logged=true] { background: #75efbe26; }
-.ocean-home .example-pond-card [data-logged=true] svg { color: #85f3c2; }
 .ocean-home .example-pond-card button { position: relative; }
 .ocean-home .example-pond-card button::after { content: ''; position: absolute; inset: -9px; }
-.ocean-home .example-pond-card button:hover { background: #ffffff35; }
+.ocean-home .example-pond-card button:hover { background: #bbe1fa; }
 
 .ocean-home .feature-links {
   display: grid;
@@ -1472,9 +1469,9 @@
 }
 
 .ocean-home .feature-links a+a { border-left: 1px solid var(--border); }
-.ocean-home .feature-links svg { color: #087f81; flex-shrink: 0; }
-.ocean-home .feature-links svg:last-child { color: #577281; transition: transform .25s; }
-.ocean-home .feature-links a:hover { color: #047577; }
+.ocean-home .feature-links svg { color: #3282b8; flex-shrink: 0; }
+.ocean-home .feature-links svg:last-child { color: #526e80; transition: transform .25s; }
+.ocean-home .feature-links a:hover { color: #246f9f; }
 .ocean-home .feature-links a:hover svg:last-child { transform: translate(2px, -2px); }
 
 .ocean-theme[lang="th"] .farm-copy h1 { font-size: clamp(36px, 4.4vw, 70px); line-height: 1.35; letter-spacing: 0; }
@@ -1495,8 +1492,8 @@
 @media (max-width: 800px) {
   .ocean-home .farm-hero {
     background:
-      linear-gradient(180deg, #04293b9e, #032738bb 37%, #002e391c 64%),
-      #053b4b url('/assets/farm-dawn-mobile.webp') 76% top / cover no-repeat;
+      linear-gradient(180deg, #eff6f5fa 3%, #eff6f5e8 32%, #edf5f4c7 44%, transparent 64%),
+      #d6e8e7 url('/assets/farm-dawn-mobile.webp') 76% top / cover no-repeat;
   }
   .ocean-home .farm-layout {
     flex-direction: column;
@@ -1564,13 +1561,13 @@
 }
 
 .ocean-home .orson-section .button.light {
-  background: #93f3e2;
-  color: #073342;
+  background: #0f4c75;
+  color: #fff;
 }
 
-.ocean-home .orson-section .button.light:hover { background: #c1fff4; }
+.ocean-home .orson-section .button.light:hover { background: #176391; }
 
-.ocean-home { --border: #dce5ea; --background: #fff; --foreground: #073548; }
+.ocean-home { --border: #dce5ea; --background: #f8fafb; --foreground: #123348; }
 .ocean-home .section { padding-inline: 0; }
 .ocean-home .feature-tabs { list-style: none; }
 .ocean-home .feature-tab[aria-selected="true"] { color: #0f4c75 !important; border-bottom: 3px solid #3282b8 !important; }
@@ -1638,7 +1635,7 @@
   display: block;
   width: var(--feature-progress);
   height: 100%;
-  background: #078382;
+  background: #3282b8;
 }
 
 @media (max-width: 800px), (max-height: 659px), (prefers-reduced-motion: reduce) {
@@ -1682,9 +1679,9 @@
     height: 5px;
     margin-top: 9px;
     border-radius: 50%;
-    background: #078382;
+    background: #3282b8;
   }
-  .ocean-home .feature-panels .text-link { color: #076d70; text-decoration: underline; text-underline-offset: 4px; }
+  .ocean-home .feature-panels .text-link { color: #0f4c75; text-decoration: underline; text-underline-offset: 4px; }
   .ocean-home .bar-chart { gap: 6px; }
   .ocean-home .bar-column small { white-space: normal; overflow-wrap: anywhere; }
 

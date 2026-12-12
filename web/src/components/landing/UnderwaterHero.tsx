@@ -60,7 +60,7 @@ export default function UnderwaterHero({ copy: c, startHref }: { copy: LandingCo
             risk={<small className="sample-label">{c.exampleShort}</small>}
             metrics={[
               { label: c.avgWeight, value: pond.weight, unit: 'g' },
-              { label: c.survival, value: pond.survival, unit: '%', color: '#85f3c2' },
+              { label: c.survival, value: pond.survival, unit: '%', color: '#16a34a' },
               { label: c.biomass, value: pond.biomass, unit: 'kg' },
               { label: 'ADG', value: pond.adg, unit: 'g/d' },
             ]}
