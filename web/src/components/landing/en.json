@@ -1,13 +1,13 @@
 {
   "start": "Start for free",
   "explore": "Explore the platform",
-  "headline": "Shrimp Farm Management Software",
-  "headlineAccent": "for Vannamei Farms.",
-  "intro": "Track feed, water quality, growth, sampling, inventory, harvests, farm finance, and biological risk across every pond in one connected platform.",
+  "headline": "Your shrimp farm,",
+  "headlineAccent": "in clear view.",
+  "intro": "Track feed, water quality, growth and costs across every pond, from stocking to harvest.",
   "pond": "Pond",
   "day": "Day",
   "activeCycle": "ACTIVE CYCLE",
-  "farmFocus": "YOUR FARM, IN FOCUS",
+  "farmFocus": "SHRIMP FARM MANAGEMENT SOFTWARE",
   "example": "EXAMPLE DATA",
   "avgWeight": "Avg Weight",
   "waterNotLogged": "Water not logged",
@@ -34,9 +34,9 @@
     "Consult with Orson AI"
   ],
   "platformEyebrow": "YOUR FARM, CONNECTED",
-  "platformTitle": "Less scattered records.",
-  "platformAccent": "More informed decisions.",
-  "platformIntro": "Give every feeding, water check, and sampling a place in the bigger picture. Explore what Shrimply brings together.",
+  "platformTitle": "One place for",
+  "platformAccent": "every pond record.",
+  "platformIntro": "See how daily records fit together, from your first water check to the cost of each harvest.",
   "features": [
     {
       "id": "growth",
@@ -206,9 +206,9 @@
     }
   ],
   "orsonEyebrow": "MEET ORSON AI",
-  "orsonTitle": "Your records have a story.",
-  "orsonAccent": "Orson helps you read it.",
-  "orsonIntro": "A water reading is a moment. Your pond history is the bigger picture. Orson uses a frontier model for reasoning, connecting recent water quality, sampling, and feed records to help you understand what needs a closer look.",
+  "orsonTitle": "Ask Orson about",
+  "orsonAccent": "your ponds.",
+  "orsonIntro": "Orson uses a frontier AI model to compare your water checks, feed logs and sampling records. Ask what changed in a pond and what to check next.",
   "orsonCta": "Get to know Orson",
   "orsonFootnote": "Grounded in your farm’s recorded history.",
   "orsonPartner": "Your aquaculture thinking partner",
@@ -246,8 +246,8 @@
   "downloadIntro": "Your farm goes with you.",
   "download": "Download for Android",
   "finalEyebrow": "EVERY CYCLE STARTS WITH A CLEARER VIEW",
-  "finalTitle": "Your next harvest.",
-  "finalAccent": "Your bigger picture.",
-  "finalIntro": "Make room for better farm decisions with Shrimply.",
+  "finalTitle": "Ready to add",
+  "finalAccent": "your first pond?",
+  "finalIntro": "Start with one pond and bring the rest of your farm along as you grow.",
   "finalNote": "Mobile in the field. Web in the office."
 }

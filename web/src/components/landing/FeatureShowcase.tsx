@@ -10,7 +10,6 @@ export default function FeatureShowcase({ copy: c, locale }: { copy: LandingCopy
   const [interactive, setInteractive] = useState(false);
   const showcaseRef = useRef<HTMLDivElement | null>(null);
   const stageRef = useRef<HTMLDivElement | null>(null);
-  const panelsRef = useRef<(HTMLDivElement | null)[]>([]);
 
   useEffect(() => {
     const showcase = showcaseRef.current;
@@ -28,21 +27,13 @@ export default function FeatureShowcase({ copy: c, locale }: { copy: LandingCopy
     if (!interactive) return;
     const showcase = showcaseRef.current;
     const stage = stageRef.current;
-    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const mobile = window.matchMedia('(max-width: 800px)');
     if (!showcase || !stage) return;
 
     let frame = 0;
     const update = () => {
       frame = 0;
-      let cardScale = 1;
-      if (mobile.matches) {
-        const height = Math.max(1, ...panelsRef.current.map(panel => panel?.scrollHeight ?? 0));
-        const stageStyle = getComputedStyle(stage);
-        const availableHeight = stage.clientHeight - parseFloat(stageStyle.paddingTop) - parseFloat(stageStyle.paddingBottom);
-        cardScale = Math.min(1, Math.max(1, availableHeight) / height);
-        stage.style.setProperty('--mobile-card-height', `${height * cardScale}px`);
-      }
+      // Narrow screens show the complete examples in normal page flow.
+      if (stage.offsetHeight === showcase.offsetHeight) return;
       const distance = Math.max(1, showcase.offsetHeight - stage.offsetHeight);
       const progress = Math.min(1, Math.max(0, -showcase.getBoundingClientRect().top / distance));
       const travel = progress * Math.max(0, c.features.length - 1);
@@ -50,20 +41,6 @@ export default function FeatureShowcase({ copy: c, locale }: { copy: LandingCopy
 
       setActive(current => current === selected ? current : selected);
       stage.style.setProperty('--feature-progress', `${progress * 100}%`);
-
-      panelsRef.current.forEach((panel, index) => {
-        if (!panel) return;
-        const delta = index - selected;
-        const isActive = index === selected;
-        panel.setAttribute('aria-hidden', String(!isActive));
-
-        panel.style.opacity = isActive ? '1' : '0';
-        panel.style.visibility = isActive ? 'visible' : 'hidden';
-        panel.style.transform = reducedMotion.matches
-          ? `scale(${cardScale})`
-          : `translate3d(0, ${delta * 32}px, 0) scale(${cardScale * (1 - Math.min(Math.abs(delta), 1) * 0.015)})`;
-        panel.style.zIndex = isActive ? '1' : '0';
-      });
     };
 
     const scheduleUpdate = () => {
@@ -73,10 +50,8 @@ export default function FeatureShowcase({ copy: c, locale }: { copy: LandingCopy
 
     resizeObserver.observe(showcase);
     resizeObserver.observe(stage);
-    panelsRef.current.forEach(panel => { if (panel) resizeObserver.observe(panel); });
     window.addEventListener('scroll', scheduleUpdate, { passive: true });
     window.addEventListener('resize', scheduleUpdate);
-    reducedMotion.addEventListener('change', scheduleUpdate);
     update();
 
     return () => {
@@ -84,7 +59,6 @@ export default function FeatureShowcase({ copy: c, locale }: { copy: LandingCopy
       resizeObserver.disconnect();
       window.removeEventListener('scroll', scheduleUpdate);
       window.removeEventListener('resize', scheduleUpdate);
-      reducedMotion.removeEventListener('change', scheduleUpdate);
     };
   }, [c.features, interactive]);
 
@@ -92,8 +66,7 @@ export default function FeatureShowcase({ copy: c, locale }: { copy: LandingCopy
     <div className="feature-scroll-stage" ref={stageRef}>
       <div className="feature-panels">
         {c.features.map((f, index) => <div key={f.id} id={`feature-panel-${f.id}`}
-      ref={element => { panelsRef.current[index] = element; }} aria-hidden={active !== index}
-      className="feature-content" style={{ opacity: index === 0 ? 1 : 0, visibility: index === 0 ? 'visible' : 'hidden' }}>
+          className="feature-content" data-active={active === index}>
       <div className="feature-copy">
         <span className="feature-number">{f.number} / {f.label}</span>
         <h3>{f.title}</h3><p>{f.description}</p><ul>{f.points.map(point => <li key={point}>{point}</li>)}</ul>

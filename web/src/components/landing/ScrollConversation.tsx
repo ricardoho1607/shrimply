@@ -30,15 +30,17 @@ export default function ScrollConversation({ children }: { children: ReactNode }
     let lastVisible = -1;
     const update = () => {
       frame = 0;
+      // In the stacked layout, show the entire conversation without a nested scroll area.
+      const stacked = getComputedStyle(stage).position !== 'sticky';
       const distance = Math.max(1, root.offsetHeight - stage.offsetHeight - 24);
-      const progress = Math.min(1, Math.max(0, (24 - root.getBoundingClientRect().top) / distance));
+      const progress = stacked ? 1 : Math.min(1, Math.max(0, (24 - root.getBoundingClientRect().top) / distance));
       const visible = Math.min(messages.length - 1, Math.floor(progress * messages.length));
       if (visible === lastVisible) return;
       lastVisible = visible;
       messages.forEach((message, index) => {
         const shown = index <= visible;
         message.style.display = shown ? '' : 'none';
-        if (shown && index === visible && !motion.matches) {
+        if (!stacked && shown && index === visible && !motion.matches) {
           message.animate([
             { opacity: 0, transform: 'translateY(14px)' },
             { opacity: 1, transform: 'translateY(0)' },
