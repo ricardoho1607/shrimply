@@ -23,7 +23,7 @@
   border: 1px solid #dce5ea;
 }
 
-.ocean-theme .ocean-home :is(.farm-hero, .feature-links, .capabilities) .lucide {
+.ocean-theme .ocean-home .pond-dialog-header .lucide {
   display: block;
 }
 
@@ -389,12 +389,6 @@
   line-height: 1.5
 }
 
-.ocean-home .feature-copy li svg {
-  flex-shrink: 0;
-  margin-top: 2px;
-  color: #3282b8
-}
-
 .ocean-home .product-stage {
   padding: 34px 28px 19px;
   border-radius: 11px;
@@ -574,13 +568,9 @@
   align-items: flex-start
 }
 
-.ocean-home .capabilities>a>svg {
-  color: #3282b8
-}
-
 .ocean-home .capabilities h4 {
   font-size: 16px;
-  margin: 18px 0 10px;
+  margin: 0 0 10px;
   font-weight: 650
 }
 
@@ -593,9 +583,6 @@
 }
 
 .ocean-home .capabilities a>span {
-  display: flex;
-  align-items: center;
-  gap: 10px;
   margin-top: auto;
   font-size: 13px;
   font-weight: 600;
@@ -792,12 +779,6 @@
   font-size: 13px;
   line-height: 1.7;
   color: #46677c
-}
-
-.ocean-home .next-check svg {
-  color: #3282b8;
-  flex-shrink: 0;
-  margin-top: 3px
 }
 
 .ocean-home .next-check strong {
@@ -1361,7 +1342,6 @@
 }
 
 .ocean-home .farm-copy .button {
-  gap: 14px;
   padding: 0 24px;
   min-height: 54px;
   background: #0f4c75;
@@ -1479,17 +1459,14 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 14px;
+  text-align: center;
   font-size: clamp(14px, 1.1vw, 17px);
   font-weight: 650;
   padding: 6px 12px;
 }
 
 .ocean-home .feature-links a+a { border-left: 1px solid var(--border); }
-.ocean-home .feature-links svg { color: #3282b8; flex-shrink: 0; }
-.ocean-home .feature-links svg:last-child { color: #526e80; transition: transform .25s; }
 .ocean-home .feature-links a:hover { color: #246f9f; }
-.ocean-home .feature-links a:hover svg:last-child { transform: translate(2px, -2px); }
 
 .ocean-theme[lang="th"] .farm-copy h1 { font-size: clamp(36px, 4.4vw, 70px); line-height: 1.35; letter-spacing: 0; }
 .ocean-theme[lang="th"] .farm-copy h1 span { font: inherit; letter-spacing: 0; }
@@ -1498,11 +1475,10 @@
 @media (max-width: 1100px) {
   .ocean-home .farm-copy p { max-width: min(92%, 27em); }
   .ocean-home .pond-navigation button:nth-child(1) { left: 77%; top: 41%; }
-  .ocean-home .farm-copy .button { padding-inline: 17px; gap: 10px; font-size: 13px; }
+  .ocean-home .farm-copy .button { padding-inline: 17px; font-size: 13px; }
   .ocean-home .pond-preview { right: 0; }
   .ocean-home .pond-navigation button:nth-child(2) { left: 61%; top: 23%; }
   .ocean-home .pond-navigation button:nth-child(3) { left: 40%; top: 88%; }
-  .ocean-home .feature-links a { gap: 8px; }
   .ocean-home .farm-layout { min-height: 595px; }
 }
 
@@ -1523,7 +1499,7 @@
   .ocean-home .farm-copy p { max-width: 27em; font-size: 15px; }
   .ocean-home .farm-copy .eyebrow { font-size: 10px; letter-spacing: .13em; }
   .ocean-home .hero-actions { gap: 10px; margin-top: 24px; }
-  .ocean-home .farm-copy .button { min-height: 48px; padding-inline: 16px; gap: 8px; }
+  .ocean-home .farm-copy .button { min-height: 48px; padding-inline: 16px; }
   .ocean-home .pond-navigation {
     display: flex;
     align-items: center;
@@ -1548,21 +1524,17 @@
     width: min(100%, 400px);
   }
   .ocean-home .feature-links { grid-template-columns: repeat(2, 1fr); padding-block: 18px; row-gap: 8px; }
-  .ocean-home .feature-links a { justify-content: start; min-height: 48px; font-size: 13px; }
-  .ocean-home .feature-links a:nth-child(odd) { border-left: 0; padding-left: 0; }
-  .ocean-home .feature-links a:nth-child(even) { padding-right: 0; }
-  .ocean-home .feature-links svg:first-child { width: 21px; }
-  .ocean-theme .ocean-home .feature-links .lucide:last-child { display: none; }
+  .ocean-home .feature-links a { min-height: 48px; font-size: 13px; }
+  .ocean-home .feature-links a:nth-child(odd) { border-left: 0; }
 }
 
 @media (max-width: 390px) {
-  .ocean-home .farm-copy .button { padding-inline: 14px; font-size: 13px; gap: 7px; }
+  .ocean-home .farm-copy .button { padding-inline: 14px; font-size: 13px; }
   .ocean-home .pond-navigation button>span { padding-inline: 7px; }
   .ocean-theme[lang="id"] .pond-navigation button::before { display: none; }
 }
 
 @media (max-width: 359px) {
-  .ocean-theme .ocean-home .farm-copy .explore .lucide { display: none; }
   .ocean-home .pond-navigation button::before { display: none; }
   .ocean-home .farm-copy .eyebrow { letter-spacing: .08em; }
   .ocean-home .pond-navigation button>span { padding: 9px; }
@@ -1753,7 +1725,7 @@
 }
 
 @media (max-width: 370px) {
-  .ocean-home .farm-copy .button { padding-inline: 10px; font-size: 12px; gap: 5px; }
+  .ocean-home .farm-copy .button { padding-inline: 10px; font-size: 12px; }
   .ocean-home .feature-panels .product-panel { padding: 12px 10px; }
 }
 

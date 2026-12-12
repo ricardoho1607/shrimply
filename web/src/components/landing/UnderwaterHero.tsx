@@ -1,7 +1,7 @@
 'use client';
 
 import { useRef, useState } from 'react';
-import { ArrowDown, ArrowRight, Waves, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import PondSummaryCard from '../PondSummaryCard';
@@ -30,15 +30,15 @@ export default function UnderwaterHero({ copy: c, startHref, locale }: Props) {
     <section className="farm-hero" aria-label={c.journeyLabel}>
       <div className="farm-layout wrap">
         <div className="farm-copy">
-          <div className="eyebrow"><Waves size={24} />{c.farmFocus}</div>
+          <div className="eyebrow">{c.farmFocus}</div>
           <h1>{c.headline} <span>{c.headlineAccent}</span></h1>
           <p>{c.intro}</p>
           <div className="hero-actions">
             <Link className="button" href={startHref} prefetch={false}>
-              {c.start}<ArrowRight size={18} />
+              {c.start}
             </Link>
             <a className="button explore" href="#platform">
-              {c.explore}<ArrowDown size={17} />
+              {c.explore}
             </a>
           </div>
         </div>

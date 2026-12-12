@@ -1,6 +1,5 @@
 import "@/components/landing/ocean-home.css";
 import Link from 'next/link';
-import { ArrowUpRight, ChartNoAxesCombined, Droplets, PackageOpen, Sprout, Waves, ShieldCheck, Wrench, Users } from 'lucide-react';
 import Navbar from '@/components/Navbar';
 import NavbarID from '@/components/NavbarID';
 import NavbarTH from '@/components/NavbarTH';
@@ -16,8 +15,6 @@ import ScrollConversation from './ScrollConversation';
 import { landingCopy } from './copy';
 import { authEntryPath, landingPath, type LandingLocale } from './publicRoutes';
 
-const featureIcons = [Sprout, Droplets, PackageOpen, ChartNoAxesCombined];
-const capabilityIcons = [Waves, ShieldCheck, Wrench, Users];
 const navigation = { en: Navbar, id: NavbarID, th: NavbarTH, vi: NavbarVI };
 const footers = { en: Footer, id: FooterID, th: FooterTH, vi: FooterVI };
 
@@ -31,27 +28,22 @@ export default function OceanLandingPage({ locale = 'en' }: { locale?: LandingLo
     <a className="skip-link" href="#platform">{c.explore}</a>
     <UnderwaterHero locale={locale} copy={c} startHref={startHref} />
     <nav className="feature-links wrap" aria-label={c.explore}>
-      {c.features.map((feature, index) => {
-        const Icon = featureIcons[index];
-        return <Link key={feature.id} href={landingPath(locale, `/features/${feature.path}`)}>
-          <Icon size={25} strokeWidth={1.7} />
+      {c.features.map(feature => (
+        <Link key={feature.id} href={landingPath(locale, `/features/${feature.path}`)}>
           {feature.label}
-          <ArrowUpRight size={16} />
-        </Link>;
-      })}
+        </Link>
+      ))}
     </nav>
     <section id="platform" className="section wrap">
       <div className="section-heading"><div><div className="eyebrow">{c.platformEyebrow}</div><h2>{c.platformTitle}<br /><span>{c.platformAccent}</span></h2></div><p className="section-intro">{c.platformIntro}</p></div>
       <FeatureShowcase copy={c} locale={locale} />
       <div className="capabilities">
-        {c.capabilities.map((item, index) => {
-          const Icon = capabilityIcons[index];
-          return <Link key={item.title} href={landingPath(locale, item.path)}>
-            <Icon size={26} strokeWidth={1.7} />
+        {c.capabilities.map(item => (
+          <Link key={item.title} href={landingPath(locale, item.path)}>
             <h4>{item.title}</h4><p>{item.body}</p>
-            <span>{item.cta} <ArrowUpRight size={16} /></span>
-          </Link>;
-        })}
+            <span>{item.cta}</span>
+          </Link>
+        ))}
       </div>
     </section>
     <section id="orson" className="orson-section"><div className="wrap orson-grid">
