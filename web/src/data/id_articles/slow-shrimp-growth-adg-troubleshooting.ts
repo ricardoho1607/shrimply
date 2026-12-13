@@ -117,7 +117,8 @@ export const article: ResourceArticle = {
         "Cek catatan FCR. Kalau pakan yang kamu tebar naik tapi biomassa hampir tetap, cek log pakan, hasil sampling, dan estimasi SR (tingkat kelangsungan hidup). Salah menghitung populasi bisa membuat FCR terlihat berubah.",
         "Cek kualitas dan dosis pakan. Periksa kondisi pakan, sebarannya, posisi anco, dan isi usus. Pakan yang rusak atau tidak tersebar merata bisa mengurangi asupan udang. Anco bersih cuma memberi tahu pakan di titik itu sudah hilang. Kalau ada sisa atau nafsu makan turun, tahan kenaikan ransum sesuai SOP kolam mu. [Berapa dosis pakan yang cocok untuk udang mu?](/id/resources/vannamei-feeding-rate)",
         "Cek kepadatan riil. Hitung ulang populasi dan biomassa dari sampling dan catatan mortalitas. Kalau udang yang bertahan lebih banyak dari perkiraan, persaingan pakan dan kebutuhan oksigen meningkat. Kematian yang luput tercatat bisa bikin kamu memberi pakan untuk biomassa yang sudah berkurang.",
-        "Cek EHP (Enterocytozoon hepatopenaei) lewat tes PCR di lab kalau pertumbuhan terus tertahan dan ukuran makin timpang. Catat pola per kolam dan DOC. Batasi perpindahan jala, anco, dan air dari kolam yang dicurigai. EHP dapat mengganggu penyerapan nutrisi. Pertumbuhan lambat saja belum cukup untuk memastikan EHP."
+        "Cek EHP (Enterocytozoon hepatopenaei) lewat tes PCR di lab kalau pertumbuhan terus tertahan dan ukuran makin timpang. Catat pola per kolam dan DOC. Batasi perpindahan jala, anco, dan air dari kolam yang dicurigai. EHP dapat mengganggu penyerapan nutrisi. Pertumbuhan lambat saja belum cukup untuk memastikan EHP.",
+        "[Apa itu penyakit EHP pada udang vaname?](/id/resources/ehp-shrimp-disease)",
       ]
     },
     {

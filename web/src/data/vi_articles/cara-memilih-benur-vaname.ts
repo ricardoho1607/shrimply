@@ -34,6 +34,7 @@ export const article: ResourceArticle = {
         "Tôm giống SPF được sinh ra từ đàn bố mẹ đã được kiểm tra sạch các mầm bệnh cụ thể, và lô giống được xét nghiệm PCR.",
         "Trạng thái SPF cho biết những mầm bệnh nào được theo dõi ở đàn bố mẹ. Tôm giống bán không có giấy tờ có thể trông giống hệt vì bạn không thể nhìn màu sắc hay cách bơi để biết có mầm bệnh hay không. Hỏi giấy chứng nhận của trại giống và phiếu kết quả PCR cho đúng lô bạn định mua. Kiểm tra ngày, mã lô và danh sách mầm bệnh đã xét nghiệm. PCR tìm vật liệu di truyền của mầm bệnh cần kiểm tra, nên kết quả áp dụng cho mẫu và các mầm bệnh đã xét nghiệm.",
         "Kiểm tra phiếu PCR của lô giống có xét nghiệm [vi rút đốm trắng (WSSV)](/vi/resources/white-spot-syndrome-virus-shrimp) hay không.",
+        "[Bệnh EHP ở tôm thẻ chân trắng là gì?](/vi/resources/ehp-shrimp-disease)",
       ],
     },
     {

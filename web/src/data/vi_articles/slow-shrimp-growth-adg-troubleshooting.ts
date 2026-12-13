@@ -118,7 +118,8 @@ export const article: ResourceArticle = {
         "Xem lại số liệu FCR. Nếu lượng thức ăn tăng mà sinh khối gần như đứng yên, đối chiếu nhật ký thức ăn, mẫu tăng trưởng và ước tính SR (tỷ lệ sống). Ước tính sai số lượng tôm có thể làm lệch FCR.",
         "Kiểm tra chất lượng và lượng thức ăn. Xem tình trạng thức ăn, độ rải đều, vị trí nhá và độ đầy ruột tôm. Thức ăn hỏng hoặc rải không đều có thể làm tôm ăn ít đi. Nhá sạch chỉ cho biết thức ăn đã biến mất ở điểm đó. Nếu còn thức ăn thừa hoặc tôm giảm ăn, hoãn tăng khẩu phần và làm theo quy trình ao của bạn. [Nên cho tôm ăn bao nhiêu?](/vi/resources/vannamei-feeding-rate)",
         "Kiểm tra lại mật độ thực tế. Ước tính lại số tôm và sinh khối từ lấy mẫu và ghi chép tôm chết. Tỷ lệ sống cao hơn dự kiến làm tăng cạnh tranh thức ăn và nhu cầu oxy. Bỏ sót tôm chết có thể khiến bạn cho ăn theo mức sinh khối đã giảm.",
-        "Kiểm tra EHP (Enterocytozoon hepatopenaei) bằng xét nghiệm PCR tại phòng xét nghiệm nếu tôm tiếp tục chậm lớn và kích cỡ càng chênh lệch. Ghi nhận theo ao và DOC. Hạn chế chuyển chài, nhá và nước từ ao nghi nhiễm. EHP có thể cản trở quá trình hấp thu dinh dưỡng. Chỉ dựa vào chậm lớn thì chưa thể xác nhận EHP."
+        "Kiểm tra EHP (Enterocytozoon hepatopenaei) bằng xét nghiệm PCR tại phòng xét nghiệm nếu tôm tiếp tục chậm lớn và kích cỡ càng chênh lệch. Ghi nhận theo ao và DOC. Hạn chế chuyển chài, nhá và nước từ ao nghi nhiễm. EHP có thể cản trở quá trình hấp thu dinh dưỡng. Chỉ dựa vào chậm lớn thì chưa thể xác nhận EHP.",
+        "[Bệnh EHP ở tôm thẻ chân trắng là gì?](/vi/resources/ehp-shrimp-disease)",
       ]
     },
     {

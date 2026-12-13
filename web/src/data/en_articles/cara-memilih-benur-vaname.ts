@@ -32,6 +32,7 @@ export const article: ResourceArticle = {
         "SPF shrimp seed comes from broodstock tested free of specific pathogens, and the seed batch is checked by PCR.",
         "SPF status tells you which pathogens are monitored in the broodstock. Seed sold without documents may look the same because you cannot see pathogens in the colour or movement of the shrimp. Ask for the hatchery certificate and the PCR report for the batch you plan to buy. Check the date, batch code and list of pathogens tested. PCR looks for genetic material from the target pathogens, so the result applies to the samples and pathogens tested.",
         "Check that the batch PCR report covers [white spot syndrome virus (WSSV)](/resources/white-spot-syndrome-virus-shrimp).",
+        "[What is EHP disease in vannamei shrimp?](/resources/ehp-shrimp-disease)",
       ],
     },
     {

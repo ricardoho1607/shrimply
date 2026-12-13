@@ -1,3 +1,4 @@
+import { ehpImage, ehpSources } from "./ehpResource";
 import { whiteSpotImage, whiteSpotSources } from "./whiteSpotResource";
 import { article as feedTrayObservations } from "./en_articles/feed-tray-observations";
 import { fcrShrimpFarmingSources } from "./fcrShrimpFarmingSources";
@@ -14,6 +15,8 @@ import { article as shrimpPondAmmonia } from "./en_articles/cara-menurunkan-amon
 import { article as vannameiMolting } from "./en_articles/udang-vaname-moulting";
 
 import { article as vannameiHarvest } from "./en_articles/kapan-panen-udang-vaname";
+const ehpAnswer = "EHP (Enterocytozoon hepatopenaei) can slow growth in your vannamei shrimp to an ADG below 0.10 g per day after DOC 35, with uneven sizes and rising FCR, so ask for PCR confirmation.";
+
 const whiteSpotAnswer = "White spot syndrome virus (WSSV) can kill 80-100% of the vannamei shrimp in your pond in 3-10 days, so isolate the pond and request PCR testing before you see 0.5-2 mm white spots.";
 
 export type ResourceSource = {
@@ -213,36 +216,6 @@ const sources = {
     title: "Effects of Probiotics on Ammonia Degradation in Vitro and in Pacific White Shrimp Ponds",
     publisher: "Responsible Seafood Advocate",
     url: "https://www.globalseafood.org/advocate/effects-of-probiotics-on-ammonia-degradation-in-vitro-and-in-pacific-white-shrimp-ponds/",
-  },
-  woahEhpDiseaseCard: {
-    title: "Infection with Enterocytozoon hepatopenaei (EHP)",
-    publisher: "World Organisation for Animal Health",
-    url: "https://www.woah.org/app/uploads/2022/11/a-woah-ehp-disease-card-sept-2022.pdf",
-  },
-  nacaEhpControl: {
-    title: "Urgent Appeal to Control Spread of the Shrimp Microsporidian Parasite Enterocytozoon hepatopenaei",
-    publisher: "Network of Aquaculture Centres in Asia-Pacific",
-    url: "https://enaca.org/?id=101",
-  },
-  ehpDiagnosisReview: {
-    title: "Enterocytozoon hepatopenaei Infection in Shrimp: Diagnosis, Interventions, and Food Safety Guidelines",
-    publisher: "Microorganisms",
-    url: "https://www.mdpi.com/2076-2607/12/1/21",
-  },
-  ehpQpcrDetection: {
-    title: "Quantification of Enterocytozoon hepatopenaei (EHP) in Penaeid Shrimps Using TaqMan Probe-Based Quantitative PCR",
-    publisher: "Pathogens",
-    url: "https://www.mdpi.com/2076-0817/8/4/233",
-  },
-  ehpMicrobiomeProgression: {
-    title: "The Emerging Pathogen Enterocytozoon hepatopenaei Drives a Degenerative Cyclic Pattern in the Hepatopancreas Microbiome",
-    publisher: "Scientific Reports",
-    url: "https://www.nature.com/articles/s41598-022-19127-2",
-  },
-  ehpFarmManagementInterview: {
-    title: "Robins McIntosh on Everything You Need to Know About EHP and Shrimp Farming, Part 2",
-    publisher: "Responsible Seafood Advocate",
-    url: "https://www.globalseafood.org/advocate/robins-mcintosh-on-everything-you-need-to-know-about-ehp-and-shrimp-farming-part-2/",
   },
   profitabilityReview: {
     title: "Comparative Analysis of Profitability and Resource Use Efficiency Between Penaeus monodon and Litopenaeus vannamei in India",
@@ -1576,7 +1549,8 @@ export const resourceArticles: ResourceArticle[] = [
           "Review your FCR records. If feed use rises while biomass barely changes, verify the feed log, growth samples and estimated SR (survival rate). An inaccurate count can distort the FCR.",
           "Check feed quality and ration. Inspect feed condition, distribution, tray placement and gut fullness. Spoiled feed or uneven distribution can reduce intake. A clean tray only tells you that feed disappeared from that spot. If you see leftovers or appetite drops, hold off on increasing the ration and follow your pond SOP. [How much feed should your shrimp get?](/resources/vannamei-feeding-rate)",
           "Recheck actual density. Update population and biomass estimates using sampling and mortality records. Higher survival means more shrimp compete for feed and need oxygen. Missed mortality can leave you feeding for biomass that has already fallen.",
-          "Check for EHP (Enterocytozoon hepatopenaei) with a laboratory PCR test if growth stays slow and shrimp size becomes more uneven. Record the pattern by pond and DOC. Limit movement of nets, trays and water from suspect ponds. EHP can interfere with nutrient absorption. Slow growth alone cannot confirm EHP."
+          "Check for EHP (Enterocytozoon hepatopenaei) with a laboratory PCR test if growth stays slow and shrimp size becomes more uneven. Record the pattern by pond and DOC. Limit movement of nets, trays and water from suspect ponds. EHP can interfere with nutrient absorption. Slow growth alone cannot confirm EHP.",
+          "[What is EHP disease in vannamei shrimp?](/resources/ehp-shrimp-disease)",
         ]
       },
       {
@@ -2517,115 +2491,145 @@ export const resourceArticles: ResourceArticle[] = [
     slug: "ehp-shrimp-disease",
     section: "Water, Health, and Risk",
     label: "Disease Risk",
-    author: defaultResourceAuthor,
+    author: { ...defaultResourceAuthor, type: "Organization" },
     reviewer: defaultTechnicalReviewer,
-    title: "EHP in Shrimp Farming: Why Growth Slows and How Farms Prevent Recurrence",
-    description: "A practical guide to EHP management in vannamei shrimp, including Enterocytozoon hepatopenaei signs, PCR confirmation, pond risk parameters, treatment reality, Bacillus support, and long-term prevention.",
+    authorBlockLabel: "Author and Expert Reviewer",
+    title: "What is EHP disease in vannamei shrimp?",
+    seoTitle: "EHP in Vannamei Shrimp: Signs, PCR and Prevention",
+    description: "Spot EHP warning signs in vannamei shrimp, including ADG below 0.10 g per day after DOC 35, uneven sizes and rising FCR. Confirm by PCR and choose SPF stock.",
+    quickAnswerLabel: "Quick Answer",
+    quickAnswer: ehpAnswer,
     readTime: "9 min read",
     tags: ["EHP", "Enterocytozoon hepatopenaei", "PCR", "hepatopancreas", "growth retardation", "Bacillus", "biosecurity"],
     publishedAt: "2026-06-13",
-    updatedAt: "2026-07-09",
-    image: {
-      src: "/resources/images/ehp-shrimp-disease-guide.png",
-      alt: "EHP shrimp farming guide showing growth lag, PCR confirmation, pond spore control, risk factors, immediate response, and long-term biosecurity prevention",
-      width: 1672,
-      height: 941,
-    },
+    updatedAt: "2026-12-14",
+    image: { ...ehpImage, alt: "EHP in vannamei shrimp that keep eating but grow slowly, with ADG and PCR checks" },
+    imageBeforeQuickAnswer: true,
     relatedFeature: { label: "Disease Alerts", href: "/features/disease-alerts" },
-    takeaways: [
-      "EHP is a microsporidian parasite of the hepatopancreas that usually causes chronic growth loss, uneven size, poor FCR, and weaker harvest value rather than sudden mass mortality.",
-      "Visual signs are not enough. Suspected EHP should be confirmed with PCR, histology, or qualified lab testing while the farm reviews MBW, ADG, FCR, feed response, and pond history.",
-      "There is no reliable in-pond cure once EHP is established, so prevention depends on screened PL, pond-bottom hygiene, sludge control, clean water movement, dedicated tools, and strict biosecurity.",
-    ],
+    takeaways: [ehpAnswer],
+    keyTakeawaysAfterContent: true,
     keyTakeaways: [
-      "EHP in shrimp can cause slow growth and uneven sizes because the parasite interferes with nutrient absorption.",
-      "Compare weight gains across several samples to see whether the growth problem persists.",
-      "Ask a lab to confirm suspected EHP with a PCR test because uneven shrimp sizes alone cannot confirm EHP.",
-      "Choose post-larvae that have been screened for EHP by PCR before stocking.",
+      "EHP in vannamei shrimp can keep ADG below 0.10 g per day after DOC 35.",
+      "If trays are empty but sizes diverge and FCR rises, check feed and water.",
+      "Send samples for PCR even if you see no white feces.",
+      "Isolate your pond and feed for actual biomass. There is no in-pond cure.",
+      "Choose PCR-screened SPF postlarvae and clean the bottom between crops.",
     ],
     sections: [
       {
-        heading: "What EHP actually is",
+        heading: "What is EHP disease in vannamei shrimp?",
         body: [
-          "EHP stands for Enterocytozoon hepatopenaei. It is a spore-forming microsporidian parasite that infects the shrimp hepatopancreas, the organ responsible for digestion, nutrient absorption, and much of the animal's production performance.",
-          "The practical farm impact is often slow and expensive. EHP may not cause obvious mass mortality, but infected ponds can show retarded growth, uneven shrimp sizes, poor feed conversion, weak harvest value, and a cycle that becomes harder to predict.",
-          "EHP should also be separated from a simple water-quality problem. Poor water does not create EHP from nothing, but stress, organic load, and weak pond-bottom condition can make an infected pond perform worse and can hide the real cause if growth records are not reviewed carefully.",
+          "EHP is a microsporidian parasite that damages the hepatopancreas, so your shrimp keep eating but absorb fewer nutrients and grow slowly.",
+          "It lives inside cells lining the tubules of this organ, which produces digestive enzymes, absorbs nutrients, stores fats and glycogen and helps break down toxins.",
+          "You can miss EHP because it rarely causes sudden mass deaths like WSSV or AHPND. Sizes diverge, harvest biomass falls and feed conversion ratio (FCR) rises as each gram of growth takes more feed.",
+          "Poor water cannot create EHP. Low oxygen before dawn and dirty bottoms stress shrimp and leave them vulnerable to secondary infections.",
         ],
       },
       {
-        heading: "What farmers usually see",
+        heading: "What signs of EHP should you look for?",
         body: [
-          "The most common warning sign is a pond that stops gaining weight as expected. MBW may move slowly, ADG may flatten, feed response may weaken, and size variation can become more obvious at sampling or harvest.",
-          "Some ponds show pale or empty gut, soft shell, poor appetite, or white fecal strings, but these signs are not consistent enough to diagnose EHP by sight. The WOAH disease card notes that external signs are often absent except for growth retardation over time, while white feces can appear in some cases and not others. If you see white droppings, start here. [How do you manage white feces in vannamei shrimp?](/resources/white-feces-disease-shrimp)",
-          "That is why the farm should treat EHP suspicion as a trend problem. A single observation is weak. A pattern across MBW, ADG, FCR, appetite, pond history, and lab results is much stronger.",
+          "Average daily gain (ADG) can flatten below 0.10 g per day after DOC 35 (day 35 of culture), with very uneven sizes and rising [FCR](/resources/fcr-shrimp-farming) despite normal water and empty [feed trays](/resources/feed-tray-observations).",
+          "Mean body weight (MBW) barely rises even when you increase feed. One cast can bring up stunted 4 gram shrimp alongside 12 gram shrimp. WOAH notes that persistent slow growth may be the only visible sign.",
+          "You may see occasional leftovers, pale or empty guts, soft shells or muscle cramps. [White feces](/resources/white-feces-disease-shrimp) occur in some cases with Vibrio. None of these signs confirms EHP.",
+          "Check feed quality and portions. Compare morning and afternoon [water readings](/resources/vannamei-water-quality-parameters) for DO, pH, temperature, salinity, ammonia and nitrite. If [growth stays slow](/resources/slow-shrimp-growth-adg-troubleshooting), use these field cues to decide when to test. They are not diagnostic thresholds.",
+          "0.10 g per day × 30 days = 3 grams per shrimp. If ADG stays lower after DOC 35, waiting a month without PCR can mean a month of feed for less than 3 grams of growth per shrimp.",
+        ],
+        table: {
+          columns: ["Check", "What you see", "Next step"],
+          rows: [
+            ["ADG", "Below 0.10 g per day after DOC 35", "Check water, trays, sizes and FCR"],
+            ["Strong suspicion", "Normal water, empty trays and ADG below the 0.10 to 0.15 g per day range after DOC 35 to 45 for 2 to 3 consecutive samples", "Send samples for PCR"],
+            ["Prevention", "Before stocking", "PCR-screened SPF stock and bottom disinfection"],
+          ],
+        },
+      },
+      {
+        heading: "How does EHP spread between shrimp ponds?",
+        body: [
+          "Hardy spores travel with infected postlarvae, carcasses eaten by healthy shrimp, feces, bottom sludge and shared tools.",
+          "Shrimp swallow spores when they eat infected carcasses. Siphon carcasses from the central drain daily and keep dissolved oxygen (DO) above 5 mg/L to reduce stress.",
+        ],
+        table: {
+          columns: ["Route", "How spores travel", "Risk", "How to reduce risk"],
+          rows: [
+            ["Postlarvae", "Infected stock from the hatchery", "Critical", "Request nested PCR or qPCR on your batch before stocking"],
+            ["Cannibalism", "Shrimp eat infected carcasses", "Very high", "Clear the central drain daily and keep DO above 5 mg/L"],
+            ["Feces and sediment", "Spores collect in sludge", "High", "Drain sludge daily and plan bottom treatment between crops"],
+            ["Shared equipment", "Spores cling to nets, trays, hoses and boots", "High", "Keep separate tools for each pond"],
+            ["Fresh broodstock feed", "Raw worms or squid may carry spores", "Very high at hatcheries", "Ask about pathogen-screened, pasteurized or irradiated feed"],
+          ],
+        },
+      },
+      {
+        heading: "How can you confirm EHP in your shrimp?",
+        body: [
+          "Ask a lab for PCR on shrimp or hepatopancreas samples because you cannot confirm EHP by sight.",
+          "Labs can use nested PCR to detect traces of DNA, TaqMan qPCR to measure DNA, LAMP to detect DNA at a constant temperature or histopathology to examine hepatopancreas tissue.",
+          "Isolate your pond while you wait. Keep shrimp, water and sediment in place. Dedicate cast nets, trays, scoops, boots and hoses to that pond. Assign separate staff and log visits.",
         ],
       },
       {
-        heading: "How EHP spreads",
+        heading: "How do you manage an infected pond mid-cycle?",
         body: [
-          "EHP spreads through spores and horizontal transmission. Research and disease guidance describe spread through cohabitation, cannibalism, infected shrimp populations, contaminated pond environments, and potentially risky live or fresh feeds used in broodstock systems.",
-          "For grow-out farms, the highest practical risks are infected PL, ponds with previous EHP history, sludge and sediment that are not handled properly, shared nets or siphon tools, uncontrolled water movement, and weak separation between affected and unaffected ponds.",
-          "Because spores can persist in the farm environment, prevention has to include both animal movement and pond-bottom management. It is not enough to only change feed additives if infected material, sludge, tools, or water are still moving risk between ponds.",
+          "You cannot clear EHP during grow-out, so isolate the pond, feed for sampled biomass, protect nearby ponds and plan disinfection between crops.",
+          "First keep water, tools and staff separate. Siphon carcasses daily, clean the bottom and maintain DO above 5 mg/L.",
+          "Then estimate biomass from the latest MBW and surviving shrimp count. Adjust feed using actual ADG and tray checks. Excess feed rots, adding organic waste and raising FCR without improving harvest weight.",
+          "Compare feed costs with weight gained before changing your [harvest schedule](/resources/shrimp-harvest-tracking). Avoid antibiotics. Probiotics offer support only.",
+          "In Shrimply, record hatchery, batch, stocking date, pond history, daily feed, trays, DO, pH, MBW, ADG, FCR, size range, [mortality](/resources/shrimp-mortality-tracking) and PCR results by pond. Compare the last 3 to 5 samples. Orson helps you see when extra feed stopped translating into growth.",
         ],
       },
       {
-        heading: "Parameters and records that expose EHP risk",
+        heading: "Can you cure EHP?",
         body: [
-          "EHP is best detected in farm records by comparing growth expectation against reality. Review MBW, ADG, size variation, FCR, feed tray response, survival, stocking source, PL batch, pond history, and previous disease notes.",
-          "Water-quality parameters still matter, but mainly because they explain stress and pond stability. Dissolved oxygen, pH, alkalinity, salinity, temperature, ammonia, nitrite, turbidity, and organic load should be reviewed alongside growth records, not used as a replacement for diagnosis.",
-          "A pond with stable water but poor growth may still have EHP. A pond with EHP plus unstable water, heavy sludge, or weak appetite can lose performance faster. The decision should come from the whole pond picture.",
+          "No chemical treatment has proven safe and effective at clearing spores from the hepatopancreas of live shrimp in a pond, and antibiotics do not work against EHP.",
+          "EHP is an intracellular parasite. Antibiotics target bacteria and can leave residues and promote antimicrobial resistance (AMR). Bacillus probiotics, yeast and other additives may support gut or water conditions only.",
         ],
       },
       {
-        heading: "Diagnosis and immediate response",
+        heading: "How can you prevent EHP?",
         body: [
-          "Confirm EHP with diagnostic testing where available. Molecular methods such as PCR, nested PCR, qPCR, LAMP, and related assays are used for confirmation, while histology or in situ hybridization may show infection in hepatopancreatic tissue.",
-          "While waiting for results, control spread. Stop unnecessary movement of shrimp, water, sludge, nets, boots, trays, and tools from suspect ponds to clean ponds. Keep sampling tools pond-specific where possible and record who entered which pond.",
-          "Operationally, the farm should review the harvest plan, feeding plan, pond-bottom condition, and recent sampling trend. The goal is to contain the risk, protect unaffected ponds, and avoid wasting feed on a biomass projection that is no longer realistic.",
-        ],
-      },
-      {
-        heading: "Treatment reality",
-        body: [
-          "EHP should not be sold to farmers as a disease with a simple pond-level cure. Current guidance and reviews focus on prevention, diagnosis, disinfection, biosecurity, and pathogen-free broodstock or PL because no reliable in-pond treatment consistently clears infected shrimp.",
-          "Antibiotics are not an EHP solution. EHP is a microsporidian parasite, not a normal bacterial disease, and casual antibiotic use can create residue, compliance, microbiome, and resistance problems without solving the underlying infection.",
-          "Supportive feed additives can still have a role. Bacillus and other probiotics may support gut condition, water quality, organic matter processing, immune status, and microbial balance. They should be used as part of prevention and resilience planning, not described as a cure that removes EHP from infected hepatopancreas tissue.",
-        ],
-      },
-      {
-        heading: "Long-term prevention plan",
-        body: [
-          "Prevention starts before stocking. Use EHP-screened broodstock and post-larvae where possible, keep hatchery and PL batch records, and avoid stocking seed with unknown health status into ponds with a previous EHP problem.",
-          "After an infected or suspected cycle, treat the pond as a spore-risk environment. Remove sludge, dry pond bottoms where the system allows it, disinfect according to qualified technical guidance, manage reservoirs and canals carefully, and do not rush re-stocking just because the water looks clear.",
-          "During the cycle, maintain biosecurity discipline. Use dedicated pond tools, control people and equipment movement, prevent cross-contamination from sludge or harvest handling, monitor growth weekly, and use probiotics or Bacillus programs as a stability tool before the pond becomes overloaded.",
-        ],
-      },
-      {
-        heading: "How Shrimply records help",
-        body: [
-          "EHP becomes easier to manage when the farm can connect stocking source, pond history, sampling records, MBW, ADG, FCR, feed response, mortality, water quality, disease notes, lab results, and treatment actions in one place.",
-          "For Orson AI and disease alerts, the useful input is not only one note that says EHP. The useful input is the last three to five sampling and water-quality records, feed response, mortality trend, pond history, PL source, and any PCR result. That context helps separate normal growth variation from a serious recurring disease pattern.",
+          "Choose PCR-screened [SPF postlarvae](/resources/cara-memilih-benur-vaname), address spores on the bottom during [pond preparation](/resources/persiapan-tambak-udang-vaname) and keep up daily biosecurity in each pond.",
+          "SPF means specific pathogen free. Check that the negative EHP PCR report matches your batch. File it with the hatchery details.",
+          "Remove black sludge from the empty pond. Discuss the 4 to 6 tonnes per ha quicklime (CaO) range with your technician. NACA cites 6 tonnes per ha on dry soil subsequently moistened, targeting bottom pH above 12 for several days. Plan for 10 to 14 days of drying. For HDPE, have a specialist check liner compatibility before considering a thick lime wash.",
+          "Filter and disinfect reservoir water. The general reference ranges of 20 to 30 ppm calcium hypochlorite or 2 to 5 ppm potassium permanganate (KMnO4) do not guarantee spore control. Have a local specialist verify products, doses and contact times against labels and regulations. Never mix chemicals or apply them in stocked ponds. Check that residual chlorine has dissipated before filling.",
+          "Separate tools by pond, provide footbaths and suitable hand dips, install bird netting and keep crabs out with a barrier.",
         ],
       },
     ],
-    checklist: [
-      "Screen PL batches for EHP by PCR where diagnostic access is available.",
-      "Record hatchery, PL batch, stocking date, pond history, and previous EHP or WFD notes.",
-      "Track MBW, ADG, size variation, FCR, feed tray response, and appetite every cycle.",
-      "Confirm suspected EHP with PCR, histology, or qualified lab testing instead of visual signs only.",
-      "Stop movement of tools, shrimp, sludge, water, boots, and harvest equipment from suspect ponds to clean ponds.",
-      "Remove sludge, dry pond bottoms, disinfect, and fallow high-risk ponds according to technical guidance after affected cycles.",
-      "Use Bacillus or other probiotics as supportive gut and pond-stability tools, not as a cure for EHP.",
+    checklist: [],
+    recordWithShrimply: {
+      heading: "Record it with Shrimply",
+      body: "Record sampling, ADG, feed and PCR results for each pond in Shrimply. Orson helps you read the trends. Try it free for up to 10 ponds.",
+      app: { href: "/vannamei-shrimp-farming-app", label: "Explore the Shrimply app" },
+      pricing: { href: "/pricing", label: "See Shrimply plans" },
+    },
+    faqs: [
+      {
+        question: "What is EHP and what are its signs?",
+        answer: "EHP is a hepatopancreas parasite. ADG may fall below 0.10 g per day after DOC 35 with uneven sizes, rising FCR and empty guts. White feces occur in some coinfections. Ask for PCR.",
+      },
+      {
+        question: "Why can't antibiotics cure EHP?",
+        answer: "EHP is a parasite, not a bacterium. Antibiotics risk residues and AMR.",
+      },
+      {
+        question: "How do you tackle spores on the pond bottom?",
+        answer: "Remove sludge from the empty pond and discuss 4 to 6 tonnes of CaO per ha, bottom pH above 12 and drying for 10 to 14 days with a technician. In reservoirs, 20 to 30 ppm calcium hypochlorite or 2 to 5 ppm KMnO4 cannot guarantee spore elimination.",
+      },
+      {
+        question: "When should you suspect EHP over feed or water problems?",
+        answer: "Suspect EHP if water is normal, trays are empty and ADG stays below the 0.10 to 0.15 g per day range after DOC 35 to 45. If 4 to 6 gram shrimp mix with 10 to 12 gram shrimp and the pattern repeats over 2 to 3 consecutive samples, send samples for PCR.",
+      },
+      {
+        question: "Is EHP linked to white feces?",
+        answer: "Yes, EHP with Vibrio can trigger white feces in some cases. Their absence cannot rule out EHP. Confirm with PCR.",
+      },
+      {
+        question: "Should you stock without a PCR test?",
+        answer: "No. Choose SPF postlarvae and test each batch by PCR before stocking because spores are hard to clear mid-cycle.",
+      },
     ],
-    sources: [
-      sources.woahEhpDiseaseCard,
-      sources.nacaEhpControl,
-      sources.ehpDiagnosisReview,
-      sources.ehpQpcrDetection,
-      sources.ehpMicrobiomeProgression,
-      sources.ehpFarmManagementInterview,
-      sources.probioticsReview,
-    ],
+    sources: ehpSources,
   },
   {
     slug: "white-spot-syndrome-virus-shrimp",
