@@ -1,5 +1,5 @@
 const META_MODEL_API_BASE_URL = process.env.META_MODEL_API_BASE_URL || 'https://api.meta.ai/v1';
-const META_MODEL_API_MODEL = 'muse-spark-1.3-contributor';
+const META_MODEL_API_MODEL = process.env.META_MODEL_API_MODEL;
 const getOrsonGenerationSettings = (mode) => {
   if (mode === 'standard') {
     return { reasoningEffort: 'low', maxOutputTokens: 2500, timeoutMs: 60000 };
@@ -193,6 +193,7 @@ const generateMetaModelResponse = async ({
   const effectiveSignal = composeSignalWithTimeout(adapterSignal, timeoutMs);
   checkAbort(effectiveSignal);
 
+  if (!model) throw new Error('An explicit Responses model is required.');
   const streaming = typeof onTextDelta === 'function';
   let input = prompt;
   const evidence = [];

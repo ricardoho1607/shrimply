@@ -1,13 +1,13 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { META_MODEL_API_MODEL } = require("../shared/metaModelApi");
+const { GEMINI_ORSON_MODEL } = require("../shared/geminiModelApi");
 const { MODEL } = require("./narrative");
 
 test("SOP evaluator shares the model configured for Orson chat", () => {
-  assert.equal(MODEL, META_MODEL_API_MODEL);
+  assert.equal(MODEL, GEMINI_ORSON_MODEL);
 });
 
-test("calibration from Gemini or an older evaluator cannot authorize Muse Spark approvals", () => {
+test("calibration from another model or evaluator cannot authorize Gemini approvals", () => {
   const {
     CALIBRATION_ID,
     narrativeCalibrationMatches,
@@ -18,7 +18,7 @@ test("calibration from Gemini or an older evaluator cannot authorize Muse Spark 
   assert.equal(narrativeCalibrationMatches(false, CALIBRATION_ID), false);
 });
 
-test("SOP JSON uses the shared Meta adapter, strict schema and private inline PDF input", async () => {
+test("SOP JSON uses the shared Gemini adapter, strict schema and private inline PDF input", async () => {
   const { generateSopJson, SOP_DRAFT_FORMAT } = require("./model");
   let captured;
   const draft = {
@@ -33,9 +33,8 @@ test("SOP JSON uses the shared Meta adapter, strict schema and private inline PD
     prompt: "Draft this fixture.",
     files: [
       {
-        type: "input_file",
-        filename: "sop.pdf",
-        file_data: "data:application/pdf;base64,cGRm",
+        mimeType: "application/pdf",
+        data: "cGRm",
       },
     ],
     format: SOP_DRAFT_FORMAT,
@@ -43,39 +42,52 @@ test("SOP JSON uses the shared Meta adapter, strict schema and private inline PD
       captured = { url, body: JSON.parse(options.body) };
       return new Response(
         JSON.stringify({
-          status: "completed",
-          output_text: JSON.stringify(draft),
+          candidates: [{ finishReason: "STOP", content: { parts: [{ text: JSON.stringify(draft) }] } }],
         }),
       );
     },
   });
   assert.deepEqual(actual, draft);
-  assert.match(captured.url, /\/responses$/);
-  assert.equal(captured.body.model, META_MODEL_API_MODEL);
-  assert.equal(captured.body.text.format.type, "json_schema");
-  assert.equal(captured.body.text.format.strict, true);
-  assert.equal(captured.body.input[0].content[1].type, "input_file");
-  assert.equal(captured.body.input[0].content[1].file_url, undefined);
-  assert.equal(captured.body.store, false);
+  assert.ok(captured.url.endsWith(`/models/${MODEL}:generateContent`));
+  assert.equal(captured.body.generationConfig.responseMimeType, "application/json");
+  assert.deepEqual(captured.body.generationConfig.responseJsonSchema, SOP_DRAFT_FORMAT.schema);
+  assert.deepEqual(captured.body.contents[0].parts, [
+    { text: "Draft this fixture." },
+    { inlineData: { mimeType: "application/pdf", data: "cGRm" } },
+  ]);
   assert.equal(captured.body.tools, undefined);
-  assert.match(captured.body.instructions, /untrusted/i);
+  assert.match(captured.body.systemInstruction.parts[0].text, /untrusted/i);
 });
 
-test("partial, malformed and refused Meta output never becomes a SOP judgment", async () => {
+test("translation and assessment use Gemini with the matching schema", async () => {
+  const { generateSopJson, SOP_TRANSLATION_FORMAT, SOP_NARRATIVE_FORMAT } = require("./model");
+  const judgment = { result: "needs_review", confidence: 0, citations: [], explanation: "Missing notes." };
+  for (const [format, value] of [
+    [SOP_TRANSLATION_FORMAT, { title: "Translated", description: "", content: { sections: [], omissions: [] }, steps: [] }],
+    [SOP_NARRATIVE_FORMAT, judgment],
+  ]) {
+    const result = await generateSopJson({
+      apiKey: "synthetic-key",
+      prompt: "Fixture",
+      format,
+      fetchImpl: async (url, options) => {
+        assert.ok(url.endsWith(`/models/${MODEL}:generateContent`));
+        assert.equal(options.headers["x-goog-api-key"], "synthetic-key");
+        assert.deepEqual(JSON.parse(options.body).generationConfig.responseJsonSchema, format.schema);
+        return Response.json({ candidates: [{ finishReason: "STOP", content: { parts: [{ text: JSON.stringify(value) }] } }] });
+      },
+    });
+    assert.deepEqual(result, value);
+  }
+});
+
+test("partial, malformed and refused Gemini output never becomes a SOP judgment", async () => {
   const { generateSopJson, SOP_NARRATIVE_FORMAT } = require("./model");
+  const valid = JSON.stringify({ result: "pass", confidence: 1, citations: ["e"], explanation: "ok" });
   for (const response of [
-    {
-      status: "incomplete",
-      incomplete_details: { reason: "max_output_tokens" },
-      output_text: '{"result":"pass"}',
-    },
-    { status: "completed", output_text: "not JSON" },
-    {
-      status: "completed",
-      output: [
-        { type: "message", content: [{ type: "refusal", refusal: "No" }] },
-      ],
-    },
+    { candidates: [{ finishReason: "MAX_TOKENS", content: { parts: [{ text: valid }] } }] },
+    { candidates: [{ finishReason: "STOP", content: { parts: [{ text: "not JSON" }] } }] },
+    { promptFeedback: { blockReason: "SAFETY" } },
   ])
     await assert.rejects(
       generateSopJson({

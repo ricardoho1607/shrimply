@@ -3,10 +3,11 @@ const assert = require('node:assert/strict');
 
 const {
   META_MODEL_API_BASE_URL,
-  META_MODEL_API_MODEL,
-  generateMetaModelResponse,
+  generateMetaModelResponse: requestResponse,
   getOrsonGenerationSettings,
 } = require('./metaModelApi');
+
+const generateMetaModelResponse = options => requestResponse({ model: 'fixture-model', ...options });
 
 const jsonResponse = (body, status = 200) => new Response(JSON.stringify(body), {
   status,
@@ -68,7 +69,7 @@ test('diagnostic requests send high reasoning while routine requests stay low', 
   }
 });
 
-test('Meta Model API requests use Muse Spark 1.3 Contributor and preserve prompt roles', async () => {
+test('Meta Model API requests use the supplied model and preserve prompt roles', async () => {
   let captured;
   const result = await generateMetaModelResponse({
     apiKey: 'test-key',
@@ -86,7 +87,7 @@ test('Meta Model API requests use Muse Spark 1.3 Contributor and preserve prompt
   });
 
   assert.equal(captured.url, `${META_MODEL_API_BASE_URL}/responses`);
-  assert.equal(captured.body.model, META_MODEL_API_MODEL);
+  assert.equal(captured.body.model, 'fixture-model');
   assert.equal(captured.body.instructions, 'system rules');
   assert.equal(captured.body.input, 'farm context and question');
   assert.equal(captured.body.max_output_tokens, 1200);

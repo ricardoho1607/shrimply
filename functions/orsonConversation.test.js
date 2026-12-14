@@ -325,6 +325,7 @@ test("delayed accounting and cost recording does not inflate generation modelMs"
   assert.equal(costDocWritten.coll, "companies");
   assert.equal(costDocWritten.docId, "company-1");
   assert.equal(costDocWritten.subColl, "orsonCost");
+  assert.equal(costDocWritten.data.model, require("./shared/geminiModelApi").GEMINI_ORSON_MODEL);
 
 });
 
@@ -467,6 +468,7 @@ test("metaModelApi: tool abort propagates immediately without swallowing into to
 
   await assert.rejects(
     generateMetaModelResponse({
+      model: "fixture-model",
       apiKey: "fake-key",
       prompt: "test prompt",
       tools: [{ name: "prepare_farm_actions", description: "test tool" }],
@@ -502,6 +504,7 @@ test("metaModelApi: body failure or cancellation records allowlisted telemetry s
 
   await assert.rejects(
     generateMetaModelResponse({
+      model: "fixture-model",
       apiKey: "fake-key",
       prompt: "test prompt",
       signal: abortController.signal,
@@ -698,6 +701,7 @@ test('stream cancellation stops later answer events already buffered in the same
   const events = ['first', 'second'].map((delta) => ({ type: 'response.output_text.delta', delta }));
   const stream = events.map((event) => `data: ${JSON.stringify(event)}\n\n`).join('');
   await assert.rejects(api.generateMetaModelResponse({
+      model: "fixture-model",
     apiKey: 'synthetic-key', prompt: 'Synthetic', signal: controller.signal,
     fetchImpl: async () => new Response(stream, { headers: { 'content-type': 'text/event-stream' } }),
     onTextDelta: async (delta) => { chunks.push(delta); controller.abort(); },

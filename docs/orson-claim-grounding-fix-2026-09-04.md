@@ -8,7 +8,7 @@ There was also a data gap: historical biomass estimates entered without a same-d
 
 ## What changed
 
-- `functions/shared/orsonAnswerGrounding.js` buffers farm-analysis drafts and reviews them against the complete supplied context using the same Muse Spark 1.3 Contributor model. Corrections are checked again before publication. Known unsupported biomass, estimation-direction, causal-confidence, sampling/health and FCR explanations have deterministic regression checks as well.
+- `functions/shared/orsonAnswerGrounding.js` buffers farm-analysis drafts and reviews them against the complete supplied context using the same historical Meta model. Corrections are checked again before publication. Known unsupported biomass, estimation-direction, causal-confidence, sampling/health and FCR explanations have deterministic regression checks as well.
 - Failed, invalid or incomplete reviews return a disclosed fallback containing supplied values. An unchecked draft is never released by this path. General knowledge/product routing keeps its existing streaming behaviour.
 - `orson/diagnosticContext.ts` includes dated recorded biomass estimates independently of MBW, keeps calculation bases separate, removes duplicate dates, and excludes future/other-cycle records. Missing estimates remain missing.
 - `functions/shared/orsonPromptPolicy.js` separates confidence in a calculation from confidence in its cause. Both prompt copies remove the old mortality-mode permission to infer appetite from feed allocation.

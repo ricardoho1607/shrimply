@@ -4,7 +4,7 @@
 > **Supersedes for implementation:** `docs/orson-farm-agent-plan.md`
 > **Platforms:** Shrimply Mobile (React Native / Expo) and Web (Next.js App Router)
 > **Backend:** Firebase Cloud Functions (Node.js), Cloud Firestore, temporary Firebase Storage uploads
-> **Models:** `muse-spark-1.3-contributor` for conversation and tool orchestration; `gemini-2.5-flash` for document/image extraction
+> **Models:** `historical Meta model` for conversation and tool orchestration; `gemini-2.5-flash` for document/image extraction
 > **Agent level:** User-directed multi-step farm operator. Orson does not perform unsolicited writes.
 
 ---
@@ -145,7 +145,7 @@ Temporary upload -> Gemini structured extraction -> server entity resolution
 
 ### 4.1 Model responsibilities
 
-`muse-spark-1.3-contributor` is responsible for:
+`historical Meta model` is responsible for:
 
 - Conversation.
 - Reading relevant authorized data.

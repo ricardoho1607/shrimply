@@ -1,6 +1,6 @@
 # Orson handover implementation audit — 4 September 2026
 
-Reference: `shrimply_luna_diagnostic_reasoning_handover.md` supplied by the user. This audit checks the document's requirements against the shared mobile/web pipeline and server prompt. The later user instruction to use **Muse Spark 1.3 Contributor** supersedes the document's Luna recommendation.
+Reference: `shrimply_luna_diagnostic_reasoning_handover.md` supplied by the user. This audit checks the document's requirements against the shared mobile/web pipeline and server prompt. The later user instruction to use **historical Meta** supersedes the document's Luna recommendation.
 
 ## Scope and status
 

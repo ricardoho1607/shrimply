@@ -158,8 +158,7 @@ test("source tables and procedures survive model output, draft saving, reload an
             fetchImpl: async () =>
               new Response(
                 JSON.stringify({
-                  status: "completed",
-                  output_text: JSON.stringify(fixture()),
+                  candidates: [{ finishReason: "STOP", content: { parts: [{ text: JSON.stringify(fixture()) }] } }],
                 }),
               ),
           }),
@@ -219,8 +218,7 @@ test("old task-only model responses cannot be silently imported as a complete SO
       fetchImpl: async () =>
         new Response(
           JSON.stringify({
-            status: "completed",
-            output_text: JSON.stringify(old),
+            candidates: [{ finishReason: "STOP", content: { parts: [{ text: JSON.stringify(old) }] } }],
           }),
         ),
     }),

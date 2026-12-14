@@ -13,7 +13,7 @@ const { canonicalLabValue, labMeasurementWarnings, validateLabRow } = require('.
 const { isDocumentId, removeConfirmedLabReport } = require('./labReportDeletion');
 const { syncRiskAlerts } = require('./orsonAlertState');
 const { ORSON_EVIDENCE_PROMPT_RULES, ORSON_POND_DIAGNOSTIC_PROMPT_RULES, ORSON_SHORT_ANSWER_RULE } = require('./shared/orsonPromptPolicy');
-const { META_MODEL_API_MODEL, getOrsonGenerationSettings } = require('./shared/metaModelApi');
+const { getOrsonGenerationSettings } = require('./shared/metaModelApi');
 const { GEMINI_ORSON_MODEL, generateGeminiModelResponse } = require('./shared/geminiModelApi');
 const { OPENAI_DIAGNOSTIC_MODEL, generateOpenAiModelResponse } = require('./shared/openaiModelApi');
 const { generateGroundedOrsonResponse } = require('./shared/orsonAnswerGrounding');
@@ -285,8 +285,6 @@ const positiveNumberOr = (value, fallback) => {
   const parsed = Number(value);
   return Number.isFinite(parsed) && parsed >= 0 ? parsed : fallback;
 };
-const META_INPUT_USD_PER_MILLION = positiveNumberOr(process.env.META_INPUT_USD_PER_MILLION, 0.10);
-const META_OUTPUT_USD_PER_MILLION = positiveNumberOr(process.env.META_OUTPUT_USD_PER_MILLION, 0.20);
 const GEMINI_ORSON_INPUT_USD_PER_MILLION = positiveNumberOr(process.env.GEMINI_ORSON_INPUT_USD_PER_MILLION, 0.30);
 const GEMINI_ORSON_OUTPUT_USD_PER_MILLION = positiveNumberOr(process.env.GEMINI_ORSON_OUTPUT_USD_PER_MILLION, 2.50);
 const OPENAI_DIAGNOSTIC_INPUT_USD_PER_MILLION = positiveNumberOr(process.env.OPENAI_DIAGNOSTIC_INPUT_USD_PER_MILLION, 2.00);
@@ -691,9 +689,9 @@ const reserveServerOrsonRequest = async (db, companyId, aiFunction, timeZone) =>
 };
 
 const recordOrsonModelCost = async (db, companyId, timeZone, generated, useWebLookup, modelInfo = null) => {
-  const modelName = modelInfo?.model || META_MODEL_API_MODEL;
-  const inputRate = Number.isFinite(modelInfo?.inputUsdPerMillion) ? modelInfo.inputUsdPerMillion : META_INPUT_USD_PER_MILLION;
-  const outputRate = Number.isFinite(modelInfo?.outputUsdPerMillion) ? modelInfo.outputUsdPerMillion : META_OUTPUT_USD_PER_MILLION;
+  const modelName = modelInfo?.model || GEMINI_ORSON_MODEL;
+  const inputRate = Number.isFinite(modelInfo?.inputUsdPerMillion) ? modelInfo.inputUsdPerMillion : GEMINI_ORSON_INPUT_USD_PER_MILLION;
+  const outputRate = Number.isFinite(modelInfo?.outputUsdPerMillion) ? modelInfo.outputUsdPerMillion : GEMINI_ORSON_OUTPUT_USD_PER_MILLION;
   const inputTokens = [generated.inputTokens, generated.reviewInputTokens]
     .filter(Number.isFinite)
     .reduce((sum, value) => sum + value, 0);

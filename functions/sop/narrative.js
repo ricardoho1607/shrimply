@@ -1,5 +1,5 @@
 "use strict";
-const { META_MODEL_API_MODEL: MODEL } = require("../shared/metaModelApi");
+const { GEMINI_ORSON_MODEL: MODEL } = require("../shared/geminiModelApi");
 const EVALUATOR_VERSION = 2;
 const CALIBRATION_ID = `${MODEL}:v${EVALUATOR_VERSION}`;
 const narrativeCalibrationMatches = (enabled, id) =>

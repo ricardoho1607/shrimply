@@ -360,7 +360,7 @@ export function AdminPlatformOverview({
         <div className={styles.analyticsCard}>
           <div className={styles.analyticsCardHeader}>
             <h3>Orson AI Task Distribution</h3>
-            <span>Muse Spark 1.3 Contributor</span>
+            <span>Orson</span>
           </div>
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>

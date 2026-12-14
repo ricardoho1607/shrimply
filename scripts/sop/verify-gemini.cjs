@@ -68,7 +68,7 @@ async function main() {
         step.check.max === 8,
     ),
   );
-  console.log("Meta structured text draft: PASS");
+  console.log("Gemini structured text draft: PASS");
   const code = `META-SOP-${randomUUID().slice(0, 8)}`;
   const pdf = fixturePdf([`SOP title: ${code}`, ...guideline]);
   const pdfDraft = checkDefinition(
@@ -78,9 +78,8 @@ async function main() {
       format: SOP_DRAFT_FORMAT,
       files: [
         {
-          type: "input_file",
-          filename: "fixture.pdf",
-          file_data: `data:application/pdf;base64,${pdf.toString("base64")}`,
+          mimeType: "application/pdf",
+          data: pdf.toString("base64"),
         },
       ],
     }),
@@ -98,7 +97,7 @@ async function main() {
         step.check.max === 8,
     ),
   );
-  console.log("Meta private inline PDF draft: PASS");
+  console.log("Gemini private inline PDF draft: PASS");
   const translated = await generateSopJson({
     apiKey,
     prompt: sopTranslationPrompt(draft, "id"),
@@ -126,14 +125,14 @@ async function main() {
   };
   fs.mkdirSync("artifacts/sop", { recursive: true });
   fs.writeFileSync(
-    "artifacts/sop/meta-smoke.json",
+    "artifacts/sop/gemini-smoke.json",
     JSON.stringify(report, null, 2),
   );
-  console.log("Meta workflow translation: PASS");
+  console.log("Gemini workflow translation: PASS");
 }
 main().catch((error) => {
   console.error(
-    "Meta SOP verification failed:",
+    "Gemini SOP verification failed:",
     error.constructor?.name || "Unknown error",
     error.constructor?.name === "AssertionError" ? error.message : "",
   );

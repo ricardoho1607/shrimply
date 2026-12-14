@@ -9,7 +9,7 @@ const { generateGroundedOrsonResponse } = require('../functions/shared/orsonAnsw
 
 test('a completed Meta reply satisfies the existing web and mobile response contract', async () => {
   const response = await generateMetaModelResponse({
-    apiKey: 'test-key', prompt: 'question', maxOutputTokens: 100,
+    model: 'fixture-model', apiKey: 'test-key', prompt: 'question', maxOutputTokens: 100,
     fetchImpl: async () => new Response(JSON.stringify({ status: 'completed', output_text: 'Complete.' })),
   });
   assert.equal(requireCompleteOrsonResponse(response), 'Complete.');

@@ -254,11 +254,12 @@ async function discoverJevModel({
 }
 
 /**
- * Route via Meta model (muse-spark-1.3-contributor).
+ * Route via the selected baseline model.
  */
 async function routeWithMeta({
   input,
   generateMeta,
+  model,
   signal,
   endpoint = OFFICIAL_META_API_BASE_URL,
   now = () => Date.now(),
@@ -350,7 +351,7 @@ async function routeWithMeta({
       directAnswer: null,
       confidenceType: 'self_reported',
       durationMs,
-      model: 'muse-spark-1.3-contributor',
+      model,
       usage,
     };
   }
@@ -367,7 +368,7 @@ async function routeWithMeta({
       directAnswer: null,
       confidenceType: 'self_reported',
       durationMs,
-      model: 'muse-spark-1.3-contributor',
+      model,
       usage,
     };
   }
@@ -382,7 +383,7 @@ async function routeWithMeta({
     directAnswer,
     confidenceType: 'self_reported',
     durationMs,
-    model: 'muse-spark-1.3-contributor',
+    model,
     usage,
   };
 }

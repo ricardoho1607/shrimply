@@ -3,7 +3,7 @@
 > **Status:** Proposal / Ready for Review
 > **Target:** Shrimply Mobile (Expo/React Native) & Web (Next.js)
 > **Backend:** Firebase Cloud Functions (Node.js) + Firestore
-> **Models:** `gemini-2.5-flash` (Multimodal Extraction) + `muse-spark-1.3-contributor` (Orson Conversation)
+> **Models:** `gemini-2.5-flash` (Multimodal Extraction) + `historical Meta model` (Orson Conversation)
 
 ---
 
@@ -44,7 +44,7 @@ Shrimply will use a **Hybrid Model Pattern**:
                                                 │
                                                 ▼
  ┌─────────────────────────────────────────────────────────────────────────────────────────────┐
- │ Orson Chat UI (AIChat.tsx & Web Chat) via `muse-spark-1.3-contributor`                      │
+ │ Orson Chat UI (AIChat.tsx & Web Chat) via `historical Meta model`                      │
  │                                                                                             │
  │   • Conversational explanation: "I reviewed your feed sheet. Here is what I found..."      │
  │   • Interactive Draft Card: Shows table of parsed rows with editable fields.                │
@@ -64,7 +64,7 @@ Shrimply will use a **Hybrid Model Pattern**:
 
 ### Why this model split?
 - **`gemini-2.5-flash` (The "Eyes"):** Proven in Shrimply's `extractLabReportFromPdf`. Native high-resolution multimodal vision, robust table and handwriting extraction, and zero-hallucination JSON schema enforcement.
-- **`muse-spark-1.3-contributor` (The "Voice"):** Continues handling Orson's conversational chat, reasoning, and diagnostic explanations without disrupting existing prompt policies.
+- **`historical Meta model` (The "Voice"):** Continues handling Orson's conversational chat, reasoning, and diagnostic explanations without disrupting existing prompt policies.
 
 ---
 

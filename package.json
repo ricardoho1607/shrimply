@@ -35,7 +35,7 @@
     "test:sop:emulator": "firebase emulators:exec --project demo-shrimply-sop --config firebase.sop-test.json --only firestore,storage \"node --test --test-concurrency=1 functions/sop/adaptive.emulator.test.cjs functions/sop/adoption.emulator.test.cjs functions/sop/lifecycle.emulator.test.cjs functions/sop/efficiency.emulator.test.cjs\"",
     "test:sop:browser": "node scripts/sop/prepare-e2e.cjs && firebase emulators:exec --project demo-shrimply-agent --config firebase.sop-e2e-test.json --only auth,firestore,storage,functions \"node scripts/sop/run-browser.cjs\"",
     "test:sop:calibration": "node scripts/sop/calibrate-narrative.cjs",
-    "test:sop:meta": "node scripts/sop/verify-meta.cjs"
+    "test:sop:gemini": "node scripts/sop/verify-gemini.cjs"
   },
   "dependencies": {
     "@expo-google-fonts/libre-baskerville": "^0.4.2",

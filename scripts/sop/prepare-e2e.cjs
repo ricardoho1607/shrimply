@@ -31,7 +31,7 @@ if (!fs.existsSync(modules))
 // No provider request is exercised by browser acceptance. Automatic AI decisions remain off.
 fs.writeFileSync(
   path.join(target, ".secret.local"),
-  "MODEL_API_KEY=local-emulator-only\n",
+  "GEMINI_API_KEY=local-emulator-only\n",
 );
 fs.writeFileSync(
   path.join(target, ".env.local"),

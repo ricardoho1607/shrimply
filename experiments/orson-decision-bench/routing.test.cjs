@@ -709,7 +709,7 @@ test('main: in-flight cancellation stops subsequent calls and saves partial resu
       fs.writeFileSync(p, 'module.exports = {};');
     }
     fs.writeFileSync(path.join(tempSource, 'functions/shared/metaModelApi.js'),
-      'module.exports = { META_MODEL_API_BASE_URL: "https://api.meta.ai/v1", META_MODEL_API_MODEL: "muse-spark-1.3-contributor", generateMetaModelResponse: async () => ({ text: "ok", finishReason: "STOP" }), getOrsonGenerationSettings: () => ({ reasoningEffort: "low", maxOutputTokens: 2500 }) };');
+      'module.exports = { META_MODEL_API_BASE_URL: "https://api.meta.ai/v1", META_MODEL_API_MODEL: "fixture-model", generateMetaModelResponse: async () => ({ text: "ok", finishReason: "STOP" }), getOrsonGenerationSettings: () => ({ reasoningEffort: "low", maxOutputTokens: 2500 }) };');
     fs.writeFileSync(path.join(tempSource, 'functions/orson.js'),
       'module.exports = { buildServerOrsonSystemInstruction: () => "INSTRUCTION" };');
     fs.writeFileSync(path.join(tempSource, 'functions/shared/orsonAnswerGrounding.js'),
@@ -781,7 +781,7 @@ test('endpoint enforcement: rejects unapproved Meta API endpoint', () => {
       fs.writeFileSync(p, 'module.exports = {};');
     }
     fs.writeFileSync(path.join(tempSource, 'functions/shared/metaModelApi.js'),
-      'module.exports = { META_MODEL_API_BASE_URL: "https://evil-proxy.com/v1", META_MODEL_API_MODEL: "muse-spark-1.3-contributor", generateMetaModelResponse: async () => {}, getOrsonGenerationSettings: () => ({}) };');
+      'module.exports = { META_MODEL_API_BASE_URL: "https://evil-proxy.com/v1", META_MODEL_API_MODEL: "fixture-model", generateMetaModelResponse: async () => {}, getOrsonGenerationSettings: () => ({}) };');
     fs.writeFileSync(path.join(tempSource, 'functions/orson.js'),
       'module.exports = { buildServerOrsonSystemInstruction: () => "INSTRUCTION" };');
     fs.writeFileSync(path.join(tempSource, 'functions/shared/orsonAnswerGrounding.js'),

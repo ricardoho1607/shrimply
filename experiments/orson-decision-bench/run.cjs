@@ -421,6 +421,7 @@ async function executeTrial({
     if (arm === 'meta_router') {
       const decision = await routeWithMeta({
         input: routerInput,
+        model: baselineModules.api.META_MODEL_API_MODEL,
         generateMeta: params => baselineModules.api.generateMetaModelResponse({ ...params, apiKey: metaApiKey, fetchImpl }),
         signal,
         now,
@@ -492,6 +493,7 @@ async function executeTrial({
   // Step 1: Router decision if meta_router or jev_router
   if (arm === 'meta_router') {
     decision = await routeWithMeta({
+      model: baselineModules.api.META_MODEL_API_MODEL,
       input: {
         question: prep.workload.question,
         recentTurns: [],

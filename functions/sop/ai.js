@@ -12,7 +12,7 @@ const { assessNarrative } = require("../shared/orsonDomain/sop/engine");
 const { hash } = require("./evidence");
 const { enforceFixedWindowLimits } = require("../abuseProtection");
 const { reservePaidAiRequest } = require("../shared/paidAiSafety");
-const key = defineSecret("MODEL_API_KEY");
+const key = defineSecret("GEMINI_API_KEY");
 const {
   SOP_ASSIST_TIMEOUT_SECONDS,
 } = require("../shared/orsonDomain/sop/timing");
@@ -99,9 +99,8 @@ exports.assistSop = onCall(
         const [buffer] = await file.download();
         if (meta.contentType === "application/pdf")
           parts.push({
-            type: "input_file",
-            filename: "sop.pdf",
-            file_data: `data:application/pdf;base64,${buffer.toString("base64")}`,
+            mimeType: "application/pdf",
+            data: buffer.toString("base64"),
           });
         else if (
           meta.contentType ===

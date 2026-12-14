@@ -192,6 +192,7 @@ const generateGeminiModelResponse = async ({
   model = GEMINI_ORSON_MODEL,
   systemInstruction,
   prompt,
+  inlineData = [],
   maxOutputTokens,
   reasoningEffort = 'low',
   useWebLookup = false,
@@ -210,7 +211,7 @@ const generateGeminiModelResponse = async ({
   checkAbort(effectiveSignal);
 
   const streaming = typeof onTextDelta === 'function';
-  const contents = [{ role: 'user', parts: [{ text: String(prompt || '') }] }];
+  const contents = [{ role: 'user', parts: [{ text: String(prompt || '') }, ...inlineData.map(data => ({ inlineData: data }))] }];
   const evidence = [];
   const sourceMap = new Map();
   let inputTokens = 0;

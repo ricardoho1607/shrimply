@@ -4,7 +4,7 @@
 > **Scope:** Full Farm Copilot (Water Quality, Feeding, Sampling, Mortality, Inventory, Harvest, Ponds)
 > **Platforms:** Shrimply Mobile (React Native / Expo) & Web (Next.js App Router)
 > **Backend:** Firebase Cloud Functions (Node.js) + Cloud Firestore + Firebase Storage
-> **Model Stack:** `gemini-2.5-flash` (Multimodal Extraction & Tool Calling) + `muse-spark-1.3-contributor` (Conversational Reasoning)
+> **Model Stack:** `gemini-2.5-flash` (Multimodal Extraction & Tool Calling) + `historical Meta model` (Conversational Reasoning)
 
 ---
 

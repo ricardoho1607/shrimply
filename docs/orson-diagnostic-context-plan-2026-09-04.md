@@ -2,7 +2,7 @@
 
 Status: implemented locally, 4 September 2026. Compared the supplied Luna handover with the current local Shrimply code, including the earlier QA repairs. No application or Firebase Functions deployment was performed.
 
-The handover was treated as a design reference. The diagnostic work extends the existing Orson pipeline with better evidence and one consistent prompt policy. At the user's later request, Orson chat was also moved to Meta Model API with `muse-spark-1.3-contributor`; Gemini remains limited to the separate lab/PDF features.
+The handover was treated as a design reference. The diagnostic work extends the existing Orson pipeline with better evidence and one consistent prompt policy. At the user's later request, Orson chat was also moved to Meta Model API with `historical Meta model`; Gemini remains limited to the separate lab/PDF features.
 
 ## Baseline before this change
 
@@ -26,7 +26,7 @@ Main existing files: [pipeline.ts](/Users/ricardoho/Desktop/Shrimply/orson/pipel
 - Added `pond_diagnostic` routing for causal questions and multilingual follow-ups. Previously named ponds stay selected; measurements typed without a pond remain unverified user reports and do not absorb unrelated farm data.
 - Rebuilt prompt budgeting around complete blocks so the current question is always preserved. Knowledge selection now uses only the focused pond and ranked relevant topics.
 - Added one shared evidence/diagnostic policy for client and server prompts. Orson ranks up to three possible causes with supporting, opposing, and missing evidence, then gives limited checks and conditional actions.
-- Added the Meta Model API Responses adapter with streaming, search citations, sanitized errors, and the model ID `muse-spark-1.3-contributor`. Complete responses map to the existing `STOP` contract; interrupted/token-limited responses remain incomplete. Search commentary is excluded from chat output. The client waits up to 55 seconds; provider requests have a 45-second timeout.
+- Added the Meta Model API Responses adapter with streaming, search citations, sanitized errors, and the historical Meta model. Complete responses map to the existing `STOP` contract; interrupted/token-limited responses remain incomplete. Search commentary is excluded from chat output. The client waits up to 55 seconds; provider requests have a 45-second timeout.
 - Stored the key in ignored `functions/.secret.local` (0600) and Firebase Secret Manager as `MODEL_API_KEY`, version 1, enabled. Removed it from the ordinary `.env` file. Firebase upload exclusions now omit both local secrets and environment files; no key was found in Git-visible files.
 
 New shared logic is in [diagnosticContext.ts](/Users/ricardoho/Desktop/Shrimply/orson/diagnosticContext.ts), [orsonPromptPolicy.js](/Users/ricardoho/Desktop/Shrimply/functions/shared/orsonPromptPolicy.js), and [metaModelApi.js](/Users/ricardoho/Desktop/Shrimply/functions/shared/metaModelApi.js). The provider is connected in [functions/orson.js](/Users/ricardoho/Desktop/Shrimply/functions/orson.js); secret exclusions are in [firebase.json](/Users/ricardoho/Desktop/Shrimply/firebase.json) and [.gitignore](/Users/ricardoho/Desktop/Shrimply/.gitignore). Existing mobile/web hooks, model labels, shared types, normalization, metrics, prompts, and knowledge selection were updated.
@@ -39,7 +39,7 @@ New shared logic is in [diagnosticContext.ts](/Users/ricardoho/Desktop/Shrimply/
 - A synthetic diagnostic completed in about 15 seconds. Its initial morning/dawn wording prompted explicit time-label and sampling-window rules. This is a smoke evaluation, not proof that every diagnosis or confidence label is correct.
 - Activation still requires deployment of `generateOrsonResponse` and release of the web/mobile changes. No function, web, or Android deployment was performed. The Gemini secret/model remain available for lab extraction and lab insights.
 
-Contributor permits Meta to use submitted content to improve its products, as described in [Vercel's model documentation](https://vercel.com/ai-gateway/models/muse-spark-1.3-contributor/api). The requested model was kept. Protocol references came from the [Meta cookbook](https://github.com/meta-models/meta-model-cookbook/tree/main/01_api_fundamentals); `https://api.ai.meta.com/v1` was verified live because `api.meta.ai` did not resolve on this machine.
+The historical Meta model permitted use of submitted content for product improvement. Protocol references came from the [Meta cookbook](https://github.com/meta-models/meta-model-cookbook/tree/main/01_api_fundamentals); `https://api.ai.meta.com/v1` was verified live because `api.meta.ai` did not resolve on this machine.
 
 ## Findings that drove the implementation
 
