@@ -159,9 +159,9 @@ export default function AuthPage() {
 
           <div className="brand-lockup">
             <Image
-              src="/assets/shrimplylogoweb.webp"
-              width={500}
-              height={160}
+              src="/assets/shrimplylogoweb.webp?v=3"
+              width={480}
+              height={253}
               alt="Shrimply"
               className="auth-logo"
             />
@@ -194,9 +194,9 @@ export default function AuthPage() {
               {t.auth.backToHome || 'Back to Home'}
             </Link>
             <Image
-              src="/assets/shrimplylogoweb.webp"
-              width={500}
-              height={160}
+              src="/assets/shrimplylogoweb.webp?v=3"
+              width={480}
+              height={253}
               alt="Shrimply"
               className="mobile-auth-logo"
             />

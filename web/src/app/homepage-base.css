@@ -106,11 +106,11 @@ button {
 #navbar .brand-logo {
   display: none;
   width: 118px;
-  aspect-ratio: 500 / 160;
-  background: url('/shrimplylogo-mobile-1x.webp') left center / contain no-repeat;
+  aspect-ratio: 1590 / 837;
+  background: url('/shrimplylogo-mobile-1x.webp?v=3') left center / contain no-repeat;
   background-image: image-set(
-    url('/shrimplylogo-mobile-1x.webp') 1x,
-    url('/shrimplylogo-mobile.webp') 2x
+    url('/shrimplylogo-mobile-1x.webp?v=3') 1x,
+    url('/shrimplylogo-mobile.webp?v=3') 2x
   );
 }
 
