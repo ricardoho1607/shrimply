@@ -1,9 +1,9 @@
-.page { background: #f6f8fa; color: #163449; font-family: var(--sans), sans-serif; font-size: 16px; line-height: 1.65; }
+.page { background: transparent; color: #082f4d; font-family: var(--sans), sans-serif; font-size: 16px; line-height: 1.65; }
 .page a { color: #0f4c75; }
 .page :is(h1,h2,h3) { font-family: inherit; font-weight: 750; }
 .hero { max-width: 900px; margin: auto; text-align: center; padding: 65px 24px 32px; }
 .eyebrow { color: #3282b8; letter-spacing: .12em; font-size: 12px; font-weight: 800; }
-.hero h1 { font-size: clamp(34px, 5vw, 57px); line-height: 1.15; letter-spacing: -.045em; margin: 18px 0 24px; }
+.page .hero h1 { font: 500 clamp(42px, 5.2vw, 76px)/1.06 var(--display); letter-spacing: -.045em; margin: 18px 0 24px; }
 .hero > p { max-width: 720px; margin: auto; color: #526979; font-size: 18px; }
 .facts { margin-top: 26px; font-size: 13px; font-weight: 700; color: #0f4c75; }
 .section { max-width: 1180px; padding: 38px 28px; margin: auto; scroll-margin-top: 100px; }
@@ -14,14 +14,14 @@
 .center { text-align: center; font-size: 13px; color: #526979; margin: 18px 0 30px; }
 .cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
 .card { background: white; border: 1px solid #dbe4ea; border-radius: 22px; padding: 30px 26px; display: flex; flex-direction: column; }
-.featured { border: 2px solid #3282b8; box-shadow: 0 12px 28px #0f4c7510; }
+.featured { background: #e1f2ff; border: 2px solid #07569d; box-shadow: 0 12px 28px #0f4c7510; }
 .card h2 { font-size: 24px; margin-bottom: 16px; }
 .price { font-size: clamp(26px, 2.8vw, 35px); font-weight: 800; line-height: 1.2; margin: 0 0 8px; letter-spacing: -.04em; }
 .subprice { font-size: 13px; color: #526979; margin: 0 0 24px; }
 .capacity { font-size: 20px; font-weight: 750; color: #0f4c75; border-top: 1px solid #e4ebf0; padding-top: 20px; }
 .card ul { margin: 16px 0 25px; padding-left: 18px; font-size: 14px; }
 .card li { margin: 7px 0; padding-left: 3px; }
-.page .button { display: block; text-align: center; padding: 12px 20px; margin-top: auto; background: #0f4c75; color: white; border-radius: 10px; font-size: 14px; font-weight: 700; text-decoration: none; }
+.page .button { display: block; text-align: center; padding: 12px 20px; margin-top: auto; background: #07569d; color: white; border-radius: 32px; font-size: 14px; font-weight: 700; text-decoration: none; }
 .page .upgradeLink { background: #e7f1f8; color: #0f4c75; }
 .page .button:hover { text-decoration: underline; text-underline-offset: 3px; }
 .note { color: #526979; font-size: 14px; margin: 22px 0; }

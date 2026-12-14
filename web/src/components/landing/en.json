@@ -1,9 +1,10 @@
 {
   "start": "Start for free",
   "explore": "Explore the platform",
-  "headline": "Your shrimp farm,",
-  "headlineAccent": "in clear view.",
-  "intro": "Track feed, water quality, growth and costs across every pond, from stocking to harvest.",
+  "demo": "Explore demo",
+  "headline": "Shrimp farming,",
+  "headlineAccent": "made simple.",
+  "intro": "Track feed, water quality, growth and costs for every pond, from stocking to harvest.",
   "pond": "Pond",
   "day": "Day",
   "activeCycle": "ACTIVE CYCLE",

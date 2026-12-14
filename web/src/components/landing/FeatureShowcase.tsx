@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { ArrowUpRight, Check } from 'lucide-react';
 import Link from 'next/link';
 import type { LandingCopy } from './copy';
 import { landingPath, type LandingLocale } from './publicRoutes';
@@ -15,11 +16,14 @@ export default function FeatureShowcase({ copy: c, locale }: { copy: LandingCopy
   useEffect(() => {
     const showcase = showcaseRef.current;
     if (!showcase) return;
-    const observer = new IntersectionObserver(([entry]) => {
-      if (!entry.isIntersecting) return;
-      setInteractive(true);
-      observer.disconnect();
-    }, { rootMargin: '600px 0px' });
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry.isIntersecting) return;
+        setInteractive(true);
+        observer.disconnect();
+      },
+      { rootMargin: '600px 0px' },
+    );
     observer.observe(showcase);
     return () => observer.disconnect();
   }, []);
@@ -39,7 +43,7 @@ export default function FeatureShowcase({ copy: c, locale }: { copy: LandingCopy
       const travel = progress * Math.max(0, c.features.length - 1);
       const selected = Math.round(travel);
 
-      setActive(current => current === selected ? current : selected);
+      setActive((current) => (current === selected ? current : selected));
       stage.style.setProperty('--feature-progress', `${progress * 100}%`);
     };
 
@@ -70,30 +74,92 @@ export default function FeatureShowcase({ copy: c, locale }: { copy: LandingCopy
     };
   }, [c.features, interactive]);
 
-  return <div className="showcase" ref={showcaseRef}>
-    <div className="feature-scroll-stage" ref={stageRef}>
-      <div className="feature-panels" ref={panelsRef}>
-        {c.features.map((f, index) => <div key={f.id} id={`feature-panel-${f.id}`}
-          className="feature-content" aria-hidden={active !== index}>
-      <div className="feature-copy">
-        <span className="feature-number">{f.number} / {f.label}</span>
-        <h3>{f.title}</h3><p>{f.description}</p><ul>{f.points.map(point => <li key={point}>{point}</li>)}</ul>
-        <Link className="text-link" href={landingPath(locale, `/features/${f.path}`)}>{c.featureExplore} {f.label}</Link>
+  return (
+    <div className="showcase" ref={showcaseRef}>
+      <div className="feature-scroll-stage" ref={stageRef}>
+        <div className="feature-panels" ref={panelsRef}>
+          {c.features.map((f, index) => (
+            <div
+              key={f.id}
+              id={`feature-panel-${f.id}`}
+              className="feature-content"
+              aria-hidden={active !== index}
+            >
+              <div className="feature-copy">
+                <span className="feature-number">
+                  {f.number} / {f.label}
+                </span>
+                <h3>{f.title}</h3>
+                <p>{f.description}</p>
+                <ul>
+                  {f.points.map((point) => (
+                    <li key={point}>
+                      <Check size={17} aria-hidden="true" />
+                      {point}
+                    </li>
+                  ))}
+                </ul>
+                <Link className="text-link" href={landingPath(locale, `/features/${f.path}`)}>
+                  {c.featureExplore} {f.label} <ArrowUpRight size={17} aria-hidden="true" />
+                </Link>
+              </div>
+              <div className="product-stage">
+                <div className="product-panel">
+                  <div className="panel-heading">
+                    <strong>{f.panel}</strong>
+                    <span className="example">{c.exampleShort}</span>
+                  </div>
+                  <div className="panel-metrics">
+                    <div>
+                      <small>{f.metricLabel}</small>
+                      <strong>
+                        {f.metric}
+                        <span> {f.unit}</span>
+                      </strong>
+                    </div>
+                    <div>
+                      <small>{f.secondaryLabel}</small>
+                      <b>{f.secondary}</b>
+                      <span className="metric-context">{c.recordsConnected}</span>
+                    </div>
+                  </div>
+                  <div className="chart-heading">
+                    {f.chartLabel}
+                    <span>{f.id === 'growth' || f.id === 'finance' ? c.thisCycle : c.lastDays}</span>
+                  </div>
+                  <div
+                    className="bar-chart"
+                    role="img"
+                    aria-label={`${f.chartLabel}: ${f.values.map((value, i) => `${f.dates[i]} ${value} ${f.unit}`).join(', ')}`}
+                  >
+                    {f.values.map((value, i) => (
+                      <div className="bar-column" key={i}>
+                        <span>
+                          {value}
+                          {f.id === 'finance' ? '%' : ''}
+                        </span>
+                        <div
+                          className="chart-bar"
+                          style={{
+                            height: `calc(var(--bar-height, 115px) * ${Math.max(20 / 115, Number(value) / Math.max(...f.values.map(Number)))})`,
+                            opacity: 0.42 + i * 0.145,
+                          }}
+                        />
+                        <small>{f.dates[i]}</small>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="panel-footer">{c.panelFooter}</div>
+                </div>
+                <span className="demo-caption">{c.sampleCaption}</span>
+              </div>
+            </div>
+          ))}
+        </div>
+        <div className="feature-scroll-progress" aria-hidden="true">
+          <span />
+        </div>
       </div>
-      <div className="product-stage"><div className="product-panel">
-        <div className="panel-heading"><strong>{f.panel}</strong><span className="example">{c.exampleShort}</span></div>
-        <div className="panel-metrics"><div><small>{f.metricLabel}</small><strong>{f.metric}<span> {f.unit}</span></strong></div>
-          <div><small>{f.secondaryLabel}</small><b>{f.secondary}</b><span className="metric-context">{c.recordsConnected}</span></div></div>
-        <div className="chart-heading">{f.chartLabel}<span>{f.id === 'growth' || f.id === 'finance' ? c.thisCycle : c.lastDays}</span></div>
-        <div className="bar-chart" role="img" aria-label={`${f.chartLabel}: ${f.values.map((value, i) => `${f.dates[i]} ${value} ${f.unit}`).join(', ')}`}>
-          {f.values.map((value, i) => <div className="bar-column" key={i}><span>{value}{f.id === 'finance' ? '%' : ''}</span>
-            <div className="chart-bar" style={{ height: `calc(var(--bar-height, 115px) * ${Math.max(20 / 115, Number(value) / Math.max(...f.values.map(Number)))})`, opacity: .42 + i * .145 }} />
-            <small>{f.dates[i]}</small></div>)}
-        </div><div className="panel-footer">{c.panelFooter}</div>
-      </div><span className="demo-caption">{c.sampleCaption}</span></div>
-    </div>)}
-      </div>
-      <div className="feature-scroll-progress" aria-hidden="true"><span /></div>
     </div>
-  </div>;
+  );
 }
