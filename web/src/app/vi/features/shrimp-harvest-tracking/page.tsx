@@ -10,7 +10,7 @@ export default function ShrimpHarvestTrackingPageVI() {
     <SeoLandingPageVI
       path="/vi/features/shrimp-harvest-tracking"
       eyebrow="Theo dõi thu hoạch tôm"
-      title="Ghi các đợt thu tỉa và lần thu cuối vụ"
+      title={["Ghi các đợt thu tỉa", "và lần thu cuối vụ"]}
       intro="Lưu ngày, khối lượng và doanh thu thu hoạch theo từng ao. Xem kết quả từng đợt và tổng khối lượng của vụ."
       sections={[
         {

@@ -10,7 +10,7 @@ export default function DiseaseAlertsPage() {
     <SeoLandingPage
       path="/features/disease-alerts"
       eyebrow="Disease Alerts"
-      title="Disease reports near your farm"
+      title={["Disease reports", "near your farm"]}
       intro="Open regional alerts to see the approximate area and status of reports. Compare them with your own pond records when deciding what needs follow-up."
       sections={[
         { title: "Read the report status", body: "An alert tells you what was reported in an area. A suspected report does not establish what is happening in your pond." },

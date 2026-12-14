@@ -7,7 +7,7 @@
 .hero > p { max-width: 720px; margin: auto; color: #526979; font-size: 18px; }
 .facts { margin-top: 26px; font-size: 13px; font-weight: 700; color: #0f4c75; }
 .section { max-width: 1180px; padding: 38px 28px; margin: auto; scroll-margin-top: 100px; }
-.section h2 { font-size: 30px; letter-spacing: -.025em; margin: 0 0 22px; line-height: 1.25; }
+.section > h2 { font: 500 clamp(32px,4vw,48px)/1.12 var(--display); letter-spacing: -.025em; margin: 0 0 22px; line-height: 1.25; }
 .periods { display: flex; justify-content: center; gap: 8px; }
 .periods button { font: inherit; font-size: 14px; border: 1px solid #d1dfe8; border-radius: 100px; padding: 10px 24px; background: white; color: #0f4c75; cursor: pointer; }
 .periods button[aria-pressed="true"] { background: #0f4c75; border-color: #0f4c75; color: white; }
@@ -15,7 +15,7 @@
 .cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
 .card { background: white; border: 1px solid #dbe4ea; border-radius: 22px; padding: 30px 26px; display: flex; flex-direction: column; }
 .featured { background: #e1f2ff; border: 2px solid #07569d; box-shadow: 0 12px 28px #0f4c7510; }
-.card h2 { font-size: 24px; margin-bottom: 16px; }
+.card h2 { font: 500 32px/1.1 var(--display); margin-bottom: 16px; }
 .price { font-size: clamp(26px, 2.8vw, 35px); font-weight: 800; line-height: 1.2; margin: 0 0 8px; letter-spacing: -.04em; }
 .subprice { font-size: 13px; color: #526979; margin: 0 0 24px; }
 .capacity { font-size: 20px; font-weight: 750; color: #0f4c75; border-top: 1px solid #e4ebf0; padding-top: 20px; }
@@ -39,7 +39,8 @@
 .scope { padding: 26px; border-radius: 16px; background: #e7f1f8; }
 .scope p { margin: 0; font-size: 15px; }
 .terms > div { padding: 6px 0 20px; scroll-margin-top: 100px; }
-.footer { max-width: 1180px; margin: 35px auto 0; border-top: 1px solid #dbe4ea; padding: 30px 28px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 20px; font-size: 12px; }
+.footer { margin-top: 35px; padding: 42px max(28px, (100% - 1124px)/2); background: var(--ink); display: flex; flex-wrap: wrap; justify-content: space-between; gap: 20px; font-size: 12px; }
+.page .footer, .page .footer a { color: var(--paper); }
 .footerLinks { display: flex; flex-wrap: wrap; gap: 18px; }
 .page :is(a,button):focus-visible { outline: 3px solid #3282b8; outline-offset: 4px; }
 @media (max-width: 850px) { .cards { grid-template-columns: 1fr; } .card { padding: 28px; } .hero { padding-top: 40px; } .section { padding: 28px 20px; } .price { font-size: 34px; } }

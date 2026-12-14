@@ -10,8 +10,8 @@ export default function FeedInventoryPageVI() {
     <SeoLandingPageVI
       path="/vi/features/feed-inventory"
       eyebrow="Quản lý kho thức ăn"
-      title="Phần mềm quản lý kho thức ăn tôm cho các trang trại cần độ chính xác về tồn kho và nhật ký cho ăn."
-      intro="Shrimply giúp các trang trại theo dõi tồn kho thức ăn, thương hiệu thức ăn, nhật ký cho ăn, kiểm tra nhá/vó, nhu cầu đặt hàng và luân chuyển kho để mọi quyết định cho ăn luôn gắn liền với vận hành thực tế tại ao."
+      title={["Theo dõi thức ăn", "nhập và xuất kho"]}
+      intro="Xem lượng thức ăn còn lại theo từng nhãn hiệu. So sánh lượng nhập kho với lượng đã dùng ở từng ao để biết khi nào cần đặt thêm."
       sections={[
         {
           title: "Nắm rõ lượng thức ăn sẵn có trong kho",

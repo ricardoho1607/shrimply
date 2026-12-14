@@ -1,19 +1,7 @@
 import "@/app/globals.css";
 import Link from "next/link";
-import {
-  Activity,
-  BarChart3,
-  ClipboardList,
-  Database,
-  Droplets,
-  Heart,
-  Home,
-  LayoutGrid,
-  Scale,
-  Settings,
-  TrendingUp,
-  Zap,
-} from "lucide-react";
+import { Zap, BarChart3, Droplets, Database } from "lucide-react";
+import ProductHero from "./landing/ProductHero";
 import Cursor from "@/components/Cursor";
 import FooterVI from "@/components/FooterVI";
 import NavbarVI from "@/components/NavbarVI";
@@ -55,120 +43,19 @@ const appCoverage = [
 
 export default function VannameiShrimpFarmingLandingVI() {
   return (
-    <main>
+    <main className="product-page">
       <RevealOnScroll />
       <Cursor />
       <NavbarVI />
 
-      <section className="hero van-hero">
-        <div className="hero-left van-hero-copy">
-          <h1 className="animate-hero" style={{ animationDelay: "0.52s", margin: "24px 0" }}>
-            Theo dõi từng vụ tôm thẻ chân trắng <em>từ bờ ao đến báo cáo tổng hợp.</em>
-          </h1>
-          <p className="animate-hero van-hero-intro" style={{ animationDelay: "0.76s" }}>
-            Shrimply giúp các trang trại tôm thẻ chân trắng ghi chép hoạt động thực địa, theo dõi tăng trưởng, kiểm soát thức ăn
-            và chất lượng nước, đánh giá hiệu suất ao nuôi và lập báo cáo trên một nền tảng di động và web thống nhất.
-          </p>
-          <div className="animate-hero mobile-cta-row van-hero-actions" style={{ animationDelay: "0.98s" }}>
-            <Link href="/auth/join?lang=vi" prefetch={false} className="btn-primary">Dùng thử miễn phí</Link>
-            <Link href="/vi/shrimp-farm-management-software" className="btn-outline">Phần mềm trang trại</Link>
-          </div>
-        </div>
-
-        <div className="hero-right van-hero-visual">
-          <div className="hero-glow" />
-          <div className="van-device-stage">
-            <div className="van-web-panel">
-              <div className="app-title-bar">
-                <div className="app-dot red" />
-                <div className="app-dot yel" />
-                <div className="app-dot grn" />
-                <div className="app-url">shrimplytech.com/dashboard</div>
-              </div>
-              <div className="van-web-body">
-                <div className="db-sidebar van-sidebar">
-                  <div className="sb-icon active"><LayoutGrid size={14} /></div>
-                  <div className="sb-icon"><Activity size={14} /></div>
-                  <div className="sb-icon"><Home size={14} /></div>
-                  <div className="sb-icon"><Settings size={14} /></div>
-                </div>
-                <div className="van-web-main">
-                  <div className="van-web-header">
-                    <div>
-                      <span>Vụ nuôi hiện tại</span>
-                      <strong>Vannamei Khu A</strong>
-                    </div>
-                    <div className="van-sync-pill">Đã đồng bộ</div>
-                  </div>
-                  <div className="van-metric-grid">
-                    <div>
-                      <span>DOC</span>
-                      <strong>45</strong>
-                    </div>
-                    <div>
-                      <span>MBW</span>
-                      <strong>18.5g</strong>
-                    </div>
-                    <div>
-                      <span>FCR</span>
-                      <strong>1.32</strong>
-                    </div>
-                  </div>
-                  <div className="van-growth-card">
-                    <div className="van-card-title">
-                      <TrendingUp size={15} />
-                      Xu hướng tăng trưởng
-                    </div>
-                    <div className="van-bars">
-                      <span style={{ height: "38%" }} />
-                      <span style={{ height: "48%" }} />
-                      <span style={{ height: "62%" }} />
-                      <span style={{ height: "70%" }} />
-                      <span style={{ height: "84%" }} />
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <div className="van-phone">
-              <div className="van-phone-speaker" />
-              <div className="van-phone-screen">
-                <div className="van-phone-top">
-                  <span>Hôm nay</span>
-                  <strong>Ao A1</strong>
-                </div>
-                <div className="van-phone-card active">
-                  <div>
-                    <ClipboardList size={17} />
-                    <span>Lấy mẫu</span>
-                  </div>
-                  <strong>MBW 18.5g</strong>
-                </div>
-                <div className="van-phone-grid">
-                  <div>
-                    <Scale size={15} />
-                    <span>Sinh khối</span>
-                    <strong>1.24t</strong>
-                  </div>
-                  <div>
-                    <Heart size={15} />
-                    <span>Tỷ lệ sống</span>
-                    <strong>92%</strong>
-                  </div>
-                </div>
-                <div className="van-phone-card">
-                  <div>
-                    <Droplets size={17} />
-                    <span>Chất lượng nước</span>
-                  </div>
-                  <strong>Ổn định</strong>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
+      <ProductHero
+        locale="vi"
+        path="/vannamei-shrimp-farming-app"
+        title={<>Theo dõi từng vụ tôm thẻ chân trắng <em>từ bờ ao đến báo cáo tổng hợp.</em></>}
+        intro="Shrimply giúp các trang trại tôm thẻ chân trắng ghi chép hoạt động thực địa, theo dõi tăng trưởng, kiểm soát thức ăn và chất lượng nước, đánh giá hiệu suất ao nuôi và lập báo cáo trên một nền tảng di động và web thống nhất."
+      >
+        <Link href="/vi/shrimp-farm-management-software" className="btn-outline">Phần mềm trang trại</Link>
+      </ProductHero>
 
       <section className="stats-band">
         {cycleStats.map(([number, label, description], index) => (

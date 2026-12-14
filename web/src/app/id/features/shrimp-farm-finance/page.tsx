@@ -10,7 +10,7 @@ export default function ShrimpFarmFinancePageID() {
     <SeoLandingPageID
       path="/id/features/shrimp-farm-finance"
       eyebrow="Keuangan Tambak Udang"
-      title="Catat biaya dan laba per siklus"
+      title={["Catat biaya dan laba", "per siklus"]}
       intro="Lihat biaya, hasil penjualan panen, dan arus kas. Gunakan laporan siklus untuk membandingkan laba dan biaya per kg."
       sections={[
         {

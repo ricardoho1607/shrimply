@@ -10,8 +10,8 @@ export default function GrowthSamplingPage() {
     <SeoLandingPage
       path="/features/growth-sampling"
       eyebrow="Growth Sampling"
-      title="Shrimp growth sampling software for MBW, ADG, biomass, and mortality tracking."
-      intro="Shrimply helps farms track growth sampling records, MBW, mortality, feed observations, biomass, population, ADG, and FCR indicators without treating sampling as an inventory deduction."
+      title={["Follow shrimp growth", "from sample to sample"]}
+      intro="Compare average weight and daily growth across sampling dates. Review biomass and survival estimates alongside the feed records for each pond."
       sections={[
         {
           title: "Track MBW and growth direction",

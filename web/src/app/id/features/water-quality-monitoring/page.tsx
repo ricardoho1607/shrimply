@@ -10,8 +10,8 @@ export default function WaterQualityMonitoringPageID() {
     <SeoLandingPageID
       path="/id/features/water-quality-monitoring"
       eyebrow="Monitoring Kualitas Air"
-      title="Monitoring kualitas air kolam udang untuk visibilitas risiko harian yang lebih jelas."
-      intro="Shrimply membantu tambak mencatat dan meninjau tren kualitas air sehingga tim tambak dapat menghubungkan pembacaan DO, pH, suhu, salinitas, alkalinitas, amonia, dan parameter lainnya dengan keputusan tambak."
+      title={["Pantau kualitas air", "tiap kolam"]}
+      intro="Catat oksigen terlarut, pH, suhu, dan salinitas. Bandingkan hasil pengukuran untuk melihat kapan kondisi kolam mulai berubah."
       sections={[
         {
           title: "Ubah pengecekan menjadi tren",

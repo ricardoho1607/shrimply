@@ -1,6 +1,6 @@
 import "@/app/globals.css";
+import ProductHero from "./landing/ProductHero";
 import FeatureExample from "@/components/FeatureExample";
-import exampleStyles from "./FeatureExample.module.css";
 import Link from "next/link";
 import Cursor from "@/components/Cursor";
 import FooterTH from "@/components/FooterTH";
@@ -11,7 +11,7 @@ import { SITE_CONFIG } from "@/config/site";
 export type SeoLandingPageTHProps = {
   path: string;
   eyebrow: string;
-  title: string;
+  title: [lead: string, accent: string];
   intro: string;
   sections: Array<{
     title: string;
@@ -39,12 +39,11 @@ export default function SeoLandingPageTH({
   checklist = [],
   faqs = [],
 }: SeoLandingPageTHProps) {
-  const hasExample = /\/(shrimp-farm-finance|shrimp-harvest-tracking|disease-alerts)$/.test(path);
   const pageUrl = canonicalUrl(path);
   const webPageJsonLd = {
     "@context": "https://schema.org",
     "@type": "WebPage",
-    name: title,
+    name: title.join(" "),
     description: intro,
     url: pageUrl,
     isPartOf: {
@@ -124,7 +123,7 @@ export default function SeoLandingPageTH({
   };
 
   return (
-    <main>
+    <main className="product-page localized-product">
       <Cursor />
       <NavbarTH />
       <script
@@ -150,23 +149,12 @@ export default function SeoLandingPageTH({
         dangerouslySetInnerHTML={{ __html: JSON.stringify(relatedPagesJsonLd) }}
       />
 
-      <section className="section" style={hasExample ? { paddingTop: "44px", paddingBottom: "64px" } : { minHeight: "78vh", display: "flex", alignItems: "center" }}>
-        <div className={hasExample ? `container ${exampleStyles.localizedHero}` : "container"}>
-          <div>
-            <h1 style={{ maxWidth: "980px", marginBottom: "30px" }}>{title}</h1>
-            <p style={{ maxWidth: "720px", fontSize: "1.08rem", fontWeight: 500, color: "var(--muted)" }}>
-              {intro}
-            </p>
-            <div className="mobile-cta-row" style={{ display: "flex", gap: "16px", marginTop: hasExample ? "24px" : "40px" }}>
-              <Link href="/auth/join?lang=th" prefetch={false} className="btn-primary">เริ่มต้นใช้งานฟรี</Link>
-              {!hasExample && <Link href="/th" className="btn-outline">กลับสู่หน้าหลัก</Link>}
-            </div>
-          </div>
-          {hasExample && <FeatureExample path={path} locale="th" />}
-        </div>
-      </section>
+      <ProductHero path={path} locale="th" title={<>{title[0]} <em>{title[1]}</em></>} intro={intro}>
+        <a href="#features" className="btn-outline">ดูฟีเจอร์</a>
+      </ProductHero>
+      <FeatureExample path={path} locale="th" />
 
-      <section className="section" style={{ background: "var(--white)" }}>
+      <section className="section" id="features">
         <div className="container">
           <div className="features-grid">
             {sections.map(section => (

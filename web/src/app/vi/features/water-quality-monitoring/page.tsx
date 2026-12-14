@@ -10,8 +10,8 @@ export default function WaterQualityMonitoringPageVI() {
     <SeoLandingPageVI
       path="/vi/features/water-quality-monitoring"
       eyebrow="Giám sát chất lượng nước"
-      title="Phần mềm giám sát chất lượng nước ao tôm giúp nhận diện và kiểm soát rủi ro hàng ngày rõ ràng hơn."
-      intro="Shrimply giúp các trang trại ghi chép và theo dõi xu hướng chất lượng nước ao tôm, hỗ trợ đội ngũ ao nuôi kết nối các chỉ số DO, pH, nhiệt độ, độ mặn, độ kiềm, khí độc và các thông số khác với các quyết định vận hành."
+      title={["Theo dõi chất lượng nước", "từng ao tôm"]}
+      intro="Ghi lại oxy hòa tan, pH, nhiệt độ và độ mặn. So sánh các lần đo để biết khi nào môi trường ao bắt đầu thay đổi."
       sections={[
         {
           title: "Biến các lần đo thành biểu đồ xu hướng rõ ràng",

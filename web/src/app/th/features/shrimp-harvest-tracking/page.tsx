@@ -10,7 +10,7 @@ export default function ShrimpHarvestTrackingPageTH() {
     <SeoLandingPageTH
       path="/th/features/shrimp-harvest-tracking"
       eyebrow="การติดตามการเก็บเกี่ยวกุ้ง"
-      title="บันทึกการจับกุ้งบางส่วนและครั้งสุดท้าย"
+      title={["บันทึกการจับกุ้ง", "ทั้งบางส่วนและครั้งสุดท้าย"]}
       intro="เก็บวันที่ น้ำหนัก และยอดขายแยกตามบ่อ ดูผลแต่ละครั้งและยอดรวมของรอบเลี้ยง"
       sections={[
         {

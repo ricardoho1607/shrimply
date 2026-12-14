@@ -10,8 +10,8 @@ export default function FeedInventoryPageID() {
     <SeoLandingPageID
       path="/id/features/feed-inventory"
       eyebrow="Inventaris Pakan"
-      title="Pelacakan stok pakan udang untuk tambak yang membutuhkan catatan stok dan pemberian pakan yang akurat."
-      intro="Shrimply membantu tambak melacak stok pakan, merek pakan, aktivitas pemberian pakan, kebutuhan pemesanan ulang, dan pergerakan inventaris sehingga keputusan pakan terhubung langsung dengan operasional kolam nyata."
+      title={["Pantau stok pakan", "masuk dan keluar"]}
+      intro="Lihat sisa pakan tiap merek. Bandingkan pakan yang masuk dengan pemakaian tiap kolam untuk menentukan waktu pemesanan berikutnya."
       sections={[
         {
           title: "Ketahui pakan apa yang tersedia",

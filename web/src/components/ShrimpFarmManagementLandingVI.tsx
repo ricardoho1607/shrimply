@@ -1,21 +1,7 @@
 import "@/app/globals.css";
 import Link from "next/link";
-import {
-  Activity,
-  BarChart3,
-  Cpu,
-  Heart,
-  Home,
-  Layers,
-  LayoutGrid,
-  Maximize2,
-  RefreshCcwDot,
-  Scale,
-  Settings,
-  Shrimp,
-  TrendingUp,
-  Zap,
-} from "lucide-react";
+import { Cpu, Layers, Activity, RefreshCcwDot } from "lucide-react";
+import ProductHero from "./landing/ProductHero";
 import Cursor from "@/components/Cursor";
 import FooterVI from "@/components/FooterVI";
 import NavbarVI from "@/components/NavbarVI";
@@ -57,135 +43,19 @@ const proofPoints = [
 
 export default function ShrimpFarmManagementLandingVI() {
   return (
-    <main>
+    <main className="product-page">
       <RevealOnScroll />
       <Cursor />
       <NavbarVI />
 
-      <section className="hero seo-hero">
-        <div className="hero-left seo-hero-copy">
-          <h1 className="animate-hero" style={{ animationDelay: "0.52s", margin: "24px 0" }}>
-            Vận hành từng vụ nuôi <em>với khả năng kiểm soát chặt chẽ hơn.</em>
-          </h1>
-          <p className="animate-hero seo-hero-intro" style={{ animationDelay: "0.76s" }}>
-            Shrimply hợp nhất dữ liệu ao nuôi, thức ăn, lấy mẫu, chất lượng nước, kho hàng, thu hoạch, tài chính,
-            cảnh báo dịch bệnh và báo cáo vào một hệ điều hành nuôi trồng thủy sản toàn diện.
-          </p>
-          <div className="animate-hero mobile-cta-row seo-hero-actions" style={{ animationDelay: "0.98s" }}>
-            <Link href="/auth/join?lang=vi" prefetch={false} className="btn-primary">Dùng thử miễn phí</Link>
-            <Link href="/vi/how-it-works" className="btn-outline">Xem cách hoạt động</Link>
-          </div>
-        </div>
-
-        <div className="hero-right seo-hero-visual">
-          <div className="hero-glow" />
-          <div className="seo-dashboard app-mockup">
-            <div className="app-title-bar">
-              <div className="app-dot red" />
-              <div className="app-dot yel" />
-              <div className="app-dot grn" />
-              <div className="app-url">shrimplytech.com/dashboard/ponds</div>
-            </div>
-            <div className="db-layout">
-              <div className="db-sidebar">
-                <div className="sb-icon active"><LayoutGrid size={14} /></div>
-                <div className="sb-icon"><Activity size={14} /></div>
-                <div className="sb-icon"><Home size={14} /></div>
-                <div className="sb-icon"><Settings size={14} /></div>
-              </div>
-              <div className="db-main seo-db-main">
-                <div className="seo-db-header">
-                  <div>
-                    <span>Tổng quan trang trại</span>
-                    <strong>Khu vực Bắc</strong>
-                  </div>
-                  <div className="seo-status-pill">Đồng bộ trực tiếp</div>
-                </div>
-
-                <div className="seo-metric-row">
-                  <div className="seo-metric">
-                    <span>Ao hoạt động</span>
-                    <strong>12</strong>
-                  </div>
-                  <div className="seo-metric">
-                    <span>Kho thức ăn</span>
-                    <strong>8.4t</strong>
-                  </div>
-                  <div className="seo-metric">
-                    <span>Báo cáo sẵn sàng</span>
-                    <strong>5</strong>
-                  </div>
-                </div>
-
-                <div className="app-pond-card seo-pond-card">
-                  <div className="app-pond-header">
-                    <div className="app-pond-name">Ao A1</div>
-                    <div className="app-doc-badge" style={{ background: "#1e6fa8" }}>DOC 45</div>
-                  </div>
-                  <div className="app-pond-details">
-                    <div className="app-pond-row">
-                      <div className="app-pond-item">
-                        <Scale size={14} className="icon" />
-                        <div className="col">
-                          <span className="lbl">Sinh khối</span>
-                          <span className="val">1.240 kg</span>
-                        </div>
-                      </div>
-                      <div className="app-pond-item">
-                        <Shrimp size={14} className="icon" />
-                        <div className="col">
-                          <span className="lbl">Quần đàn</span>
-                          <span className="val">85.200</span>
-                        </div>
-                      </div>
-                    </div>
-                    <div className="app-pond-row">
-                      <div className="app-pond-item">
-                        <Heart size={14} className="icon" />
-                        <div className="col">
-                          <span className="lbl">Tỷ lệ sống</span>
-                          <span className="val">92,4%</span>
-                        </div>
-                      </div>
-                      <div className="app-pond-item">
-                        <Maximize2 size={14} className="icon" />
-                        <div className="col">
-                          <span className="lbl">Kích cỡ</span>
-                          <span className="val">54 con/kg</span>
-                        </div>
-                      </div>
-                    </div>
-                    <div className="app-pond-row">
-                      <div className="app-pond-item">
-                        <TrendingUp size={14} className="icon" />
-                        <div className="col">
-                          <span className="lbl">ADG</span>
-                          <span className="val">0,24 g/ngày</span>
-                        </div>
-                      </div>
-                      <div className="app-pond-item">
-                        <BarChart3 size={14} className="icon" />
-                        <div className="col">
-                          <span className="lbl">FCR</span>
-                          <span className="val">1,32</span>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="seo-alert-card">
-                  <div>
-                    <span>Ghi chú từ Orson</span>
-                    <strong>Áp lực thức ăn tăng nhanh hơn sinh khối. Hãy kiểm tra độ sạch của nhá trước khi tăng khẩu phần thức ăn ngày mai.</strong>
-                  </div>
-                  <Zap size={18} />
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
+      <ProductHero
+        locale="vi"
+        path="/shrimp-farm-management-software"
+        title={<>Vận hành từng vụ nuôi <em>với khả năng kiểm soát chặt chẽ hơn.</em></>}
+        intro="Shrimply hợp nhất dữ liệu ao nuôi, thức ăn, lấy mẫu, chất lượng nước, kho hàng, thu hoạch, tài chính, cảnh báo dịch bệnh và báo cáo vào một hệ điều hành nuôi trồng thủy sản toàn diện."
+      >
+        <Link href="/vi/how-it-works" className="btn-outline">Xem cách hoạt động</Link>
+      </ProductHero>
 
       <section className="stats-band">
         {proofPoints.map(([number, label, description], index) => (

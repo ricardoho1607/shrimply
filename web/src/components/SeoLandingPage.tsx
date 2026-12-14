@@ -2,6 +2,7 @@ import "@/app/globals.css";
 import "@/components/landing/ocean-home.css";
 import Link from "next/link";
 import Cursor from "@/components/Cursor";
+import ProductHero from "./landing/ProductHero";
 import FeatureExample from "@/components/FeatureExample";
 import Footer from "@/components/Footer";
 import Navbar from "@/components/Navbar";
@@ -12,7 +13,7 @@ export type SeoLandingPageProps = {
   path: string;
   eyebrow: string;
   showFinalCta?: boolean;
-  title: string;
+  title: [lead: string, accent: string];
   intro: string;
   workflow?: Array<{
     step: string;
@@ -35,28 +36,6 @@ export type SeoLandingPageProps = {
   }>;
 };
 
-function renderHeroTitle(fullTitle: string) {
-  if (fullTitle.includes(" for ")) {
-    const parts = fullTitle.split(" for ");
-    return (
-      <>
-        {parts[0]} <br />
-        <span>for {parts.slice(1).join(" for ")}</span>
-      </>
-    );
-  }
-  if (fullTitle.includes(": ")) {
-    const parts = fullTitle.split(": ");
-    return (
-      <>
-        {parts[0]} <br />
-        <span>{parts.slice(1).join(": ")}</span>
-      </>
-    );
-  }
-  return fullTitle;
-}
-
 export default function SeoLandingPage({
   path,
   eyebrow,
@@ -74,7 +53,7 @@ export default function SeoLandingPage({
   const webPageJsonLd = {
     "@context": "https://schema.org",
     "@type": "WebPage",
-    name: title,
+    name: title.join(" "),
     description: intro,
     url: pageUrl,
     isPartOf: {
@@ -185,26 +164,16 @@ export default function SeoLandingPage({
         dangerouslySetInnerHTML={{ __html: JSON.stringify(relatedPagesJsonLd) }}
       />
 
-      {/* Hero Section styled with main landing page typography & layout */}
-      <section className="hero wrap" style={{ minHeight: "auto", paddingTop: "35px", paddingBottom: "64px" }}>
-        <div className="hero-copy">
-          <h1>{renderHeroTitle(title)}</h1>
-          <p>{intro}</p>
-          <div className="hero-actions">
-            <Link className="button" href="/auth/join?lang=en" prefetch={false}>
-              Start for free
-            </Link>
-            <a className="text-link" href="#workflow">
-              {workflow.length ? "See the workflow" : "See what you can record"} →
-            </a>
-          </div>
-        </div>
-        <FeatureExample path={path} />
-      </section>
+      <ProductHero path={path} locale="en" title={<>{title[0]} <em>{title[1]}</em></>} intro={intro}>
+        <a className="btn-outline" href={workflow.length ? "#workflow" : "#features"}>
+          {workflow.length ? "See the workflow" : "See features"}
+        </a>
+      </ProductHero>
+      <FeatureExample path={path} />
 
       {/* Core Capabilities */}
       <section id="features" className="section wrap">
-        <div id={workflow.length ? undefined : "workflow"} className="section-heading">
+        <div className="section-heading">
           <h2>What you can record and review</h2>
         </div>
         <div className="capabilities" style={{ borderTop: "1px solid #e1ebf0", paddingTop: "40px" }}>
@@ -238,9 +207,9 @@ export default function SeoLandingPage({
       {/* Checklist */}
       {checklist.length ? (
         <section className="section wrap">
-          <div style={{ background: "#f3f8fc", border: "1px solid #dce8f0", borderRadius: "12px", padding: "40px 48px" }}>
+          <div className="product-checklist">
             <div className="eyebrow">OPERATIONAL CHECKLIST</div>
-            <h2 style={{ fontSize: "32px", margin: "16px 0 24px", fontWeight: 600, letterSpacing: "-1px", color: "#092232" }}>
+            <h2 style={{ fontSize: "32px", margin: "16px 0 24px" }}>
               What this software helps your farm control
             </h2>
             <ul style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 300px), 1fr))", gap: "16px", paddingLeft: "20px", color: "#365f7c", fontSize: "15px", fontWeight: 500, lineHeight: 1.6 }}>
@@ -297,9 +266,9 @@ export default function SeoLandingPage({
         <div className="section-heading">
           <h2>Related guides and features</h2>
         </div>
-        <div className="capabilities" style={{ borderTop: "none", paddingTop: 0, gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))" }}>
+        <div className="capabilities related-products">
           {related.map(link => (
-            <Link key={link.href} href={link.href} style={{ background: "#fff", border: "1px solid #e1ebf0", borderRadius: "10px", padding: "24px" }}>
+            <Link key={link.href} href={link.href}>
               <h4>{link.label}</h4>
               <p>{link.description}</p>
             </Link>

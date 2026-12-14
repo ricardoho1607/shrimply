@@ -10,7 +10,7 @@ export default function FeedManagementPageVI() {
     <SeoLandingPageVI
       path="/vi/features/feed-management"
       eyebrow="Quản lý cho ăn"
-      title="Quản lý cho tôm ăn theo lịch và khẩu phần của từng ao."
+      title={["Lên lịch cho tôm ăn", "theo từng ao"]}
       intro="Shrimply giúp đội ngũ trang trại lên kế hoạch cho ăn hằng ngày, ghi lượng thức ăn đã dùng và xem kết quả kiểm tra nhá/vó cùng với FCR và lượng tồn kho."
       sections={[
         {

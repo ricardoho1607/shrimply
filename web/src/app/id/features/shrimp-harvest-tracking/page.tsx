@@ -10,7 +10,7 @@ export default function ShrimpHarvestTrackingPageID() {
     <SeoLandingPageID
       path="/id/features/shrimp-harvest-tracking"
       eyebrow="Pelacakan Panen"
-      title="Catat panen parsial dan panen akhir"
+      title={["Catat panen parsial", "dan panen akhir"]}
       intro="Simpan tanggal, berat, dan penjualan panen per kolam. Tinjau hasil setiap panen dan total satu siklus."
       sections={[
         {

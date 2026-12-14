@@ -1,63 +1,29 @@
 .example {
-  margin: 0;
-  padding: clamp(20px, 4vw, 36px);
-  border: 1px solid #dce8ef;
-  border-radius: 16px;
-  min-width: 0;
-  background: #fff;
-  color: #123348;
-  box-shadow: 0 16px 44px #103d580d;
-}
-
-.example figcaption {
+  width: min(88%, 1220px);
+  margin: 0 auto;
+  padding: clamp(22px, 3vw, 44px);
   display: grid;
-  gap: 8px;
-  margin-bottom: 16px;
+  grid-template-columns: 1fr 1.3fr;
+  gap: 12px 8%;
+  background: #e2f1fc;
+  border-radius: 24px;
+  color: var(--ink);
 }
-
+.example figcaption { display: grid; gap: 12px; align-self: end; }
 .example figcaption span {
-  color: #426d87;
-  font-size: .8rem;
-  font-weight: 600;
+  font: 700 12px/1.5 var(--sans);
+  letter-spacing: .12em;
+  color: var(--action);
+  text-transform: uppercase;
 }
-
-.example figcaption strong {
-  font: 600 1.35rem/1.35 var(--serif);
-}
-
-.example dl div {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 2px 16px;
-  padding: 11px 0;
-  border-top: 1px solid #e1ebf0;
-}
-
-.example dt, .example dd {
-  margin: 0;
-  font-size: .9rem;
-}
-
-.example dd {
-  font-weight: 650;
-}
-
-.example > p {
-  margin-top: 8px;
-  color: #436378;
-  font-size: .85rem;
-}
-
-.localizedHero {
-  display: grid;
-  align-items: center;
-  grid-template-columns: 1.15fr 1fr;
-  gap: clamp(24px, 5vw, 70px);
-}
-
+.example figcaption strong { font: 500 clamp(28px, 2.5vw, 42px)/1.12 var(--display); letter-spacing: -.035em; }
+.example dl { grid-area: 1 / 2 / 3; align-self: center; }
+.example dl div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 16px; padding: 12px 0; }
+.example dl div + div { border-top: 1px solid #c2d8e6; }
+.example dt, .example dd { margin: 0; font-size: 15px; }
+.example dd { font-weight: 650; text-align: right; font-variant-numeric: tabular-nums; }
+.example > p { font-size: 15px; color: var(--muted); line-height: 1.7; }
 @media (max-width: 800px) {
-  .localizedHero {
-    grid-template-columns: 1fr;
-  }
+  .example { grid-template-columns: 1fr; width: calc(100% - 40px); gap: 16px; }
+  .example dl { grid-area: auto; }
 }

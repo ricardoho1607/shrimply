@@ -10,7 +10,7 @@ export default function ShrimpHarvestTrackingPage() {
     <SeoLandingPage
       path="/features/shrimp-harvest-tracking"
       eyebrow="Harvest Tracking"
-      title="Record partial and final harvests"
+      title={["Record partial and", "final harvests"]}
       intro="Keep harvest dates, weights and sales by pond. Review each harvest on its own and see how it adds to the crop total."
       sections={[
         {

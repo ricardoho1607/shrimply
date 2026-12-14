@@ -10,8 +10,8 @@ export default function GrowthSamplingPageID() {
     <SeoLandingPageID
       path="/id/features/growth-sampling"
       eyebrow="Sampling Pertumbuhan"
-      title="Software sampling pertumbuhan udang untuk pelacakan MBW, ADG, biomassa, dan mortalitas."
-      intro="Shrimply membantu tambak melacak catatan sampling pertumbuhan, MBW, mortalitas, observasi pakan, biomassa, populasi, ADG, dan indikator FCR tanpa memperlakukan data sampling sebagai pemotongan stok inventaris."
+      title={["Pantau pertumbuhan udang", "dari hasil sampling"]}
+      intro="Bandingkan bobot rata-rata dan pertumbuhan harian antarwaktu sampling. Lihat estimasi biomassa dan tingkat kelangsungan hidup bersama catatan pakan tiap kolam."
       sections={[
         {
           title: "Lacak MBW dan arah pertumbuhan",

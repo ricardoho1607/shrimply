@@ -10,7 +10,7 @@ export default function FeedManagementPage() {
     <SeoLandingPage
       path="/features/feed-management"
       eyebrow="Feed Management"
-      title="Shrimp feed management for farms that need clear feeding schedules and rations."
+      title={["Plan each feeding", "by pond"]}
       intro="Shrimply helps farm teams plan daily feed, log what they give each pond, and review feed tray checks alongside FCR and stock levels."
       sections={[
         {

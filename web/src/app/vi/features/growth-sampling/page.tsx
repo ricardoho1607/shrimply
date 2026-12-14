@@ -10,8 +10,8 @@ export default function GrowthSamplingPageVI() {
     <SeoLandingPageVI
       path="/vi/features/growth-sampling"
       eyebrow="Lấy mẫu tăng trưởng"
-      title="Phần mềm lấy mẫu tăng trưởng tôm để theo dõi MBW, ADG, sinh khối và tỷ lệ sống."
-      intro="Shrimply giúp các trang trại theo dõi dữ liệu lấy mẫu tăng trưởng tôm, MBW, tỷ lệ chết, tỷ lệ sống, quan sát thức ăn, sinh khối, quần đàn, ADG và các chỉ số FCR mà không trừ nhầm dữ liệu lấy mẫu vào tồn kho."
+      title={["Theo dõi tôm lớn lên", "qua từng lần lấy mẫu"]}
+      intro="So sánh trọng lượng trung bình và mức tăng trưởng mỗi ngày giữa các lần lấy mẫu. Xem ước tính sinh khối và tỷ lệ sống cùng nhật ký cho ăn của từng ao."
       sections={[
         {
           title: "Theo dõi MBW và chiều hướng tăng trưởng",

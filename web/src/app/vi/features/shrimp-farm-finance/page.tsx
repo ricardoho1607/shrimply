@@ -10,7 +10,7 @@ export default function ShrimpFarmFinancePageVI() {
     <SeoLandingPageVI
       path="/vi/features/shrimp-farm-finance"
       eyebrow="Tài chính trang trại tôm"
-      title="Theo dõi chi phí và lãi theo vụ nuôi"
+      title={["Theo dõi chi phí và lãi", "theo vụ nuôi"]}
       intro="Xem chi phí, doanh thu thu hoạch và dòng tiền. Dùng báo cáo vụ nuôi để so sánh lợi nhuận và chi phí mỗi kg."
       sections={[
         {

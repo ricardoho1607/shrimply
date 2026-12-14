@@ -11,7 +11,7 @@ export default function ShrimpFarmFinancePage() {
       path="/features/shrimp-farm-finance"
       eyebrow="Shrimp Farm Finance"
       showFinalCta={false}
-      title="Track costs and profit by crop"
+      title={["Track costs and profit", "by crop"]}
       intro="Use your farm records to see what a crop cost, what it earned and when payments came in or went out."
       sections={[
         {

@@ -10,7 +10,7 @@ export default function FeedManagementPageID() {
     <SeoLandingPageID
       path="/id/features/feed-management"
       eyebrow="Manajemen Pakan"
-      title="Manajemen pakan udang untuk merencanakan jadwal dan ransum setiap kolam."
+      title={["Atur jadwal pakan", "tiap kolam"]}
       intro="Shrimply membantu tim tambak merencanakan pakan harian, mencatat jumlah yang diberikan, dan meninjau hasil cek anco bersama FCR dan stok pakan."
       sections={[
         {

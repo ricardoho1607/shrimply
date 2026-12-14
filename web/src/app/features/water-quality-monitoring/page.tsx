@@ -10,8 +10,8 @@ export default function WaterQualityMonitoringPage() {
     <SeoLandingPage
       path="/features/water-quality-monitoring"
       eyebrow="Water Quality Monitoring"
-      title="Shrimp pond water quality monitoring for cleaner daily risk visibility."
-      intro="Shrimply helps farms record and review water quality trends so pond teams can connect DO, pH, temperature, salinity, alkalinity, ammonia, and other readings to farm decisions."
+      title={["Track water quality", "in each pond"]}
+      intro="Log dissolved oxygen, pH, temperature and salinity. Review readings over time to see when conditions in a pond began to change."
       sections={[
         {
           title: "Turn checks into trends",

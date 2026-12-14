@@ -1,21 +1,7 @@
 import "@/app/globals.css";
 import Link from "next/link";
-import {
-  Activity,
-  BarChart3,
-  Cpu,
-  Heart,
-  Home,
-  Layers,
-  LayoutGrid,
-  Maximize2,
-  RefreshCcwDot,
-  Scale,
-  Settings,
-  Shrimp,
-  TrendingUp,
-  Zap,
-} from "lucide-react";
+import { Cpu, Layers, Activity, RefreshCcwDot } from "lucide-react";
+import ProductHero from "./landing/ProductHero";
 import Cursor from "@/components/Cursor";
 import FooterTH from "@/components/FooterTH";
 import NavbarTH from "@/components/NavbarTH";
@@ -57,135 +43,19 @@ const proofPoints = [
 
 export default function ShrimpFarmManagementLandingTH() {
   return (
-    <main>
+    <main className="product-page">
       <RevealOnScroll />
       <Cursor />
       <NavbarTH />
 
-      <section className="hero seo-hero">
-        <div className="hero-left seo-hero-copy">
-          <h1 className="animate-hero" style={{ animationDelay: "0.52s", margin: "24px 0" }}>
-            บริหารจัดการทุกรอบการเลี้ยง <em>ด้วยการควบคุมที่แม่นยำยิ่งขึ้น</em>
-          </h1>
-          <p className="animate-hero seo-hero-intro" style={{ animationDelay: "0.76s" }}>
-            Shrimply รวมข้อมูลบ่อ อาหาร การสุ่มตัวอย่าง คุณภาพน้ำ สินค้าคงคลัง การเก็บเกี่ยว การเงิน
-            การแจ้งเตือนโรค และรายงานเข้าสู่ระบบปฏิบัติการเพาะเลี้ยงสัตว์น้ำระบบเดียว
-          </p>
-          <div className="animate-hero mobile-cta-row seo-hero-actions" style={{ animationDelay: "0.98s" }}>
-            <Link href="/auth/join?lang=th" prefetch={false} className="btn-primary">เริ่มต้นใช้งานฟรี</Link>
-            <Link href="/th/how-it-works" className="btn-outline">ดูวิธีใช้งาน</Link>
-          </div>
-        </div>
-
-        <div className="hero-right seo-hero-visual">
-          <div className="hero-glow" />
-          <div className="seo-dashboard app-mockup">
-            <div className="app-title-bar">
-              <div className="app-dot red" />
-              <div className="app-dot yel" />
-              <div className="app-dot grn" />
-              <div className="app-url">shrimplytech.com/dashboard/ponds</div>
-            </div>
-            <div className="db-layout">
-              <div className="db-sidebar">
-                <div className="sb-icon active"><LayoutGrid size={14} /></div>
-                <div className="sb-icon"><Activity size={14} /></div>
-                <div className="sb-icon"><Home size={14} /></div>
-                <div className="sb-icon"><Settings size={14} /></div>
-              </div>
-              <div className="db-main seo-db-main">
-                <div className="seo-db-header">
-                  <div>
-                    <span>ภาพรวมฟาร์ม</span>
-                    <strong>โซนเหนือ</strong>
-                  </div>
-                  <div className="seo-status-pill">ซิงค์ข้อมูลสด</div>
-                </div>
-
-                <div className="seo-metric-row">
-                  <div className="seo-metric">
-                    <span>บ่อที่ใช้งาน</span>
-                    <strong>12</strong>
-                  </div>
-                  <div className="seo-metric">
-                    <span>สต็อกอาหาร</span>
-                    <strong>8.4t</strong>
-                  </div>
-                  <div className="seo-metric">
-                    <span>รายงานพร้อม</span>
-                    <strong>5</strong>
-                  </div>
-                </div>
-
-                <div className="app-pond-card seo-pond-card">
-                  <div className="app-pond-header">
-                    <div className="app-pond-name">บ่อ A1</div>
-                    <div className="app-doc-badge" style={{ background: "#1e6fa8" }}>DOC 45</div>
-                  </div>
-                  <div className="app-pond-details">
-                    <div className="app-pond-row">
-                      <div className="app-pond-item">
-                        <Scale size={14} className="icon" />
-                        <div className="col">
-                          <span className="lbl">มวลชีวภาพ</span>
-                          <span className="val">1,240 กก.</span>
-                        </div>
-                      </div>
-                      <div className="app-pond-item">
-                        <Shrimp size={14} className="icon" />
-                        <div className="col">
-                          <span className="lbl">ประชากร</span>
-                          <span className="val">85,200</span>
-                        </div>
-                      </div>
-                    </div>
-                    <div className="app-pond-row">
-                      <div className="app-pond-item">
-                        <Heart size={14} className="icon" />
-                        <div className="col">
-                          <span className="lbl">อัตรารอด</span>
-                          <span className="val">92.4%</span>
-                        </div>
-                      </div>
-                      <div className="app-pond-item">
-                        <Maximize2 size={14} className="icon" />
-                        <div className="col">
-                          <span className="lbl">ขนาด</span>
-                          <span className="val">54 ตัว/กก.</span>
-                        </div>
-                      </div>
-                    </div>
-                    <div className="app-pond-row">
-                      <div className="app-pond-item">
-                        <TrendingUp size={14} className="icon" />
-                        <div className="col">
-                          <span className="lbl">ADG</span>
-                          <span className="val">0.24 ก./วัน</span>
-                        </div>
-                      </div>
-                      <div className="app-pond-item">
-                        <BarChart3 size={14} className="icon" />
-                        <div className="col">
-                          <span className="lbl">FCR</span>
-                          <span className="val">1.32</span>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="seo-alert-card">
-                  <div>
-                    <span>ข้อสังเกตจาก Orson</span>
-                    <strong>ปริมาณการให้อาหารเพิ่มขึ้นเร็วกว่ามวลชีวภาพ ตรวจสอบการกินอาหารในยอก่อนเพิ่มมื้ออาหารในวันพรุ่งนี้</strong>
-                  </div>
-                  <Zap size={18} />
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
+      <ProductHero
+        locale="th"
+        path="/shrimp-farm-management-software"
+        title={<>บริหารจัดการทุกรอบการเลี้ยง <em>ด้วยการควบคุมที่แม่นยำยิ่งขึ้น</em></>}
+        intro="Shrimply รวมข้อมูลบ่อ อาหาร การสุ่มตัวอย่าง คุณภาพน้ำ สินค้าคงคลัง การเก็บเกี่ยว การเงิน การแจ้งเตือนโรค และรายงานเข้าสู่ระบบปฏิบัติการเพาะเลี้ยงสัตว์น้ำระบบเดียว"
+      >
+        <Link href="/th/how-it-works" className="btn-outline">ดูวิธีใช้งาน</Link>
+      </ProductHero>
 
       <section className="stats-band">
         {proofPoints.map(([number, label, description], index) => (

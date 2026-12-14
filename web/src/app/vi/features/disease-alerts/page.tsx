@@ -10,7 +10,7 @@ export default function DiseaseAlertsPageVI() {
     <SeoLandingPageVI
       path="/vi/features/disease-alerts"
       eyebrow="Cảnh báo dịch bệnh"
-      title="Cảnh báo dịch bệnh tôm và an toàn sinh học giúp trang trại ứng phó kịp thời."
+      title={["Cảnh báo dịch bệnh tôm", "gần trại nuôi"]}
       intro="Shrimply giúp các trang trại theo dõi cảnh báo dịch bệnh, nguy cơ bùng phát dịch ở khu vực lân cận, tín hiệu an toàn sinh học và các điều kiện ao nuôi cần can thiệp xử lý nhanh."
       sections={[
         {

@@ -1,21 +1,7 @@
 import "@/app/globals.css";
 import Link from "next/link";
-import {
-  Activity,
-  BarChart3,
-  Cpu,
-  Heart,
-  Home,
-  Layers,
-  LayoutGrid,
-  Maximize2,
-  RefreshCcwDot,
-  Scale,
-  Settings,
-  Shrimp,
-  TrendingUp,
-  Zap,
-} from "lucide-react";
+import { Cpu, Layers, Activity, RefreshCcwDot } from "lucide-react";
+import ProductHero from "./landing/ProductHero";
 import Cursor from "@/components/Cursor";
 import Footer from "@/components/Footer";
 import Navbar from "@/components/Navbar";
@@ -57,135 +43,19 @@ const proofPoints = [
 
 export default function ShrimpFarmManagementLanding() {
   return (
-    <main>
+    <main className="product-page">
       <RevealOnScroll />
       <Cursor />
       <Navbar />
 
-      <section className="hero seo-hero">
-        <div className="hero-left seo-hero-copy">
-          <h1 className="animate-hero" style={{ animationDelay: "0.52s", margin: "24px 0" }}>
-            Run every pond cycle <em>with cleaner control.</em>
-          </h1>
-          <p className="animate-hero seo-hero-intro" style={{ animationDelay: "0.76s" }}>
-            Shrimply brings ponds, feed, sampling, water quality, inventory, harvests, finance,
-            disease alerts, and reporting into one aquaculture operating system.
-          </p>
-          <div className="animate-hero mobile-cta-row seo-hero-actions" style={{ animationDelay: "0.98s" }}>
-            <Link href="/auth/join?lang=en" prefetch={false} className="btn-primary">Start for free</Link>
-            <Link href="/how-it-works" className="btn-outline">See How It Works</Link>
-          </div>
-        </div>
-
-        <div className="hero-right seo-hero-visual">
-          <div className="hero-glow" />
-          <div className="seo-dashboard app-mockup">
-            <div className="app-title-bar">
-              <div className="app-dot red" />
-              <div className="app-dot yel" />
-              <div className="app-dot grn" />
-              <div className="app-url">shrimplytech.com/dashboard/ponds</div>
-            </div>
-            <div className="db-layout">
-              <div className="db-sidebar">
-                <div className="sb-icon active"><LayoutGrid size={14} /></div>
-                <div className="sb-icon"><Activity size={14} /></div>
-                <div className="sb-icon"><Home size={14} /></div>
-                <div className="sb-icon"><Settings size={14} /></div>
-              </div>
-              <div className="db-main seo-db-main">
-                <div className="seo-db-header">
-                  <div>
-                    <span>Farm overview</span>
-                    <strong>North Block</strong>
-                  </div>
-                  <div className="seo-status-pill">Live sync</div>
-                </div>
-
-                <div className="seo-metric-row">
-                  <div className="seo-metric">
-                    <span>Active ponds</span>
-                    <strong>12</strong>
-                  </div>
-                  <div className="seo-metric">
-                    <span>Feed stock</span>
-                    <strong>8.4t</strong>
-                  </div>
-                  <div className="seo-metric">
-                    <span>Reports ready</span>
-                    <strong>5</strong>
-                  </div>
-                </div>
-
-                <div className="app-pond-card seo-pond-card">
-                  <div className="app-pond-header">
-                    <div className="app-pond-name">Pond A1</div>
-                    <div className="app-doc-badge" style={{ background: "#1e6fa8" }}>DOC 45</div>
-                  </div>
-                  <div className="app-pond-details">
-                    <div className="app-pond-row">
-                      <div className="app-pond-item">
-                        <Scale size={14} className="icon" />
-                        <div className="col">
-                          <span className="lbl">Biomass</span>
-                          <span className="val">1,240 kg</span>
-                        </div>
-                      </div>
-                      <div className="app-pond-item">
-                        <Shrimp size={14} className="icon" />
-                        <div className="col">
-                          <span className="lbl">Population</span>
-                          <span className="val">85,200</span>
-                        </div>
-                      </div>
-                    </div>
-                    <div className="app-pond-row">
-                      <div className="app-pond-item">
-                        <Heart size={14} className="icon" />
-                        <div className="col">
-                          <span className="lbl">Survival</span>
-                          <span className="val">92.4%</span>
-                        </div>
-                      </div>
-                      <div className="app-pond-item">
-                        <Maximize2 size={14} className="icon" />
-                        <div className="col">
-                          <span className="lbl">Size</span>
-                          <span className="val">54 pcs/kg</span>
-                        </div>
-                      </div>
-                    </div>
-                    <div className="app-pond-row">
-                      <div className="app-pond-item">
-                        <TrendingUp size={14} className="icon" />
-                        <div className="col">
-                          <span className="lbl">ADG</span>
-                          <span className="val">0.24 g/day</span>
-                        </div>
-                      </div>
-                      <div className="app-pond-item">
-                        <BarChart3 size={14} className="icon" />
-                        <div className="col">
-                          <span className="lbl">FCR</span>
-                          <span className="val">1.32</span>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="seo-alert-card">
-                  <div>
-                    <span>Orson note</span>
-                    <strong>Feed pressure is rising faster than biomass. Review tray clearance before increasing tomorrow&apos;s ration.</strong>
-                  </div>
-                  <Zap size={18} />
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
+      <ProductHero
+        locale="en"
+        path="/shrimp-farm-management-software"
+        title={<>Your shrimp farm, <em>pond by pond.</em></>}
+        intro="Follow each crop from stocking to harvest. Keep feed, water quality, growth and costs together so your team can see what changed in each pond."
+      >
+        <Link href="/how-it-works" className="btn-outline">See How It Works</Link>
+      </ProductHero>
 
       <section className="stats-band">
         {proofPoints.map(([number, label, description], index) => (

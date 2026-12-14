@@ -13,16 +13,6 @@ const PondPreviewDetails = dynamic(() => import('./PondPreviewDetails'));
 type Props = { copy: LandingCopy; startHref: string; locale: LandingLocale };
 
 export default function UnderwaterHero({ copy: c, startHref, locale }: Props) {
-  const [active, setActive] = useState(0);
-  const [detailsOpen, setDetailsOpen] = useState(false);
-  const dialog = useRef<HTMLDialogElement>(null);
-  const pond = examplePonds[active];
-
-  function openDetails() {
-    setDetailsOpen(true);
-    dialog.current?.showModal();
-  }
-
   return (
     <section className="farm-hero" aria-labelledby="farm-title">
       <div className="farm-copy">
@@ -34,14 +24,32 @@ export default function UnderwaterHero({ copy: c, startHref, locale }: Props) {
           <Link className="button" href={startHref} prefetch={false}>
             {c.start} <ArrowRight size={18} aria-hidden="true" />
           </Link>
-          <button className="button explore" type="button" aria-haspopup="dialog" onClick={openDetails}>
-            <Waves size={19} aria-hidden="true" /> {c.demo}
-          </button>
+          <PondDemo copy={c} locale={locale} />
         </div>
       </div>
       <a className="scroll-invitation" aria-label={c.explore} href="#platform">
         <ArrowDown size={20} aria-hidden="true" />
       </a>
+    </section>
+  );
+}
+
+export function PondDemo({ copy: c, locale }: Omit<Props, 'startHref'>) {
+  const [active, setActive] = useState(0);
+  const [detailsOpen, setDetailsOpen] = useState(false);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const pond = examplePonds[active];
+
+  function openDetails() {
+    setDetailsOpen(true);
+    dialog.current?.showModal();
+  }
+
+  return (
+    <>
+      <button className="button explore" type="button" aria-haspopup="dialog" onClick={openDetails}>
+        <Waves size={19} aria-hidden="true" /> {c.demo}
+      </button>
       <dialog
         className="pond-dialog"
         ref={dialog}
@@ -77,6 +85,6 @@ export default function UnderwaterHero({ copy: c, startHref, locale }: Props) {
           {detailsOpen && <PondPreviewDetails pond={pond} locale={locale} copy={c} />}
         </div>
       </dialog>
-    </section>
+    </>
   );
 }

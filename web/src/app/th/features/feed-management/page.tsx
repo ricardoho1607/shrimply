@@ -10,7 +10,7 @@ export default function FeedManagementPageTH() {
     <SeoLandingPageTH
       path="/th/features/feed-management"
       eyebrow="การจัดการอาหารกุ้ง"
-      title="จัดการตารางให้อาหารและปริมาณอาหารกุ้งในแต่ละบ่อ"
+      title={["วางแผนให้อาหารกุ้ง", "แยกตามบ่อ"]}
       intro="Shrimply ช่วยให้ทีมฟาร์มวางแผนให้อาหารรายวัน บันทึกปริมาณที่ให้จริง และดูผลเช็กยอควบคู่กับ FCR และสต็อกอาหาร"
       sections={[
         {

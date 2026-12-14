@@ -1,19 +1,7 @@
 import "@/app/globals.css";
 import Link from "next/link";
-import {
-  Activity,
-  BarChart3,
-  ClipboardList,
-  Database,
-  Droplets,
-  Heart,
-  Home,
-  LayoutGrid,
-  Scale,
-  Settings,
-  TrendingUp,
-  Zap,
-} from "lucide-react";
+import { Zap, BarChart3, Droplets, Database } from "lucide-react";
+import ProductHero from "./landing/ProductHero";
 import Cursor from "@/components/Cursor";
 import Footer from "@/components/Footer";
 import Navbar from "@/components/Navbar";
@@ -55,120 +43,19 @@ const appCoverage = [
 
 export default function VannameiShrimpFarmingLanding() {
   return (
-    <main>
+    <main className="product-page">
       <RevealOnScroll />
       <Cursor />
       <Navbar />
 
-      <section className="hero van-hero">
-        <div className="hero-left van-hero-copy">
-          <h1 className="animate-hero" style={{ animationDelay: "0.52s", margin: "24px 0" }}>
-            Capture every vannamei cycle <em>from pond to report.</em>
-          </h1>
-          <p className="animate-hero van-hero-intro" style={{ animationDelay: "0.76s" }}>
-            Shrimply helps vannamei farms log field activity, track growth, monitor feed and water
-            quality, review pond performance, and prepare reports from one mobile and web platform.
-          </p>
-          <div className="animate-hero mobile-cta-row van-hero-actions" style={{ animationDelay: "0.98s" }}>
-            <Link href="/auth/join?lang=en" prefetch={false} className="btn-primary">Start for free</Link>
-            <Link href="/shrimp-farm-management-software" className="btn-outline">Farm Software</Link>
-          </div>
-        </div>
-
-        <div className="hero-right van-hero-visual">
-          <div className="hero-glow" />
-          <div className="van-device-stage">
-            <div className="van-web-panel">
-              <div className="app-title-bar">
-                <div className="app-dot red" />
-                <div className="app-dot yel" />
-                <div className="app-dot grn" />
-                <div className="app-url">shrimplytech.com/dashboard</div>
-              </div>
-              <div className="van-web-body">
-                <div className="db-sidebar van-sidebar">
-                  <div className="sb-icon active"><LayoutGrid size={14} /></div>
-                  <div className="sb-icon"><Activity size={14} /></div>
-                  <div className="sb-icon"><Home size={14} /></div>
-                  <div className="sb-icon"><Settings size={14} /></div>
-                </div>
-                <div className="van-web-main">
-                  <div className="van-web-header">
-                    <div>
-                      <span>Crop cycle</span>
-                      <strong>Vannamei Block A</strong>
-                    </div>
-                    <div className="van-sync-pill">Synced</div>
-                  </div>
-                  <div className="van-metric-grid">
-                    <div>
-                      <span>DOC</span>
-                      <strong>45</strong>
-                    </div>
-                    <div>
-                      <span>MBW</span>
-                      <strong>18.5g</strong>
-                    </div>
-                    <div>
-                      <span>FCR</span>
-                      <strong>1.32</strong>
-                    </div>
-                  </div>
-                  <div className="van-growth-card">
-                    <div className="van-card-title">
-                      <TrendingUp size={15} />
-                      Growth trend
-                    </div>
-                    <div className="van-bars">
-                      <span style={{ height: "38%" }} />
-                      <span style={{ height: "48%" }} />
-                      <span style={{ height: "62%" }} />
-                      <span style={{ height: "70%" }} />
-                      <span style={{ height: "84%" }} />
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <div className="van-phone">
-              <div className="van-phone-speaker" />
-              <div className="van-phone-screen">
-                <div className="van-phone-top">
-                  <span>Today</span>
-                  <strong>Pond A1</strong>
-                </div>
-                <div className="van-phone-card active">
-                  <div>
-                    <ClipboardList size={17} />
-                    <span>Sampling</span>
-                  </div>
-                  <strong>MBW 18.5g</strong>
-                </div>
-                <div className="van-phone-grid">
-                  <div>
-                    <Scale size={15} />
-                    <span>Biomass</span>
-                    <strong>1.24t</strong>
-                  </div>
-                  <div>
-                    <Heart size={15} />
-                    <span>Survival</span>
-                    <strong>92%</strong>
-                  </div>
-                </div>
-                <div className="van-phone-card">
-                  <div>
-                    <Droplets size={17} />
-                    <span>Water quality</span>
-                  </div>
-                  <strong>Stable</strong>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
+      <ProductHero
+        locale="en"
+        path="/vannamei-shrimp-farming-app"
+        title={<>Vannamei farming, <em>from pond to report.</em></>}
+        intro="Record feeding, water checks and growth samples on your phone. Review the same records on the web when you plan harvests and prepare reports."
+      >
+        <Link href="/shrimp-farm-management-software" className="btn-outline">Farm Software</Link>
+      </ProductHero>
 
       <section className="stats-band">
         {cycleStats.map(([number, label, description], index) => (

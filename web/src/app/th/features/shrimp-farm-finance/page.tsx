@@ -10,7 +10,7 @@ export default function ShrimpFarmFinancePageTH() {
     <SeoLandingPageTH
       path="/th/features/shrimp-farm-finance"
       eyebrow="การเงินฟาร์มกุ้ง"
-      title="ติดตามต้นทุนและกำไรแต่ละรอบเลี้ยง"
+      title={["ติดตามต้นทุนและกำไร", "แต่ละรอบเลี้ยง"]}
       intro="ดูต้นทุน รายได้จากการจับกุ้ง และกระแสเงินสด ใช้รายงานรอบเลี้ยงเพื่อเปรียบเทียบกำไรและต้นทุนต่อกิโลกรัม"
       sections={[
         {

@@ -10,8 +10,8 @@ export default function FeedInventoryPage() {
     <SeoLandingPage
       path="/features/feed-inventory"
       eyebrow="Feed Inventory"
-      title="Shrimp feed inventory tracking for farms that need accurate stock and feeding records."
-      intro="Shrimply helps farms track feed stock, feed brands, feeding activity, reorder needs, and inventory movement so feed decisions are tied to real pond operations."
+      title={["Track feed stock", "as it moves"]}
+      intro="Check how much feed is left by brand. Compare deliveries with what each pond used so you know when to reorder."
       sections={[
         {
           title: "Know what feed is available",

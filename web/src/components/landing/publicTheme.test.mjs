@@ -30,7 +30,7 @@ const pageRoutes = new Set(pages(app).map(file =>
 test('every existing public page opts in, while every application page stays outside the theme', () => {
   for (const route of pageRoutes) {
     const protectedPage = /^\/(dashboard|setup|admin|roleselection)(\/|$)/.test(route);
-    const independentlyStyled = route === '/privacy' || route === '/auth/verify';
+    const independentlyStyled = route === '/auth/verify';
     assert.equal(Boolean(publicThemeRoute(route)), !protectedPage && !independentlyStyled, route);
   }
   for (const route of [null, '/dashboard-copy', '/auth/settings', '/id/auth', '/unknown', '/features/unknown']) {
@@ -101,7 +101,7 @@ test('localized calls to action retain real marketing and shared authentication 
 });
 
 test('theme styles cannot select signed-in application elements', () => {
-  for (const file of ['public-theme.css', 'ocean-home.css']) {
+  for (const file of ['public-theme.css', 'ocean-home.css', 'product-pages.css']) {
     postcss.parse(fs.readFileSync(path.join(__dirname, file), 'utf8')).walkRules(rule => {
       if (rule.parent.type === 'atrule' && /keyframes$/.test(rule.parent.name)) return;
       for (const selector of rule.selectors) {

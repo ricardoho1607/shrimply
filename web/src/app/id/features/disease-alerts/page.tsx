@@ -10,7 +10,7 @@ export default function DiseaseAlertsPageID() {
     <SeoLandingPageID
       path="/id/features/disease-alerts"
       eyebrow="Peringatan Penyakit"
-      title="Peringatan penyakit di sekitar tambak"
+      title={["Peringatan penyakit", "di sekitar tambak"]}
       intro="Lihat perkiraan wilayah dan status laporan penyakit. Bandingkan dengan catatan kolam sendiri untuk menentukan apa yang perlu diperiksa."
       sections={[
         { title: "Baca status laporan", body: "Peringatan menunjukkan apa yang dilaporkan di suatu wilayah. Laporan dugaan belum menjelaskan apa yang terjadi di kolam Anda." },

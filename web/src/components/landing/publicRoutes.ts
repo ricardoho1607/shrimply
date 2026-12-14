@@ -45,7 +45,7 @@ export function publicThemeRoute(pathname: string | null) {
   const locale = localeFromPathname(pathname);
   if (locale !== 'en') segments.shift();
   const path = `/${segments.join('/')}`;
-  const isPublic = (PUBLIC_PAGES.has(path) && (
+  const isPublic = pathname === '/privacy' || (PUBLIC_PAGES.has(path) && (
     (path !== '/tools' && path !== '/pricing') || locale === 'en' || locale === 'id'
   ))
     || (locale === 'en' && isEnglishOnlyFeaturePage(path))
