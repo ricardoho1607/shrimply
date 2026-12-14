@@ -124,7 +124,7 @@ export async function generateMetadata({ params }: ResourcePageProps): Promise<M
   }
 
   const imageUrl = `${SITE_CONFIG.url}${article.image.src}`;
-  const includeLocalizedSocialMetadata = article.slug === bioflocRoundTankSlug || article.slug === "vannamei-stocking-density" || article.slug === ammoniaSlug || article.slug === vannameiSeedSelectionSlug || article.slug === vannameiProbioticsSlug || article.slug === brackishWaterResource.slug || article.slug === emsResourceSlug || article.slug === vannameiCycleBudget.slug || article.slug === vannameiBeginnerGuide.slug || article.slug === "vannamei-feeding-rate" || article.slug === "feed-tray-observations" || article.slug === "white-feces-disease-shrimp";
+  const includeLocalizedSocialMetadata = article.slug === "vannamei-growth-chart" || article.slug === bioflocRoundTankSlug || article.slug === "vannamei-stocking-density" || article.slug === ammoniaSlug || article.slug === vannameiSeedSelectionSlug || article.slug === vannameiProbioticsSlug || article.slug === brackishWaterResource.slug || article.slug === emsResourceSlug || article.slug === vannameiCycleBudget.slug || article.slug === vannameiBeginnerGuide.slug || article.slug === "vannamei-feeding-rate" || article.slug === "feed-tray-observations" || article.slug === "white-feces-disease-shrimp";
 
   return {
     ...metadata,
@@ -379,7 +379,7 @@ export default async function ResourceArticlePage({ params }: ResourcePageProps)
             )}
             <div style={{ display: "flex", flexWrap: "wrap", gap: "14px", marginTop: "34px", alignItems: "center" }}>
               <span className="eyebrow" style={{ color: "var(--blue)" }}>{article.readTime}</span>
-              <ResourceEditorialLink locale="en" publishedAt={article.publishedAt} updatedAt={article.updatedAt} showUpdatedDate={article.slug === "ehp-shrimp-disease" || article.slug === "white-spot-syndrome-virus-shrimp" || article.slug === "vannamei-water-quality-parameters" || article.slug === vannameiCycleBudget.slug || article.slug === vannameiBeginnerGuide.slug || article.slug === "vannamei-feeding-rate" || article.slug === "fcr-shrimp-farming" || article.slug === "feed-tray-observations" || article.slug === "white-feces-disease-shrimp"} />
+              <ResourceEditorialLink locale="en" publishedAt={article.publishedAt} updatedAt={article.updatedAt} showUpdatedDate={article.slug === "vannamei-growth-chart" || article.slug === "ehp-shrimp-disease" || article.slug === "white-spot-syndrome-virus-shrimp" || article.slug === "vannamei-water-quality-parameters" || article.slug === vannameiCycleBudget.slug || article.slug === vannameiBeginnerGuide.slug || article.slug === "vannamei-feeding-rate" || article.slug === "fcr-shrimp-farming" || article.slug === "feed-tray-observations" || article.slug === "white-feces-disease-shrimp"} />
             </div>
             {article.slug === "vannamei-stocking-density" ? (
               <div style={{ marginTop: "28px" }}>

@@ -53,7 +53,7 @@ export const article: ResourceArticle = {
       heading: "Berapa dosis pakan udang vaname per hari?",
       body: [
         "Dosis pakan adalah persen dari total biomassa udang per hari, dan persennya turun seiring udang membesar, contohnya 3,3 persen untuk udang 14 gram dan 2,7 persen untuk udang 25 gram.",
-        "Udang besar bisa makan lebih banyak per ekor, tapi butuh lebih sedikit pakan per gram berat badan karena laju metabolismenya per gram turun. Pakai bobot dari sampling, bukan umur sejak tebar (DOC) saja, karena udang bisa tumbuh beda di tiap kolam. Cocokkan hasil timbang dengan [tabel pertumbuhan udang vaname](/id/resources/vannamei-growth-chart).",
+        "Udang besar bisa makan lebih banyak per ekor, tapi butuh lebih sedikit pakan per gram berat badan karena laju metabolismenya per gram turun. Pakai bobot dari sampling, bukan umur sejak tebar (DOC) saja, karena udang bisa tumbuh beda di tiap kolam. Untuk patokan bobot, lihat [Berapa berat udang vaname DOC 60 dan DOC 90?](/id/resources/vannamei-growth-chart).",
         "Tabel ini memberi jatah awal. Sesuaikan dengan panduan produsen pakan, pelet yang kamu pakai, pakan alami, kepadatan, kualitas air, dan hasil anco.",
       ],
       table: {

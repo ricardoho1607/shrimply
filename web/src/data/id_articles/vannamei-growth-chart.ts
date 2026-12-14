@@ -1,16 +1,27 @@
 import type { ResourceArticle } from "../resourceLibrary";
 import { defaultResourceAuthorID, defaultTechnicalReviewerID } from "./metadata";
+import { growthChartImage, growthChartSources } from "../vannameiGrowthChartReferences";
 
 export const article: ResourceArticle = {
   slug: "vannamei-growth-chart",
   section: "Pertumbuhan dan Sampling",
   label: "Pertumbuhan & Sampling",
-  author: defaultResourceAuthorID,
+  author: { ...defaultResourceAuthorID, type: "Organization" },
   reviewer: defaultTechnicalReviewerID,
-  title: "Grafik Pertumbuhan Udang Vannamei: Standar Bobot (ABW/MBW), ADG, dan Target per DOC",
-  description:
-    "Pantau standar bobot udang vaname (Litopenaeus vannamei) berdasarkan umur pemeliharaan (DOC). Jadikan acuan bobot rata-rata (ABW/MBW), pertambahan bobot harian (ADG), dan konversi size per kilogram untuk evaluasi laju tumbuh komersial.",
+  title: "Tabel Pertumbuhan Udang Vaname DOC 60 dan 90",
+  seoTitle: "Tabel Pertumbuhan Udang Vaname DOC 60 dan 90",
+  heading: "Berapa berat udang vaname DOC 60 dan DOC 90?",
+  description: "Berat udang vaname DOC 60 10,5 sampai 12,5 gram dan DOC 90 18,5 sampai 22,0 gram. Cek tabel acuan, cara sampling tiap 7 sampai 10 hari, dan rumus ABW, ADG, SR.",
   readTime: "7 menit baca",
+  quickAnswerLabel: "Jawaban Singkat",
+  authorBlockLabel: "Penulis dan Peninjau Ahli",
+  publishedAt: "2026-08-29",
+  updatedAt: "2026-12-15",
+  image: { ...growthChartImage, alt: "Kartu kurva dan tabel pertumbuhan udang vaname dari DOC 30 sampai 120, interval sampling, dan tanda bahaya ADG" },
+  imageBeforeQuickAnswer: true,
+  keyTakeawaysAfterContent: true,
+  relatedFeature: { label: "Software Sampling Pertumbuhan Udang", href: "/id/features/growth-sampling" },
+  relatedArticleSlugs: ["kapan-panen-udang-vaname"],
   tags: [
     "grafik pertumbuhan udang vannamei",
     "laju pertumbuhan vannamei",
@@ -26,83 +37,26 @@ export const article: ResourceArticle = {
     "bobot udang umur 60 hari",
     "bobot udang umur 90 hari",
   ],
-  publishedAt: "2026-08-29",
-  image: {
-    src: "/resources/images/vannamei-growth-chart-abw-adg-doc.png",
-    alt: "Infografis Shrimply menampilkan kurva pertumbuhan udang vannamei, standar bobot rata-rata (ABW/MBW), dan laju tumbuh harian (ADG) dari DOC 30 hingga DOC 120",
-    width: 1672,
-    height: 941,
-  },
-  updatedAt: "2026-09-12",
-  relatedFeature: { label: "Software Sampling Pertumbuhan Udang", href: "/id/features/growth-sampling" },
   takeaways: [
-    "Udang vaname pada umumnya mencapai bobot 10–12 gram pada DOC 60 dan 18–22 gram pada DOC 90 di kolam budidaya komersial semi-intensif dan intensif.",
-    "Udang yang sehat mencatatkan pertambahan bobot harian (ADG) antara 0,25 gram hingga 0,35 gram per hari pada fase pertumbuhan puncak antara DOC 45 hingga DOC 80.",
-    "Jangan pernah menaikkan jatah pakan hanya karena pertumbuhan melambat; periksa selalu kadar oksigen terlarut (DO) dini hari dan kontrol sisa pakan di anco terlebih dahulu.",
+    "Berat normal udang vaname mu adalah 10,5 sampai 12,5 gram pada DOC 60 dan 18,5 sampai 22,0 gram pada DOC 90, dengan sampling tiap 7 sampai 10 hari untuk membandingkan ABW dan ADG kolam mu dengan tabel pertumbuhan.",
   ],
   keyTakeaways: [
-    "Di tabel pertumbuhan udang vaname, contoh kenaikan bobot rata-rata dari 5,4 g ke 7,2 g dalam 7 hari menghasilkan ADG sekitar 0,26 g/hari.",
-    "Pakai 0,10–0,15 g/hari sebagai acuan pertambahan bobot selama 30 hari pertama.",
-    "Catat bobot sampel mingguan di Shrimply supaya kamu bisa lihat kapan pertumbuhan udang mu mulai melambat.",
-    "Kalau pertambahan bobot turun di bawah 0,18 g/hari setelah DOC 45, segera cek oksigen terlarut malam hari dan sisa pakan di anco.",
-  ],
-  faqs: [
-    {
-      question: "Berapa standar bobot rata-rata (ABW/MBW) udang vaname pada umur 30, 60, dan 90 hari (DOC)?",
-      answer:
-        "Pada kondisi budidaya komersial standar (kepadatan 60–120 PL/m², suhu air 28–32°C), udang vaname umumnya mencapai bobot 3,2–4,5 g pada DOC 30, 10,5–12,5 g pada DOC 60, dan 18,5–22,0 g pada DOC 90.",
-    },
-    {
-      question: "Berapa nilai ADG (Average Daily Gain) yang baik untuk udang vaname?",
-      answer:
-        "Targetkan ADG sebesar 0,10–0,15 g/hari selama fase pendedahan dan juvenile awal (DOC 1–30), meningkat pesat menjadi 0,25–0,35 g/hari pada masa pertumbuhan puncak fase pembesaran (DOC 45–80), lalu melandai ke kisaran 0,20–0,26 g/hari setelah DOC 90.",
-    },
-    {
-      question: "Berapa lama waktu yang dibutuhkan udang vaname untuk mencapai ukuran panen komersial?",
-      answer:
-        "Udang vaname umumnya mencapai ukuran pasar standar konsumsi (bobot 20 gram atau size 50 ekor/kg) dalam waktu 85 hingga 100 hari pemeliharaan. Untuk mencapai ukuran besar (28–32 gram atau size 30–35 ekor/kg), masa budidaya biasanya membutuhkan waktu 115 hingga 130 hari.",
-    },
-    {
-      question: "Mengapa pertumbuhan bobot udang mandek padahal pakan di anco selalu habis bersih?",
-      answer:
-        "Anco yang bersih hanya menandakan pakan di wadah tersebut habis terkonsumsi. Jika bobot udang tidak bertambah (ADG stagnan), tingkat kelangsungan hidup (SR) di kolam mungkin lebih tinggi dari estimasi (sehingga pakan harian per individu kurang/underfed), sebaran pakan tidak merata, atau udang mengalami infeksi mikrosporidia parasit Enterocytozoon hepatopenaei (EHP) yang merusak tubulus hepatopankreas sehingga menghambat penyerapan nutrisi pakan.",
-    },
-    {
-      question: "Bagaimana cara mengonversi bobot rata-rata udang (ABW/MBW) menjadi ukuran size per kilogram?",
-      answer:
-        "Bagi angka 1.000 dengan bobot rata-rata tubuh udang (ABW dalam gram). Sebagai contoh, 1.000 dibagi 11,5 gram menghasilkan sekitar 87 ekor per kilogram (size 87).",
-    },
-    {
-      question: "Apakah padat tebar yang tinggi memperlambat laju pertumbuhan individu udang?",
-      answer:
-        "Ya. Di kolam dengan padat tebar di atas 120–150 ekor/m², tingginya kompetisi ruang gerak, pakan, dan mineral terlarut umumnya memperlambat pertambahan bobot harian individu sebesar 15% hingga 25% dibandingkan kolam dengan kepadatan lebih rendah. Petambak dapat menghitung batas kepadatan dan kapasitas aerasi kincir yang aman menggunakan [Kalkulator Padat Tebar Vannamei](/id/resources/vannamei-stocking-density).",
-    },
+    "Pakai tabel pertumbuhan udang vaname untuk membandingkan bobot udang mu: 10,5 sampai 12,5 gram pada DOC 60 dan 18,5 sampai 22,0 gram pada DOC 90.",
+    "Sampling tiap 7 sampai 10 hari dari beberapa titik di kolam mu, lalu hitung ABW dan ADG.",
+    "Kalau ADG di bawah 0,18 g/hari setelah DOC 45 atau turun lebih dari 25 persen, cek DO dini hari dan anco.",
+    "Jaga DO dasar di atas 4,0 mg/L sebelum matahari terbit. Kurangi pakan harian 15 sampai 20 persen kalau ada sisa di anco.",
+    "Catat tren kolam mu untuk memperkirakan size panen dan cek apakah pertumbuhan masih sesuai target.",
   ],
   sections: [
     {
-      heading: "Ringkasan Cepat: Standar Laju Pertumbuhan Udang Normal",
+      heading: "Berapa berat udang vaname DOC 60 dan DOC 90?",
       body: [
-        "[Kenapa udang vaname di kolam mu lambat tumbuh?](/id/resources/slow-shrimp-growth-adg-troubleshooting)",
-        "Kalau ABW sudah mendekati target pembeli, cek juga cangkangnya. Baca [Kapan udang vaname panen dan size berapa?](/id/resources/kapan-panen-udang-vaname)",
-        "Udang vaname (Litopenaeus vannamei) yang sehat umumnya mencapai bobot 10 hingga 12 gram pada hari ke-60 (DOC 60) dan 18 hingga 22 gram pada hari ke-90 (DOC 90) di kolam budidaya komersial semi-intensif dan intensif.",
-        "Pertumbuhan bobot berjalan lambat pada 30 hari pertama (pertambahan 0,10 hingga 0,15 g/hari), meningkat pesat setelah hari ke-40 (sering kali melampaui 0,25 hingga 0,35 g/hari), lalu melandai secara alami saat biomassa kolam mendekati daya dukung lingkungan (carrying capacity). Jika pertambahan bobot udang Anda kurang dari 0,18 g/hari setelah DOC 45, segera periksa kadar oksigen terlarut (DO) dini hari dan tingkat konsumsi pakan di anco.",
+        "Berat udang vaname mu biasanya 10,5 sampai 12,5 gram pada DOC 60 dan 18,5 sampai 22,0 gram pada DOC 90.",
+        "DOC adalah jumlah hari sejak tebar. Tabel ini memakai padat tebar 60 sampai 120 PL (benur) per m², suhu 28 sampai 32 °C, salinitas 15 sampai 25 ppt, dan protein pakan 35 sampai 38 persen. Acuan [kualitas air udang vaname](/id/resources/vannamei-water-quality-parameters) untuk salinitas lebih luas, yaitu 10 sampai 25 ppt.",
       ],
-    },
-    {
-      heading: "Mengapa Memantau Pertumbuhan Udang Sangat Krusial",
-      body: [
-        "Biaya pakan mencakup 50% hingga 60% dari total biaya operasional tambak. Jika laju pertumbuhan melambat sementara jatah pakan terus dinaikkan, sisa pakan yang tidak termakan akan membusuk di dasar kolam, merusak kualitas air, memicu lonjakan amonia beracun, dan membengkakkan rasio konversi pakan (FCR).",
-        "Pencatatan bobot sampling yang akurat juga memungkinkan petambak memperkirakan biomassa riil kolam sehingga beban oksigen tidak melampaui kapasitas aerasi kincir, sekaligus menyelaraskan rencana panen dengan harga premi size dari pembeli atau pabrik pengolahan.",
-        "Pakai bobot hasil sampling untuk menentukan jatah awal di kolam mu. Lihat [Berapa dosis pakan udang vaname per hari?](/id/resources/vannamei-feeding-rate)",
-      ],
-    },
-    {
-      heading: "Grafik & Tabel Pertumbuhan Udang Vannamei per DOC",
-      body: [
-        "Tabel di bawah merangkum rentang target pertumbuhan udang vaname (L. vannamei) di kolam komersial standar (padat tebar 60–120 PL/m², suhu air 28–32°C, salinitas 15–25 ppt, kadar protein pakan 35–38%).",
-      ],
+      afterTable: "Kurva landai di awal karena udang kecil makan sedikit per ekor. Setelah DOC 40, mereka bisa makan lebih banyak dan tumbuh lebih cepat. Saat total bobot udang mendekati batas yang bisa ditopang kolam, kebutuhan oksigen naik dan pertambahan bobot melambat.",
       table: {
-        columns: ["DOC (Hari)", "Standar Bobot / ABW (g)", "Target ADG (g/hari)", "Size (Ekor / kg)", "Konteks Produksi & Fase Siklus"],
+        columns: ["DOC (hari)", "Bobot rata-rata, ABW (g)", "ADG (g/hari)", "Size (ekor/kg)", "Fase kolam"],
         rows: [
           ["DOC 30", "3,2 – 4,5 g", "0,10 – 0,15 g/hari", "220 – 310 ekor/kg", "Transisi pakan pendedahan (nursery) ke juvenile pakan butiran; jadwal sampling jala perdana."],
           ["DOC 45", "6,5 – 8,2 g", "0,20 – 0,26 g/hari", "120 – 155 ekor/kg", "Awal fase pertumbuhan cepat (grow-out); pemantauan anco menjadi sangat krusial."],
@@ -113,78 +67,116 @@ export const article: ResourceArticle = {
           ["DOC 120", "26,0 – 30,5 g", "0,18 – 0,26 g/hari", "32 – 38 ekor/kg", "Ukuran pasar besar (Size 30); periode risiko tinggi terhadap degradasi kualitas air."],
         ],
       },
-      note: "Laju pertumbuhan aktual dipengaruhi oleh padat tebar, suhu air, dan manajemen pakan. Kolam dengan kepadatan tinggi (>150 ekor/m²) biasanya mencatatkan laju pertumbuhan individu yang lebih lambat (0,18–0,22 g/hari).",
     },
     {
-      heading: "Cara Menghitung Pertambahan Bobot Harian (ADG)",
+      heading: "Bagaimana cara sampling udang yang benar?",
       body: [
-        "Pertumbuhan udang tidak diukur semata-mata dari hitungan hari kalender, melainkan dari pertambahan bobot harian rata-rata (Average Daily Gain atau ADG) di antara dua interval sampling berurutan.",
-        "Rumus: ADG (gram/hari) = (Bobot Rata-rata Sampling Saat Ini − Bobot Rata-rata Sampling Sebelumnya) / Selisih Hari antar Sampling",
-        "Sebagai contoh, jika bobot rata-rata udang (ABW/MBW) sebesar 5,4 gram pada DOC 48 dan naik menjadi 7,2 gram pada DOC 55 (selang 7 hari), maka total pertambahan bobot adalah 1,8 gram dibagi 7 hari = 0,26 g/hari. Dengan laju ini, estimasi bobot pada sampling pekan berikutnya (DOC 62) adalah sekitar 9,0 gram.",
-      ],
-    },
-    {
-      heading: "Tanda Bahaya Pertumbuhan Udang Terhenti (Growth Stall)",
-      body: [
-        "Mendeteksi perlambatan pertumbuhan sedini mungkin dapat menghemat jutaan rupiah biaya pakan terbuang. Waspadai indikator peringatan berikut saat sampling jala mingguan dan kontrol anco harian:",
-        "Jika saat sampling banyak cangkang masih lunak, lihat [Kenapa udang vaname mati saat moulting dan cangkangnya lunak?](/id/resources/udang-vaname-moulting) untuk membedakan fase ganti kulit normal dan kondisi yang perlu diperiksa.",
+        "Sampling udang mu tiap 7 sampai 10 hari, di hari dan jam yang konsisten, dari beberapa titik kolam, lalu timbang, hitung ABW, dan kembalikan udang dengan hati-hati.",
       ],
       items: [
-        "Keseragaman ukuran buruk (size disparity tinggi): Selisih bobot yang lebar antara udang besar dan kecil dalam satu jala mengindikasikan kompetisi pakan yang timpang atau adanya infeksi subklinis.",
-        "Sisa pakan menumpuk di anco: Pakan yang tidak habis setelah 2 hingga 2,5 jam pemberian pakan menjadi sinyal langsung adanya penurunan nafsu makan (anoreksia).",
-        "Saluran pencernaan kosong: Usus yang bening, berair, atau putus-putus pada jam aktif makan mengindikasikan nafsu makan terganggu, iritasi saluran cerna, atau defisiensi pakan.",
-        "Nilai ADG anjlok di bawah 0,18 g/hari (setelah DOC 45): Penurunan laju tumbuh lebih dari 25% dibandingkan catatan pekan sebelumnya.",
-        "Oksigen terlarut (DO) malam hari < 3,8 mg/L: Stres hipoksia sub-letal menghentikan laju pertumbuhan meskipun tidak langsung menimbulkan kematian massal.",
+        "Pilih jadwal yang mudah kamu ulang. Siapkan jala halus yang bersih, wadah berisi air kolam, dan timbangan. Catat DOC, tanggal, dan jam.",
+        "Ambil sampel dari beberapa titik yang sama tiap putaran. Kalau kamu hanya menjala dekat titik pakan, udang besar yang lebih cepat datang bisa membuat hasil ABW terlalu tinggi.",
+        "Hitung ekor dan timbang total udang dari semua titik. Kurangi berat wadah dan air, lalu hitung ABW dari total bobot dan total ekor.",
+        "Jaga udang tetap basah, timbang sebentar saja, dan segera lepaskan kembali dengan pelan.",
+      ],
+      ordered: true,
+      afterTable: "Pakai bobot hasil sampling untuk menyesuaikan [dosis pakan harian](/id/resources/vannamei-feeding-rate) di kolam mu.",
+    },
+    {
+      heading: "Bagaimana rumus ABW, ADG, dan SR udang?",
+      body: [
+        "ABW adalah berat total sampel dibagi jumlah ekor, ADG adalah kenaikan ABW dibagi jumlah hari antarsampling, dan SR adalah jumlah udang hidup dibagi jumlah yang ditebar dikali 100 persen.",
+        "ABW (g/ekor) = berat total sampel (g) ÷ jumlah udang dalam sampel.",
+        "ADG (g/hari) = (ABW terbaru − ABW sebelumnya) ÷ jumlah hari antarsampling.",
+        "SR (%) = (perkiraan jumlah udang hidup ÷ jumlah benur ditebar) × 100. Jumlah udang dalam jala saja belum cukup untuk menghitung SR.",
+        "Contoh ADG. ABW naik dari 5,4 gram pada DOC 48 ke 7,2 gram pada DOC 55. Selisih 1,8 gram dibagi 7 hari menghasilkan sekitar 0,26 g/hari. Kalau lajunya tetap, ABW pada DOC 62 diperkirakan sekitar 9,0 gram.",
+        "Size (ekor/kg) = 1.000 ÷ ABW dalam gram. Jika ABW 11,5 gram, hasilnya sekitar 87 ekor per kg, atau size 87.",
+        "Contoh hitung SR. Tebar 100.000 benur, perkiraan hidup 75.000 ekor, jadi SR 75 persen.",
       ],
     },
     {
-      heading: "Penyebab Pertumbuhan Terhambat & Cara Verifikasinya",
+      heading: "Kenapa pertumbuhan udang mandek padahal pakan di anco habis?",
       body: [
-        "1. Hipoksia sub-letal dini hari (DO rendah): Ukur DO antara pukul 04.00 hingga 06.00 di lapisan dasar kolam. Angka di bawah 3,8 mg/L memaksa udang mengalihkan energi untuk bertahan hidup alih-alih membentuk biomassa daging.",
-        "2. Kurang pakan (underfeeding) atau sebaran pakan buruk: Pakan anco ludes dalam waktu 45 menit, tetapi sampling jala memperlihatkan variasi ukuran yang sangat timpang karena udang kuat mendominasi udang kecil.",
-        "3. Kolam mencapai batas daya dukung (carrying capacity): Pertumbuhan mandek setelah DOC 75 akibat total biomassa melebihi kapasitas tenaga kincir terpasang (standar minimal 1 HP per 400–500 kg biomassa).",
-        "4. Ketidakseimbangan mineral & alkalinitas: Alkalinitas di bawah 100 mg/L CaCO₃ atau rasio Ca:Mg tidak ideal menyulitkan proses pengerasan kulit pasca molting.",
-        "5. Infeksi parasit mikrosporidia kronis (EHP): Pakan anco terlihat habis terkonsumsi, tetapi ADG stagnan di bawah 0,12 g/hari dan kerap disertai gejala kotoran putih (white feces/WFD) atau hepatopankreas pucat.",
+        "Anco habis hanya berarti pakan di wadah itu habis, sementara udang mu bisa mandek karena SR lebih tinggi dari perkiraan, sebaran pakan tidak rata, DO dini hari rendah, atau EHP.",
       ],
+      items: [
+        "Anco ludes dalam 45 menit tapi bobot udang timpang? Cek sebaran dan jumlah pakan. Kalau udang yang hidup lebih banyak dari perkiraan, jatah pakan per ekor lebih kecil. Udang besar juga bisa lebih dulu mendapat pakan.",
+        "Sisa pakan di anco setelah 2 sampai 2,5 jam atau usus kosong, bening, atau putus-putus saat jam makan bisa menandakan nafsu makan turun. Bandingkan [hasil kontrol anco](/id/resources/feed-tray-observations) dari beberapa titik.",
+        "ADG di bawah 0,18 g/hari setelah DOC 45 atau turun lebih dari 25 persen dari pekan lalu adalah tanda bahaya. Cek DO dini hari dan anco. DO malam di bawah 3,8 mg/L bisa menghentikan pertumbuhan karena udang memakai energinya untuk bertahan hidup.",
+        "Alkalinitas di bawah 100 mg/L sebagai CaCO₃ menyulitkan kulit mengeras setelah ganti kulit. Kalau banyak kulit masih lunak, cek [masalah ganti kulit](/id/resources/udang-vaname-moulting).",
+        "ADG yang menetap di bawah 0,12 g/hari walau anco habis, apalagi jika ukuran timpang atau kamu melihat kotoran putih, perlu diperiksa. [EHP](/id/resources/ehp-shrimp-disease) bisa mengganggu penyerapan nutrisi. Gejala saja belum cukup untuk memastikan penyebabnya.",
+      ],
+      ordered: false,
+      afterTable: "Data dari Ricardo. Kolam 2.000 m² dengan aerasi 16 HP panen 2 ton. Hitungannya 2.000 kg ÷ 16 HP = 125 kg per HP. Pakai 1 HP per 125 sampai 250 kg biomassa puncak sebagai rentang kerja, lalu cek DO dasar di kolam mu. Alga bernapas pada malam hari, dan bakteri terus mengurai sisa pakan serta lumpur. Proses ini bisa memakai sebagian besar oksigen kolam, sehingga bobot udang saja belum cukup untuk memperkirakan kebutuhan aerasi.",
     },
     {
-      heading: "Tindakan Cepat Saat Pertumbuhan Udang Mandek",
+      heading: "Apa yang dilakukan jika berat udang di bawah kurva pertumbuhan?",
       body: [
-        "Pertama, segera audit kadar DO dini hari untuk memastikan oksigen terlarut dasar kolam bertahan di atas 4,0 mg/L sebelum matahari terbit.",
-        "Kedua, jika kontrol anco menunjukkan pakan tersisa, pangkas jatah pakan harian sebesar 15% hingga 20% saat itu juga demi menjaga stabilitas air.",
-        "Ketiga, uji alkalinitas air kolam dan pertahankan di rentang 120–160 mg/L menggunakan natrium bikarbonat (NaHCO₃) atau kapur pertanian berkualitas.",
-        "Jangan pernah menebar pakan berlebih dengan dalih 'mengejar bobot' yang tertinggal. Kelebihan pakan hanya akan membusuk di dasar kolam dan memicu ledakan amonia serta nitrit beracun.",
+        "Cek DO dini hari, anco, alkalinitas, dan FCR dulu. Minta tes PCR jika ADG stagnan lebih dari 14 hari berturut-turut, dan jangan langsung naikkan pakan.",
       ],
+      items: [
+        "Ukur DO (oksigen terlarut) dekat dasar antara pukul 04.00 sampai 06.00. Jaga DO dasar di atas 4,0 mg/L sebelum matahari terbit.",
+        "Cek anco. Kalau pakan tersisa, pangkas jatah harian 15 sampai 20 persen dan pantau lagi. Pakan menyerap 50 sampai 60 persen biaya operasional. Pakan berlebih membusuk, menambah kebutuhan oksigen, dan bisa memicu lonjakan amonia serta nitrit.",
+        "Ukur alkalinitas dan jaga di 120 sampai 160 mg/L sebagai CaCO₃ untuk membantu menahan perubahan pH dan menjaga kondisi ganti kulit.",
+        "Cek [FCR atau rasio konversi pakan](/id/resources/fcr-shrimp-farming). Kalau makin banyak pakan dibutuhkan untuk kenaikan bobot yang sama, cocokkan catatan pakan, sisa anco, dan hasil sampling.",
+        "Kalau pertumbuhan terhenti lebih dari 14 hari berturut-turut, hubungi lab kesehatan ikan untuk PCR. Ikuti [urutan cek saat udang lambat tumbuh](/id/resources/slow-shrimp-growth-adg-troubleshooting) sambil menunggu hasilnya.",
+      ],
+      ordered: true,
+    },
+    {
+      heading: "Berapa lama udang vaname mencapai size panen?",
+      body: [
+        "Udang vaname biasanya mencapai size 50 (20 gram) dalam 85 sampai 100 hari dan size 30 sampai 35 (28 sampai 32 gram) dalam 115 sampai 130 hari.",
+        "Di atas padat tebar 120 sampai 150 ekor per m², laju tumbuh per ekor bisa turun 15 sampai 25 persen. Udang lebih banyak berebut pakan dan oksigen. Pakai [panduan padat tebar](/id/resources/vannamei-stocking-density) untuk menilai beban kolam mu.",
+        "Kalau ABW mendekati target pembeli, cek kekerasan kulit sebelum panen dan [catat hasil panen parsial](/id/resources/shrimp-harvest-tracking) agar perkiraan biomassa untuk pakan dan aerasi tetap sesuai.",
+        "Catat ABW, ADG, pakan, anco, DO, dan mortalitas tiap 7 sampai 10 hari per kolam. Bandingkan kurva kolam mu dengan target DOC. Orson membantu membaca tren dan memperkirakan size panen.",
+      ],
+    },
+  ],
+  recordWithShrimply: {
+    heading: "Catat dengan Shrimply",
+    body: "Catat sampling, ABW, ADG, pakan, dan DO per kolam di Shrimply, dan Orson membantu membaca tren pertumbuhan udang mu. Coba gratis hingga 10 kolam.",
+    app: { href: "/id/vannamei-shrimp-farming-app", label: "Aplikasi budidaya udang vaname" },
+    pricing: { href: "/id/pricing", label: "Lihat harga" },
+  },
+  faqs: [
+    {
+      question: "Berapa bobot rata-rata udang vaname pada DOC 30, 60, dan 90?",
+      answer: "Patokan ABW adalah 3,2 sampai 4,5 g pada DOC 30, 10,5 sampai 12,5 g pada DOC 60, dan 18,5 sampai 22,0 g pada DOC 90.",
+    },
+    {
+      question: "Berapa ADG yang baik untuk udang vaname?",
+      answer: "Acuan ADG adalah 0,10 sampai 0,15 g/hari pada DOC 1 sampai 30, 0,25 sampai 0,35 g/hari pada DOC 45 sampai 80, dan melandai ke 0,20 sampai 0,26 g/hari setelah DOC 90. Pakai baris DOC di tabel untuk membandingkan hasil sampling pada umur tertentu.",
+    },
+    {
+      question: "Berapa lama udang vaname mencapai size panen?",
+      answer: "Size 50 (20 gram) biasanya tercapai dalam 85 sampai 100 hari dan size 30 sampai 35 (28 sampai 32 gram) dalam 115 sampai 130 hari.",
+    },
+    {
+      question: "Kenapa pertumbuhan udang mandek padahal pakan di anco habis?",
+      answer: "Anco habis hanya berarti pakan di wadah itu habis. Cek kemungkinan SR lebih tinggi dari perkiraan, sebaran pakan tidak rata, DO dini hari rendah, atau EHP.",
+    },
+    {
+      question: "Bagaimana mengubah ABW menjadi size udang per kg?",
+      answer: "Bagi 1.000 dengan ABW dalam gram. Kalau ABW 11,5 gram, hasilnya sekitar 87 ekor per kg, atau size 87.",
+    },
+    {
+      question: "Apakah padat tebar yang tinggi memperlambat pertumbuhan udang?",
+      answer: "Ya, di atas 120 sampai 150 ekor per m² laju tumbuh per ekor bisa turun 15 sampai 25 persen karena persaingan pakan dan oksigen meningkat.",
+    },
+    {
+      question: "Seberapa sering kamu perlu sampling udang?",
+      answer: "Sampling tiap 7 sampai 10 hari pada hari dan jam yang konsisten supaya kamu bisa membandingkan ABW dan ADG kolam mu.",
+    },
+    {
+      question: "Bagaimana cara sampling dengan stres minimal?",
+      answer: "Pakai jala halus yang bersih, jaga udang tetap basah, timbang dengan singkat, lalu segera kembalikan udang ke kolam dengan hati-hati.",
     },
   ],
   checklist: [
-    "Jadwalkan sampling jala pada hari dan jam yang sama setiap pekan menggunakan jala sampling yang bersih dan terstandarisasi.",
-    "Hitung nilai pertambahan bobot harian (ADG) antarsampling untuk mendeteksi perlambatan pertumbuhan sebelum berkembang menjadi krisis.",
-    "Ukur kadar oksigen terlarut (DO) sebelum matahari terbit (pukul 04.00 – 06.00) guna mencegah stres hipoksia pada udang.",
-    "Sesuaikan jatah pakan harian berdasarkan hasil kontrol anco 2 jam, bukan hanya berpatokan pada tabel pakan kalender.",
-    "Catat bobot sampling mingguan langsung ke Shrimply untuk melacak tren kurva pertumbuhan dan estimasi jadwal panen.",
-    "Hubungi laboratorium kesehatan ikan terakreditasi untuk uji PCR penyakit (seperti EHP dan WSSV) jika pertumbuhan udang terhenti lebih dari 14 hari berturut-turut.",
+    "Jaga jadwal sampling dan ulangi titik yang sama.",
+    "Bandingkan catatan ABW dan ADG antarsampling.",
+    "Cek DO dasar dini hari dan sisa pakan di anco.",
   ],
-  sources: [
-    {
-      title: "Cultured Aquatic Species Information Programme: Penaeus vannamei",
-      publisher: "Food and Agriculture Organization of the United Nations",
-      url: "https://www.fao.org/fishery/docs/DOCUMENT/aquaculture/CulturedSpecies/file/en/en_whitelegshrimp.htm",
-    },
-    {
-      title: "Growth Dynamics and Feeding Management of Pacific White Shrimp in Commercial Ponds",
-      publisher: "World Aquaculture Society",
-      url: "https://www.was.org",
-    },
-    {
-      title: "Pond Aeration and Water Quality in Commercial Aquaculture",
-      publisher: "Boyd & Fast",
-      url: "https://www.was.org",
-    },
-    {
-      title: "Manual on Pond Culture of Penaeid Shrimp: Indicators of Problems in a Pond",
-      publisher: "Food and Agriculture Organization of the United Nations",
-      url: "https://www.fao.org/4/ac006e/AC006E11.htm",
-    },
-  ],
+  sources: growthChartSources,
 };
