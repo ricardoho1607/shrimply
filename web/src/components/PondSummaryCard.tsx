@@ -14,7 +14,7 @@ type Props = {
   metrics: Metric[];
   water: DailyLog;
   feed: DailyLog;
-  nextPond?: { label: string; onClick: () => void };
+  detailsAction?: { label: string; onClick: () => void };
 };
 
 function LogStatus({ logged, label, detail }: DailyLog) {
@@ -27,7 +27,7 @@ function LogStatus({ logged, label, detail }: DailyLog) {
   );
 }
 
-export default function PondSummaryCard({ className, name, day, supplier, risk, metrics, water, feed, nextPond }: Props) {
+export default function PondSummaryCard({ className, name, day, supplier, risk, metrics, water, feed, detailsAction }: Props) {
   return (
     <div className={`${styles.card} ${className}`}>
       <div className={styles.header}>
@@ -44,8 +44,8 @@ export default function PondSummaryCard({ className, name, day, supplier, risk, 
         </div>
         <div className={styles.actions}>
           {risk}
-          {nextPond ? (
-            <button type="button" className={styles.arrow} aria-label={nextPond.label} onClick={nextPond.onClick}>
+          {detailsAction ? (
+            <button type="button" className={styles.arrow} aria-haspopup="dialog" aria-label={detailsAction.label} onClick={detailsAction.onClick}>
               <ChevronRight size={16} aria-hidden="true" />
             </button>
           ) : (

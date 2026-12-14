@@ -26,12 +26,18 @@ export default function OceanLandingPage({ locale = 'en' }: { locale?: LandingLo
   return <main className="ocean-home">
     <Navigation />
     <a className="skip-link" href="#platform">{c.explore}</a>
-    <UnderwaterHero copy={c} startHref={startHref} />
-    <div className="foundation wrap"><span>{c.foundationLabel}</span>{c.foundation.map(item => <div key={item}>{item}</div>)}</div>
+    <UnderwaterHero locale={locale} copy={c} startHref={startHref} />
     <section id="platform" className="section wrap">
       <div className="section-heading"><div><div className="eyebrow">{c.platformEyebrow}</div><h2>{c.platformTitle}<br /><span>{c.platformAccent}</span></h2></div><p className="section-intro">{c.platformIntro}</p></div>
       <FeatureShowcase copy={c} locale={locale} />
-      <div className="capabilities">{c.capabilities.map(item => <Link key={item.title} href={landingPath(locale, item.path)}><h4>{item.title}</h4><p>{item.body}</p><span>{item.cta}</span></Link>)}</div>
+      <div className="capabilities">
+        {c.capabilities.map(item => (
+          <Link key={item.title} href={landingPath(locale, item.path)}>
+            <h4>{item.title}</h4><p>{item.body}</p>
+            <span>{item.cta}</span>
+          </Link>
+        ))}
+      </div>
     </section>
     <section id="orson" className="orson-section"><div className="wrap orson-grid">
       <div className="orson-copy"><div className="eyebrow">{c.orsonEyebrow}</div><h2>{c.orsonTitle}<br /><span>{c.orsonAccent}</span></h2><p>{c.orsonIntro}</p>
