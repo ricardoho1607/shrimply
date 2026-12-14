@@ -10,7 +10,7 @@ export default function ShrimpWaterQualityMonitoringSoftwarePage() {
     <SeoLandingPage
       path="/shrimp-water-quality-monitoring-software"
       eyebrow="Water Quality & Environmental Monitoring"
-      title={["Compare water readings", "by pond and time of day"]}
+      title={["Shrimp pond water quality monitoring,", "made simple."]}
       intro="Keep water readings and lab results together by pond. Use the readings from the same time of day to spot changes that need a second measurement."
       sections={[
         { title: "Record the time and pond", body: "Add dissolved oxygen, pH, temperature and salinity with the measurement time. A morning reading and an afternoon reading describe different points in the day." },

@@ -10,7 +10,7 @@ export default function ShrimpFeedManagementSoftwarePage() {
     <SeoLandingPage
       path="/shrimp-feed-management-software"
       eyebrow="Feed & Nutrition Management"
-      title={["Trace feed from the warehouse", "to the pond"]}
+      title={["Shrimp feed management,", "from warehouse to pond."]}
       intro="Record each meal against a pond and feed lot. Use the resulting stock balance and tray notes to check how much was fed and what to order next."
       sections={[
         { title: "Record meals and feed use", body: "Log how much went into each pond and which feed item was used. Linked feed logs update inventory." },

@@ -51,7 +51,7 @@ export default function VannameiShrimpFarmingLanding() {
       <ProductHero
         locale="en"
         path="/vannamei-shrimp-farming-app"
-        title={<>Vannamei farming, <em>from pond to report.</em></>}
+        title={<>Your Vannamei <em>shrimp farming app.</em></>}
         intro="Record feeding, water checks and growth samples on your phone. Review the same records on the web when you plan harvests and prepare reports."
       >
         <Link href="/shrimp-farm-management-software" className="btn-outline">Farm Software</Link>

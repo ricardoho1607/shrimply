@@ -10,7 +10,7 @@ export default function ShrimpGrowthSamplingSoftwarePage() {
     <SeoLandingPage
       path="/shrimp-growth-sampling-software"
       eyebrow="Sampling & Growth Analytics"
-      title={["Turn sampling records into", "a pond growth history"]}
+      title={["Track shrimp growth,", "sample by sample."]}
       intro="Record average shrimp weight each time you sample. Compare weights over time and check the population estimate before using biomass to plan feed or harvest."
       sections={[
         { title: "Keep the date with each weight", body: "Record average body weight by pond and sample date so the next sample can be compared with it." },

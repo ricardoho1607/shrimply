@@ -51,7 +51,7 @@ export default function ShrimpFarmManagementLanding() {
       <ProductHero
         locale="en"
         path="/shrimp-farm-management-software"
-        title={<>Your shrimp farm, <em>pond by pond.</em></>}
+        title={<>Shrimp farm management software, <em>pond by pond.</em></>}
         intro="Follow each crop from stocking to harvest. Keep feed, water quality, growth and costs together so your team can see what changed in each pond."
       >
         <Link href="/how-it-works" className="btn-outline">See How It Works</Link>
