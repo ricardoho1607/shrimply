@@ -199,13 +199,13 @@
       "title": "Tài sản & bảo trì",
       "body": "Theo dõi thiết bị, lịch sử bảo dưỡng và di chuyển qua mã QR.",
       "cta": "Duy trì vận hành",
-      "path": "/how-it-works"
+      "path": "/features/assets-maintenance"
     },
     {
       "title": "Một đội ngũ kết nối",
       "body": "Cấp quyền phù hợp cho chủ trại, quản lý và kỹ thuật viên.",
       "cta": "Cùng làm việc",
-      "path": "/how-it-works"
+      "path": "/features/team-management"
     }
   ],
   "orsonEyebrow": "LÀM QUEN VỚI ORSON AI",

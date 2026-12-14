@@ -199,13 +199,13 @@
       "title": "Aset & pemeliharaan",
       "body": "Lacak peralatan, riwayat servis, dan perpindahan dengan kode QR.",
       "cta": "Jaga kelancaran kerja",
-      "path": "/how-it-works"
+      "path": "/features/assets-maintenance"
     },
     {
       "title": "Satu tim terhubung",
       "body": "Berikan akses yang tepat kepada pemilik, manajer, dan teknisi.",
       "cta": "Bekerja bersama",
-      "path": "/how-it-works"
+      "path": "/features/team-management"
     }
   ],
   "orsonEyebrow": "KENALI ORSON AI",

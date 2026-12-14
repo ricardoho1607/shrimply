@@ -199,13 +199,13 @@
       "title": "Assets & maintenance",
       "body": "Track equipment, service history, and movement with QR codes.",
       "cta": "Keep work moving",
-      "path": "/how-it-works"
+      "path": "/features/assets-maintenance"
     },
     {
       "title": "One connected team",
       "body": "Give owners, managers, and technicians the right access.",
       "cta": "Work together",
-      "path": "/how-it-works"
+      "path": "/features/team-management"
     }
   ],
   "orsonEyebrow": "MEET ORSON AI",

@@ -199,13 +199,13 @@
       "title": "ทรัพย์สินและบำรุงรักษา",
       "body": "ติดตามอุปกรณ์ ประวัติซ่อม และการเคลื่อนย้ายด้วย QR code",
       "cta": "ให้งานเดินต่อ",
-      "path": "/how-it-works"
+      "path": "/features/assets-maintenance"
     },
     {
       "title": "หนึ่งทีมที่เชื่อมถึงกัน",
       "body": "กำหนดสิทธิ์ที่เหมาะสมให้เจ้าของ ผู้จัดการ และช่างเทคนิค",
       "cta": "ทำงานร่วมกัน",
-      "path": "/how-it-works"
+      "path": "/features/team-management"
     }
   ],
   "orsonEyebrow": "พบกับ ORSON AI",

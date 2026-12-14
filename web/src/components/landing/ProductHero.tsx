@@ -18,9 +18,11 @@ const scenes = {
   'feed-management': 'feed',
   'water-quality-monitoring': 'water',
   'growth-sampling': 'sampling',
-  'shrimp-harvest-tracking': 'sampling',
+  'shrimp-harvest-tracking': 'harvest',
   'shrimp-farm-finance': 'aerial',
-  'disease-alerts': 'water',
+  'disease-alerts': 'alerts',
+  'assets-maintenance': 'maintenance',
+  'team-management': 'team',
 } as const;
 
 type Props = {

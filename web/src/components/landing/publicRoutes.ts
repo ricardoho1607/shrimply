@@ -37,6 +37,7 @@ export function isEnglishOnlyFeaturePage(path: string) {
 const FEATURES = new Set([
   'shrimp-harvest-tracking', 'disease-alerts', 'feed-inventory', 'feed-management',
   'growth-sampling', 'water-quality-monitoring', 'shrimp-farm-finance',
+  'assets-maintenance', 'team-management',
 ]);
 
 export function publicThemeRoute(pathname: string | null) {
