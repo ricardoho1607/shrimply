@@ -1,19 +1,16 @@
 import { getUserErrorMessage } from '../shared/userError';
 import { AppAlert as Alert } from '../components/alerts/appAlert';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import * as Google from 'expo-auth-session/providers/google';
 import { sendPasswordResetEmail } from 'firebase/auth';
 import { useLocalSearchParams } from 'expo-router';
-import * as WebBrowser from 'expo-web-browser';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Animated, Easing, Keyboard, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../context/AuthContext';
 import { auth } from '../config/firebase';
+import { requestGoogleIdToken } from '../config/googleSignIn';
 import { farmSurfaceColors } from '../constants/Colors';
 import { farmPageStyles } from './components/FarmPageHeader';
-
-WebBrowser.maybeCompleteAuthSession();
 
 const LOGO_WIDTH = 220;
 const LOGO_HEIGHT = LOGO_WIDTH * 191 / 344;
@@ -23,38 +20,36 @@ const GoogleSignInButton = ({ loading, signInWithGoogle, inviteToken }: {
   signInWithGoogle: (inviteToken?: string, idToken?: string) => Promise<void>;
   inviteToken?: string;
 }) => {
-  const [, , promptAsync] = Google.useAuthRequest({
-    androidClientId: '496805431411-krbvmpg014dgq2n6mk5a771ip49ra1tu.apps.googleusercontent.com',
-    webClientId: '496805431411-d55t74gq1dpll8g8b3dcjv5epdeicphf.apps.googleusercontent.com',
-    iosClientId: 'placeholder-ios-client-id.apps.googleusercontent.com',
-  });
+  const [googleLoading, setGoogleLoading] = useState(false);
+  const busy = loading || googleLoading;
 
   const handlePress = async () => {
+    setGoogleLoading(true);
     try {
       if (Platform.OS === 'web') {
         await signInWithGoogle(inviteToken);
       } else {
-        const result = await promptAsync();
-        if (result?.type === 'success') {
-          const { id_token } = result.params;
-          await signInWithGoogle(inviteToken, id_token);
-        }
+        const idToken = await requestGoogleIdToken();
+        if (idToken !== null) await signInWithGoogle(inviteToken, idToken);
       }
-    } catch (error: any) {
+    } catch (error) {
       console.error('Google sign-in failed:', error);
-      if (error.code !== 'auth/popup-closed-by-user') {
+      if (!(error instanceof Error && 'code' in error && error.code === 'auth/popup-closed-by-user')) {
         Alert.alert('Google Sign-In Error', 'We could not sign you in with Google. Please try again.');
       }
+    } finally {
+      setGoogleLoading(false);
     }
   };
 
   return (
     <TouchableOpacity
-      style={[farmPageStyles.secondaryButton, styles.googleButton, loading && styles.disabled]}
+      style={[farmPageStyles.secondaryButton, styles.googleButton, busy && styles.disabled]}
       onPress={handlePress}
       accessibilityRole="button"
       accessibilityLabel="Continue with Google"
-      disabled={loading}
+      accessibilityState={{ busy }}
+      disabled={busy}
     >
       <Ionicons name="logo-google" size={17} color={farmSurfaceColors.text} accessible={false} />
       <Text style={farmPageStyles.secondaryButtonText}>Continue with Google</Text>
@@ -253,13 +248,16 @@ export default function AuthScreen() {
                 {loading ? <ActivityIndicator color={farmSurfaceColors.onPrimary} /> : <Text style={farmPageStyles.primaryButtonText}>{buttonText}</Text>}
               </TouchableOpacity>
 
-              <View style={styles.divider} importantForAccessibility="no-hide-descendants" aria-hidden>
-                <View style={styles.dividerLine} />
-                <Text style={styles.dividerText}>or</Text>
-                <View style={styles.dividerLine} />
-              </View>
-
-              <GoogleSignInButton loading={loading} signInWithGoogle={signInWithGoogle} inviteToken={inviteToken} />
+              {(Platform.OS === 'android' || Platform.OS === 'web') && (
+                <>
+                  <View style={styles.divider} importantForAccessibility="no-hide-descendants" aria-hidden>
+                    <View style={styles.dividerLine} />
+                    <Text style={styles.dividerText}>or</Text>
+                    <View style={styles.dividerLine} />
+                  </View>
+                  <GoogleSignInButton loading={loading} signInWithGoogle={signInWithGoogle} inviteToken={inviteToken} />
+                </>
+              )}
             </View>
 
             <View style={styles.switchRow}>

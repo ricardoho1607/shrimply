@@ -29,6 +29,7 @@ export default {
 
     android: {
       package: 'com.shrimply.tech.investashrimp',
+      runtimeVersion: '3.3.1-sdk58-google-sign-in',
       googleServicesFile: process.env.GOOGLE_SERVICES_JSON || './google-services.json',
       adaptiveIcon: {
         foregroundImage: './assets/images/adaptive-icon.png',

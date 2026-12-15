@@ -12,6 +12,7 @@ import {
   reload,
   GoogleAuthProvider,
   getAdditionalUserInfo,
+  browserPopupRedirectResolver,
   signInWithPopup,
 } from 'firebase/auth';
 import {
@@ -617,7 +618,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const signInWithGoogle = async (inviteToken?: string) => {
     setLoading(true);
     try {
-      const credential = await signInWithPopup(auth, new GoogleAuthProvider());
+      const credential = await signInWithPopup(auth, new GoogleAuthProvider(), browserPopupRedirectResolver);
       const userRef = doc(db, 'users', credential.user.uid);
       const existingUser = await getDoc(userRef);
       if (existingUser.exists()) {

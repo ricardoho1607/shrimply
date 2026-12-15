@@ -324,6 +324,7 @@ function createAuthHarness(initialFirebaseUser = null, optionsOrRuntime = null) 
       };
     }
     if (id === 'firebase/auth') {
+      const browserPopupResolver = class {};
       return {
         onAuthStateChanged: (_auth, cb) => {
           authCallback = cb;
@@ -342,7 +343,11 @@ function createAuthHarness(initialFirebaseUser = null, optionsOrRuntime = null) 
         sendPasswordResetEmail: async () => {},
         reload: async () => {},
         GoogleAuthProvider: class {},
-        signInWithPopup: async () => ({ user: { uid: 'google-uid' } }),
+        browserPopupRedirectResolver: browserPopupResolver,
+        signInWithPopup: async (_auth, _provider, resolver) => {
+          assert.equal(resolver, browserPopupResolver);
+          return { user: { uid: 'google-uid' } };
+        },
         getAdditionalUserInfo: () => ({ isNewUser: googleIsNewUser }),
       };
     }
