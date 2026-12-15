@@ -17,6 +17,7 @@ import {
   ListPlus,
   Maximize2,
   Pencil,
+  Search,
   Play,
   Plus,
   FlaskConical,
@@ -66,6 +67,7 @@ import {
 } from '../../../shared/enterpriseCycleSetup';
 import EnterpriseHealthDisplay from './EnterpriseHealthDisplay';
 import ProfileCompletionCard from './ProfileCompletionCard';
+import { groupEnterprisePonds } from './enterprisePondRows';
 import styles from './EnterpriseDashboard.module.css';
 
 interface EnterpriseCycleDashboardProps {
@@ -123,7 +125,10 @@ export default function EnterpriseCycleDashboard({ ponds, timeZone }: Enterprise
   const { data: cycles } = useCompanyCycles<EnterpriseCycleRecord>('asc');
   const { data: physicalPonds } = useCompanyPhysicalPonds<PhysicalPond>('asc');
   const { data: members } = useCompanyMembers<CompanyMember>();
-  const [expandedCycles, setExpandedCycles] = useState<Record<string, boolean>>({});
+  const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
+  const [search, setSearch] = useState('');
+  const [riskFilter, setRiskFilter] = useState<EnterprisePondRisk | null>(null);
+  const query = search.trim().toLocaleLowerCase();
   const [pondFilter, setPondFilter] = useState<PondFilter>('active');
   const [addMenuOpen, setAddMenuOpen] = useState(false);
   const [operationAction, setOperationAction] = useState<'sampling' | 'mortality' | null>(null);
@@ -155,13 +160,6 @@ export default function EnterpriseCycleDashboard({ ponds, timeZone }: Enterprise
   const technicians = useMemo(() => members
     .filter((member) => member.role === 'technician')
     .map((member) => ({ uid: member.uid || member.id, name: member.name?.trim() || '', email: member.email || '' })), [members]);
-  const sortedCycles = useMemo(() => [...cycles].sort((first, second) => {
-    const firstClosed = first.status === 'closed' ? 1 : 0;
-    const secondClosed = second.status === 'closed' ? 1 : 0;
-    if (firstClosed !== secondClosed) return firstClosed - secondClosed;
-    return (second.stockingStartDate || second.plannedStartDate || '')
-      .localeCompare(first.stockingStartDate || first.plannedStartDate || '');
-  }), [cycles]);
   const openCycles = useMemo(() => cycles.filter(isEnterpriseCycleOpen), [cycles]);
   const activePonds = useMemo(() => ponds.filter((pond) => pond.cycleStatus !== 'ended'), [ponds]);
   const assignedBlockIds = useMemo(() => new Set(sortedBlocks.map((block) => block.id)), [sortedBlocks]);
@@ -242,13 +240,30 @@ export default function EnterpriseCycleDashboard({ ponds, timeZone }: Enterprise
         .filter((blockId): blockId is string => Boolean(blockId))
       : [],
   ), [editingCycle, physicalPonds, ponds]);
-  const filteredCycleRows = useMemo(() => sortedCycles.map((cycle) => {
-    const cyclePonds = getEnterpriseCyclePonds(cycle.id, ponds);
-    const visiblePonds = cyclePonds.filter((pond) => pondFilter === 'ended'
-      ? pond.cycleStatus === 'ended'
-      : pond.cycleStatus !== 'ended');
-    return { cycle, visiblePonds };
-  }).filter((row) => pondFilter !== 'inactive' && row.visiblePonds.length > 0), [pondFilter, ponds, sortedCycles]);
+  const riskLabels = {
+    stable: t.enterprise.stable,
+    warning: t.enterprise.warning,
+    'high-risk': t.enterprise.highRisk,
+  };
+  const riskCounts = { stable: 0, warning: 0, 'high-risk': 0 };
+  for (const pond of activePonds) riskCounts[statusByPond.get(pond.id)!.risk]++;
+  const counts = {
+    active: activePonds.length,
+    inactive: inactiveBlockRows.reduce((sum, row) => sum + row.inactivePonds.length, 0),
+    ended: ponds.length - activePonds.length,
+  };
+  const filteredCycleRows = useMemo(() => {
+    if (pondFilter === 'inactive') return [];
+    const matches = ponds.filter(pond =>
+      (pond.cycleStatus === 'ended') === (pondFilter === 'ended')
+      && (!riskFilter || statusByPond.get(pond.id)?.risk === riskFilter)
+      && pond.pondName.toLocaleLowerCase().includes(query));
+    return groupEnterprisePonds(matches, sortedBlocks, cycles);
+  }, [pondFilter, ponds, sortedBlocks, cycles, query, riskFilter, statusByPond]);
+  const inactiveRows = inactiveBlockRows.map(row => ({
+    ...row, inactivePonds: row.inactivePonds.filter(pond => pond.pondName.toLocaleLowerCase().includes(query)),
+  })).filter(row => row.inactivePonds.length);
+  const noMatches = !filteredCycleRows.length && (pondFilter !== 'inactive' || !inactiveRows.length);
   const selectedSetupBlock = sortedBlocks.find((block) => selectedBlockIds.includes(block.id));
   const setupPonds = useMemo(() => (stockingCycle
     ? getEnterpriseCycleUnstartedPonds(stockingCycle, physicalPonds, ponds)
@@ -657,17 +672,38 @@ export default function EnterpriseCycleDashboard({ ponds, timeZone }: Enterprise
       </header>
       <ProfileCompletionCard company={company} />
 
-      <div className={styles.cycleFilters}>
-        {(['active', 'inactive', 'ended'] as PondFilter[]).map((filter) => (
-          <button key={filter} type="button" className={pondFilter === filter ? styles.cycleFilterActive : ''} onClick={() => setPondFilter(filter)}>
-            {filter === 'active' ? t.farmCycle.filterActive : filter === 'inactive' ? t.farmCycle.filterInactive : t.farmCycle.filterEnded}
-          </button>
-        ))}
+      <div className={styles.toolbar}>
+        <div className={styles.cycleFilters}>
+          {(['active', 'inactive', 'ended'] as const).map(filter => (
+            <button key={filter} type="button" aria-pressed={pondFilter === filter}
+              className={pondFilter === filter ? styles.cycleFilterActive : ''}
+              onClick={() => { setPondFilter(filter); setSearch(''); setRiskFilter(null); setCollapsed({}); }}>
+              {filter === 'active' ? t.farmCycle.filterActive : filter === 'inactive' ? t.farmCycle.filterInactive : t.farmCycle.filterEnded}
+              <b>{counts[filter]}</b>
+            </button>
+          ))}
+        </div>
+        <label className={styles.search}>
+          <Search size={17} />
+          <input type="search" value={search} placeholder={t.ponds.searchPlaceholder}
+            aria-label={t.ponds.searchPlaceholder} onChange={event => { setSearch(event.target.value); setCollapsed({}); }} />
+        </label>
       </div>
+      {pondFilter === 'active' && activePonds.length > 0 && (
+        <div className={styles.health} role="group" aria-label={t.enterprise.livePondHealth}>
+          {(['high-risk', 'warning', 'stable'] as const).map(risk => (
+            <button key={risk} type="button" className={riskClass[risk]} aria-pressed={riskFilter === risk}
+              onClick={() => { setRiskFilter(riskFilter === risk ? null : risk); setCollapsed({}); }}>
+              {risk === 'stable' ? <CheckCircle2 size={20} /> : risk === 'warning' ? <Activity size={20} /> : <AlertTriangle size={20} />}
+              {riskLabels[risk]} <b>{riskCounts[risk]}</b>
+            </button>
+          ))}
+        </div>
+      )}
 
       {error ? <p className={styles.error}>{getUserErrorMessage(error)}</p> : null}
       {loading ? <div className={styles.loading}>{copy.loading}</div> : null}
-      {!loading && sortedBlocks.length === 0 ? (
+      {loading || error ? null : sortedBlocks.length === 0 && !ponds.length ? (
         <div className={styles.empty}>
           <Layers3 size={38} />
           <h2>{copy.createBlocksTitle}</h2>
@@ -676,12 +712,16 @@ export default function EnterpriseCycleDashboard({ ponds, timeZone }: Enterprise
         </div>
       ) : (
         <div className={styles.blockList}>
-          {(pondFilter === 'inactive' ? inactiveBlockRows.length === 0 : filteredCycleRows.length === 0) ? (
-            <button type="button" className={styles.emptyCycleButton} disabled={!canStartCycles} onClick={openCycleForm}>
-              {sortedCycles.length === 0 ? <><Plus size={20} /> {copy.createFirstCycle}</> : copy.noPonds.replace('{{status}}', pondFilter === 'active' ? t.farmCycle.filterActive.toLocaleLowerCase() : pondFilter === 'inactive' ? t.farmCycle.filterInactive.toLocaleLowerCase() : t.farmCycle.filterEnded.toLocaleLowerCase())}
+          {noMatches && (query || riskFilter ? (
+            <p className={styles.empty} role="status">{t.ponds.noPondsFound}</p>
+          ) : !cycles.length && pondFilter === 'active' && canStartCycles ? (
+            <button type="button" className={styles.emptyCycleButton} onClick={openCycleForm}>
+              <Plus size={20} /> {copy.createFirstCycle}
             </button>
-          ) : null}
-          {pondFilter === 'inactive' ? inactiveBlockRows.map(({ block, inactivePonds }) => {
+          ) : (
+            <p className={styles.empty}>{copy.noPonds.replace('{{status}}', (pondFilter === 'active' ? t.farmCycle.filterActive : pondFilter === 'inactive' ? t.farmCycle.filterInactive : t.farmCycle.filterEnded).toLocaleLowerCase())}</p>
+          ))}
+          {pondFilter === 'inactive' ? inactiveRows.map(({ block, inactivePonds }) => {
             const openCycle = openCycleByBlockId.get(block.id);
             return (
               <article key={block.id} className={styles.productionCycle}>
@@ -700,26 +740,24 @@ export default function EnterpriseCycleDashboard({ ponds, timeZone }: Enterprise
               </article>
             );
           }) : null}
-          {filteredCycleRows.map(({ cycle, visiblePonds }) => {
-            const summary = summarizeEnterpriseCycle(cycle, ponds, physicalPonds);
-            const cycleExpanded = Boolean(expandedCycles[cycle.id]);
-            const cycleBlockId = getEnterpriseCycleBlockIds(cycle, ponds)[0];
-            const cycleBlock = sortedBlocks.find((block) => block.id === cycleBlockId);
+          {filteredCycleRows.map(({ key, cycle, block: cycleBlock, visiblePonds }) => {
+            const cycleExpanded = !collapsed[key];
+            const startDate = cycle && summarizeEnterpriseCycle(cycle, ponds, physicalPonds).stockingStartDate;
             const cycleTechnician = technicians.find((technician) => technician.uid === cycleBlock?.assignedTechnicianId);
             const technicianLabel = getEnterpriseTechnicianLabel(cycleTechnician?.name, cycleTechnician?.email, t.enterprise.unassigned);
 
             return (
-              <article key={cycle.id} className={styles.productionCycle}>
+              <article key={key} className={styles.productionCycle}>
                 <div className={styles.productionCycleHeader}>
-                  <button type="button" className={styles.productionCycleToggle} onClick={() => setExpandedCycles((current) => ({ ...current, [cycle.id]: !cycleExpanded }))} aria-expanded={cycleExpanded}>
-                    <span className={styles.productionCycleIcon}><CalendarDays size={19} /></span>
+                  <button type="button" className={styles.productionCycleToggle} onClick={() => setCollapsed(current => ({ ...current, [key]: cycleExpanded }))} aria-expanded={cycleExpanded}>
+                    <span className={styles.productionCycleIcon}><Layers3 size={19} /></span>
                     <span className={styles.productionCycleCopy}>
-                      <strong>{cycle.cycleName}</strong>
-                      <small>{copy.started.replace('{{date}}', summary.stockingStartDate || copy.notStarted).replace('{{technician}}', technicianLabel)}</small>
+                      <strong>{cycleBlock?.name || t.enterprise.unassignedPonds} · {visiblePonds.length}</strong>
+                      <small>{[cycle?.cycleName, startDate, technicianLabel].filter(Boolean).join(' · ')}</small>
                     </span>
                     {cycleExpanded ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
                   </button>
-                  {canManageCycles && <button type="button" className={styles.editCycleButton} onClick={() => openEditCycleForm(cycle)}><Pencil size={15} /> {t.actions.edit}</button>}
+                  {cycle && canManageCycles && <button type="button" className={styles.editCycleButton} onClick={() => openEditCycleForm(cycle)}><Pencil size={15} /> {t.actions.edit}</button>}
                 </div>
 
                 {cycleExpanded ? (
@@ -728,7 +766,13 @@ export default function EnterpriseCycleDashboard({ ponds, timeZone }: Enterprise
                       {pondFilter !== 'inactive' ? visiblePonds.map((pond) => {
                         const pondStatus = statusByPond.get(pond.id);
                         const tone = pond.cycleStatus === 'ended' ? styles.ended : pondStatus ? riskClass[pondStatus.risk] : styles.neutral;
-                        return <button key={pond.id} type="button" className={`${styles.pondTile} ${tone}`} onClick={() => setSelectedPond(pond)}><span>{pond.pondName}</span><small>{pond.cycleStatus === 'ended' ? copy.ended : `DOC ${pondStatus?.doc ?? 0}`}</small></button>;
+                        return (
+                          <button key={pond.id} type="button" className={`${styles.pondTile} ${tone}`} onClick={() => setSelectedPond(pond)}>
+                            <span>{pond.pondName}</span>
+                            <small>{pond.cycleStatus === 'ended' ? copy.ended : pondStatus && riskLabels[pondStatus.risk]}</small>
+                            <small>DOC {pondStatus?.doc ?? 0}</small>
+                          </button>
+                        );
                       }) : null}
                     </div>
                   </div>

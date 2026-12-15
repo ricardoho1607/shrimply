@@ -36,3 +36,18 @@ test('enterprise owners can assign unallocated ponds to a block', () => {
   assert.match(assignmentFlow, /blockId: block\.id/);
   assert.match(assignmentFlow, /batch\.commit\(\)/);
 });
+
+test('pond rows retain missing links and split shared cycles by block', () => {
+  const { groupEnterprisePonds } = require('./enterprisePondRows.ts');
+  const ponds = [
+    { pondName: 'A10', blockId: 'a', cycleId: '1' },
+    { pondName: 'B1', blockId: 'b', cycleId: '1' },
+    { pondName: 'A2', blockId: 'a', cycleId: '1' },
+    { pondName: 'A3', blockId: 'a' },
+    { pondName: 'C1', blockId: 'deleted', cycleId: 'old' },
+  ];
+  const rows = groupEnterprisePonds(ponds, [{ id: 'a' }, { id: 'b' }], [{ id: '1' }]);
+  assert.deepEqual(rows.map(row => [row.block?.id, row.cycle?.id, row.visiblePonds.map(p => p.pondName)]), [
+    ['a', '1', ['A2', 'A10']], ['a', undefined, ['A3']], ['b', '1', ['B1']], [undefined, undefined, ['C1']],
+  ]);
+});
