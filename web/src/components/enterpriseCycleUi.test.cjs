@@ -38,7 +38,7 @@ test('enterprise owners can assign unallocated ponds to a block', () => {
 });
 
 test('pond rows retain missing links and split shared cycles by block', () => {
-  const { groupEnterprisePonds } = require('./enterprisePondRows.ts');
+  const { groupEnterprisePonds } = require('../../../shared/enterprisePondRows.ts');
   const ponds = [
     { pondName: 'A10', blockId: 'a', cycleId: '1' },
     { pondName: 'B1', blockId: 'b', cycleId: '1' },

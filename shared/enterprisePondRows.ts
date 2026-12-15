@@ -1,12 +1,12 @@
-import type { EnterprisePond, FarmBlock } from '../../../shared/enterpriseBlocks';
-import type { EnterpriseCycleRecord } from '../../../shared/enterpriseCycles';
+import type { EnterprisePond, FarmBlock } from './enterpriseBlocks';
+import type { EnterpriseCycleRecord } from './enterpriseCycles';
 
 // Start with ponds so a missing cycle or deleted block cannot hide a record.
-export function groupEnterprisePonds(
-  ponds: EnterprisePond[], blocks: FarmBlock[], cycles: EnterpriseCycleRecord[],
+export function groupEnterprisePonds<P extends EnterprisePond, C extends EnterpriseCycleRecord>(
+  ponds: P[], blocks: FarmBlock[], cycles: C[],
 ) {
   const byCycle = new Map(cycles.map(cycle => [cycle.id, cycle]));
-  const byBlock = new Map<string | null, Map<string | null, EnterprisePond[]>>();
+  const byBlock = new Map<string | null, Map<string | null, P[]>>();
   for (const block of blocks) byBlock.set(block.id, new Map());
   byBlock.set(null, new Map());
   for (const pond of ponds) {

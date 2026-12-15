@@ -1,3 +1,5 @@
+import Svg, { Path } from 'react-native-svg';
+import { groupEnterprisePonds } from '../../../shared/enterprisePondRows';
 import { FARM_HEADER_OVERLAP, farmEdgeStyles } from '../FarmEdgeGradient';
 import { farmSurfaceColors } from '../../../constants/Colors';
 import { getUserErrorMessage } from '../../../shared/userError';
@@ -85,10 +87,10 @@ interface EnterpriseCycleDashboardProps {
 
 type PondFilter = 'active' | 'inactive' | 'ended';
 
-const RISK_COLORS: Record<EnterprisePondRisk, { background: string; text: string }> = {
-  stable: { background: '#C1E1C1', text: '#1F5132' },
-  warning: { background: '#FAC898', text: '#5A3700' },
-  'high-risk': { background: '#FAA0A0', text: '#721C24' },
+const RISK_COLORS: Record<EnterprisePondRisk, { background: string; text: string; signal: string }> = {
+  stable: { background: '#E5F5F4', text: '#105654', signal: '#14867E' },
+  warning: { background: '#FFF2D7', text: '#834607', signal: '#E29813' },
+  'high-risk': { background: '#FFE3E5', text: '#A21F36', signal: '#D83F4E' },
 };
 
 export default function EnterpriseCycleDashboard({
@@ -118,10 +120,15 @@ export default function EnterpriseCycleDashboard({
   const copy = t.enterpriseCycle;
   const { company } = useAuth();
   const { width } = useWindowDimensions();
-  const pondTileWidth: number | `${number}%` = width < 600
-    ? (width - 72) / 5
-    : `${100 / (width < 1000 ? 7 : 10) - 1}%`;
-  const [expandedCycles, setExpandedCycles] = useState<Record<string, boolean>>({});
+  const [measuredWidth, setMeasuredWidth] = useState(0);
+  // The board has a 1px border and 12px padding on each side of the grid.
+  const gridWidth = (measuredWidth || width - 32) - 26;
+  const columns = Math.max(1, Math.floor((gridWidth + 6) / 82));
+  const pondTileWidth = Math.floor((gridWidth + 6) / columns) - 6;
+  const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
+  const [search, setSearch] = useState('');
+  const query = search.trim().toLocaleLowerCase();
+  const [riskFilter, setRiskFilter] = useState<EnterprisePondRisk | null>(null);
   const [pondFilter, setPondFilter] = useState<PondFilter>('active');
   const [addMenuVisible, setAddMenuVisible] = useState(false);
   const [cycleFormOpen, setCycleFormOpen] = useState(false);
@@ -150,13 +157,6 @@ export default function EnterpriseCycleDashboard({
 
   const sortedBlocks = useMemo(() => sortFarmBlocks(blocks), [blocks]);
   const activePonds = useMemo(() => ponds.filter((pond) => pond.cycleStatus !== 'ended'), [ponds]);
-  const sortedCycles = useMemo(() => [...cycles].sort((first, second) => {
-    const firstClosed = first.status === 'closed' ? 1 : 0;
-    const secondClosed = second.status === 'closed' ? 1 : 0;
-    if (firstClosed !== secondClosed) return firstClosed - secondClosed;
-    return (second.stockingStartDate || second.plannedStartDate || '')
-      .localeCompare(first.stockingStartDate || first.plannedStartDate || '');
-  }), [cycles]);
   const openCycles = useMemo(() => cycles.filter(isEnterpriseCycleOpen), [cycles]);
   const statusByPond = useMemo(() => new Map(ponds.map((pond) => [
     pond.id,
@@ -205,13 +205,30 @@ export default function EnterpriseCycleDashboard({
     () => editingCycle ? summarizeEnterpriseCycle(editingCycle, ponds, physicalPonds) : null,
     [editingCycle, physicalPonds, ponds],
   );
-  const filteredCycleRows = useMemo(() => sortedCycles.map((cycle) => {
-    const cyclePonds = getEnterpriseCyclePonds(cycle.id, ponds);
-    const visiblePonds = cyclePonds.filter((pond) => pondFilter === 'ended'
-      ? pond.cycleStatus === 'ended'
-      : pond.cycleStatus !== 'ended');
-    return { cycle, visiblePonds };
-  }).filter((row) => pondFilter !== 'inactive' && row.visiblePonds.length > 0), [pondFilter, ponds, sortedCycles]);
+  const riskLabels = {
+    stable: t.enterprise.stable,
+    warning: t.enterprise.warning,
+    'high-risk': t.enterprise.highRisk,
+  };
+  const riskCounts = { stable: 0, warning: 0, 'high-risk': 0 };
+  for (const pond of activePonds) riskCounts[statusByPond.get(pond.id)!.risk]++;
+  const counts = {
+    active: activePonds.length,
+    inactive: inactiveBlockRows.reduce((sum, row) => sum + row.inactivePonds.length, 0),
+    ended: ponds.length - activePonds.length,
+  };
+  const filteredCycleRows = useMemo(() => {
+    if (pondFilter === 'inactive') return [];
+    const matches = ponds.filter(pond =>
+      (pond.cycleStatus === 'ended') === (pondFilter === 'ended')
+      && (!riskFilter || statusByPond.get(pond.id)?.risk === riskFilter)
+      && pond.pondName.toLocaleLowerCase().includes(query));
+    return groupEnterprisePonds(matches, sortedBlocks, cycles);
+  }, [pondFilter, ponds, sortedBlocks, cycles, query, riskFilter, statusByPond]);
+  const inactiveRows = inactiveBlockRows.map(row => ({
+    ...row, inactivePonds: row.inactivePonds.filter(pond => pond.pondName.toLocaleLowerCase().includes(query)),
+  })).filter(row => !query || row.inactivePonds.length);
+  const noMatches = !filteredCycleRows.length && (pondFilter !== 'inactive' || !inactiveRows.length);
   const selectedSetupBlock = sortedBlocks.find((block) => selectedBlockIds.includes(block.id));
   const setupPonds = useMemo(() => (stockingCycle
     ? getEnterpriseCycleUnstartedPonds(stockingCycle, physicalPonds, ponds)
@@ -457,6 +474,7 @@ export default function EnterpriseCycleDashboard({
       <ScrollView
         style={[styles.scroll, farmEdgeStyles.underHeaderScroll]}
         contentContainerStyle={[styles.scrollContent, { paddingTop: FARM_HEADER_OVERLAP, paddingBottom: 120 + bottomTabSpace }]}
+        keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.listControls}>
@@ -472,98 +490,148 @@ export default function EnterpriseCycleDashboard({
             onPress={() => router.push('/company-setup2?edit=true' as never)}
           />
           <View style={styles.dashboardModeSwitchContainer}>{dashboardModeSwitch}</View>
+          {error ? <Text style={styles.errorText}>{error}</Text> : null}
+        </View>
+        <View style={styles.board} onLayout={event => setMeasuredWidth(event.nativeEvent.layout.width)}>
+          <View style={styles.search}>
+            <Ionicons name="search-outline" size={17} color="#64748B" />
+            <TextInput style={styles.searchInput} value={search} autoCorrect={false}
+              placeholder={t.harvestCycle.searchPond} accessibilityLabel={t.harvestCycle.searchPond}
+              placeholderTextColor="#64748B" onChangeText={value => { setSearch(value); setCollapsed({}); }} />
+            {search.length > 0 && <TouchableOpacity hitSlop={10} accessibilityLabel={copy.close} onPress={() => setSearch('')}>
+              <Ionicons name="close-circle" size={18} color="#64748B" />
+            </TouchableOpacity>}
+          </View>
           <View style={styles.cycleFilterContainer}>
-            {(['active', 'inactive', 'ended'] as PondFilter[]).map((filter) => (
-              <TouchableOpacity key={filter} style={[styles.cycleFilterButton, pondFilter === filter && styles.cycleFilterButtonActive]} onPress={() => setPondFilter(filter)}>
+            {(['active', 'inactive', 'ended'] as const).map(filter => (
+              <TouchableOpacity key={filter} accessibilityRole="tab" accessibilityState={{ selected: pondFilter === filter }}
+                style={[styles.cycleFilterButton, pondFilter === filter && styles.cycleFilterButtonActive]}
+                onPress={() => { setPondFilter(filter); setSearch(''); setRiskFilter(null); setCollapsed({}); }}>
                 <Text style={[styles.cycleFilterText, pondFilter === filter && styles.cycleFilterTextActive]}>{filter === 'active' ? t.farmCycle.filterActive : filter === 'inactive' ? t.farmCycle.filterInactive : t.farmCycle.filterEnded}</Text>
+                <Text style={[styles.count, pondFilter === filter && styles.selectedCount]}>{counts[filter]}</Text>
               </TouchableOpacity>
             ))}
           </View>
+          {pondFilter === 'active' && activePonds.length > 0 && (
+            <View style={styles.legendRow}>
+              {(['high-risk', 'warning', 'stable'] as const).map(risk => (
+                <TouchableOpacity key={risk} accessibilityRole="button" accessibilityState={{ selected: riskFilter === risk }}
+                  style={[styles.legendItem, riskFilter === risk && { borderBottomColor: RISK_COLORS[risk].signal }]}
+                  onPress={() => { setRiskFilter(riskFilter === risk ? null : risk); setCollapsed({}); }}>
+                  <View style={[styles.legendDot, { backgroundColor: RISK_COLORS[risk].signal }]} />
+                  <Text style={styles.legendText}>{riskLabels[risk]} <Text style={styles.bold}>{riskCounts[risk]}</Text></Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+          )}
+          {loading ? (
+            <View style={styles.loadingState}><ActivityIndicator color="#0F4C75" /><Text style={styles.loadingText}>{copy.loading}</Text></View>
+          ) : (
+            <>
+              {noMatches && (query || riskFilter ? (
+                <Text style={styles.emptyCycleText}>{t.shrimpReports.noPondsFound}</Text>
+              ) : !cycles.length && pondFilter === 'active' ? (
+                <TouchableOpacity style={styles.emptyCycle} onPress={openCycleForm}>
+                  <Text style={styles.emptyCycleText}>{copy.createFirstCycle}</Text>
+                </TouchableOpacity>
+              ) : (
+                <Text style={styles.emptyCycleText}>{copy.noPonds.replace('{{status}}', (pondFilter === 'active' ? t.farmCycle.filterActive : pondFilter === 'inactive' ? t.farmCycle.filterInactive : t.farmCycle.filterEnded).toLocaleLowerCase())}</Text>
+              ))}
+              {pondFilter === 'inactive' ? inactiveRows.map(({ block, inactivePonds }) => {
+                const openCycle = openCycleByBlockId.get(block.id);
+                const blockTechnician = technicians.find((candidate) => candidate.uid === block.assignedTechnicianId);
+                const technicianLabel = getEnterpriseTechnicianLabel(blockTechnician?.name, blockTechnician?.email, t.enterprise.unassigned);
 
-          {error ? <Text style={styles.errorText}>{error}</Text> : null}
-        </View>
-        {loading ? (
-          <View style={styles.loadingState}><ActivityIndicator color="#0F4C75" /><Text style={styles.loadingText}>{copy.loading}</Text></View>
-        ) : (
-          <>
-            {(pondFilter === 'inactive' ? inactiveBlockRows.length === 0 : filteredCycleRows.length === 0) ? (
-              <TouchableOpacity style={styles.emptyCycle} onPress={openCycleForm}>
-                <Text style={styles.emptyCycleText}>{sortedCycles.length === 0 ? copy.createFirstCycle : copy.noPonds.replace('{{status}}', pondFilter === 'active' ? t.farmCycle.filterActive.toLocaleLowerCase() : pondFilter === 'inactive' ? t.farmCycle.filterInactive.toLocaleLowerCase() : t.farmCycle.filterEnded.toLocaleLowerCase())}</Text>
-              </TouchableOpacity>
-            ) : null}
-            {pondFilter === 'inactive' ? inactiveBlockRows.map(({ block, inactivePonds }) => {
-              const openCycle = openCycleByBlockId.get(block.id);
-              const blockTechnician = technicians.find((candidate) => candidate.uid === block.assignedTechnicianId);
-              const technicianLabel = getEnterpriseTechnicianLabel(blockTechnician?.name, blockTechnician?.email, t.enterprise.unassigned);
-
-              return (
-                <View key={block.id} style={styles.cycleCard}>
-                  <View style={styles.cycleHeader}>
-                    <View style={styles.cycleToggle}>
-                      <View style={styles.cycleIcon}><Ionicons name="layers-outline" size={19} color="#0F4C75" /></View>
-                      <View style={styles.cycleCopy}>
-                        <Text style={styles.cycleName}>{block.name}</Text>
-                        <Text style={styles.cycleDate}>{copy.inactivePonds.replace('{{count}}', String(inactivePonds.length))} • {technicianLabel}</Text>
+                return (
+                  <View key={block.id} style={styles.cycleCard}>
+                    <View style={styles.cycleHeader}>
+                      <View style={styles.cycleToggle}>
+                        <View style={styles.cycleCopy}>
+                          <View style={styles.blockTitleRow}>
+                            <Text style={styles.cycleName}>{block.name}</Text>
+                            <Text style={styles.count}>{inactivePonds.length}</Text>
+                          </View>
+                          <Text style={styles.cycleDate}>{technicianLabel}</Text>
+                        </View>
                       </View>
-                    </View>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                      <TouchableOpacity style={styles.editCycleButton} onPress={() => openEditBlock(block)}>
-                        <Ionicons name="pencil-outline" size={14} color="#0F4C75" />
-                        <Text style={styles.editCycleText}>{t.actions.edit || 'Edit'}</Text>
-                      </TouchableOpacity>
-                      {inactivePonds.length > 0 && (
-                        <TouchableOpacity style={styles.editCycleButton} onPress={() => openCycleFormForBlock(block.id)}>
-                          <Ionicons name={openCycle ? 'play' : 'add'} size={14} color="#0F4C75" />
-                          <Text style={styles.editCycleText}>{openCycle ? copy.continue : copy.createCycle}</Text>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                        <TouchableOpacity style={styles.editCycleButton} onPress={() => openEditBlock(block)}>
+                          <Ionicons name="pencil-outline" size={14} color="#0F4C75" />
+                          <Text style={styles.editCycleText}>{t.actions.edit || 'Edit'}</Text>
                         </TouchableOpacity>
-                      )}
-                    </View>
-                  </View>
-                  {inactivePonds.length > 0 ? (
-                    <View style={styles.cycleBody}>
-                      <View style={styles.pondGrid}>
-                        {inactivePonds.map((pond) => <View key={pond.id} style={[styles.pondTile, styles.waitingPond, { width: pondTileWidth }]}><Text style={styles.waitingPondName} numberOfLines={2}>{pond.pondName}</Text><Text style={styles.waitingPondMeta}>{copy.inactive}</Text></View>)}
+                        {inactivePonds.length > 0 && (
+                          <TouchableOpacity style={styles.editCycleButton} onPress={() => openCycleFormForBlock(block.id)}>
+                            <Ionicons name={openCycle ? 'play' : 'add'} size={14} color="#0F4C75" />
+                            <Text style={styles.editCycleText}>{openCycle ? copy.continue : copy.createCycle}</Text>
+                          </TouchableOpacity>
+                        )}
                       </View>
                     </View>
-                  ) : null}
-                </View>
-              );
-            }) : null}
-            {filteredCycleRows.map(({ cycle, visiblePonds }) => {
-              const summary = summarizeEnterpriseCycle(cycle, ponds, physicalPonds);
-              const cycleExpanded = Boolean(expandedCycles[cycle.id]);
-              const cycleBlockId = getEnterpriseCycleBlockIds(cycle, ponds)[0];
-              const cycleBlock = sortedBlocks.find((block) => block.id === cycleBlockId);
-              const cycleTechnician = technicians.find((technician) => technician.uid === cycleBlock?.assignedTechnicianId);
-              const technicianLabel = getEnterpriseTechnicianLabel(cycleTechnician?.name, cycleTechnician?.email, t.enterprise.unassigned);
-
-              return (
-                <View key={cycle.id} style={styles.cycleCard}>
-                  <View style={styles.cycleHeader}>
-                    <TouchableOpacity style={styles.cycleToggle} onPress={() => setExpandedCycles((current) => ({ ...current, [cycle.id]: !cycleExpanded }))} accessibilityRole="button" accessibilityState={{ expanded: cycleExpanded }}>
-                      <View style={styles.cycleIcon}><Ionicons name="calendar-outline" size={19} color="#0F4C75" /></View>
-                      <View style={styles.cycleCopy}><Text style={styles.cycleName} numberOfLines={1}>{cycle.cycleName}</Text><Text style={styles.cycleDate} numberOfLines={1}>{copy.started.replace('{{date}}', summary.stockingStartDate || copy.notStarted).replace('{{technician}}', technicianLabel)}</Text></View>
-                      <Ionicons name={cycleExpanded ? 'chevron-up' : 'chevron-down'} size={18} color="#5E7485" />
-                    </TouchableOpacity>
-                    <TouchableOpacity style={styles.editCycleButton} onPress={() => openEditCycleForm(cycle)}><Ionicons name="pencil-outline" size={15} color="#0F4C75" /><Text style={styles.editCycleText}>{t.actions.edit}</Text></TouchableOpacity>
-                  </View>
-
-                  {cycleExpanded ? (
-                    <View style={styles.cycleBody}>
-                      <View style={styles.pondGrid}>
-                        {pondFilter !== 'inactive' ? visiblePonds.map((pond) => {
-                          const pondStatus = statusByPond.get(pond.id);
-                          const colors = pond.cycleStatus === 'ended' ? { background: farmSurfaceColors.selected, text: farmSurfaceColors.text } : RISK_COLORS[pondStatus?.risk || 'stable'];
-                          return <TouchableOpacity key={pond.id} style={[styles.pondTile, { width: pondTileWidth, backgroundColor: colors.background }]} onPress={() => setSelectedPond(pond)}><Text style={[styles.pondName, { color: colors.text }]} numberOfLines={2}>{pond.pondName}</Text><Text style={[styles.pondMeta, { color: colors.text }]}>{pond.cycleStatus === 'ended' ? copy.ended : `DOC ${pondStatus?.doc ?? 0}`}</Text></TouchableOpacity>;
-                        }) : null}
+                    {inactivePonds.length > 0 ? (
+                      <View style={styles.cycleBody}>
+                        <View style={styles.pondGrid}>
+                          {inactivePonds.map((pond) => <View key={pond.id} style={[styles.pondTile, styles.waitingPond, { width: pondTileWidth }]}><Text style={styles.waitingPondName} numberOfLines={2}>{pond.pondName}</Text><Text style={styles.waitingPondMeta}>{copy.inactive}</Text></View>)}
+                        </View>
                       </View>
+                    ) : null}
+                  </View>
+                );
+              }) : null}
+              {filteredCycleRows.map(({ key, cycle, block: cycleBlock, visiblePonds }) => {
+                const startDate = cycle && summarizeEnterpriseCycle(cycle, ponds, physicalPonds).stockingStartDate;
+                const cycleExpanded = !collapsed[key];
+                const cycleTechnician = technicians.find((technician) => technician.uid === cycleBlock?.assignedTechnicianId);
+                const technicianLabel = getEnterpriseTechnicianLabel(cycleTechnician?.name, cycleTechnician?.email, t.enterprise.unassigned);
+
+                return (
+                  <View key={key} style={styles.cycleCard}>
+                    <View style={styles.cycleHeader}>
+                      <TouchableOpacity style={styles.cycleToggle} onPress={() => setCollapsed(current => ({ ...current, [key]: cycleExpanded }))} accessibilityRole="button" accessibilityState={{ expanded: cycleExpanded }}>
+                        <View style={styles.cycleCopy}>
+                          <View style={styles.blockTitleRow}>
+                            <Text style={styles.cycleName} numberOfLines={1}>{cycleBlock?.name || t.enterprise.unassignedPonds}</Text>
+                            <Text style={styles.count}>{visiblePonds.length}</Text>
+                          </View>
+                          <Text style={styles.cycleDate}>{[cycle?.cycleName || (pondFilter === 'active' ? t.farmCycle.noActiveCycle : null), startDate, technicianLabel].filter(Boolean).join(' · ')}</Text>
+                        </View>
+                        <Ionicons name={cycleExpanded ? 'chevron-up' : 'chevron-down'} size={18} color="#5E7485" />
+                      </TouchableOpacity>
+                      {cycle && <TouchableOpacity style={styles.editCycleButton} onPress={() => openEditCycleForm(cycle)}><Ionicons name="pencil-outline" size={15} color="#0F4C75" /><Text style={styles.editCycleText}>{t.actions.edit}</Text></TouchableOpacity>}
                     </View>
-                  ) : null}
-                </View>
-              );
-            })}
-          </>
-        )}
+
+                    {cycleExpanded ? (
+                      <View style={styles.cycleBody}>
+                        <View style={styles.pondGrid}>
+                          {pondFilter !== 'inactive' ? visiblePonds.map((pond) => {
+                            const pondStatus = statusByPond.get(pond.id);
+                            const ended = pond.cycleStatus === 'ended';
+                            const risk = pondStatus?.risk || 'stable';
+                            const colors = ended ? { background: farmSurfaceColors.selected, text: farmSurfaceColors.text, signal: '#738698' } : RISK_COLORS[risk];
+                            const meta = ended ? copy.ended : `DOC ${pondStatus?.doc ?? 0}`;
+                            return (
+                              <TouchableOpacity key={pond.id} accessibilityRole="button"
+                                accessibilityLabel={[pond.pondName, !ended && riskLabels[risk], meta].filter(Boolean).join(', ')}
+                                style={[styles.pondTile, { width: pondTileWidth, backgroundColor: colors.background, borderColor: colors.signal + '3B' }]}
+                                onPress={() => setSelectedPond(pond)}>
+                                <Text style={[styles.pondName, { color: colors.text }]} numberOfLines={2}>{pond.pondName}</Text>
+                                <Text style={[styles.pondMeta, { color: colors.text }]}>{meta}</Text>
+                                {!ended && risk !== 'stable' && <Ionicons style={styles.alertIcon} name={risk === 'warning' ? 'warning-outline' : 'warning'} size={12} color={colors.text} />}
+                                <Svg width="100%" height={15} style={styles.waterline} viewBox="0 0 100 24" preserveAspectRatio="none">
+                                  <Path d="M0 10 Q12 3 25 10 T50 10 T75 10 T100 10 V24 H0Z" fill={colors.signal} fillOpacity={0.24} />
+                                  <Path d="M0 16 Q12 23 25 16 T50 16 T75 16 T100 16 V24 H0Z" fill={colors.signal} fillOpacity={0.24} />
+                                </Svg>
+                              </TouchableOpacity>
+                            );
+                          }) : null}
+                        </View>
+                      </View>
+                    ) : null}
+                  </View>
+                );
+              })}
+            </>
+          )}
+        </View>
       </ScrollView>
 
       <Modal visible={cycleFormOpen} transparent animationType="slide" onRequestClose={resetCycleForm}>
@@ -765,17 +833,25 @@ export default function EnterpriseCycleDashboard({
 }
 
 const styles = StyleSheet.create({
+  board: { borderRadius: 16, borderWidth: 1, borderColor: '#D5E2EC', backgroundColor: '#FFF', overflow: 'hidden' },
+  search: { flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderColor: '#D5E2EC', borderRadius: 10, margin: 12, marginBottom: 2, backgroundColor: '#F8FAFC', paddingHorizontal: 10 },
+  searchInput: { flex: 1, minHeight: 40, color: '#1B262C', fontSize: 13, paddingVertical: 6 },
+  count: { backgroundColor: '#F1F5F9', color: '#64748B', borderRadius: 6, overflow: 'hidden', fontSize: 11, fontWeight: '600', paddingHorizontal: 5, paddingVertical: 2 },
+  selectedCount: { backgroundColor: '#0F4C75', color: 'white' },
+  bold: { fontWeight: '700' },
+  alertIcon: { position: 'absolute', top: 3, right: 3 },
+  waterline: { position: 'absolute', bottom: 0, left: 0 },
   container: { flex: 1, backgroundColor: '#F4F8FC', paddingHorizontal: 16, paddingTop: 10, gap: 14 },
   enterpriseHeader: { minHeight: 54, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   dashboardModeSwitchContainer: { marginHorizontal: -16 },
   enterpriseHeaderCopy: { flex: 1, minWidth: 0 },
-  enterpriseHeaderTitle: { color: '#102F46', fontSize: 24, fontWeight: '900' },
-  enterpriseCompanyName: { marginTop: 3, color: '#6A8191', fontSize: 12, fontWeight: '700' },
-  cycleFilterContainer: { flexDirection: 'row', padding: 4, borderRadius: 14, borderWidth: 1, borderColor: '#E0ECF3', backgroundColor: '#FFFFFF' },
-  cycleFilterButton: { flex: 1, paddingVertical: 9, borderRadius: 10, alignItems: 'center' },
-  cycleFilterButtonActive: { backgroundColor: '#0F4C75' },
-  cycleFilterText: { color: '#60798A', fontSize: 11, fontWeight: '800' },
-  cycleFilterTextActive: { color: '#FFFFFF' },
+  enterpriseHeaderTitle: { color: '#0D2137', fontSize: 22, fontWeight: '700', letterSpacing: -0.6 },
+  enterpriseCompanyName: { marginTop: 3, color: '#64748B', fontSize: 12, fontWeight: '500' },
+  cycleFilterContainer: { flexDirection: 'row', paddingHorizontal: 10, alignItems: 'stretch', justifyContent: 'space-between' },
+  cycleFilterButton: { flexShrink: 1, flexDirection: 'row', gap: 4, minHeight: 44, alignItems: 'center', borderBottomWidth: 3, borderColor: 'transparent' },
+  cycleFilterButtonActive: { borderColor: '#0F4C75' },
+  cycleFilterText: { flexShrink: 1, color: '#64748B', fontSize: 12, fontWeight: '600' },
+  cycleFilterTextActive: { color: '#0F4C75' },
   summaryCard: { borderRadius: 22, borderWidth: 1, borderColor: '#D8E7F0', backgroundColor: '#FFFFFF', padding: 18, gap: 16, shadowColor: '#0F4C75', shadowOpacity: 0.06, shadowRadius: 20, shadowOffset: { width: 0, height: 8 }, elevation: 2 },
   summaryHeading: { flexDirection: 'row', alignItems: 'flex-start', gap: 14 },
   summaryCopy: { flex: 1 },
@@ -791,10 +867,10 @@ const styles = StyleSheet.create({
   summaryStatValue: { color: '#0F4C75', fontSize: 19, fontWeight: '900' },
   summaryStatValueWarning: { color: '#B45309' },
   summaryStatLabel: { marginTop: 2, color: '#6A8191', fontSize: 9, fontWeight: '800', letterSpacing: 0.5, textTransform: 'uppercase' },
-  legendRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 15, paddingHorizontal: 2 },
-  legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  legendRow: { flexDirection: 'row', backgroundColor: '#F8FAFC', borderTopWidth: 1, borderColor: '#D5E2EC', justifyContent: 'space-between', paddingHorizontal: 12 },
+  legendItem: { flexDirection: 'row', alignItems: 'center', flexShrink: 1, gap: 5, minHeight: 44, borderBottomWidth: 2, borderColor: 'transparent' },
   legendDot: { width: 9, height: 9, borderRadius: 999 },
-  legendText: { color: '#61798A', fontSize: 11, fontWeight: '700', textTransform: 'capitalize' },
+  legendText: { color: '#1A3A5C', fontSize: 12, fontWeight: '500', flexShrink: 1 },
   scroll: { flex: 1 },
   scrollContent: { gap: 12 },
   listControls: { gap: 12 },
@@ -816,16 +892,16 @@ const styles = StyleSheet.create({
   newCycleButton: { flexDirection: 'row', alignItems: 'center', gap: 5, borderRadius: 10, backgroundColor: '#E8F3FA', paddingHorizontal: 10, paddingVertical: 8 },
   newCycleText: { color: '#0F4C75', fontSize: 10, fontWeight: '800' },
   emptyCycle: { minHeight: 72, borderRadius: 13, borderWidth: 1, borderStyle: 'dashed', borderColor: '#9EC5DC', backgroundColor: '#FFFFFF', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
-  emptyCycleText: { color: '#0F4C75', fontSize: 12, fontWeight: '800' },
-  cycleCard: { borderRadius: 14, borderWidth: 1, borderColor: '#D8E7F0', backgroundColor: '#FFFFFF', overflow: 'hidden' },
-  cycleHeader: { minHeight: 70, flexDirection: 'row', alignItems: 'center', gap: 8, padding: 10 },
+  emptyCycleText: { padding: 12, textAlign: 'center', color: '#0F4C75', fontSize: 12, fontWeight: '800' },
+  cycleCard: { borderTopWidth: 1, borderColor: '#D5E2EC', paddingHorizontal: 12, paddingBottom: 12 },
+  cycleHeader: { minHeight: 64, flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 8, flexWrap: 'wrap' },
   cycleToggle: { minWidth: 0, flex: 1, flexDirection: 'row', alignItems: 'center', gap: 9 },
   cycleIcon: { width: 37, height: 37, borderRadius: 11, backgroundColor: '#E8F3FA', alignItems: 'center', justifyContent: 'center' },
   cycleCopy: { flex: 1, minWidth: 0 },
-  cycleName: { color: '#102F46', fontSize: 13, fontWeight: '900' },
-  cycleDate: { marginTop: 3, color: '#6A8191', fontSize: 9, fontWeight: '600' },
-  editCycleButton: { minHeight: 34, borderRadius: 9, borderWidth: 1, borderColor: '#D8E7F0', backgroundColor: '#FFFFFF', paddingHorizontal: 9, flexDirection: 'row', alignItems: 'center', gap: 4 },
-  editCycleText: { color: '#0F4C75', fontSize: 9, fontWeight: '800' },
+  cycleName: { flexShrink: 1, color: '#0D2137', fontSize: 16, fontWeight: '700' },
+  cycleDate: { marginTop: 4, color: '#64748B', fontSize: 11, fontWeight: '500' },
+  editCycleButton: { minHeight: 44, paddingHorizontal: 4, flexDirection: 'row', alignItems: 'center', gap: 4 },
+  editCycleText: { color: '#0F4C75', fontSize: 12, fontWeight: '600' },
   cycleCount: { alignItems: 'center', minWidth: 34 },
   cycleCountValue: { color: '#102F46', fontSize: 13, fontWeight: '900' },
   cycleCountLabel: { color: '#6A8191', fontSize: 8 },
@@ -834,7 +910,7 @@ const styles = StyleSheet.create({
   statusStocking: { backgroundColor: '#FFF4D6' },
   statusClosed: { backgroundColor: '#EDF0F3' },
   statusText: { color: '#315F57', fontSize: 8, fontWeight: '900', textTransform: 'uppercase' },
-  cycleBody: { borderTopWidth: 1, borderTopColor: '#D8E7F0', padding: 11, gap: 11 },
+  cycleBody: { gap: 6 },
   progressRow: { flexDirection: 'row', gap: 7 },
   progressStat: { flex: 1, borderRadius: 10, backgroundColor: '#F4F8FC', padding: 8 },
   progressValue: { color: '#0F4C75', fontSize: 13, fontWeight: '900' },
@@ -843,13 +919,13 @@ const styles = StyleSheet.create({
   cycleBlock: { borderRadius: 12, borderWidth: 1, borderColor: '#D8E7F0', backgroundColor: '#F8FBFD', overflow: 'hidden' },
   cycleBlockHeader: { minHeight: 58, flexDirection: 'row', alignItems: 'center', gap: 9, paddingRight: 10 },
   cycleBlockCopy: { flex: 1, gap: 3 },
-  pondGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 4 },
-  pondTile: { minWidth: 45, minHeight: 60, borderRadius: 8, padding: 3, alignItems: 'center', justifyContent: 'center', gap: 2 },
-  pondName: { textAlign: 'center', fontSize: 9, fontWeight: '900' },
-  pondMeta: { fontSize: 8, fontWeight: '700', opacity: 0.82 },
+  pondGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  pondTile: { minHeight: 70, overflow: 'hidden', borderRadius: 8, borderWidth: 1, borderColor: 'transparent', paddingTop: 12, paddingBottom: 16, paddingHorizontal: 3, alignItems: 'center', justifyContent: 'center', gap: 3 },
+  pondName: { textAlign: 'center', fontSize: 14, fontWeight: '700' },
+  pondMeta: { fontSize: 11, fontWeight: '500' },
   waitingPond: { borderWidth: 1, borderStyle: 'dashed', borderColor: '#76A9C8', backgroundColor: '#FFFFFF' },
-  waitingPondName: { color: '#0F4C75', textAlign: 'center', fontSize: 9, fontWeight: '900' },
-  waitingPondMeta: { color: '#3282B8', fontSize: 8, fontWeight: '700' },
+  waitingPondName: { color: '#0F4C75', textAlign: 'center', fontSize: 14, fontWeight: '700' },
+  waitingPondMeta: { color: '#64748B', fontSize: 11, fontWeight: '500' },
   cycleActions: { flexDirection: 'row', alignItems: 'center', gap: 7, flexWrap: 'wrap' },
   editModalActions: { marginTop: 10, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   secondaryAction: { minHeight: 34, borderRadius: 9, borderWidth: 1, borderColor: '#D8E7F0', backgroundColor: '#FFFFFF', paddingHorizontal: 10, flexDirection: 'row', alignItems: 'center', gap: 5 },

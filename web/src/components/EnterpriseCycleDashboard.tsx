@@ -67,7 +67,7 @@ import {
 } from '../../../shared/enterpriseCycleSetup';
 import EnterpriseHealthDisplay from './EnterpriseHealthDisplay';
 import ProfileCompletionCard from './ProfileCompletionCard';
-import { groupEnterprisePonds } from './enterprisePondRows';
+import { groupEnterprisePonds } from '../../../shared/enterprisePondRows';
 import styles from './EnterpriseDashboard.module.css';
 
 interface EnterpriseCycleDashboardProps {
