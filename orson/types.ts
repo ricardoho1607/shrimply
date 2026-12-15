@@ -13,6 +13,7 @@ export interface OrsonNormalizedFeedData {
 }
 
 export interface OrsonDiagnosticMeasurements {
+  ammoniaBasis?: string;
   alkalinityMgL?: number;
   tanMgL?: number;
   nitriteMgL?: number;
@@ -420,6 +421,13 @@ export interface OrsonPondMetrics {
 export type OrsonRiskSeverity = 'info' | 'watch' | 'warning' | 'critical';
 
 export type OrsonRiskId =
+  | 'temperature_stress'
+  | 'nitrite_elevated'
+  | 'low_alkalinity'
+  | 'field_nh3'
+  | 'field_tan_stress'
+  | 'salinity_change'
+  | 'weak_appetite'
   | 'low_do'
   | 'ammonia_elevated'
   | 'abnormal_shrimp_behaviour'

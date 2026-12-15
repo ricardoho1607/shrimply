@@ -32,6 +32,7 @@ interface EnterprisePondGridProps<TPond extends GridPond> {
 }
 
 const TILE_COLORS: Record<TileTone, { background: string; border: string; text: string }> = {
+  unknown: { background: '#F1F5F9', border: '#CBD5E1', text: '#475569' },
   stable: { background: '#C1E1C1', border: '#C1E1C1', text: '#1F5132' },
   warning: { background: '#FAC898', border: '#FAC898', text: '#5A3700' },
   'high-risk': { background: '#FAA0A0', border: '#FAA0A0', text: '#721C24' },

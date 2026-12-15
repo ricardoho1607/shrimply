@@ -291,3 +291,13 @@
   .board .pondTile { font-size: 14px; min-height: 68px; }
 }
 .board .highRisk > svg:not(.waterline) { fill: var(--signal); stroke: white; width: 15px; height: 15px; top: 2px; right: 2px; }
+.unknown { --signal: #8294ac; --ink: #475569; --water: #f1f5f9; background: #f1f5f9; color: #475569; border-color: #cbd5e1; }
+.question { position: absolute; top: 3px; right: 6px; font-size: 12px; }
+.alertCopy, .readings { display: grid; gap: 6px; font-size: 13px; }
+.alertCopy p, .dataGap { font-size: 13px; font-weight: 500; line-height: 1.5; }
+.alertCopy small, .readings small { color: #475569; font-weight: 500; overflow-wrap: anywhere; }
+.warningList svg { flex: none; }
+.dataGap { padding: 12px; background: var(--bg-mid); border-radius: 10px; }
+.readings > div { display: flex; gap: 10px; flex-wrap: wrap; align-items: baseline; }
+.readings span { min-width: 58px; }
+.readings small { margin-left: auto; }

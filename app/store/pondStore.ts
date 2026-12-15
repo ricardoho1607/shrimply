@@ -102,7 +102,7 @@ export interface Sampling {
   observedAt?: string;
   observedAtByField?: Record<string, string>;
   ammoniaBasis?: string;
-  nitriteBasis?: string;
+  nitriteBasis?: string; nitriteMgL?: string;
   id: string; date: string; mbw: number; mortality: number; feed?: number;
   feedEntryStatus?: 'not_recorded' | 'fasted' | 'recorded';
   cycleId?: string; cycleName?: string; pondCycleId?: string;
@@ -127,7 +127,7 @@ export interface Sampling {
 }
 
 export const hasWaterQualityData = (
-  sampling: Pick<Sampling, 'phMorning' | 'phEvening' | 'doMorning' | 'doEvening' | 'transparency' | 'salinity' | 'temperature' | 'waterAppearance' | 'waterDepthCm' | 'alkalinity' | 'operationalNotes' | 'ammonia' | 'weatherEvent' | 'waterExchangePercent' | 'sludgeLoad' | 'surfaceScum' | 'shrimpBehaviour'>,
+  sampling: Pick<Sampling, 'phMorning' | 'phEvening' | 'doMorning' | 'doEvening' | 'transparency' | 'salinity' | 'temperature' | 'waterAppearance' | 'waterDepthCm' | 'alkalinity' | 'operationalNotes' | 'ammonia' | 'nitriteMgL' | 'weatherEvent' | 'waterExchangePercent' | 'sludgeLoad' | 'surfaceScum' | 'shrimpBehaviour'>,
 ): boolean => [
   sampling.phMorning,
   sampling.phEvening,
@@ -140,6 +140,7 @@ export const hasWaterQualityData = (
   sampling.waterDepthCm,
   sampling.alkalinity,
   sampling.ammonia,
+  sampling.nitriteMgL,
   sampling.operationalNotes,
   sampling.weatherEvent,
   sampling.waterExchangePercent,
@@ -303,7 +304,7 @@ interface PondStore {
   saveHarvestOperation: (operation: HarvestOperation<HarvestRecord>) => Promise<DurableOutcome>;
   addHarvestRecord: (record: HarvestRecord, operationId?: string) => Promise<DurableOutcome>; updateHarvestRecord: (harvestId: string, record: HarvestRecord, operationId?: string) => Promise<DurableOutcome>; removeHarvestRecord: (harvestId: string, operationId?: string) => Promise<DurableOutcome>; processHarvestImpact: (record: HarvestRecord) => void; reverseHarvestImpact: (record: HarvestRecord) => void;
   
-  addWaterQuality: (pondId: string, record: { observedAtByField?: Record<string, string>; ammoniaBasis?: string; nitriteBasis?: string; phMorning: string; phEvening: string; doMorning: string; doEvening: string; transparency: string; salinity: string; temperature?: string; waterAppearance?: string; waterDepthCm?: string; alkalinity?: string; waterQualityRecordedByName?: string; ammonia?: string; operationalNotes?: string; weatherEvent?: Sampling['weatherEvent']; waterExchangePercent?: string; sludgeLoad?: Sampling['sludgeLoad']; surfaceScum?: boolean | null; shrimpBehaviour?: Sampling['shrimpBehaviour']; }) => void;
+  addWaterQuality: (pondId: string, record: { observedAtByField?: Record<string, string>; ammoniaBasis?: string; nitriteBasis?: string; nitriteMgL?: string; phMorning: string; phEvening: string; doMorning: string; doEvening: string; transparency: string; salinity: string; temperature?: string; waterAppearance?: string; waterDepthCm?: string; alkalinity?: string; waterQualityRecordedByName?: string; ammonia?: string; operationalNotes?: string; weatherEvent?: Sampling['weatherEvent']; waterExchangePercent?: string; sludgeLoad?: Sampling['sludgeLoad']; surfaceScum?: boolean | null; shrimpBehaviour?: Sampling['shrimpBehaviour']; }) => void;
   addFeedData: (pondId: string, record: FeedData, date: string, localOnly?: boolean) => void;
   addHarvestData: (pondId: string, record: HarvestData) => void;
   
@@ -1378,6 +1379,7 @@ export const usePondStore = create<PondStore>()(
                 ...cycleFields,
                 observedAtByField: { ...s.observedAtByField, ...record.observedAtByField },
                 ammoniaBasis: record.ammoniaBasis ?? s.ammoniaBasis,
+                nitriteMgL: record.nitriteMgL ?? s.nitriteMgL,
                 nitriteBasis: record.nitriteBasis ?? s.nitriteBasis,
                 phMorning: record.phMorning || s.phMorning,
                 phEvening: record.phEvening || s.phEvening,
@@ -1390,7 +1392,7 @@ export const usePondStore = create<PondStore>()(
                 waterDepthCm: record.waterDepthCm || s.waterDepthCm,
                 alkalinity: record.alkalinity || s.alkalinity,
                 waterQualityRecordedByName: record.waterQualityRecordedByName || s.waterQualityRecordedByName,
-                ammonia: record.ammonia || s.ammonia,
+                ammonia: record.ammonia ?? s.ammonia,
                 operationalNotes: record.operationalNotes ?? s.operationalNotes,
                 weatherEvent: record.weatherEvent ?? null,
                 waterExchangePercent: record.waterExchangePercent || s.waterExchangePercent,

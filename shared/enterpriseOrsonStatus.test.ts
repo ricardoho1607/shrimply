@@ -41,7 +41,7 @@ test('shows Orson warning findings as orange Enterprise status', () => {
       salinity: 20,
     }],
   });
-  const status = getEnterprisePondStatus(pond);
+  const status = getEnterprisePondStatus(pond, 'UTC', new Date(pond.samplings![0].date + 'T12:00:00Z'));
   const warning = status.warnings.find((item) => item.code === 'low_do_high_temperature');
   assert.equal(status.risk, 'warning');
   assert.equal(warning?.severity, 'warning');
@@ -67,7 +67,7 @@ test('shows the SIM-B1 water-quality record as a warning', () => {
       shrimpBehaviour: 'abnormal',
     }],
   });
-  const status = getEnterprisePondStatus(pond);
+  const status = getEnterprisePondStatus(pond, 'UTC', new Date(pond.samplings![0].date + 'T12:00:00Z'));
 
   assert.equal(status.risk, 'warning');
   assert.equal(status.warnings.some((item) => item.code === 'low_do'), true);
@@ -92,7 +92,7 @@ test('keeps healthy September 2 TAN readings normal', () => {
         ammonia,
       }],
     });
-    const status = getEnterprisePondStatus(pond);
+    const status = getEnterprisePondStatus(pond, 'UTC', new Date(pond.samplings![0].date + 'T12:00:00Z'));
 
     assert.equal(status.risk, 'stable');
     assert.equal(status.warnings.some((item) => item.code === 'ammonia_elevated'), false);
@@ -114,7 +114,7 @@ test('uses actionable field TAN warning and critical thresholds', () => {
       salinity: 20,
       ammonia,
     }],
-  }));
+  }), 'UTC', new Date('2026-09-02T12:00:00Z'));
 
   assert.equal(statusForTan(1).risk, 'warning');
   assert.equal(statusForTan(2).risk, 'warning');
@@ -149,7 +149,7 @@ test('shows Orson critical findings as red Enterprise status', () => {
       },
     } as EnterprisePond['latestLabStatus'],
   });
-  const status = getEnterprisePondStatus(pond);
+  const status = getEnterprisePondStatus(pond, 'UTC', new Date(pond.samplings![0].date + 'T12:00:00Z'));
   const critical = status.warnings.find((item) => item.code === 'low_do_high_tan');
   assert.equal(status.risk, 'high-risk');
   assert.equal(critical?.severity, 'critical');
@@ -170,7 +170,7 @@ test('does not promote Orson watch findings to orange or red', () => {
       salinity: 20,
     }],
   });
-  const status = getEnterprisePondStatus(pond);
+  const status = getEnterprisePondStatus(pond, 'UTC', new Date(pond.samplings![0].date + 'T12:00:00Z'));
   assert.equal(status.risk, 'stable');
   assert.equal(status.warnings.some((item) => item.code === 'plankton_transparency_instability'), false);
 });
@@ -185,7 +185,7 @@ test('keeps the existing one-percent mortality critical status', () => {
       pondCycleId: 'pond-cycle-current',
     }],
   });
-  const status = getEnterprisePondStatus(pond);
+  const status = getEnterprisePondStatus(pond, 'UTC', new Date(pond.samplings![0].date + 'T12:00:00Z'));
   const mortality = status.warnings.find((item) => item.code === 'mortality');
   assert.equal(status.risk, 'high-risk');
   assert.equal(mortality?.severity, 'critical');

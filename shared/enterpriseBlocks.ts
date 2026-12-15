@@ -11,9 +11,11 @@ import {
 import { calculatePondMetrics } from '../orson/metrics';
 import { normalizePondData } from '../orson/normalizePondData';
 import { analyzePondRisks } from '../orson/riskEngine';
+import { currentWater } from '../orson/fieldWater';
+import { getFarmDateKey, normalizeFarmDateKey, shiftDateKey } from './farmDate';
 import type { OrsonRiskFinding, OrsonRiskId } from '../orson/types';
 
-export type EnterprisePondRisk = 'stable' | 'warning' | 'high-risk';
+export type EnterprisePondRisk = 'stable' | 'warning' | 'high-risk' | 'unknown';
 
 export interface FarmBlock {
   id: string;
@@ -48,6 +50,15 @@ export const getEnterpriseTechnicianLabel = (
 };
 
 export interface EnterpriseSampling extends SharedSampling {
+  observedAt?: string;
+  measuredAt?: string;
+  observedAtByField?: Record<string, string>;
+  ammoniaBasis?: string;
+  nitriteBasis?: string;
+  nitriteMgL?: number | string | null;
+  alkalinity?: number | string | null;
+  temperatureMorning?: number | string | null;
+  temperatureEvening?: number | string | null;
   phMorning?: number | string | null;
   phEvening?: number | string | null;
   doMorning?: number | string | null;
@@ -94,10 +105,12 @@ export type EnterpriseWarningTranslationCode =
   | 'low_salinity';
 
 export interface EnterpriseWarning {
-  code: EnterpriseWarningTranslationCode | OrsonRiskId | `cross_parameter_risk:${string}`;
+  code: 'recovered' | EnterpriseWarningTranslationCode | OrsonRiskId | `cross_parameter_risk:${string}`;
   translationCode?: EnterpriseWarningTranslationCode;
   label: string;
   severity: 'warning' | 'critical';
+  observedAt?: string;
+  recommendation?: string;
   destination: 'water_quality' | 'pond_details';
   value?: number;
   unit?: string;
@@ -107,54 +120,15 @@ export interface EnterprisePondStatus {
   risk: EnterprisePondRisk;
   doc: number;
   warnings: EnterpriseWarning[];
+  missing: string[];
+  performance: EnterpriseWarning[];
+  readings: { label: string; value: number; unit: string; at: string }[];
   mortalityCount: number;
   mortalityPercent: number;
   mortalityBiomassKg: number;
   mortalityDate?: string;
   currentPopulation: number;
 }
-
-const hasRecordedNumber = (value: unknown): boolean => {
-  if (value === null || value === undefined || value === '') return false;
-  return Number.isFinite(Number(String(value).replace(',', '.')));
-};
-
-const toOptionalNumber = (value: unknown): number | null => (
-  hasRecordedNumber(value) ? Number(String(value).replace(',', '.')) : null
-);
-
-const getLatestWaterRecord = (pond: EnterprisePond): EnterpriseSampling | undefined => (
-  [...(pond.samplings || [])]
-    .filter((record) => [
-      record.phMorning,
-      record.phEvening,
-      record.doMorning,
-      record.doEvening,
-      record.salinity,
-      record.transparency,
-      record.temperature,
-    ].some(hasRecordedNumber))
-    .sort((first, second) => new Date(second.date || 0).getTime() - new Date(first.date || 0).getTime())[0]
-);
-
-const getLatestMortalityRecord = (pond: EnterprisePond): SharedMortalityRecord | undefined => {
-  const explicitRecords = [...(pond.mortalityRecords || [])]
-    .filter((record) => record.observationType !== 'observed_recovered')
-    .sort((first, second) => new Date(second.date || second.recordedAt || 0).getTime()
-      - new Date(first.date || first.recordedAt || 0).getTime());
-  if (explicitRecords.length > 0) return explicitRecords[0];
-
-  const legacySampling = [...(pond.samplings || [])]
-    .filter((record) => toFiniteNumber(record.mortality) > 0)
-    .sort((first, second) => new Date(second.date || 0).getTime() - new Date(first.date || 0).getTime())[0];
-  if (!legacySampling) return undefined;
-  return {
-    id: legacySampling.id,
-    date: legacySampling.date,
-    observationType: 'estimated_total',
-    count: legacySampling.mortality,
-  };
-};
 
 const getMbwAtDate = (pond: EnterprisePond, date?: string | null, explicitMbw?: unknown): number => {
   const recordedMbw = toFiniteNumber(explicitMbw);
@@ -172,6 +146,7 @@ const getMbwAtDate = (pond: EnterprisePond, date?: string | null, explicitMbw?: 
 };
 
 const WATER_RISK_IDS = new Set<OrsonRiskId>([
+  'temperature_stress', 'field_nh3', 'field_tan_stress', 'nitrite_elevated', 'low_alkalinity', 'salinity_change',
   'low_do',
   'ammonia_elevated',
   'abnormal_shrimp_behaviour',
@@ -234,6 +209,8 @@ const mergeEnterpriseWarnings = (
         code,
         translationCode: ORSON_TRANSLATION_CODES[finding.id],
         label: finding.summary,
+        observedAt: finding.measurementEvidence?.[0]?.measuredAt || finding.eventDate,
+        recommendation: finding.recommendation,
         severity: finding.severity === 'critical' ? 'critical' : 'warning',
         destination: getOrsonWarningDestination(finding),
       });
@@ -245,125 +222,86 @@ const mergeEnterpriseWarnings = (
   });
 };
 
+// Keep all source codes for analysis. Show one explanation for a combined oxygen event.
+export function visiblePondAlerts(warnings: EnterpriseWarning[]) {
+  const heat = warnings.find(w => w.code === 'low_do_high_temperature');
+  const oxygen = warnings.find(w => w.code === 'low_do');
+  if (!oxygen) return warnings;
+  return warnings.filter(w => {
+    if (w.code === 'do_decline' && heat?.severity === 'critical') return false;
+    if (!heat || heat.severity !== 'critical') return true;
+    return w.code !== 'temperature_stress' && w.code !== 'low_do';
+  });
+}
+
 export const getEnterprisePondStatus = (
   pond: EnterprisePond,
   timeZone?: string,
   asOf?: Date,
 ): EnterprisePondStatus => {
-  const water = getLatestWaterRecord(pond);
+  const now = asOf ?? new Date();
+  const today = getFarmDateKey(now, timeZone);
+  const normalized = normalizePondData(pond, { now, timeZone });
+  const metrics = calculatePondMetrics(normalized);
+  const report = analyzePondRisks(metrics, now);
+  const water = currentWater(metrics, now);
+  const missing: string[] = [];
+  if (!water.oxygen.length) missing.push('DO');
+  if (!water.ph.length) missing.push('pH');
+  if (water.ammonia && !['TAN', 'TAN-N', 'NH3', 'NH3-N'].includes(water.ammoniaBasis)) missing.push('TAN-N / NH3-N / NH3');
+  if (water.nitrite && !['NO2', 'NO2-N', 'NO2 as N'].includes(water.nitriteBasis || '')) missing.push('NO2 / NO2-N');
+
+  const readings = [
+    ...water.oxygen.map(m => ({ label: m.key === 'doMorning' ? 'DO AM' : 'DO PM', value: m.value, unit: 'mg/L', at: m.at })),
+    ...water.ph.map(m => ({ label: m.key === 'phMorning' ? 'pH AM' : 'pH PM', value: m.value, unit: '', at: m.at })),
+    ...water.temps.map(m => ({ label: m.key === 'temperatureC' ? 'T' : m.key === 'temperatureMorningC' ? 'T AM' : 'T PM', value: m.value, unit: '°C', at: m.at })),
+  ];
   const warnings: EnterpriseWarning[] = [];
-  if (!water) {
-    warnings.push({
-      code: 'missing_water_quality',
-      translationCode: 'missing_water_quality',
-      label: 'No water-quality record is available',
-      severity: 'warning',
-      destination: 'water_quality',
-    });
-  }
-  const doValues = [water?.doMorning, water?.doEvening]
-    .map(toOptionalNumber)
-    .filter((value): value is number => value !== null && value >= 0);
-  const minimumDo = doValues.length > 0 ? Math.min(...doValues) : null;
-  if (minimumDo !== null && minimumDo < 4) {
-    warnings.push({
-      code: 'low_do',
-      translationCode: 'low_do',
-      label: 'Dissolved oxygen is low',
-      severity: 'warning',
-      destination: 'water_quality',
-      value: minimumDo,
-      unit: 'mg/L',
-    });
-  }
-
-  const phMorning = toOptionalNumber(water?.phMorning);
-  const phEvening = toOptionalNumber(water?.phEvening);
-  const phValues = [phMorning, phEvening].filter((value): value is number => value !== null && value > 0);
-  const unsafePh = phValues.find((value) => (
-    value < 7
-    || value > 9
-    || (value >= 7 && value <= 7.4)
-    || (value >= 8.6 && value <= 9)
-  ));
-  if (unsafePh !== undefined) {
-    warnings.push({
-      code: 'unsafe_ph',
-      translationCode: 'unsafe_ph',
-      label: 'pH is outside the preferred range',
-      severity: 'warning',
-      destination: 'water_quality',
-      value: unsafePh,
-    });
-  }
-  if (phMorning !== null && phEvening !== null && Math.abs(phEvening - phMorning) > 0.7) {
-    warnings.push({
-      code: 'ph_swing',
-      translationCode: 'ph_swing',
-      label: 'Morning-to-evening pH swing is high',
-      severity: 'warning',
-      destination: 'water_quality',
-      value: Math.abs(phEvening - phMorning),
-    });
-  }
-
-  const salinity = toOptionalNumber(water?.salinity);
-  if (salinity !== null && salinity >= 0 && salinity < 5) {
-    warnings.push({
-      code: 'low_salinity',
-      translationCode: 'low_salinity',
-      label: 'Salinity is low',
-      severity: 'warning',
-      destination: 'water_quality',
-      value: salinity,
-      unit: 'ppt',
-    });
-  }
-
-  const metrics = calculatePondMetricsWithHarvest(pond);
-  const mortalityRecord = getLatestMortalityRecord(pond);
-  const mortalityCount = mortalityRecord?.observationType === 'none_observed'
-    ? 0
-    : Math.max(0, toFiniteNumber(mortalityRecord?.count));
-  const estimatedPopulationBeforeRecord = Math.max(0, metrics.currentPopulation + mortalityCount);
-  const mortalityPercent = estimatedPopulationBeforeRecord > 0
-    ? (mortalityCount / estimatedPopulationBeforeRecord) * 100
-    : 0;
-  const mortalityMbw = getMbwAtDate(pond, mortalityRecord?.date, mortalityRecord?.mbwAtRecord);
-  const mortalityBiomassKg = (mortalityCount * mortalityMbw) / 1000;
-
+  const day = metrics.dailyRecords14d.find(d => d.date === today);
+  const yesterday = metrics.dailyRecords14d.find(d => d.date === shiftDateKey(today, -1));
+  const earlier = metrics.dailyRecords14d.find(d => d.date === shiftDateKey(today, -2));
+  const mortalityCount = Math.max(0, day?.mortalityCount ?? 0);
+  const recovered = Math.max(0, day?.mortalityObservedCount ?? 0);
+  const population = calculatePondMetricsWithHarvest(pond, timeZone, { now }).currentPopulation;
+  const beforeLoss = population + mortalityCount + recovered;
+  const mortalityPercent = beforeLoss > 0 && (population > 0 || toFiniteNumber(pond.initialPopulation) > 0)
+    ? mortalityCount / beforeLoss * 100 : 0;
   if (mortalityCount > 0) {
-    warnings.unshift({
-      code: 'mortality',
-      translationCode: 'mortality',
-      label: mortalityPercent >= 1 ? 'Mortality is at or above 1%' : 'Mortality has been recorded',
-      severity: mortalityPercent >= 1 ? 'critical' : 'warning',
-      destination: 'pond_details',
-      value: mortalityPercent,
-      unit: '%',
+    const rising = earlier?.mortalityCount != null && yesterday?.mortalityCount != null
+      && earlier.mortalityCount < yesterday.mortalityCount && yesterday.mortalityCount < mortalityCount;
+    warnings.push({
+      code: 'mortality', translationCode: 'mortality', observedAt: today,
+      label: `Estimated loss today: ${mortalityCount}${mortalityPercent ? ' (' + mortalityPercent.toFixed(2) + '%)' : ''}.${rising ? ' Increasing for two consecutive days.' : ''}`,
+      recommendation: 'Verify the daily count, oxygen and feeding response.',
+      severity: mortalityPercent >= 1 ? 'critical' : 'warning', destination: 'pond_details',
+      value: mortalityPercent, unit: '%',
     });
   }
-
-  const latestDate = water?.date || mortalityRecord?.date;
-  const now = asOf ?? (latestDate && Math.abs(Date.now() - new Date(latestDate).getTime()) > 7 * 86400000 ? new Date(latestDate) : new Date());
-  const normalizedPond = normalizePondData(pond as unknown as Record<string, any>, { now });
-  const orsonMetrics = calculatePondMetrics(normalizedPond);
-  const orsonReport = analyzePondRisks(orsonMetrics, now);
-  const mergedWarnings = mergeEnterpriseWarnings(warnings, orsonReport.findings);
-
+  if (recovered > 0) warnings.push({
+    code: 'recovered', severity: 'warning', observedAt: today, destination: 'pond_details',
+    label: `Recovered today: ${recovered} dead shrimp. Total loss is unknown.`,
+    recommendation: 'Inspect the pond and compare recovered counts with previous days.',
+  });
+  if (day?.feedingResponse === 'weak') warnings.push({
+    code: 'weak_appetite', severity: 'warning', observedAt: today, destination: 'pond_details',
+    label: 'Weak feeding response recorded.', recommendation: 'Check feed trays, oxygen and shrimp behaviour.',
+  });
+  // Keep efficiency concerns visible without presenting them as acute pond stress.
+  const production = (f: OrsonRiskFinding) => ['high_fcr', 'slow_growth', 'feed_pressure_high', 'feed_pressure_low', 'biomass_model_disagreement'].includes(f.id)
+    || (f.id === 'cross_parameter_risk' && f.supportingMetricKeys?.includes('mbw'));
+  const performance = mergeEnterpriseWarnings([], report.findings.filter(f => production(f) && !f.isHistorical)
+    .map(f => f.severity === 'watch' ? { ...f, severity: 'warning' as const } : f));
+  const active = mergeEnterpriseWarnings(warnings, report.findings.filter(f => !production(f) && f.id !== 'mortality_spike'));
+  const mortalityRecord = pond.mortalityRecords?.find(r => normalizeFarmDateKey(r.date, timeZone) === today && r.observationType !== 'observed_recovered');
   return {
-    risk: mergedWarnings.some((warning) => warning.severity === 'critical')
-      ? 'high-risk'
-      : mergedWarnings.length > 0
-        ? 'warning'
-        : 'stable',
-    doc: getPondCurrentDoc(pond, timeZone),
-    warnings: mergedWarnings,
-    mortalityCount,
-    mortalityPercent,
-    mortalityBiomassKg,
-    mortalityDate: mortalityRecord?.date || undefined,
-    currentPopulation: metrics.currentPopulation,
+    risk: active.some(warning => warning.severity === 'critical') ? 'high-risk'
+      : active.length ? 'warning' : missing.length ? 'unknown' : 'stable',
+    doc: getPondCurrentDoc(pond, timeZone, now),
+    warnings: active, missing, performance, readings,
+    mortalityCount, mortalityPercent,
+    mortalityBiomassKg: mortalityCount * getMbwAtDate(pond, today, mortalityRecord?.mbwAtRecord) / 1000,
+    mortalityDate: mortalityCount || recovered ? today : undefined,
+    currentPopulation: population,
   };
 };
 

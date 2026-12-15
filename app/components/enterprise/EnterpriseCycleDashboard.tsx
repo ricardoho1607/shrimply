@@ -1,3 +1,4 @@
+import { useFarmDateKey } from '../../hooks/useFarmDateKey';
 import Svg, { Path } from 'react-native-svg';
 import { groupEnterprisePonds } from '../../../shared/enterprisePondRows';
 import { FARM_HEADER_OVERLAP, farmEdgeStyles } from '../FarmEdgeGradient';
@@ -18,6 +19,7 @@ import {
 import {
   getEnterprisePondStatus,
   getEnterpriseTechnicianLabel,
+  visiblePondAlerts,
   sortFarmBlocks,
   type EnterprisePondRisk,
   type EnterpriseTechnician,
@@ -88,6 +90,7 @@ interface EnterpriseCycleDashboardProps {
 type PondFilter = 'active' | 'inactive' | 'ended';
 
 const RISK_COLORS: Record<EnterprisePondRisk, { background: string; text: string; signal: string }> = {
+  unknown: { background: '#F1F5F9', signal: '#8294AC', text: '#475569' },
   stable: { background: '#E5F5F4', text: '#105654', signal: '#14867E' },
   warning: { background: '#FFF2D7', text: '#834607', signal: '#E29813' },
   'high-risk': { background: '#FFE3E5', text: '#A21F36', signal: '#D83F4E' },
@@ -158,10 +161,13 @@ export default function EnterpriseCycleDashboard({
   const sortedBlocks = useMemo(() => sortFarmBlocks(blocks), [blocks]);
   const activePonds = useMemo(() => ponds.filter((pond) => pond.cycleStatus !== 'ended'), [ponds]);
   const openCycles = useMemo(() => cycles.filter(isEnterpriseCycleOpen), [cycles]);
+  const farmDay = useFarmDateKey(timeZone);
   const statusByPond = useMemo(() => new Map(ponds.map((pond) => [
     pond.id,
     getEnterprisePondStatus(pond, timeZone),
-  ])), [ponds, timeZone]);
+  // Refresh date-only readings at farm midnight even when data is unchanged.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  ])), [ponds, timeZone, farmDay]);
   const activePhysicalPondIds = useMemo(() => new Set(ponds
     .filter((pond) => pond.cycleStatus !== 'ended')
     .flatMap((pond) => [pond.physicalPondId, pond.previousCyclePondId].filter((id): id is string => Boolean(id)))), [ponds]);
@@ -206,11 +212,12 @@ export default function EnterpriseCycleDashboard({
     [editingCycle, physicalPonds, ponds],
   );
   const riskLabels = {
+    unknown: copy.needsData,
     stable: t.enterprise.stable,
     warning: t.enterprise.warning,
     'high-risk': t.enterprise.highRisk,
   };
-  const riskCounts = { stable: 0, warning: 0, 'high-risk': 0 };
+  const riskCounts = { stable: 0, warning: 0, 'high-risk': 0, unknown: 0 };
   for (const pond of activePonds) riskCounts[statusByPond.get(pond.id)!.risk]++;
   const counts = {
     active: activePonds.length,
@@ -514,7 +521,7 @@ export default function EnterpriseCycleDashboard({
           </View>
           {pondFilter === 'active' && activePonds.length > 0 && (
             <View style={styles.legendRow}>
-              {(['high-risk', 'warning', 'stable'] as const).map(risk => (
+              {(['high-risk', 'warning', 'stable', 'unknown'] as const).map(risk => (
                 <TouchableOpacity key={risk} accessibilityRole="button" accessibilityState={{ selected: riskFilter === risk }}
                   style={[styles.legendItem, riskFilter === risk && { borderBottomColor: RISK_COLORS[risk].signal }]}
                   onPress={() => { setRiskFilter(riskFilter === risk ? null : risk); setCollapsed({}); }}>
@@ -615,7 +622,7 @@ export default function EnterpriseCycleDashboard({
                                 onPress={() => setSelectedPond(pond)}>
                                 <Text style={[styles.pondName, { color: colors.text }]} numberOfLines={2}>{pond.pondName}</Text>
                                 <Text style={[styles.pondMeta, { color: colors.text }]}>{meta}</Text>
-                                {!ended && risk !== 'stable' && <Ionicons style={styles.alertIcon} name={risk === 'warning' ? 'warning-outline' : 'warning'} size={12} color={colors.text} />}
+                                {!ended && risk !== 'stable' && <Ionicons style={styles.alertIcon} name={risk === 'unknown' ? 'help-circle-outline' : risk === 'warning' ? 'warning-outline' : 'warning'} size={12} color={colors.text} />}
                                 <Svg width="100%" height={15} style={styles.waterline} viewBox="0 0 100 24" preserveAspectRatio="none">
                                   <Path d="M0 10 Q12 3 25 10 T50 10 T75 10 T100 10 V24 H0Z" fill={colors.signal} fillOpacity={0.24} />
                                   <Path d="M0 16 Q12 23 25 16 T50 16 T75 16 T100 16 V24 H0Z" fill={colors.signal} fillOpacity={0.24} />
@@ -752,7 +759,28 @@ export default function EnterpriseCycleDashboard({
       <Modal visible={Boolean(selectedPond && selectedStatus)} transparent animationType="fade" onRequestClose={() => setSelectedPond(null)}>
         <View style={styles.centeredBackdrop}><View style={styles.dialogCard}>
           <View style={styles.modalHeader}><View style={styles.modalHeaderCopy}><Text style={styles.modalTitle}>{selectedPond?.pondName}</Text><Text style={styles.modalText}>DOC {selectedStatus?.doc}</Text></View><TouchableOpacity style={styles.closeModalButton} onPress={() => setSelectedPond(null)} accessibilityLabel={t.harvest.close}><Ionicons name="close" size={21} color="#334B5C" /></TouchableOpacity></View>
-          {selectedStatus?.risk === 'stable' ? <View style={styles.stablePanel}><Ionicons name="checkmark-circle" size={22} color="#1F6A39" /><Text style={styles.stableText}>{copy.stableHealth}</Text></View> : selectedStatus?.warnings.map((warning) => <View key={warning.code} style={[styles.warningPanel, warning.severity === 'critical' && styles.criticalPanel]}><Ionicons name="warning" size={19} color={warning.severity === 'critical' ? '#B42318' : '#8A5A00'} /><Text style={[styles.warningText, warning.severity === 'critical' && styles.criticalWarningText]}>{warning.label}</Text></View>)}
+          <ScrollView style={{ flexShrink: 1 }} contentContainerStyle={{ gap: 10 }}>
+            {selectedStatus?.risk === 'stable' && <View style={styles.stablePanel}><Ionicons name="checkmark-circle" size={22} color="#1F6A39" /><Text style={styles.stableText}>{copy.noAlerts}</Text></View>}
+            {visiblePondAlerts(selectedStatus?.warnings ?? []).map(warning => (
+              <View key={warning.code} style={[styles.warningPanel, warning.severity === 'critical' && styles.criticalPanel]}>
+                <Ionicons name="warning" size={18} color={warning.severity === 'critical' ? '#B42318' : '#8A5A00'} />
+                <View style={{ flex: 1, gap: 5 }}>
+                  {warning.observedAt && <Text style={styles.cycleDate}>{warning.observedAt}</Text>}
+                  <Text style={[styles.alertTitle, warning.severity === 'critical' && styles.criticalWarningText]}>{warning.label}</Text>
+                  {warning.recommendation && <Text style={styles.alertText}>{warning.recommendation}</Text>}
+                </View>
+              </View>
+            ))}
+            {!!selectedStatus?.missing?.length && <Text style={styles.dataGap}>{copy.checkData} · {selectedStatus.missing.join(', ')}</Text>}
+            {!!selectedStatus?.readings?.length && <Text style={styles.alertTitle}>{copy.readings}</Text>}
+            {selectedStatus?.readings?.map(row => <View key={row.label} style={styles.reading}>
+              <Text style={styles.alertText}>{row.label}</Text>
+              <Text style={styles.bold}>{row.value} {row.unit}</Text>
+              <Text style={styles.cycleDate}>{row.at}</Text>
+            </View>)}
+            {!!selectedStatus?.performance?.length && <Text style={styles.alertTitle}>{copy.performance}</Text>}
+            {selectedStatus?.performance?.map(item => <Text key={item.code} style={styles.alertText}>{item.label}</Text>)}
+          </ScrollView>
           <TouchableOpacity style={styles.primaryButton} onPress={() => { const pondId = selectedPond?.id; setSelectedPond(null); if (pondId) router.push({ pathname: '/ponddetails', params: { pondId } }); }}><Text style={styles.primaryButtonText}>{t.enterprise.openPondDetails}</Text></TouchableOpacity>
         </View></View>
       </Modal>
@@ -867,10 +895,10 @@ const styles = StyleSheet.create({
   summaryStatValue: { color: '#0F4C75', fontSize: 19, fontWeight: '900' },
   summaryStatValueWarning: { color: '#B45309' },
   summaryStatLabel: { marginTop: 2, color: '#6A8191', fontSize: 9, fontWeight: '800', letterSpacing: 0.5, textTransform: 'uppercase' },
-  legendRow: { flexDirection: 'row', backgroundColor: '#F8FAFC', borderTopWidth: 1, borderColor: '#D5E2EC', justifyContent: 'space-between', paddingHorizontal: 12 },
+  legendRow: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 5, backgroundColor: '#F8FAFC', borderTopWidth: 1, borderColor: '#D5E2EC', justifyContent: 'space-between', paddingHorizontal: 12 },
   legendItem: { flexDirection: 'row', alignItems: 'center', flexShrink: 1, gap: 5, minHeight: 44, borderBottomWidth: 2, borderColor: 'transparent' },
   legendDot: { width: 9, height: 9, borderRadius: 999 },
-  legendText: { color: '#1A3A5C', fontSize: 12, fontWeight: '500', flexShrink: 1 },
+  legendText: { color: '#1A3A5C', fontSize: 11, fontWeight: '500', flexShrink: 1 },
   scroll: { flex: 1 },
   scrollContent: { gap: 12 },
   listControls: { gap: 12 },
@@ -936,7 +964,7 @@ const styles = StyleSheet.create({
   modalBackdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: farmSurfaceColors.modalBackdrop },
   centeredBackdrop: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 20, backgroundColor: farmSurfaceColors.modalBackdrop },
   modalSheet: { maxHeight: '92%', borderTopLeftRadius: 24, borderTopRightRadius: 24, backgroundColor: '#FFFFFF', paddingHorizontal: 20, paddingTop: 18, paddingBottom: 22, gap: 16 },
-  dialogCard: { width: '100%', maxWidth: 460, borderRadius: 22, backgroundColor: '#FFFFFF', paddingHorizontal: 20, paddingTop: 18, paddingBottom: 20, gap: 14 },
+  dialogCard: { maxHeight: '90%', width: '100%', maxWidth: 460, borderRadius: 22, backgroundColor: '#FFFFFF', paddingHorizontal: 20, paddingTop: 18, paddingBottom: 20, gap: 14 },
   addMenuOption: { minHeight: 54, borderRadius: 13, borderWidth: 1, borderColor: '#D8E7F0', backgroundColor: '#F8FBFD', paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 11 },
   addMenuOptionText: { color: '#102F46', fontSize: 13, fontWeight: '800' },
   modalHeader: { minHeight: 40, flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 14 },
@@ -984,6 +1012,10 @@ const styles = StyleSheet.create({
   stableText: { color: '#1F6A39', fontSize: 12, fontWeight: '800' },
   warningPanel: { borderRadius: 12, backgroundColor: '#FFF8E8', padding: 13, flexDirection: 'row', alignItems: 'center', gap: 9 },
   criticalPanel: { backgroundColor: '#FDE8E8', borderWidth: 1, borderColor: '#FAA0A0' },
+  alertTitle: { fontSize: 13, fontWeight: '700', color: '#1A3A5C' },
+  alertText: { fontSize: 13, lineHeight: 19, color: '#334B5C' },
+  dataGap: { padding: 12, backgroundColor: '#F1F5F9', borderRadius: 10, fontSize: 13, color: '#334B5C' },
+  reading: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 5 },
   warningText: { flex: 1, color: '#754900', fontSize: 12, fontWeight: '700' },
   criticalWarningText: { color: '#8B1E1E' },
 });

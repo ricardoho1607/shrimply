@@ -27,6 +27,7 @@ interface WakeLockSentinelLike {
 }
 
 const riskClass: Record<EnterprisePondRisk, string> = {
+  unknown: styles.unknown,
   stable: styles.stable,
   warning: styles.warning,
   'high-risk': styles.highRisk,
@@ -60,7 +61,7 @@ export default function EnterpriseHealthDisplay({
     const risk = statusByPond.get(pond.id)?.risk || 'stable';
     counts[risk] += 1;
     return counts;
-  }, { stable: 0, warning: 0, 'high-risk': 0 } as Record<EnterprisePondRisk, number>), [ponds, statusByPond]);
+  }, { stable: 0, warning: 0, 'high-risk': 0, unknown: 0 } as Record<EnterprisePondRisk, number>), [ponds, statusByPond]);
 
   useEffect(() => {
     let wakeLock: WakeLockSentinelLike | null = null;
@@ -110,7 +111,7 @@ export default function EnterpriseHealthDisplay({
   );
 
   const getRiskLabel = (risk: EnterprisePondRisk) => (
-    risk === 'stable'
+    risk === 'unknown' ? t.enterpriseCycle.needsData : risk === 'stable'
       ? t.enterprise.stable
       : risk === 'warning'
         ? t.enterprise.warning
@@ -138,6 +139,7 @@ export default function EnterpriseHealthDisplay({
               ['stable', t.enterprise.stable],
               ['warning', t.enterprise.warning],
               ['high-risk', t.enterprise.highRisk],
+          ['unknown', t.enterpriseCycle.needsData],
             ] as const).map(([risk, label]) => (
               <span key={risk}>
                 <i className={`${styles.legendDot} ${riskClass[risk]}`} />

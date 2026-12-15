@@ -105,6 +105,7 @@ interface UnassignedPondOption {
 }
 
 const riskClass: Record<EnterprisePondRisk, string> = {
+  unknown: styles.unknown,
   stable: styles.stable,
   warning: styles.warning,
   'high-risk': styles.highRisk,
@@ -254,7 +255,7 @@ export default function EnterpriseDashboard({ ponds, timeZone }: EnterpriseDashb
   const riskCounts = useMemo(() => activePonds.reduce((counts, pond) => {
     counts[statusByPond.get(pond.id)?.risk || 'stable'] += 1;
     return counts;
-  }, { stable: 0, warning: 0, 'high-risk': 0 } as Record<EnterprisePondRisk, number>), [activePonds, statusByPond]);
+  }, { stable: 0, warning: 0, 'high-risk': 0, unknown: 0 } as Record<EnterprisePondRisk, number>), [activePonds, statusByPond]);
 
   const pondsForBlock = (blockId: string) => blockId === '__unassigned__'
     ? unassignedPonds
@@ -725,6 +726,7 @@ export default function EnterpriseDashboard({ ponds, timeZone }: EnterpriseDashb
           ['stable', t.enterprise.stable],
           ['warning', t.enterprise.warning],
           ['high-risk', t.enterprise.highRisk],
+          ['unknown', t.enterpriseCycle.needsData],
         ] as const).map(([risk, label]) => (
           <span key={risk}><i className={`${styles.legendDot} ${riskClass[risk]}`} />{label} {riskCounts[risk]}</span>
         ))}

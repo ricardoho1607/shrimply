@@ -49,6 +49,7 @@ type EnterpriseCycleFilter = 'active' | 'inactive' | 'ended';
 type EnterpriseDashboardRecord = Pond | PhysicalPond;
 
 const STATUS_COLORS: Record<EnterprisePondRisk, { background: string; border: string; text: string }> = {
+  unknown: { background: '#F1F5F9', border: '#CBD5E1', text: '#475569' },
   stable: { background: '#C1E1C1', border: '#C1E1C1', text: '#1F5132' },
   warning: { background: '#FAC898', border: '#FAC898', text: '#5A3700' },
   'high-risk': { background: '#FAA0A0', border: '#FAA0A0', text: '#721C24' },
@@ -129,7 +130,7 @@ export default function EnterpriseDashboard({
     const risk = statusByPondId.get(pond.id)?.risk || 'stable';
     counts[risk] += 1;
     return counts;
-  }, { stable: 0, warning: 0, 'high-risk': 0 } as Record<EnterprisePondRisk, number>), [activePonds, statusByPondId]);
+  }, { stable: 0, warning: 0, 'high-risk': 0, unknown: 0 } as Record<EnterprisePondRisk, number>), [activePonds, statusByPondId]);
 
   const getPondsForBlock = (blockId: string) => (
     blockId === '__unassigned__'
@@ -364,6 +365,7 @@ export default function EnterpriseDashboard({
           ['stable', t.enterprise.stable],
           ['warning', t.enterprise.warning],
           ['high-risk', t.enterprise.highRisk],
+          ['unknown', t.enterpriseCycle.needsData],
         ] as const).map(([risk, label]) => (
           <View key={risk} style={styles.legendItem}>
             <View style={[styles.legendDot, { backgroundColor: STATUS_COLORS[risk].border }]} />

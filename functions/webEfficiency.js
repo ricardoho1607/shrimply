@@ -67,7 +67,7 @@ function buildOverview(pond, timeZone, now = new Date()) {
     samplings: (pond.samplings || []).filter(record => record.date === date),
     webOverview: { metrics: calculateWebPondMetrics(pond, timeZone, operationalDate),
       previous: { currentBiomass: prior.currentBiomass, adjustedSR: prior.adjustedSR, currentPopulation: prior.currentPopulation },
-      enterpriseStatus: getEnterprisePondStatus(pond, timeZone), date, operationalDate },
+      enterpriseStatus: getEnterprisePondStatus(pond, timeZone, now), date, operationalDate },
   };
 }
 

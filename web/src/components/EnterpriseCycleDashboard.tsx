@@ -38,6 +38,7 @@ import {
 } from '@/hooks/useDashboardData';
 import {
   getEnterpriseTechnicianLabel,
+  visiblePondAlerts,
   sortFarmBlocks,
   type EnterprisePond,
   type EnterprisePondRisk,
@@ -103,6 +104,7 @@ interface UnassignedPondOption {
 }
 
 const riskClass: Record<EnterprisePondRisk, string> = {
+  unknown: styles.unknown,
   stable: styles.stable,
   warning: styles.warning,
   'high-risk': styles.highRisk,
@@ -241,11 +243,12 @@ export default function EnterpriseCycleDashboard({ ponds, timeZone }: Enterprise
       : [],
   ), [editingCycle, physicalPonds, ponds]);
   const riskLabels = {
+    unknown: copy.needsData,
     stable: t.enterprise.stable,
     warning: t.enterprise.warning,
     'high-risk': t.enterprise.highRisk,
   };
-  const riskCounts = { stable: 0, warning: 0, 'high-risk': 0 };
+  const riskCounts = { stable: 0, warning: 0, 'high-risk': 0, unknown: 0 };
   for (const pond of activePonds) riskCounts[statusByPond.get(pond.id)!.risk]++;
   const counts = {
     active: activePonds.length,
@@ -692,7 +695,7 @@ export default function EnterpriseCycleDashboard({ ponds, timeZone }: Enterprise
         {pondFilter === 'active' && activePonds.length > 0 && (
           <div className={styles.health} role="group" aria-label={t.enterprise.livePondHealth}>
             <strong>{t.enterprise.livePondHealth}</strong>
-            {(['high-risk', 'warning', 'stable'] as const).map(risk => (
+            {(['high-risk', 'warning', 'stable', 'unknown'] as const).map(risk => (
               <button key={risk} type="button" className={riskClass[risk]} aria-pressed={riskFilter === risk}
                 onClick={() => { setRiskFilter(riskFilter === risk ? null : risk); setCollapsed({}); }}>
                 <i aria-hidden="true" />
@@ -771,7 +774,8 @@ export default function EnterpriseCycleDashboard({ ponds, timeZone }: Enterprise
                           return (
                             <button title={label} aria-label={`${pond.pondName} ${label} DOC ${pondStatus?.doc ?? 0}`} key={pond.id} type="button" className={`${styles.pondTile} ${tone}`} onClick={() => setSelectedPond(pond)}>
                               <span>{pond.pondName}</span>
-                              {pond.cycleStatus !== 'ended' && pondStatus?.risk !== 'stable' && <AlertTriangle size={14} aria-hidden="true" />}
+                              {pond.cycleStatus !== 'ended' && pondStatus?.risk === 'unknown' && <span className={styles.question}>?</span>}
+                              {pond.cycleStatus !== 'ended' && (pondStatus?.risk === 'warning' || pondStatus?.risk === 'high-risk') && <AlertTriangle size={14} aria-hidden="true" />}
                               <svg className={styles.waterline} viewBox="0 0 100 24" preserveAspectRatio="none" aria-hidden="true">
                                 <path d="M0 10 Q12 3 25 10 T50 10 T75 10 T100 10 V24 H0Z" />
                                 <path d="M0 16 Q12 23 25 16 T50 16 T75 16 T100 16 V24 H0Z" />
@@ -945,17 +949,39 @@ export default function EnterpriseCycleDashboard({ ponds, timeZone }: Enterprise
               <button className={styles.iconButton} onClick={() => setSelectedPond(null)} aria-label={copy.close}><X size={20} /></button>
             </div>
             {selectedStatus.risk === 'stable' ? (
-              <div className={styles.stablePanel}><CheckCircle2 size={21} />{copy.stableHealth}</div>
+              <div className={styles.stablePanel}><CheckCircle2 size={21} />{copy.noAlerts}</div>
             ) : (
               <div className={styles.warningList}>
-                {selectedStatus.warnings.map((warning) => (
+                {visiblePondAlerts(selectedStatus.warnings).map((warning) => (
                   <div
                     key={warning.code}
                     className={warning.severity === 'critical' ? styles.criticalItem : styles.warningItem}
                   >
-                    <AlertTriangle size={18} /><span>{warning.label}</span>
+                    <AlertTriangle size={18} />
+                    <div className={styles.alertCopy}>
+                      {warning.observedAt && <small>{warning.observedAt}</small>}
+                      <strong>{warning.label}</strong>
+                      {warning.recommendation && <p>{warning.recommendation}</p>}
+                    </div>
                   </div>
                 ))}
+              </div>
+            )}
+            {Boolean(selectedStatus.missing?.length) && (
+              <p className={styles.dataGap}>{copy.checkData} · {selectedStatus.missing.join(', ')}</p>
+            )}
+            {Boolean(selectedStatus.readings?.length) && (
+              <div className={styles.readings}>
+                <strong>{copy.readings}</strong>
+                {selectedStatus.readings.map(row => (
+                  <div key={row.label}><span>{row.label}</span><b>{row.value} {row.unit}</b><small>{row.at}</small></div>
+                ))}
+              </div>
+            )}
+            {Boolean(selectedStatus.performance?.length) && (
+              <div className={styles.alertCopy}>
+                <strong>{copy.performance}</strong>
+                {selectedStatus.performance.map(item => <p key={item.code}>{item.label}</p>)}
               </div>
             )}
             <Link className={styles.saveButton} href={`/dashboard/ponds/detail?id=${selectedPond.id}`}>{t.enterprise.openPondDetails}</Link>

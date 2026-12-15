@@ -2,6 +2,7 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.analyzePondsRisks = exports.compareWholeFarmRiskReports = exports.analyzePondRisks = void 0;
+const fieldWater_1 = require("./fieldWater");
 const evaluateCrossParameterRules_1 = require("./knowledge/evaluateCrossParameterRules");
 const farmDate_1 = require("../orsonDomain/farmDate");
 const orsonEvidence_1 = require("../orsonDomain/orsonEvidence");
@@ -65,7 +66,7 @@ const qualifyFindingEvidence = (finding, metrics, asOf) => {
     if (finding.severity === 'info' || finding.id === 'missing_data')
         return finding;
     const keys = finding.supportingMetricKeys ?? evidenceKeysByFinding[finding.id] ?? [];
-    const evidence = keys.map((key) => metrics.evidence?.allMetrics[key] ?? null);
+    const evidence = keys.map((key) => finding.measurementEvidence?.find(item => item.metric === key) ?? metrics.evidence?.allMetrics[key] ?? null);
     const validEvidence = evidence.filter((item) => item !== null);
     const fresh = validEvidence.map((item) => ({
         item,
@@ -128,18 +129,15 @@ const severityFromLabStatus = (status) => {
         return 'watch';
     return null;
 };
-const latestLabWaterMetrics = (metrics) => {
-    const statuses = [
-        ...(metrics.labContext.latest ? [metrics.labContext.latest] : []),
-        ...metrics.labContext.byType,
-    ].sort((a, b) => (b.sampleDate ?? '').localeCompare(a.sampleDate ?? ''));
-    return statuses.find((status) => status.metrics?.waterQuality)?.metrics?.waterQuality ?? null;
-};
 const analyzePondRisks = (metrics, generatedAt = new Date()) => {
     const findings = [...(0, evaluateCrossParameterRules_1.evaluateCrossParameterRules)(metrics)];
     const dataScore = metrics.dataCompleteness.score;
-    const labSeverity = severityFromLabStatus(metrics.labContext.worstStatus);
-    const labWater = latestLabWaterMetrics(metrics);
+    const labs = [
+        ...(metrics.labContext.latest ? [metrics.labContext.latest] : []),
+        ...metrics.labContext.byType,
+    ].sort((a, b) => (b.sampleDate ?? '').localeCompare(a.sampleDate ?? ''));
+    const waterReport = labs.find(report => report.metrics?.waterQuality);
+    const labWater = waterReport?.metrics?.waterQuality;
     // Re-evaluate measurement age when producing the report; cached metric evidence
     // may have been calculated before a later risk evaluation.
     const asOfDateKey = generatedAt;
@@ -181,30 +179,40 @@ const analyzePondRisks = (metrics, generatedAt = new Date()) => {
             : (0, orsonEvidence_1.evaluateMeasurementFreshness)(null, asOfDateKey, { domain: 'water', timeZone });
     const isPhFresh = Boolean(phFreshness?.isFresh);
     const labEvidence = metrics.evidence?.allMetrics?.lab ?? null;
-    const labDate = labWater?.date ?? metrics.labContext.latest?.sampleDate ?? labEvidence?.date ?? null;
-    const labFreshness = labWater
-        ? (0, orsonEvidence_1.evaluateMeasurementFreshness)({ date: labWater.date, measuredAt: labWater.measuredAt ?? metrics.labContext.latest?.measuredAt }, asOfDateKey, { domain: 'lab', timeZone })
-        : labEvidence
-            ? (0, orsonEvidence_1.evaluateMeasurementFreshness)(labEvidence, asOfDateKey, { domain: 'lab', timeZone })
-            : (0, orsonEvidence_1.evaluateMeasurementFreshness)(null, asOfDateKey, { domain: 'lab', timeZone });
-    const isLabFresh = Boolean(labFreshness?.isFresh);
-    if (labSeverity) {
-        const latestLab = metrics.labContext.latest ?? metrics.labContext.byType[0] ?? null;
+    // Each report owns its sample time. A newer report of a different type cannot renew it.
+    const sourceFor = (report, water = false) => {
+        const sample = water ? report.metrics?.waterQuality : null;
+        const date = sample?.date ?? report.sampleDate;
+        const measuredAt = sample?.measuredAt ?? (date === report.sampleDate ? report.measuredAt : null);
+        const age = (0, orsonEvidence_1.evaluateMeasurementFreshness)({ date, measuredAt }, generatedAt, { domain: 'lab', timeZone });
+        return { ...labEvidence, metric: 'lab', domain: 'lab', sourceId: report.labReportId,
+            pondId: metrics.pondId, cycleId: report.cycleId ?? metrics.evidence?.cycleId ?? null,
+            date, measuredAt: measuredAt ?? null, precision: measuredAt ? 'timestamp' : 'date-only',
+            ageDays: age.ageDays, isFresh: age.isFresh, isStale: age.isStale };
+    };
+    const waterSource = waterReport && sourceFor(waterReport, true);
+    const labDate = waterSource?.date;
+    const isLabFresh = Boolean(waterSource?.isFresh);
+    const ranked = labs.filter(report => severityFromLabStatus(report.status)).sort((a, b) => severityRank[severityFromLabStatus(b.status)] - severityRank[severityFromLabStatus(a.status)]);
+    const latestLab = ranked.find(report => sourceFor(report).isFresh) ?? ranked[0];
+    const labSeverity = severityFromLabStatus(latestLab?.status ?? null);
+    if (latestLab && labSeverity) {
         const labLabel = latestLab?.reportType ? `${latestLab.reportType.replace(/_/g, ' ')} lab` : 'Latest lab report';
-        const issue = latestLab?.mainIssue ?? metrics.labContext.unresolvedRisks[0] ?? 'A lab result needs attention.';
+        const issue = latestLab.mainIssue ?? latestLab.keyRisks[0] ?? 'A lab result needs attention.';
         const evidence = [
             latestLab?.sampleDate ? `Sample date: ${latestLab.sampleDate}` : null,
             latestLab?.status ? `Lab status: ${latestLab.status}` : null,
-            ...metrics.labContext.unresolvedRisks.slice(0, 3).map((risk) => `Lab risk: ${risk}`),
+            ...latestLab.keyRisks.slice(0, 3).map((risk) => `Lab risk: ${risk}`),
         ].filter((item) => Boolean(item));
         findings.push(createFinding({
             id: 'lab_report_risk',
+            measurementEvidence: [sourceFor(latestLab)],
             severity: labSeverity,
             confidence: 0.9,
             title: 'Lab report needs attention',
-            summary: `${labLabel} is marked ${metrics.labContext.worstStatus}: ${issue}`,
+            summary: `${labLabel} is marked ${latestLab.status}: ${issue}`,
             evidence,
-            recommendation: metrics.labContext.recommendations[0] ??
+            recommendation: latestLab.recommendations[0] ??
                 'Treat the confirmed lab finding as high-confidence context and compare it with the latest water quality, growth, appetite, and mortality trends.',
             metricRefs: ['labContext'],
             eventDate: latestLab?.sampleDate ?? undefined,
@@ -246,7 +254,7 @@ const analyzePondRisks = (metrics, generatedAt = new Date()) => {
             }));
         }
     }
-    if (latestAmmoniaRecord && hasNumber(latestAmmoniaRecord.ammoniaMgL) && latestAmmoniaRecord.ammoniaMgL >= 1) {
+    if (latestAmmoniaRecord && ['TAN', 'TAN-N'].includes(latestAmmoniaRecord.diagnosticMeasurements?.ammoniaBasis ?? 'TAN-N') && hasNumber(latestAmmoniaRecord.ammoniaMgL) && latestAmmoniaRecord.ammoniaMgL >= 1) {
         findings.push(createFinding({
             id: 'ammonia_elevated',
             severity: latestAmmoniaRecord.ammoniaMgL > 2 ? 'critical' : 'warning',
@@ -786,7 +794,16 @@ const analyzePondRisks = (metrics, generatedAt = new Date()) => {
             metricRefs: ['dataCompleteness'],
         }));
     }
-    const qualifiedFindings = findings.map((finding) => qualifyFindingEvidence(finding, metrics, generatedAt));
+    const qualifiedFindings = findings.map((finding) => qualifyFindingEvidence(waterSource && evidenceKeysByFinding[finding.id]?.includes('lab') && finding.id !== 'lab_report_risk'
+        ? { ...finding, measurementEvidence: [waterSource] } : finding, metrics, generatedAt));
+    // Field assessments validate the individual measurement times, including split morning/evening entries.
+    for (const finding of (0, fieldWater_1.evaluateFieldWater)(metrics, generatedAt)) {
+        const index = qualifiedFindings.findIndex(item => item.id === finding.id && !item.isHistorical);
+        if (index < 0)
+            qualifiedFindings.push(finding);
+        else if (severityRank[finding.severity] >= severityRank[qualifiedFindings[index].severity])
+            qualifiedFindings[index] = finding;
+    }
     qualifiedFindings.sort(orsonEvidence_1.compareRiskFindings);
     return {
         pondId: metrics.pondId,

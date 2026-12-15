@@ -46,6 +46,8 @@ const firstNumber = (...values) => {
     }
     return null;
 };
+// Field measurements may come from keyboards using a decimal comma.
+const waterNumber = (...values) => firstNumber(...values.map(value => typeof value === 'string' && /^-?\d+,\d+$/.test(value.trim()) ? value.replace(',', '.') : value));
 const firstString = (...values) => {
     for (const value of values) {
         const parsed = toStringOrNull(value);
@@ -509,8 +511,8 @@ const normalizeRecord = (record, docStartDate, timeZone) => {
         || (subHarvestBiomass !== null && subHarvestSize !== null))
         ? ((mainHarvestBiomass ?? 0) * (mainHarvestSize ?? 0)) + ((subHarvestBiomass ?? 0) * (subHarvestSize ?? 0))
         : null;
-    const rawNitrite = firstNumber(record.nitriteMgL, record.nitrite);
-    const nitriteBasis = firstString(record.nitriteBasis) ?? (rawNitrite !== null ? 'NO2' : null);
+    const rawNitrite = waterNumber(record.nitriteMgL, record.nitrite);
+    const nitriteBasis = firstString(record.nitriteBasis, record.nitrogenBasis);
     const rawMorningDepth = firstNumber(record.waterDepthCmMorning, record.waterDepthMorning);
     const rawEveningDepth = firstNumber(record.waterDepthCmEvening, record.waterDepthEvening);
     const rawGenericDepth = firstNumber(record.waterDepthCm, record.waterDepth);
@@ -534,9 +536,9 @@ const normalizeRecord = (record, docStartDate, timeZone) => {
                 ? 'normal'
                 : null));
     const waterExchangePercent = firstNumber(record.waterExchangePercent, record.waterExchange);
-    const alkalinityMgL = firstNumber(record.alkalinityMgL, record.alkalinity);
-    const temperatureMorningC = firstNumber(record.temperatureMorningC, record.temperatureMorning);
-    const temperatureEveningC = firstNumber(record.temperatureEveningC, record.temperatureEvening);
+    const alkalinityMgL = waterNumber(record.alkalinityMgL, record.alkalinity);
+    const temperatureMorningC = waterNumber(record.temperatureMorningC, record.temperatureMorning);
+    const temperatureEveningC = waterNumber(record.temperatureEveningC, record.temperatureEvening);
     const transparencyMorningCm = firstNumber(record.transparencyMorningCm, record.transparencyMorning);
     const transparencyEveningCm = firstNumber(record.transparencyEveningCm, record.transparencyEvening);
     const normalized = {
@@ -556,18 +558,18 @@ const normalizeRecord = (record, docStartDate, timeZone) => {
         mortalityNotes: firstString(record.notes),
         feedKg,
         samplingFeedEstimateKg: mbwG !== null ? (0, orsonEvidence_1.parseFeedKg)(record.feed) : null,
-        phMorning: firstNumber(record.phMorning),
-        phEvening: firstNumber(record.phEvening),
-        doMorning: firstNumber(record.doMorning),
-        doEvening: firstNumber(record.doEvening),
-        salinityPpt: firstNumber(record.salinity),
+        phMorning: waterNumber(record.phMorning),
+        phEvening: waterNumber(record.phEvening),
+        doMorning: waterNumber(record.doMorning),
+        doEvening: waterNumber(record.doEvening),
+        salinityPpt: waterNumber(record.salinity),
         transparencyCm: firstNumber(record.transparency),
         transparencyMorningCm,
         transparencyEveningCm,
-        temperatureC: firstNumber(record.temp, record.temperature, record.temperatureC),
+        temperatureC: waterNumber(record.temp, record.temperature, record.temperatureC),
         temperatureMorningC,
         temperatureEveningC,
-        ammoniaMgL: firstNumber(record.ammonia, record.ammoniaMgL),
+        ammoniaMgL: waterNumber(record.ammonia, record.ammoniaMgL),
         alkalinityMgL,
         nitriteMgL: rawNitrite,
         nitriteBasis,
@@ -578,8 +580,11 @@ const normalizeRecord = (record, docStartDate, timeZone) => {
             alkalinityMgL,
             tanMgL: firstNumber(record.tanMgL),
             nitriteMgL: rawNitrite,
-            nitriteBasis,
-            nitrogenBasis: firstString(record.nitrogenBasis),
+            nitriteBasis: rawNitrite === null ? undefined : nitriteBasis ?? 'unknown',
+            nitrogenBasis: firstString(record.nitrogenBasis, record.nitriteBasis),
+            // Older forms explicitly requested TAN. An empty selection on newer forms is unknown.
+            ammoniaBasis: waterNumber(record.ammonia, record.ammoniaMgL) === null ? undefined
+                : record.ammoniaBasis === undefined ? 'TAN-N' : firstString(record.ammoniaBasis) ?? 'unknown',
             temperatureMorningC,
             temperatureEveningC,
             transparencyMorningCm,
@@ -647,7 +652,29 @@ const normalizePondData = (pond, options = {}) => {
             mortality: record.count,
         }))
         : [];
-    const rawRecords = [...rawSamplingRecords, ...rawMortalityRecords];
+    // A daily row may contain observations from different times. Keep each field on
+    // its measurement clock without copying feed, stocking or mortality values.
+    const timedFields = ['doMorning', 'doEvening', 'phMorning', 'phEvening', 'temperature', 'temperatureMorning',
+        'temperatureEvening', 'salinity', 'alkalinity', 'ammonia', 'nitriteMgL', 'transparency', 'shrimpBehaviour', 'weatherEvent', 'sludgeLoad', 'surfaceScum'];
+    const rawRecords = [...rawSamplingRecords.flatMap((row) => {
+            if (!row?.observedAtByField)
+                return [row];
+            const rest = { ...row };
+            const byTime = new Map();
+            for (const key of timedFields) {
+                const at = row.observedAtByField[key];
+                if (!at || row[key] == null)
+                    continue;
+                delete rest[key];
+                if (!normalizeObservedAt(at))
+                    continue;
+                if (!byTime.has(at))
+                    byTime.set(at, { id: row.id, cycleId: row.cycleId, pondCycleId: row.pondCycleId,
+                        measuredAt: at, ammoniaBasis: row.ammoniaBasis, nitriteBasis: row.nitriteBasis });
+                byTime.get(at)[key] = row[key];
+            }
+            return [rest, ...byTime.values()];
+        }), ...rawMortalityRecords];
     const records = rawRecords
         .filter((record) => record && typeof record === 'object')
         .map((record) => normalizeRecord(record, docStartDate, options.timeZone))

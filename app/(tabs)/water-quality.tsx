@@ -3,6 +3,7 @@ import { getUserErrorMessage } from '../../shared/userError';
 import { AppAlert as Alert } from '../../components/alerts/appAlert';
 import { filterPondRecordsForUser } from '../../shared/pondAssignments';
 import { useFarmDateKey } from '../hooks/useFarmDateKey';
+import { waterReadingText } from '../../shared/sop/waterReadingCopy';
 import { parseObservationTimes } from '../../shared/sop/observationTimes';
 import { labMeasurementLabel, validateLabRow } from '../../functions/shared/labMeasurementContract';
 import React, { useState, useMemo, useCallback, useRef } from "react";
@@ -88,6 +89,8 @@ interface WaterQualityValues {
   alkalinity: string;
   ammonia: string;
   ammoniaBasis: string;
+  nitriteMgL: string;
+  nitriteBasis: string;
   operationalNotes: string;
   weatherEvent: WeatherEvent | null;
   waterExchangePercent: string;
@@ -109,6 +112,8 @@ const createEmptyWaterQualityValues = (): WaterQualityValues => ({
   alkalinity: '',
   ammonia: '',
   ammoniaBasis: '',
+  nitriteMgL: '',
+  nitriteBasis: '',
   operationalNotes: '',
   weatherEvent: null,
   waterExchangePercent: '',
@@ -211,7 +216,8 @@ export default function WaterQualityScreen() {
   const bottomTabSpace = useFarmTabBarSpace();
   const addButtonBottom = Math.max(bottomTabSpace + 12, 30);
   const { user, company } = useAuth();
-  const { t } = useLanguage();
+  const { t, currentLanguage } = useLanguage();
+  const waterLabel = (label: string) => waterReadingText(label, currentLanguage);
   const cycles = usePondStore((state) => state.cycles);
   const { ponds, addWaterQuality } = usePondStore(useShallow((state) => ({
     ponds: state.ponds,
@@ -437,6 +443,7 @@ export default function WaterQualityScreen() {
       waterDepthCm: values.waterDepthCm.trim(), alkalinity: values.alkalinity.trim(),
       waterQualityRecordedByName: user?.name || user?.email?.split('@')[0] || undefined,
       weatherEvent: values.weatherEvent,
+      nitriteMgL: values.nitriteMgL.trim(), nitriteBasis: values.nitriteBasis,
       ammonia: values.ammonia.trim(), ammoniaBasis: values.ammoniaBasis, operationalNotes: values.operationalNotes.trim(),
       waterExchangePercent: values.waterExchangePercent.trim(), sludgeLoad: values.sludgeLoad,
       surfaceScum: values.surfaceScum, shrimpBehaviour: values.shrimpBehaviour,
@@ -459,7 +466,8 @@ export default function WaterQualityScreen() {
       temperature: todayWQRecord.temperature || '', waterAppearance: todayWQRecord.waterAppearance || '',
       waterDepthCm: todayWQRecord.waterDepthCm || '', alkalinity: todayWQRecord.alkalinity || '',
       weatherEvent: todayWQRecord.weatherEvent || null,
-      ammonia: todayWQRecord.ammonia || '', ammoniaBasis: todayWQRecord.ammoniaBasis || '', operationalNotes: todayWQRecord.operationalNotes || '',
+      nitriteMgL: String(todayWQRecord.nitriteMgL ?? ''), nitriteBasis: todayWQRecord.nitriteBasis || '',
+      ammonia: String(todayWQRecord.ammonia ?? ''), ammoniaBasis: todayWQRecord.ammoniaBasis ?? (todayWQRecord.ammonia ? 'TAN-N' : ''), operationalNotes: todayWQRecord.operationalNotes || '',
       waterExchangePercent: todayWQRecord.waterExchangePercent || '', sludgeLoad: todayWQRecord.sludgeLoad || null,
       surfaceScum: todayWQRecord.surfaceScum ?? null, shrimpBehaviour: todayWQRecord.shrimpBehaviour || null,
     } : createEmptyWaterQualityValues());
@@ -1286,15 +1294,26 @@ export default function WaterQualityScreen() {
                       <Input label={`${t.waterQuality.temperature} (°C)`} value={values.temperature} onChange={updateValue('temperature')} placeholder="e.g., 29" />
                     </View>
                     <View style={styles.inputGroup}>
-                      <Input label={`${t.waterQuality.ammonia} (mg/L)`} value={values.ammonia} onChange={updateValue('ammonia')} placeholder="e.g., 0.35" />
+                      <Input label={`${t.waterQuality.ammonia.replace(/\s*\(TAN\)/i, '')} (mg/L)`} value={values.ammonia} onChange={updateValue('ammonia')} placeholder="e.g., 0.35" />
                     </View>
                   </View>
 
-                  <Text style={styles.conditionLabel}>Ammonia analytical basis (use the test kit label)</Text>
+                  <Text style={styles.conditionLabel}>{waterLabel('Ammonia test-kit unit')}</Text>
                   <View style={styles.conditionOptions}>
                     {['', 'TAN-N', 'NH3-N', 'NH3'].map(basis=><TouchableOpacity key={basis || 'unknown'} accessibilityRole="radio" accessibilityState={{checked:values.ammoniaBasis===basis}} style={[styles.conditionOption,values.ammoniaBasis===basis&&styles.conditionOptionSelected]} onPress={()=>setValues(prev=>({...prev,ammoniaBasis:basis}))}><Text style={[styles.conditionOptionText,values.ammoniaBasis===basis&&styles.conditionOptionTextSelected]}>{basis || 'Unknown'}</Text></TouchableOpacity>)}
                   </View>
 
+                  <Input label={waterLabel('Nitrite (mg/L)')} value={values.nitriteMgL} onChange={updateValue('nitriteMgL')} placeholder="0.00" />
+                  <Text style={styles.conditionLabel}>{waterLabel('Nitrite test-kit unit')}</Text>
+                  <View style={styles.conditionOptions}>
+                    {['', 'NO2-N', 'NO2'].map(basis => (
+                      <TouchableOpacity key={basis || 'unknown'} accessibilityRole="radio" accessibilityState={{ checked: values.nitriteBasis === basis }}
+                        style={[styles.conditionOption, values.nitriteBasis === basis && styles.conditionOptionSelected]}
+                        onPress={() => setValues(prev => ({ ...prev, nitriteBasis: basis }))}>
+                        <Text style={[styles.conditionOptionText, values.nitriteBasis === basis && styles.conditionOptionTextSelected]}>{basis || waterLabel('Check the test-kit label')}</Text>
+                      </TouchableOpacity>
+                    ))}
+                  </View>
                   <Input label={t.waterQuality.waterExchangePercent} value={values.waterExchangePercent} onChange={updateValue('waterExchangePercent')} placeholder="e.g., 10" />
 
                   <Text style={styles.conditionLabel}>{t.waterQuality.weatherEvent}</Text>

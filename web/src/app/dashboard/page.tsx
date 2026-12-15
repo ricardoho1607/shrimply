@@ -234,15 +234,15 @@ function PondCard({ pond, calculateMetrics, timeZone }: { pond: Pond; calculateM
             style={{
               padding: '4px 7px',
               borderRadius: '999px',
-              background: pondStatus.risk === 'high-risk' ? '#FEE2E2' : '#FEF3C7',
-              color: pondStatus.risk === 'high-risk' ? '#991B1B' : '#92400E',
+              background: pondStatus.risk === 'high-risk' ? '#FEE2E2' : pondStatus.risk === 'unknown' ? '#F1F5F9' : '#FEF3C7',
+              color: pondStatus.risk === 'high-risk' ? '#991B1B' : pondStatus.risk === 'unknown' ? '#475569' : '#92400E',
               fontSize: '0.52rem',
               fontWeight: 800,
               letterSpacing: '0.04em',
               whiteSpace: 'nowrap',
             }}
           >
-            {pondStatus.risk === 'high-risk' ? copy('HIGH RISK') : copy('WARNING')}
+            {pondStatus.risk === 'high-risk' ? copy('HIGH RISK') : pondStatus.risk === 'unknown' ? t.enterpriseCycle.needsData : copy('WARNING')}
           </span>
         )}
         metrics={[
