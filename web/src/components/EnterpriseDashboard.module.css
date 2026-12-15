@@ -228,36 +228,66 @@
   }
 }
 
-.toolbar, .search, .toolbar button, .health button { display: flex; align-items: center; gap: 10px; }
-.toolbar { justify-content: space-between; flex-wrap: wrap; }
-.toolbar .cycleFilters { display: flex; background: #e5edf4; padding: 4px; border-radius: 12px; gap: 2px; }
-.toolbar button { justify-content: center; padding: 9px 16px; background: transparent; color: #43576c; border-radius: 9px; }
-.toolbar button[aria-pressed=true] { background: var(--primary); color: white; }
-.toolbar b { font-variant-numeric: tabular-nums; opacity: .85; }
-.search { padding: 0 14px; height: 42px; background: white; border: 1px solid var(--border); border-radius: 11px; color: var(--text-muted); }
+.farm { color: var(--navy); font-family: var(--sans, 'Plus Jakarta Sans', sans-serif); line-height: 1.45; }
+.farm button, .search input { font-family: inherit; }
+.farm h1 { font-size: var(--text-page); font-weight: 600; letter-spacing: -.035em; color: var(--navy); }
+.farm .enterpriseTitleCopy p { font-weight: 500; }
+.farm .enterpriseTitleActions button { border-radius: var(--radius-control); min-height: 40px; font-size: 13px; }
+.board { background: white; border: 1px solid var(--shell-border); border-radius: var(--radius-md); overflow: hidden; }
+.toolbar, .toolbar button, .search, .health, .health button { display: flex; align-items: center; }
+.toolbar { padding: 0 18px; justify-content: space-between; border-bottom: 1px solid var(--shell-border); gap: 12px; }
+.toolbar .cycleFilters { display: flex; gap: 24px; }
+.toolbar button { background: none; color: var(--text-muted); padding: 0; gap: 7px; height: 60px; font-size: 13px; border-radius: 0; }
+.toolbar button[aria-pressed=true], .toolbar button:hover { color: var(--primary); box-shadow: inset 0 -3px var(--primary); }
+.toolbar b, .board .productionCycleCopy b { font-size: 11px; font-weight: 600; padding: 2px 6px; border-radius: 6px; background: var(--bg-mid); color: var(--text-muted); }
+.toolbar button[aria-pressed=true] b { color: white; background: var(--primary); }
+.search { padding: 0 12px; gap: 8px; height: 38px; background: var(--bg-dark); border: 1px solid var(--border); border-radius: var(--radius-control); color: var(--text-muted); }
 .search:focus-within { outline: 2px solid var(--primary); }
-.search input { border: none; outline: none; background: transparent; font: inherit; font-size: .85rem; color: var(--text-primary); width: 215px; min-width: 0; }
-.health { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 12px; }
-.health button { padding: 14px 18px; border: 1px solid var(--border); border-radius: 14px; background: white; cursor: pointer; font: inherit; font-size: .9rem; font-weight: 600; }
-.health b { margin-left: auto; font-size: 1.45rem; }
-.health button[aria-pressed=true], .health button:hover, .productionCycleBody button:hover { box-shadow: inset 0 0 0 2px currentColor; }
-.productionCycleBody .cyclePondPreview { grid-template-columns: repeat(auto-fill,minmax(min(124px,100%),1fr)); gap: 10px; }
-.productionCycleBody .pondTile { padding: 12px; justify-items: start; text-align: left; border-radius: 10px; font-size: .96rem; gap: 3px; }
-.productionCycleBody .pondTile small { margin: 0; opacity: 1; font-size: .74rem; font-weight: 500; }
-.productionCycleBody .pondTile span { font-weight: 700; margin-bottom: 3px; }
-.productionCycleBody .stable { background: #e1f5ec; border-color: #bce6d3; color: #116348; }
-.productionCycleBody .warning { background: #fff1d2; border-color: #ffda8e; color: #835000; }
-.productionCycleBody .highRisk { background: #ffe3e3; border-color: #f6aaaa; color: #a01d32; }
-.productionCycleBody .plannedPond { cursor: default; }
-.health .stable { color: #116348; }
-.health .warning { color: #835000; }
-.health .highRisk { color: #a01d32; }
-@media (max-width: 740px) {
-  .toolbar .cycleFilters, .search, .search input { width: 100%; }
-  .toolbar button { flex: 1; padding: 9px 3px; gap: 5px; font-size: .76rem; }
-  .health { gap: 6px; }
-  .health button { flex-direction: column; padding: 10px 3px; gap: 4px; font-size: .74rem; }
-  .health b { margin: 0; font-size: 1.15rem; }
-  .productionCycleBody .cyclePondPreview { grid-template-columns: repeat(auto-fill,minmax(92px,1fr)); gap: 6px; }
-  .productionCycleBody .pondTile { padding: 9px; }
+.search input { border: 0; outline: 0; background: none; font-size: 13px; color: var(--text-primary); width: 190px; min-width: 0; }
+.health { padding: 4px 18px; gap: 18px; flex-wrap: wrap; color: var(--text-muted); background: var(--bg-dark); border-bottom: 1px solid var(--border); }
+.health strong { margin-right: auto; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: var(--tracking-caps); }
+.health button { gap: 6px; font-size: 12px; background: none; border: 0; min-height: 36px; cursor: pointer; color: var(--ocean); font-weight: 500; }
+.health button:hover, .health button[aria-pressed=true] { box-shadow: inset 0 -2px var(--signal); }
+.health button[aria-pressed=true] { font-weight: 700; }
+.health i { background: var(--signal); width: 9px; height: 9px; border-radius: 50%; }
+.board .stable { --signal: #14867e; --water: #e5f5f4; --ink: #105654; }
+.board .warning { --signal: #e29813; --water: #fff2d7; --ink: #834607; }
+.board .highRisk { --signal: #d83f4e; --water: #ffe3e5; --ink: #a21f36; }
+.board .ended { --signal: #738698; --water: var(--bg-mid); --ink: var(--ocean); }
+.board .blockList { gap: 0; }
+.board .productionCycle { border: 0; border-radius: 0; padding: 12px 18px 18px; }
+.board .productionCycle + .productionCycle { border-top: 1px solid var(--shell-border); }
+.board .productionCycleHeader { padding: 0; gap: 16px; }
+.board .productionCycleToggle { padding: 0; min-height: 38px; color: var(--text-muted); }
+.board .productionCycleCopy { flex-direction: row; align-items: baseline; gap: 14px; flex-wrap: wrap; }
+.board .productionCycleCopy strong { color: var(--navy); font-size: 16px; letter-spacing: -.02em; max-width: 100%; }
+.board .productionCycleCopy b { vertical-align: middle; margin-left: 4px; }
+.board .productionCycleCopy small { font-size: 12px; font-weight: 500; overflow-wrap: anywhere; }
+.board .editCycleButton { background: none; border: none; padding: 0 4px; color: var(--primary); font-size: 12px; }
+.board .productionCycleBody { border: none; padding: 8px 0 0; }
+.board .cyclePondPreview { grid-template-columns: repeat(auto-fill,minmax(74px,1fr)); gap: 7px; }
+.board .pondTile { position: relative; overflow: hidden; min-height: 76px; padding: 9px 4px 17px; gap: 3px; border-radius: 8px; font-size: 15px; font-weight: 700; }
+.board button.pondTile { background: var(--water); color: var(--ink); border: 1px solid color-mix(in srgb, var(--signal) 23%, transparent); }
+.board button.pondTile:hover, .board button.pondTile:focus-visible { outline: 2px solid var(--signal); outline-offset: 1px; }
+.board .pondTile small { margin: 0; font-size: 11px; opacity: 1; font-weight: 500; }
+.board .pondTile > svg:not(.waterline) { position: absolute; top: 4px; right: 3px; width: 12px; height: 12px; }
+.waterline { position: absolute; bottom: 0; width: 100%; height: 15px; fill: var(--signal); fill-opacity: .24; }
+.board .plannedPond { cursor: default; }
+@media (max-width: 660px) {
+  .farm { gap: 12px; }
+  .toolbar { flex-direction: column-reverse; padding: 12px 12px 0; gap: 2px; }
+  .toolbar .cycleFilters, .search { width: 100%; justify-content: space-between; }
+  .search input { flex: 1; }
+  .toolbar .cycleFilters { gap: 4px; }
+  .toolbar button { height: 44px; font-size: 12px; gap: 4px; }
+  .health { justify-content: space-between; gap: 4px; padding: 2px 12px; }
+  .health strong { display: none; }
+  .health button { font-size: 11px; gap: 4px; }
+  .board .productionCycle { padding: 12px; }
+  .board .productionCycleCopy { flex-direction: column; gap: 3px; }
+  .board .productionCycleCopy small { font-size: 11px; }
+  .board .productionCycleHeader { gap: 6px; }
+  .board .cyclePondPreview { grid-template-columns: repeat(auto-fill,minmax(76px,1fr)); gap: 5px; }
+  .board .pondTile { font-size: 14px; min-height: 68px; }
 }
+.board .highRisk > svg:not(.waterline) { fill: var(--signal); stroke: white; width: 15px; height: 15px; top: 2px; right: 2px; }

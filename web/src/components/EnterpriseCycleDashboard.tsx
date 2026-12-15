@@ -643,7 +643,7 @@ export default function EnterpriseCycleDashboard({ ponds, timeZone }: Enterprise
   };
 
   return (
-    <div className={styles.page}>
+    <div className={`${styles.page} ${styles.farm}`}>
       {officeDisplayOpen ? (
         <EnterpriseHealthDisplay
           blocks={blocks}
@@ -672,116 +672,124 @@ export default function EnterpriseCycleDashboard({ ponds, timeZone }: Enterprise
       </header>
       <ProfileCompletionCard company={company} />
 
-      <div className={styles.toolbar}>
-        <div className={styles.cycleFilters}>
-          {(['active', 'inactive', 'ended'] as const).map(filter => (
-            <button key={filter} type="button" aria-pressed={pondFilter === filter}
-              className={pondFilter === filter ? styles.cycleFilterActive : ''}
-              onClick={() => { setPondFilter(filter); setSearch(''); setRiskFilter(null); setCollapsed({}); }}>
-              {filter === 'active' ? t.farmCycle.filterActive : filter === 'inactive' ? t.farmCycle.filterInactive : t.farmCycle.filterEnded}
-              <b>{counts[filter]}</b>
-            </button>
-          ))}
+      <section className={styles.board}>
+        <div className={styles.toolbar}>
+          <div className={styles.cycleFilters}>
+            {(['active', 'inactive', 'ended'] as const).map(filter => (
+              <button key={filter} type="button" aria-pressed={pondFilter === filter}
+                onClick={() => { setPondFilter(filter); setSearch(''); setRiskFilter(null); setCollapsed({}); }}>
+                {filter === 'active' ? t.farmCycle.filterActive : filter === 'inactive' ? t.farmCycle.filterInactive : t.farmCycle.filterEnded}
+                <b>{counts[filter]}</b>
+              </button>
+            ))}
+          </div>
+          <label className={styles.search}>
+            <Search size={17} />
+            <input type="search" value={search} placeholder={t.ponds.searchPlaceholder}
+              aria-label={t.ponds.searchPlaceholder} onChange={event => { setSearch(event.target.value); setCollapsed({}); }} />
+          </label>
         </div>
-        <label className={styles.search}>
-          <Search size={17} />
-          <input type="search" value={search} placeholder={t.ponds.searchPlaceholder}
-            aria-label={t.ponds.searchPlaceholder} onChange={event => { setSearch(event.target.value); setCollapsed({}); }} />
-        </label>
-      </div>
-      {pondFilter === 'active' && activePonds.length > 0 && (
-        <div className={styles.health} role="group" aria-label={t.enterprise.livePondHealth}>
-          {(['high-risk', 'warning', 'stable'] as const).map(risk => (
-            <button key={risk} type="button" className={riskClass[risk]} aria-pressed={riskFilter === risk}
-              onClick={() => { setRiskFilter(riskFilter === risk ? null : risk); setCollapsed({}); }}>
-              {risk === 'stable' ? <CheckCircle2 size={20} /> : risk === 'warning' ? <Activity size={20} /> : <AlertTriangle size={20} />}
-              {riskLabels[risk]} <b>{riskCounts[risk]}</b>
-            </button>
-          ))}
-        </div>
-      )}
+        {pondFilter === 'active' && activePonds.length > 0 && (
+          <div className={styles.health} role="group" aria-label={t.enterprise.livePondHealth}>
+            <strong>{t.enterprise.livePondHealth}</strong>
+            {(['high-risk', 'warning', 'stable'] as const).map(risk => (
+              <button key={risk} type="button" className={riskClass[risk]} aria-pressed={riskFilter === risk}
+                onClick={() => { setRiskFilter(riskFilter === risk ? null : risk); setCollapsed({}); }}>
+                <i aria-hidden="true" />
+                {riskLabels[risk]} <b>{riskCounts[risk]}</b>
+              </button>
+            ))}
+          </div>
+        )}
 
-      {error ? <p className={styles.error}>{getUserErrorMessage(error)}</p> : null}
-      {loading ? <div className={styles.loading}>{copy.loading}</div> : null}
-      {loading || error ? null : sortedBlocks.length === 0 && !ponds.length ? (
-        <div className={styles.empty}>
-          <Layers3 size={38} />
-          <h2>{copy.createBlocksTitle}</h2>
-          <p>{copy.createBlocksBody}</p>
-          <Link className={styles.addButton} href="/dashboard/ponds">{copy.managePondsBlocks}</Link>
-        </div>
-      ) : (
-        <div className={styles.blockList}>
-          {noMatches && (query || riskFilter ? (
-            <p className={styles.empty} role="status">{t.ponds.noPondsFound}</p>
-          ) : !cycles.length && pondFilter === 'active' && canStartCycles ? (
-            <button type="button" className={styles.emptyCycleButton} onClick={openCycleForm}>
-              <Plus size={20} /> {copy.createFirstCycle}
-            </button>
-          ) : (
-            <p className={styles.empty}>{copy.noPonds.replace('{{status}}', (pondFilter === 'active' ? t.farmCycle.filterActive : pondFilter === 'inactive' ? t.farmCycle.filterInactive : t.farmCycle.filterEnded).toLocaleLowerCase())}</p>
-          ))}
-          {pondFilter === 'inactive' ? inactiveRows.map(({ block, inactivePonds }) => {
-            const openCycle = openCycleByBlockId.get(block.id);
-            return (
-              <article key={block.id} className={styles.productionCycle}>
-                <div className={styles.productionCycleHeader}>
-                  <div className={styles.productionCycleToggle}>
-                    <span className={styles.productionCycleIcon}><Layers3 size={19} /></span>
-                    <span className={styles.productionCycleCopy}><strong>{block.name}</strong><small>{copy.inactivePonds.replace('{{count}}', String(inactivePonds.length))}</small></span>
+        {error ? <p className={styles.error}>{getUserErrorMessage(error)}</p> : null}
+        {loading ? <div className={styles.loading}>{copy.loading}</div> : null}
+        {loading || error ? null : sortedBlocks.length === 0 && !ponds.length ? (
+          <div className={styles.empty}>
+            <Layers3 size={38} />
+            <h2>{copy.createBlocksTitle}</h2>
+            <p>{copy.createBlocksBody}</p>
+            <Link className={styles.addButton} href="/dashboard/ponds">{copy.managePondsBlocks}</Link>
+          </div>
+        ) : (
+          <div className={styles.blockList}>
+            {noMatches && (query || riskFilter ? (
+              <p className={styles.empty} role="status">{t.ponds.noPondsFound}</p>
+            ) : !cycles.length && pondFilter === 'active' && canStartCycles ? (
+              <button type="button" className={styles.emptyCycleButton} onClick={openCycleForm}>
+                <Plus size={20} /> {copy.createFirstCycle}
+              </button>
+            ) : (
+              <p className={styles.empty}>{copy.noPonds.replace('{{status}}', (pondFilter === 'active' ? t.farmCycle.filterActive : pondFilter === 'inactive' ? t.farmCycle.filterInactive : t.farmCycle.filterEnded).toLocaleLowerCase())}</p>
+            ))}
+            {pondFilter === 'inactive' ? inactiveRows.map(({ block, inactivePonds }) => {
+              const openCycle = openCycleByBlockId.get(block.id);
+              return (
+                <article key={block.id} className={styles.productionCycle}>
+                  <div className={styles.productionCycleHeader}>
+                    <div className={styles.productionCycleToggle}>
+
+                      <span className={styles.productionCycleCopy}><strong>{block.name}</strong><small>{copy.inactivePonds.replace('{{count}}', String(inactivePonds.length))}</small></span>
+                    </div>
+                    {canStartCycles && <button type="button" className={styles.editCycleButton} onClick={() => openCycleFormForBlock(block.id)}>{openCycle ? <Play size={15} /> : <Plus size={15} />}{openCycle ? copy.continue : copy.createCycle}</button>}
                   </div>
-                  {canStartCycles && <button type="button" className={styles.editCycleButton} onClick={() => openCycleFormForBlock(block.id)}>{openCycle ? <Play size={15} /> : <Plus size={15} />}{openCycle ? copy.continue : copy.createCycle}</button>}
-                </div>
-                <div className={styles.productionCycleBody}>
-                  <div className={styles.cyclePondPreview}>
-                    {inactivePonds.map((pond) => <div key={pond.id} className={`${styles.pondTile} ${styles.plannedPond}`}><span>{pond.pondName}</span><small>{copy.inactive}</small></div>)}
-                  </div>
-                </div>
-              </article>
-            );
-          }) : null}
-          {filteredCycleRows.map(({ key, cycle, block: cycleBlock, visiblePonds }) => {
-            const cycleExpanded = !collapsed[key];
-            const startDate = cycle && summarizeEnterpriseCycle(cycle, ponds, physicalPonds).stockingStartDate;
-            const cycleTechnician = technicians.find((technician) => technician.uid === cycleBlock?.assignedTechnicianId);
-            const technicianLabel = getEnterpriseTechnicianLabel(cycleTechnician?.name, cycleTechnician?.email, t.enterprise.unassigned);
-
-            return (
-              <article key={key} className={styles.productionCycle}>
-                <div className={styles.productionCycleHeader}>
-                  <button type="button" className={styles.productionCycleToggle} onClick={() => setCollapsed(current => ({ ...current, [key]: cycleExpanded }))} aria-expanded={cycleExpanded}>
-                    <span className={styles.productionCycleIcon}><Layers3 size={19} /></span>
-                    <span className={styles.productionCycleCopy}>
-                      <strong>{cycleBlock?.name || t.enterprise.unassignedPonds} · {visiblePonds.length}</strong>
-                      <small>{[cycle?.cycleName, startDate, technicianLabel].filter(Boolean).join(' · ')}</small>
-                    </span>
-                    {cycleExpanded ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
-                  </button>
-                  {cycle && canManageCycles && <button type="button" className={styles.editCycleButton} onClick={() => openEditCycleForm(cycle)}><Pencil size={15} /> {t.actions.edit}</button>}
-                </div>
-
-                {cycleExpanded ? (
                   <div className={styles.productionCycleBody}>
                     <div className={styles.cyclePondPreview}>
-                      {pondFilter !== 'inactive' ? visiblePonds.map((pond) => {
-                        const pondStatus = statusByPond.get(pond.id);
-                        const tone = pond.cycleStatus === 'ended' ? styles.ended : pondStatus ? riskClass[pondStatus.risk] : styles.neutral;
-                        return (
-                          <button key={pond.id} type="button" className={`${styles.pondTile} ${tone}`} onClick={() => setSelectedPond(pond)}>
-                            <span>{pond.pondName}</span>
-                            <small>{pond.cycleStatus === 'ended' ? copy.ended : pondStatus && riskLabels[pondStatus.risk]}</small>
-                            <small>DOC {pondStatus?.doc ?? 0}</small>
-                          </button>
-                        );
-                      }) : null}
+                      {inactivePonds.map((pond) => <div key={pond.id} className={`${styles.pondTile} ${styles.plannedPond}`}><span>{pond.pondName}</span><small>{copy.inactive}</small></div>)}
                     </div>
                   </div>
-                ) : null}
-              </article>
-            );
-          })}
-        </div>
-      )}
+                </article>
+              );
+            }) : null}
+            {filteredCycleRows.map(({ key, cycle, block: cycleBlock, visiblePonds }) => {
+              const cycleExpanded = !collapsed[key];
+              const startDate = cycle && summarizeEnterpriseCycle(cycle, ponds, physicalPonds).stockingStartDate;
+              const cycleTechnician = technicians.find((technician) => technician.uid === cycleBlock?.assignedTechnicianId);
+              const technicianLabel = getEnterpriseTechnicianLabel(cycleTechnician?.name, cycleTechnician?.email, t.enterprise.unassigned);
+
+              return (
+                <article key={key} className={styles.productionCycle}>
+                  <div className={styles.productionCycleHeader}>
+                    <button type="button" className={styles.productionCycleToggle} onClick={() => setCollapsed(current => ({ ...current, [key]: cycleExpanded }))} aria-expanded={cycleExpanded}>
+
+                      <span className={styles.productionCycleCopy}>
+                        <strong>{cycleBlock?.name || t.enterprise.unassignedPonds} <b>{visiblePonds.length}</b></strong>
+                        <small>{[cycle?.cycleName || (pondFilter === 'active' ? t.farmCycle.noActiveCycle : null), startDate, technicianLabel].filter(Boolean).join(' · ')}</small>
+                      </span>
+                      {cycleExpanded ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
+                    </button>
+                    {cycle && canManageCycles && <button type="button" className={styles.editCycleButton} onClick={() => openEditCycleForm(cycle)}><Pencil size={15} /> {t.actions.edit}</button>}
+                  </div>
+
+                  {cycleExpanded ? (
+                    <div className={styles.productionCycleBody}>
+                      <div className={styles.cyclePondPreview}>
+                        {pondFilter !== 'inactive' ? visiblePonds.map((pond) => {
+                          const pondStatus = statusByPond.get(pond.id);
+                          const tone = pond.cycleStatus === 'ended' ? styles.ended : pondStatus ? riskClass[pondStatus.risk] : styles.neutral;
+                          const label = pond.cycleStatus === 'ended' ? copy.ended : pondStatus && riskLabels[pondStatus.risk];
+                          return (
+                            <button title={label} aria-label={`${pond.pondName} ${label} DOC ${pondStatus?.doc ?? 0}`} key={pond.id} type="button" className={`${styles.pondTile} ${tone}`} onClick={() => setSelectedPond(pond)}>
+                              <span>{pond.pondName}</span>
+                              {pond.cycleStatus !== 'ended' && pondStatus?.risk !== 'stable' && <AlertTriangle size={14} aria-hidden="true" />}
+                              <svg className={styles.waterline} viewBox="0 0 100 24" preserveAspectRatio="none" aria-hidden="true">
+                                <path d="M0 10 Q12 3 25 10 T50 10 T75 10 T100 10 V24 H0Z" />
+                                <path d="M0 16 Q12 23 25 16 T50 16 T75 16 T100 16 V24 H0Z" />
+                              </svg>
+                              <small>DOC {pondStatus?.doc ?? 0}</small>
+                            </button>
+                          );
+                        }) : null}
+                      </div>
+                    </div>
+                  ) : null}
+                </article>
+              );
+            })}
+          </div>
+        )}
+
+      </section>
 
       {pondAssignmentOpen && canManagePonds ? (
         <div className={styles.overlay} role="presentation" onMouseDown={(event) => event.target === event.currentTarget && !saving && setPondAssignmentOpen(false)}>
