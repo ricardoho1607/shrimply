@@ -27,7 +27,7 @@ export const article: ResourceArticle = {
   publishedAt: "2026-08-29",
   updatedAt: "2026-12-16",
   image: {
-    src: "/resources/images/vannamei-density-area-volume-20261216.jpg",
+    src: "/resources/images/vannamei-density-pondlight.jpg",
     alt: "Padat tebar empat sistem dan rumus jumlah benur per m² dan m³",
     width: 1672,
     height: 941,
