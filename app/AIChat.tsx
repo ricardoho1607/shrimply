@@ -332,6 +332,7 @@ function AIChatSession({ identity }: { identity: string }) {
       const aiResponse = await sendMessage(userText, scopedPonds, {
         companyId: company?.id,
         scopeInstruction,
+        initialGeneralTurn: !retryId && !messages.length && !cycleId && !agent.operations.length,
         onPreview: value => { if (isCurrent() && previewOpen) setPreview(value); },
         onActivity: event => { if (isCurrent()) agent.onActivity(event); },
         onOperation: operation => {

@@ -613,9 +613,9 @@ function handlerHarness(options = {}) {
   );
   return {
     companyId, logs, requests, chunks,
-    run: (message, route = 'farm_analysis', mode = 'standard') => output.exports.generateOrsonResponse.run({
+    run: (message, route = 'farm_analysis', mode = 'standard', legacyFields = {}) => output.exports.generateOrsonResponse.run({
       auth: { uid: 'owner' }, acceptsStreaming: true,
-      data: { companyId, prompt: `ORIGINAL CONTEXT\n\nUSER QUESTION:\n${message}`, userMessage: message, questionRoute: route, mode, agentVersion: 1 },
+      data: { companyId, prompt: `ORIGINAL CONTEXT\n\nUSER QUESTION:\n${message}`, userMessage: message, questionRoute: route, mode, agentVersion: 1, ...legacyFields },
     }, { sendChunk: async (chunk) => chunks.push(chunk) }),
   };
 }
@@ -628,6 +628,21 @@ test('actual handler uses Gemini for standard chat and OpenAI for both diagnosti
   assert.deepEqual(h.requests.map(({ provider, reasoningEffort }) => [provider, reasoningEffort]), [
     ['gemini', 'minimal'], ['openai', 'medium'], ['openai', 'medium'],
   ]);
+});
+
+test('old and new Standard clients generate the same server-owned instruction', async () => {
+  const current = handlerHarness();
+  const installed = handlerHarness();
+  const question = 'What is FCR in shrimp farming?';
+  const before = await installed.run(question, 'aquaculture_knowledge', 'standard', {
+    systemInstruction: 'Legacy instruction from an installed client.',
+  });
+  const after = await current.run(question, 'aquaculture_knowledge', 'standard');
+  assert.equal(after.text, before.text);
+  const payload = ({ provider, prompt, systemInstruction, reasoningEffort, maxOutputTokens, useWebLookup }) =>
+    ({ provider, prompt, systemInstruction, reasoningEffort, maxOutputTokens, useWebLookup });
+  assert.deepEqual(payload(current.requests[0]), payload(installed.requests[0]));
+  assert.doesNotMatch(installed.requests[0].systemInstruction, /Legacy instruction from an installed client/);
 });
 
 test('standard farm answers get extra Gemini output budget through the grounding layer', async () => {

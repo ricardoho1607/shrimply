@@ -6,10 +6,18 @@ const test = require("node:test");
 const root = path.resolve(path.dirname(require.resolve("./orsonRequestPolicy")), "..");
 const read = (relativePath) => fs.readFileSync(path.join(root, relativePath), "utf8");
 
-test("new clients retain the legacy callable fields during the backend rollout", () => {
+test("Standard clients omit only the redundant instruction after the server-owned prompt rollout", () => {
+  const backend = read("functions/orson.js");
+  const start = backend.indexOf("exports.generateOrsonResponse =");
+  const end = backend.indexOf("const parseJsonFromModelText", start);
+  assert.ok(start >= 0 && end > start, "locate the live callable handler");
+  const handler = backend.slice(start, end);
+  assert.doesNotMatch(handler, /request\.data\??\.systemInstruction/);
+  assert.match(handler, /buildServerOrsonSystemInstruction\(mode, aiFunction, questionRoute\)/);
+
   for (const clientPath of ["app/hooks/useGemini.ts", "web/src/hooks/useGemini.ts"]) {
     const source = read(clientPath);
-    assert.match(source, /systemInstruction:\s*analysis\.promptPackage\.systemInstruction/);
+    assert.match(source, /analysis\.promptPackage\.questionFocus\.analysisMode !== ['"]standard['"]\s*\?\s*\{\s*systemInstruction:\s*analysis\.promptPackage\.systemInstruction\s*\}\s*:\s*\{\}/);
     assert.match(source, /aiFunction:\s*options\.aiFunction\s*\?\?\s*['"]chat['"]/);
   }
 });

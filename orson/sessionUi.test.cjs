@@ -119,7 +119,7 @@ const setup = (kind = 'web', farm = {}) => {
     if (name === 'firebase/auth') return { onAuthStateChanged: (_, callback) => { callback(auth.currentUser); return () => {}; } };
     if (name === 'firebase/firestore') return {
       collection: (_, ...parts) => parts, doc: (_, ...parts) => parts,
-      onSnapshot: (ref, callback) => { snapshots.push({ ref, callback }); return () => {}; },
+      onSnapshot: (ref, callback, error) => { snapshots.push({ ref, callback, error }); return () => {}; },
     };
     if (name === '@/hooks/useGemini' || name === './hooks/useGemini') return { useGemini: () => ({
       loading: hookLoading, clearChat() { hookLoading = false; }, error: null,
@@ -133,7 +133,7 @@ const setup = (kind = 'web', farm = {}) => {
     }) };
     if (name.endsWith('/orson/session')) return { ...localRequire(name), OrsonSessionChangedError };
     if (name.endsWith('/orson/responseCompletion')) return { OrsonIncompleteResponseError };
-    if (name === '@/hooks/useFarmPermissions') return { useFarmPermissions: () => () => true };
+    if (name === '@/hooks/useFarmPermissions') return { useFarmPermissions: () => () => !farm.denyOrson };
     return localRequire(name);
   };
   const loaded = { exports: {} };
@@ -170,13 +170,19 @@ const setup = (kind = 'web', farm = {}) => {
   };
   const elements = (node = view) => !node || typeof node !== 'object' ? [] : [node, ...children(node).flatMap(elements)];
   const text = (node = view) => typeof node === 'string' ? node : !node || typeof node !== 'object' ? '' : children(node).map(text).join(' ');
-  const signIn = (uid, companyId) => {
+  const pondListeners = () => snapshots.filter(entry => entry.ref.at(-1) === 'ponds');
+  const receivePonds = () => {
+    const id = `${authState.company?.id}-pond`;
+    pondListeners().forEach(entry => entry.callback({ docs: [{ id, data: () => ({ pondName: id }) }] }));
+    render();
+  };
+  const failPonds = () => { pondListeners().forEach(entry => entry.error?.(new Error('Pond records unavailable'))); render(); };
+  const signIn = (uid, companyId, { pondsPending = false } = {}) => {
     hookLoading = false;
     auth.currentUser = uid ? { uid } : null;
     authState = { user: uid ? { uid, companyId } : null, company: companyId ? { id: companyId } : null, loading: false, companyLoading: false };
     render();
-    snapshots.filter(entry => entry.ref.at(-1) === 'ponds').forEach(entry => entry.callback({ docs: [{ id: `${companyId}-pond`, data: () => ({ pondName: `${companyId}-pond` }) }] }));
-    render();
+    if (!pondsPending) receivePonds();
   };
   const send = async message => {
     if (kind === 'mobile') await settle();
@@ -195,12 +201,71 @@ const setup = (kind = 'web', farm = {}) => {
     render();
   };
   return {
-    storage, signIn, render, send, requests, text, elements, settle, OrsonIncompleteResponseError, advance, announcements,
+    storage, signIn, render, send, requests, text, elements, settle, OrsonIncompleteResponseError, advance, announcements, receivePonds, failPonds,
     waitTimers: () => [...timers.values()].filter(timer => timer.delay === 5000).length,
     reload: () => { cleanup(instance); instance = null; signIn(authState.user.uid, authState.company.id); },
     flush: () => { [...timers.keys()].forEach(callback => callback()); timers.clear(); },
   };
 };
+
+
+test('web: initial basic definitions can send while saved ponds are loading, but ordinary farm questions cannot', async () => {
+  const ui = setup('web');
+  ui.signIn('u1', 'farm', { pondsPending: true });
+  for (const question of [
+    'How is Pond A1?', 'What was FCR yesterday?', 'What about FCR?', 'How much lime should I use?',
+    'Why did mortality increase?', 'What is FCR for Pond A1?', 'Record feed for Pond A1', 'what is that?',
+  ]) {
+    await ui.send(question);
+    assert.equal(ui.requests.length, 0, question);
+    assert.equal(ui.elements().find(node => node.props.className === 'orson-send').props.disabled, true, question);
+  }
+  await ui.send('What is FCR in shrimp farming?');
+  assert.equal(ui.requests.length, 1);
+  assert.deepEqual(ui.requests[0].ponds, []);
+  assert.equal(ui.requests[0].options.initialGeneralTurn, true);
+  assert.equal(ui.requests[0].options.companyId, 'farm');
+  ui.requests[0].resolve('Feed conversion ratio.');
+  await ui.settle();
+  await ui.send('Apa itu ADG?');
+  assert.equal(ui.requests.length, 1, 'later turns still wait for the farm scope');
+  ui.receivePonds();
+  await ui.send('What is FCR for Pond A1?');
+  assert.deepEqual(ui.requests[1].ponds, [{ id: 'farm-pond', pondName: 'farm-pond' }]);
+  assert.equal(ui.requests[1].options.initialGeneralTurn, false);
+  ui.requests[1].resolve('Scoped reply.');
+  await ui.settle();
+});
+
+test('web: general-turn fast path does not bypass an explicit pond error or missing permission', async () => {
+  const error = setup('web');
+  error.signIn('u1', 'farm', { pondsPending: true });
+  error.failPonds();
+  await error.send('What is FCR?');
+  assert.equal(error.requests.length, 0);
+  assert.ok(error.text().includes('Pond records could not be loaded.'));
+
+  const denied = setup('web', { denyOrson: true });
+  denied.signIn('u1', 'farm', { pondsPending: true });
+  assert.ok(denied.text().includes('You do not have permission to use Orson AI.'));
+  assert.equal(denied.elements().some(node => node.type === 'form'), false);
+  assert.equal(denied.requests.length, 0);
+});
+
+test('mobile: only the first unscoped conversation is eligible for the general-question speed path', async () => {
+  const ui = setup('mobile');
+  ui.signIn('u1', 'farm');
+  await ui.send('Apa itu FCR?');
+  assert.equal(ui.requests.length, 1);
+  assert.equal(ui.requests[0].options.initialGeneralTurn, true);
+  ui.requests[0].resolve('Rasio konversi pakan.');
+  await ui.settle();
+  await ui.send('What is ADG?');
+  assert.equal(ui.requests.length, 2);
+  assert.equal(ui.requests[1].options.initialGeneralTurn, false);
+  ui.requests[1].resolve('Average daily gain.');
+  await ui.settle();
+});
 
 test('legacy unscoped chat is never displayed or sent by a new account', async () => {
   const ui = setup();

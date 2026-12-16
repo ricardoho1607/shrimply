@@ -27,7 +27,7 @@ import { linkOperationToReply, unlinkedDraftOperationIds, upsertReplyWithOperati
 import { useOrsonWait } from '../../../../../orson/useOrsonWait';
 import { trendDescription, trendSymbols } from '../../../../../orson/trend';
 import { orsonIdentityKey, OrsonSessionChangedError } from '../../../../../orson/session';
-import { cleanOrsonResponse } from '../../../../../orson/promptBuilder';
+import { cleanOrsonResponse, isInitialOrsonMetricDefinition } from '../../../../../orson/promptBuilder';
 import { parseOrsonMessageBlocks } from '../../../../../orson/messageBlocks';
 import { OrsonIncompleteResponseError } from '../../../../../orson/responseCompletion';
 import type { OrsonResponsePreview } from '../../../../../orson/responsePreview';
@@ -180,6 +180,9 @@ function OrsonChat({ identity, companyId, uid }: { identity: string; companyId: 
   const menuRef = useRef<HTMLDetailsElement>(null);
   const contextMenuRef = useRef<HTMLDetailsElement>(null);
   const contextDisabled = loading || agent.busy || !pondsReady;
+  const initialUnscopedTurn = !messages.length && !selectedCycleId && !agent.operations.length;
+  const canSendBeforePonds = (question: string) =>
+    initialUnscopedTurn && !pondLoadError && isInitialOrsonMetricDefinition(question, ponds);
   const isCycleAvailable = (id: string) => openCycles.some(cycle => cycle.id === id && cycle.ponds.length > 0);
 
   useEffect(() => {
@@ -241,7 +244,8 @@ function OrsonChat({ identity, companyId, uid }: { identity: string; companyId: 
 
   const handleSend = async (textToSubmit?: string, retryId?: string) => {
     const text = textToSubmit || inputText;
-    if (!text.trim() || loading || agent.busy || !pondsReady || auth.currentUser?.uid !== uid) return;
+    if (!canUseOrson || !text.trim() || loading || agent.busy || auth.currentUser?.uid !== uid) return;
+    if (!pondsReady && (retryId || !canSendBeforePonds(text))) return;
     const retryMessage = retryId ? messages.find(message => message.id === retryId) : undefined;
     const cycleId = retryMessage ? retryMessage.cycleId : selectedCycleId || undefined;
     const pondId = retryMessage?.pondId;
@@ -293,6 +297,7 @@ function OrsonChat({ identity, companyId, uid }: { identity: string; companyId: 
       const aiResponse = await sendMessage(question, scopedPonds, {
         companyId,
         scopeInstruction,
+        initialGeneralTurn: !retryId && initialUnscopedTurn,
         onPreview: value => {
           if (isCurrent() && previewOpen) {
             savedRecords = value.recordsText;
@@ -526,7 +531,7 @@ function OrsonChat({ identity, companyId, uid }: { identity: string; companyId: 
                 </span>
                 <button
                   type="submit"
-                  disabled={!inputText.trim() || loading || agent.busy || !pondsReady || scopeUnavailable}
+                  disabled={!inputText.trim() || loading || agent.busy || (!pondsReady && !canSendBeforePonds(inputText)) || scopeUnavailable}
                   className="orson-send"
                   aria-label={copy('Send message')}
                 >

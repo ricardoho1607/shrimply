@@ -17,6 +17,7 @@ import {
 import {
   cleanOrsonResponse,
   buildOrsonRequestPrompt,
+  isInitialOrsonMetricDefinition,
   ORSON_CLIENT_TIMEOUT_MS,
   ORSON_FALLBACK_RESPONSE,
   ORSON_MODEL_TIMEOUT_MS,
@@ -48,6 +49,7 @@ type SendMessageOptions = {
   aiFunction?: OrsonAiFunction;
   calibration?: OrsonCalibrationProfile | null;
   conversationHistory?: OrsonConversationMessage[];
+  initialGeneralTurn?: boolean;
   onPartialResponse?: (text: string) => void;
   onPreview?: (preview: OrsonResponsePreview) => void;
   onActivity?: (activity: OrsonActivity) => void;
@@ -168,9 +170,12 @@ export const useGemini = () => {
         return "I don't have pond records connected yet. Add pond, water-quality, feed, or sampling data so I can calculate a real Orson risk report.";
       }
 
+      const skipPondAnalysis = options.initialGeneralTurn === true && !conversationHistory.length
+        && !options.scopeInstruction && !options.projectionSnapshot && !farmAction
+        && (options.aiFunction ?? 'chat') === 'chat' && isInitialOrsonMetricDefinition(userMessage, allPonds);
       let calibration = options.calibration;
       let calibrationMs = 0;
-      if (calibration === undefined && options.companyId) {
+      if (!skipPondAnalysis && calibration === undefined && options.companyId) {
         const calibrationStartedAt = Date.now();
         try {
           calibration = await loadCachedOrsonCalibration(options.companyId, async () => {
@@ -187,7 +192,7 @@ export const useGemini = () => {
       const analysisStartedAt = Date.now();
       assertCurrent();
       let analysis = buildOrsonAnalysis(
-        allPonds as Parameters<typeof buildOrsonAnalysis>[0],
+        (skipPondAnalysis ? [] : allPonds) as Parameters<typeof buildOrsonAnalysis>[0],
         userMessage,
         new Date(),
         calibration,
@@ -309,7 +314,7 @@ export const useGemini = () => {
       }
       assertCurrent();
       const generateOrsonResponse = httpsCallable<
-        { agentOperationIds?: string[]; agentVersion?: number; companyId?: string; systemInstruction: string; prompt: string; userMessage: string; questionRoute: string; mode: 'standard' | 'pond_diagnostic' | 'mortality_diagnostic'; aiFunction: OrsonAiFunction; timelineHint?: ReturnType<typeof buildOrsonTimelineHint> },
+        { agentOperationIds?: string[]; agentVersion?: number; companyId?: string; systemInstruction?: string; prompt: string; userMessage: string; questionRoute: string; mode: 'standard' | 'pond_diagnostic' | 'mortality_diagnostic'; aiFunction: OrsonAiFunction; timelineHint?: ReturnType<typeof buildOrsonTimelineHint> },
         OrsonResponse,
         OrsonTextStreamChunk
       >(functions, 'generateOrsonResponse', { timeout: ORSON_MODEL_TIMEOUT_MS });
@@ -320,11 +325,11 @@ export const useGemini = () => {
       const requestPayload = {
         ...(timelineHint ? { timelineHint } : {}),
           companyId: options.companyId,
-          agentVersion: options.onOperation ? 1 : undefined,
-          agentOperationIds: options.onOperation ? options.agentOperationIds?.slice(-10) : undefined,
-          // Retained until older deployed Functions no longer require this field.
-          // The hardened Function ignores it and builds its own server instruction.
-          systemInstruction: analysis.promptPackage.systemInstruction,
+        agentVersion: options.onOperation ? 1 : undefined,
+        agentOperationIds: options.onOperation ? options.agentOperationIds?.slice(-10) : undefined,
+        // Supported Standard backends construct their own system instruction.
+        ...(analysis.promptPackage.questionFocus.analysisMode !== 'standard'
+          ? { systemInstruction: analysis.promptPackage.systemInstruction } : {}),
           prompt: buildOrsonRequestPrompt(analysis.promptPackage.context, analysis.promptPackage.userMessage, options.scopeInstruction),
           userMessage: explicitAction && options.scopeInstruction
             ? `${analysis.promptPackage.userMessage}\n\n${options.scopeInstruction}`

@@ -940,6 +940,22 @@ export const inferOrsonConversationRoute = (
   return inferStandaloneRoute(question);
 };
 
+
+// A closed grammar, not the broad route hint. Ambiguous questions, named farm
+// targets, history and operational advice stay on the normal data path.
+const INITIAL_METRIC_DEFINITION = /^(?:what is|apa itu|jelaskan) (?:fcr|feed conversion ratio|adg|average daily gain|mbw|mean body weight|abw|average body weight|doc|days of culture|sr|survival rate)(?: (?:in|for) (?:vannamei )?shrimp (?:farming|culture)| dalam budidaya udang(?: vaname)?)?[?.!]?$/i;
+
+export const isInitialOrsonMetricDefinition = (question: string, ponds: readonly object[] = []): boolean => {
+  const text = question.trim().replace(/[ \t]+/g, ' ');
+  if (!INITIAL_METRIC_DEFINITION.test(text) || inferOrsonConversationRoute(text) !== 'aquaculture_knowledge') return false;
+  const nameSearch = normalizeSearchText(text);
+  return Array.isArray(ponds) && !ponds.some(pond => {
+    if (!pond || typeof pond !== 'object') return true;
+    const { id, pondName, name, cycleStatus } = pond as { id?: unknown; pondName?: unknown; name?: unknown; cycleStatus?: unknown };
+    return cycleStatus !== 'ended' && [id, pondName, name].some(label => typeof label === 'string' && includesSearchTerm(nameSearch, label));
+  });
+};
+
 const isConversationFollowUpQuestion = (
   question: string,
 ): boolean => {
