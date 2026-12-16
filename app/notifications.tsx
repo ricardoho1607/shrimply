@@ -5,7 +5,9 @@ import FarmModalBackdrop from './components/FarmModalBackdrop';
 import FarmPageHeader, { FarmHeaderButton, farmPageStyles } from './components/FarmPageHeader';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppAlert as Alert } from '../components/alerts/appAlert';
-import { dedupeOrsonNotifications, getOrsonAlertCaption } from '../shared/orsonNotification';
+import { usePondAlerts } from './hooks/usePondAlerts';
+import { mergePondInbox, pondAppRoute } from '../shared/pondInbox';
+import { getOrsonAlertCaption } from '../shared/orsonNotification';
 import { useCallback, useState, useEffect, useMemo, useRef } from 'react';
 import { View, Text, Pressable, TouchableOpacity, StyleSheet, StatusBar, ActivityIndicator, FlatList, RefreshControl, ScrollView } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -60,6 +62,7 @@ export default function NotificationsScreen() {
   const companyId = company?.id;
   const userId = user?.uid;
   const { t } = useLanguage();
+  const inbox = usePondAlerts();
   
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [loading, setLoading] = useState(Boolean(company?.id && user?.uid));
@@ -199,9 +202,11 @@ export default function NotificationsScreen() {
     }
   }, [companyId, hasMore, loadingMore, notifications, userId]);
 
+  const visibleNotifications = useMemo(() => mergePondInbox(notifications, inbox.alerts), [notifications, inbox.alerts]);
   const markAllAsRead = async () => {
     if (!company?.id || !user?.uid) return;
     try {
+      void inbox.save('read').catch(() => console.warn('Could not update pond alert receipts.'));
       let unreadNotifications = notifications.filter((notification) => !notification.read).map(({ id }) => ({ id }));
       try {
         const unreadSnapshot = await getDocs(query(
@@ -233,7 +238,7 @@ export default function NotificationsScreen() {
     }
   };
 
-  const markNotificationAsRead = useCallback(async (notification: Notification) => {
+  const markNotificationAsRead = useCallback(async (notification: Pick<Notification, 'id' | 'read'>) => {
     if (notification.read) return;
     if (!company?.id || !user?.uid) return;
     try {
@@ -259,7 +264,7 @@ export default function NotificationsScreen() {
 
   // NEW: CLEAR ALL FUNCTION
   const confirmClearAll = () => {
-    if (notifications.length === 0) return;
+    if (visibleNotifications.length === 0) return;
     
     Alert.alert(
       t.notifications?.clearAllTitle || "Clear All",
@@ -279,6 +284,7 @@ export default function NotificationsScreen() {
     if (!company?.id || !user?.uid) return;
     try {
       setLoading(true);
+      void inbox.save('dismissed').catch(() => console.warn('Could not update pond alert receipts.'));
       let notificationIds = notifications.map(({ id }) => id);
       try {
         const snapshot = await getDocs(query(
@@ -309,7 +315,6 @@ export default function NotificationsScreen() {
     }
   };
 
-  const visibleNotifications = useMemo(() => dedupeOrsonNotifications(notifications), [notifications]);
   const filteredNotifications = filter === 'all'
     ? visibleNotifications
     : visibleNotifications.filter(n => !n.read);
@@ -340,7 +345,7 @@ export default function NotificationsScreen() {
                   onPress={markAllAsRead}
                 />
               )}
-              {notifications.length > 0 && (
+              {visibleNotifications.length > 0 && (
                 <FarmHeaderButton
                   icon="trash-outline"
                   label={t.notifications?.clearAllTitle || 'Clear all notifications'}
@@ -361,15 +366,22 @@ export default function NotificationsScreen() {
           renderItem={({ item: notification }) => (
             <TouchableOpacity
               accessibilityRole="button"
-              accessibilityLabel={notification.title || t.notifications.title}
+              accessibilityLabel={inbox.byId.has(notification.id) ? notification.title + '. ' + notification.message : notification.title || t.notifications.title}
               style={[styles.notificationCard, !notification.read && styles.unreadCard]}
               onPress={() => {
+                const pondAlert = inbox.byId.get(notification.id);
+                if (pondAlert) {
+                  void inbox.save('read', notification.id).catch(() => console.warn('Could not mark pond alert read.'));
+                  router.push(pondAppRoute(pondAlert));
+                  return;
+                }
                 setSelectedNotificationId(notification.id);
                 void markNotificationAsRead(notification);
               }}
             >
-              <Text style={styles.notificationTitle} numberOfLines={1}>{notification.title || t.notifications.title}</Text>
-              <Text style={styles.notificationMessage} numberOfLines={1}>{notification.message}</Text>
+              <Text style={[styles.notificationTitle, notification.priority === 'high' && inbox.byId.has(notification.id) && styles.criticalTitle]} numberOfLines={inbox.byId.has(notification.id) ? 2 : 1}>{notification.title || t.notifications.title}</Text>
+              <Text style={styles.notificationMessage} numberOfLines={inbox.byId.has(notification.id) ? undefined : 1}>{notification.message}</Text>
+              {inbox.byId.has(notification.id) && <Text style={styles.pondAction}>{t.enterprise.openPondDetails} ›</Text>}
             </TouchableOpacity>
           )}
           contentContainerStyle={styles.scrollContent}
@@ -389,7 +401,7 @@ export default function NotificationsScreen() {
                   onPress={() => setFilter('all')}
                 >
                   <Text style={[styles.filterText, filter === 'all' && styles.filterTextActive]}>
-                    {t.notifications?.all || 'All'} ({notifications.length})
+                    {t.notifications?.all || 'All'} ({visibleNotifications.length})
                   </Text>
                 </TouchableOpacity>
                 <TouchableOpacity
@@ -473,6 +485,8 @@ const styles = StyleSheet.create({
   },
   unreadCard: { backgroundColor: farmSurfaceColors.selected },
   notificationTitle: { fontSize: 15, fontWeight: '600', color: farmSurfaceColors.text },
+  criticalTitle: { color: '#AD3429' },
+  pondAction: { color: '#145983', fontSize: 13, fontWeight: '600', marginTop: 4 },
   notificationMessage: { fontSize: 13, color: farmSurfaceColors.mutedText, lineHeight: 18 },
   emptyContainer: { alignItems: 'center', marginTop: 60 },
   emptyTitle: { fontSize: 16, color: farmSurfaceColors.mutedText, textAlign: 'center' },

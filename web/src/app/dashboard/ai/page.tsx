@@ -13,6 +13,7 @@ import {
   Droplets,
   Ellipsis,
   Package,
+  Sparkles,
   Trash2,
   AlertCircle
 } from 'lucide-react';
@@ -23,7 +24,8 @@ import AgentCards from '@/components/orson/AgentCards';
 import AgentInputTools from '@/components/orson/AgentInputTools';
 import { useAgentOperations } from '../../../../../orson/useAgentOperations';
 import { linkOperationToReply, unlinkedDraftOperationIds, upsertReplyWithOperations } from '../../../../../orson/conversationOperations';
-import { agentActivityLabel } from '../../../../../shared/orsonAgentPresentation';
+import { useOrsonWait } from '../../../../../orson/useOrsonWait';
+import { trendDescription, trendSymbols } from '../../../../../orson/trend';
 import { orsonIdentityKey, OrsonSessionChangedError } from '../../../../../orson/session';
 import { cleanOrsonResponse } from '../../../../../orson/promptBuilder';
 import { parseOrsonMessageBlocks } from '../../../../../orson/messageBlocks';
@@ -51,8 +53,22 @@ interface ChatMessage {
   savedRecords?: string;
 }
 
-const OrsonAnswerContent = memo(function OrsonAnswerContent({ message, tableLabel }: { message: string; tableLabel: string }) {
-  return <div className="orson-answer">{parseOrsonMessageBlocks(cleanOrsonResponse(message)).map((block, index) => {
+const OrsonAnswerContent = memo(function OrsonAnswerContent({ message, tableLabel, complete, language }: {
+  message: string; tableLabel: string; complete: boolean; language: string;
+}) {
+  const blocks = parseOrsonMessageBlocks(cleanOrsonResponse(message), { showTrends: complete });
+  return <div className="orson-answer">{blocks.map((block, index) => {
+    if (block.type === 'trends') return <div key={index} className="orson-trends">
+      {block.items.map((item, line) => (
+        <div key={line} className="orson-trend" role="img" aria-label={trendDescription(item, language)}>
+          <div className="orson-trend-heading">
+            <span>{item.label}</span>
+            <span className="orson-change">{trendSymbols[item.direction]}{item.change && ' ' + item.change}</span>
+          </div>
+          <strong>{item.before} → {item.after}{item.unit && <small> {item.unit}</small>}</strong>
+        </div>
+      ))}
+    </div>;
     if (block.type === 'list') {
       const List = block.ordered ? 'ol' : 'ul';
       return <List key={index} start={block.ordered ? block.start : undefined}>{block.items.map((item, line) => <li key={line}>{item}</li>)}</List>;
@@ -145,10 +161,12 @@ function OrsonChat({ identity, companyId, uid }: { identity: string; companyId: 
     return parseStoredMessages(sessionStorage.getItem(storageKey)) ?? [];
   });
   const [inputText, setInputText] = useState('');
-  const [streamingReplyId, setStreamingReplyId] = useState<string | null>(null);
+  const [streamingReply, setStreamingReply] = useState<{ id: string; retryPrompt: string } | null>(null);
+  const streamingReplyId = streamingReply?.id;
   const [preview, setPreview] = useState<OrsonResponsePreview | null>(null);
 
   const { sendMessage, loading, clearChat, error } = useGemini();
+  const waitingLabel = useOrsonWait(loading && !streamingReplyId, currentLanguage);
   const agentTransport = useCallback(async (name: string, data: Record<string, unknown>) => {
     if (auth.currentUser?.uid !== uid || !navigator.onLine) throw new Error('Reconnect and sign in to use farm actions.');
     return (await httpsCallable(getFunctions(app), name, { timeout: 150000 })(data)).data;
@@ -195,10 +213,16 @@ function OrsonChat({ identity, companyId, uid }: { identity: string; companyId: 
 
   useEffect(() => {
     const persistenceTimer = window.setTimeout(() => {
-      if (auth.currentUser?.uid === uid && messages.length > 0) sessionStorage.setItem(storageKey, JSON.stringify(messages));
+      if (auth.currentUser?.uid !== uid || !messages.length) return;
+      // Keep the live bubble free of retry controls. Only a reload mid-stream
+      // should mark the persisted partial as interrupted, just like mobile.
+      const saved = streamingReply ? messages.map(message =>
+        message.id === streamingReply.id ? { ...message, retryPrompt: streamingReply.retryPrompt } : message
+      ) : messages;
+      sessionStorage.setItem(storageKey, JSON.stringify(saved));
     }, 250);
     return () => window.clearTimeout(persistenceTimer);
-  }, [messages, storageKey, uid]);
+  }, [messages, storageKey, uid, streamingReply]);
 
   useEffect(() => {
     const transcript = transcriptRef.current;
@@ -256,6 +280,7 @@ function OrsonChat({ identity, companyId, uid }: { identity: string; companyId: 
     let previewOpen = true;
     let savedRecords: string | undefined;
     const replyId = retryId || `orson-${replyTimestamp.getTime()}-${currentGeneration}`;
+    const pendingReply = { id: replyId, retryPrompt: question };
     const upsertReply = (message: string, retryPrompt?: string) => {
       if (!isCurrent()) return;
       setMessages((previous) => upsertReplyWithOperations(previous, {
@@ -292,7 +317,7 @@ function OrsonChat({ identity, companyId, uid }: { identity: string; companyId: 
           if (!isCurrent() || !partialResponse.trim()) return;
           previewOpen = false;
           setPreview(null);
-          setStreamingReplyId(replyId);
+          setStreamingReply(pendingReply);
           upsertReply(partialResponse);
         },
       });
@@ -303,7 +328,7 @@ function OrsonChat({ identity, companyId, uid }: { identity: string; companyId: 
       else upsertReply(copy('No answer received.'), text.trim());
     } finally {
       previewOpen = false;
-      if (isCurrent()) { setPreview(null); setStreamingReplyId(null); agent.clearActivity(); }
+      if (isCurrent()) { setPreview(null); setStreamingReply(null); agent.clearActivity(); }
     }
   };
 
@@ -312,7 +337,7 @@ function OrsonChat({ identity, companyId, uid }: { identity: string; companyId: 
     if ((await confirmAppAction(copy('Clear conversation history?')))) {
       generation.current += 1;
       setPreview(null);
-      setStreamingReplyId(null);
+      setStreamingReply(null);
       clearChat();
       sessionStorage.removeItem(storageKey);
       setMessages([]);
@@ -386,7 +411,8 @@ function OrsonChat({ identity, companyId, uid }: { identity: string; companyId: 
                   <div className="orson-message-stack">
                     {msg.type === 'ai' && <strong className="orson-author">Orson</strong>}
                     {(msg.message || msg.retryPrompt) && <div className="orson-bubble">
-                      {msg.type === 'ai' ? <OrsonAnswerContent message={msg.message} tableLabel={copy('Pond readings table')} /> : msg.message}
+                      {msg.type === 'ai' ? <OrsonAnswerContent message={msg.message} tableLabel={copy('Pond readings table')}
+                        complete={streamingReplyId !== msg.id && !msg.retryPrompt} language={currentLanguage} /> : msg.message}
                       {msg.retryPrompt && <div role="status">{copy('Response interrupted.')} <button type="button" disabled={loading || agent.busy || !pondsReady || Boolean(msg.cycleId && !isCycleAvailable(msg.cycleId)) || Boolean(msg.pondId && !ponds.some(pond => pond.id === msg.pondId))} onClick={() => handleSend(msg.retryPrompt, msg.id)}>{copy('Retry')}</button></div>}
                     </div>}
                     {msg.type === 'ai' && !!msg.operationIds?.length && <AgentCards agent={agent} operationIds={msg.operationIds} showStatus={false} />}
@@ -411,20 +437,13 @@ function OrsonChat({ identity, companyId, uid }: { identity: string; companyId: 
                 </div>
               ))}
 
-              {loading && !streamingReplyId && preview && (
-                <div className="orson-message-row is-ai" role="status" aria-live="polite">
-                  <div className="orson-message-stack">
-                    <div className="orson-bubble"><strong>{preview.title}</strong>{'\n'}{preview.text}</div>
-                  </div>
-                </div>
-              )}
-              {loading && !agent.activityFinished && (!streamingReplyId || (agent.activity && agent.activity.step !== 'answer')) && (
+              {waitingLabel && (
                 <div className="orson-message-row is-ai">
                   <div className="orson-message-stack">
-                    <div className="orson-bubble is-thinking" role="status">
-                      {agentActivityLabel(agent.activity?.step || 'working', currentLanguage)}{agent.elapsed >= 10 ? ` (${agent.elapsed}s)` : ''}
-                      <span className="orson-loading-dots" aria-hidden="true">…</span>
+                    <div className="orson-wait" role="status" aria-live="polite" aria-atomic="true">
+                      <Sparkles size={15} aria-hidden="true" />{waitingLabel}
                     </div>
+                    {preview && <div className="orson-bubble"><strong>{preview.title}</strong>{'\n'}{preview.recordsText ?? preview.text}</div>}
                   </div>
                 </div>
               )}

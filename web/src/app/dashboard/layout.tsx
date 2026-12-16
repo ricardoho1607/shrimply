@@ -3,6 +3,7 @@
 import "@/app/globals.css";
 import { ADAPTIVE_SOPS_ENABLED } from "@/lib/sopFeature";
 import React, { useState, useEffect, useRef } from 'react';
+import { usePondAlerts } from '@/hooks/usePondAlerts';
 import { useAuth } from '@/contexts/AuthContext';
 import { app, auth } from '@/lib/firebase';
 import { getFunctions, httpsCallable } from 'firebase/functions';
@@ -110,6 +111,7 @@ function DashboardLayoutShell({ children }: { children: React.ReactNode }) {
     .some(route => pathname === route || pathname?.startsWith(`${route}/`));
   const [isSidebarOpen, setSidebarOpen] = useState(false);
   const [isMobileNavigation, setMobileNavigation] = useState(false);
+  const { unreadCount: pondAlerts } = usePondAlerts(!loading && !companyLoading && isAuthenticated && (!isMobileNavigation || isSidebarOpen));
   const [todayLabel, setTodayLabel] = useState('');
   const [expandedGroups, setExpandedGroups] = useState<string[]>([]);
   const [companyMenuOpen, setCompanyMenuOpen] = useState(false);
@@ -833,6 +835,7 @@ function DashboardLayoutShell({ children }: { children: React.ReactNode }) {
                 }
 
                 const isActive = pathname === item.href;
+                const badge = item.href === '/dashboard/notifications' ? pondAlerts : 0;
                 return (
                   <Link
                     prefetch={false}
@@ -840,7 +843,7 @@ function DashboardLayoutShell({ children }: { children: React.ReactNode }) {
                     href={item.href}
                     className="sidebar-link"
                     aria-current={isActive ? 'page' : undefined}
-                    aria-label={item.label}
+                    aria-label={badge ? item.label + ' (' + badge + ')' : item.label}
                     style={{
                       display: 'flex',
                       alignItems: 'center',
@@ -856,8 +859,13 @@ function DashboardLayoutShell({ children }: { children: React.ReactNode }) {
                       transition: 'all 0.2s'
                     }}
                   >
-                    <span style={{ color: isActive ? '#1e293b' : '#94a3b8', display: 'inline-flex' }}>
+                    <span style={{ color: isActive ? '#1e293b' : '#94a3b8', display: 'inline-flex', position: 'relative' }}>
                       <DashboardIcon name={item.icon} size={20} />
+                      {badge > 0 && <span aria-hidden style={{
+                        position: 'absolute', top: -6, right: -8, minWidth: 15, padding: '0 3px',
+                        textAlign: 'center', borderRadius: 10, font: '600 10px/15px var(--sans)',
+                        background: 'var(--danger)', color: '#fff',
+                      }}>{badge > 99 ? '99+' : badge}</span>}
                     </span>
                     <span className="sidebar-item-label">{item.label}</span>
                   </Link>

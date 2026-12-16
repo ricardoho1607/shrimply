@@ -2,7 +2,11 @@
 import { confirmAppAction } from '@/lib/appDialogs';
 
 
-import { dedupeOrsonNotifications, getOrsonAlertCaption } from '../../../../../shared/orsonNotification';
+import { useRouter } from 'next/navigation';
+import Link from 'next/link';
+import { usePondAlerts } from '@/hooks/usePondAlerts';
+import { mergePondInbox, pondWebRoute } from '../../../../../shared/pondInbox';
+import { getOrsonAlertCaption } from '../../../../../shared/orsonNotification';
 import { useMemo, useState, useTransition } from 'react';
 import { 
   CheckCircle2, 
@@ -57,6 +61,8 @@ const isFirestoreTimestamp = (value: Notification['timestamp']): value is { toDa
 export default function NotificationsPage() {
   const copy = useDashboardCopy();
   const { t } = useLanguage();
+  const router = useRouter();
+  const inbox = usePondAlerts();
   const {
     data: notifications,
     loading,
@@ -71,13 +77,13 @@ export default function NotificationsPage() {
   const [filter, setFilter] = useState<'all' | 'unread' | 'orson' | 'high'>('all');
   const [, startTransition] = useTransition();
 
-  const visibleNotifications = useMemo(() => dedupeOrsonNotifications(notifications), [notifications]);
+  const visibleNotifications = useMemo(() => mergePondInbox(notifications, inbox.alerts), [notifications, inbox.alerts]);
   const filteredNotifications = useMemo(() => {
     if (filter === 'unread') {
       return visibleNotifications.filter(n => !n.read);
     }
     if (filter === 'orson') {
-      return visibleNotifications.filter(n => n.data?.isOrson);
+      return visibleNotifications.filter(n => 'data' in n && n.data?.isOrson);
     }
     if (filter === 'high') {
       return visibleNotifications.filter(n => getEffectiveNotificationPriority(n) === 'high');
@@ -86,7 +92,7 @@ export default function NotificationsPage() {
   }, [visibleNotifications, filter]);
 
   const unreadCount = useMemo(() => visibleNotifications.filter(n => !n.read).length, [visibleNotifications]);
-  const orsonCount = useMemo(() => visibleNotifications.filter(n => n.data?.isOrson).length, [visibleNotifications]);
+  const orsonCount = useMemo(() => visibleNotifications.filter(n => 'data' in n && n.data?.isOrson).length, [visibleNotifications]);
   const highPriorityCount = useMemo(
     () => visibleNotifications.filter(n => getEffectiveNotificationPriority(n) === 'high').length,
     [visibleNotifications],
@@ -95,6 +101,7 @@ export default function NotificationsPage() {
 
   const markAsRead = async (id: string) => {
     try {
+      if (inbox.byId.has(id)) return await inbox.save('read', id);
       await updateDoc(doc(db, 'notifications', id), { read: true });
       updateLocalItem(id, { read: true });
     } catch (error) {
@@ -105,6 +112,7 @@ export default function NotificationsPage() {
   const markAllAsRead = async () => {
     if (!companyId) return;
     try {
+      await inbox.save('read');
       const unreadQuery = query(
         collection(db, 'notifications'),
         where('companyId', '==', companyId),
@@ -125,6 +133,7 @@ export default function NotificationsPage() {
   const clearAllNotifications = async () => {
     if (!companyId || !(await confirmAppAction(t.notifications.clearAllMessage || 'Are you sure you want to clear all notifications?'))) return;
     try {
+      await inbox.save('dismissed');
       const q = query(
         collection(db, 'notifications'),
         where('companyId', '==', companyId)
@@ -143,6 +152,7 @@ export default function NotificationsPage() {
 
   const deleteNotification = async (id: string) => {
     try {
+      if (inbox.byId.has(id)) return await inbox.save('dismissed', id);
       await deleteDoc(doc(db, 'notifications', id));
       removeLocalItem(id);
     } catch (error) {
@@ -189,7 +199,7 @@ export default function NotificationsPage() {
           </button>
           <button 
             onClick={clearAllNotifications}
-            disabled={notifications.length === 0}
+            disabled={visibleNotifications.length === 0}
             className="btn-secondary" 
             style={{ 
               padding: '12px 20px', 
@@ -198,8 +208,8 @@ export default function NotificationsPage() {
               alignItems: 'center', 
               gap: '8px',
               color: '#ef4444',
-              opacity: notifications.length === 0 ? 0.5 : 1,
-              cursor: notifications.length === 0 ? 'default' : 'pointer'
+              opacity: visibleNotifications.length === 0 ? 0.5 : 1,
+              cursor: visibleNotifications.length === 0 ? 'default' : 'pointer'
             }}
           >
             <Trash2 size={18} />
@@ -370,7 +380,10 @@ export default function NotificationsPage() {
           </div>
         ) : (
           <>
-          {filteredNotifications.map((notification) => (
+          {filteredNotifications.map((notification) => {
+            const alert = inbox.byId.get(notification.id);
+            const href = alert && pondWebRoute(alert);
+            return (
             <div 
               key={notification.id}
               className={`glass-card notification-item ${styles.notificationItem}`}
@@ -382,18 +395,21 @@ export default function NotificationsPage() {
                 gap: '20px',
                 alignItems: 'flex-start',
                 transition: 'all 0.2s cubic-bezier(0.4, 0, 0.2, 1)',
-                cursor: notification.read ? undefined : 'pointer',
+                cursor: notification.read && !href ? undefined : 'pointer',
                 position: 'relative'
               }}
               data-unread={!notification.read || undefined}
-              onClick={notification.read ? undefined : () => markAsRead(notification.id)}
+              onClick={() => {
+                if (!notification.read) void markAsRead(notification.id);
+                if (href) router.push(href);
+              }}
             >
               <div className={styles.notificationContent} style={{ flex: 1 }}>
                 <div className={styles.notificationHeading} style={{ display: 'flex', alignItems: 'baseline', marginBottom: '4px' }}>
                   <h4 style={{ 
                     fontSize: '16px', 
                     fontWeight: notification.read ? 400 : 600,
-                    color: notification.read ? 'var(--text-primary)' : 'var(--primary)'
+                    color: alert?.priority === 'high' ? 'var(--danger)' : notification.read ? 'var(--text-primary)' : 'var(--primary)'
                   }}>
                     {notification.title}
                   </h4>
@@ -409,6 +425,10 @@ export default function NotificationsPage() {
                 }}>
                   {notification.message}
                 </p>
+                {href && <Link href={href} prefetch={false} onClick={event => {
+                  event.stopPropagation();
+                  if (!notification.read) void markAsRead(notification.id);
+                }}>{t.enterprise.openPondDetails} ›</Link>}
               </div>
 
               <div className={`notification-actions ${styles.notificationActions}`} style={{ display: 'flex', gap: '8px', alignSelf: 'center' }}>
@@ -456,7 +476,8 @@ export default function NotificationsPage() {
                 </button>
               </div>
             </div>
-          ))}
+            );
+          })}
           {hasMore && (
             <button
               type="button"

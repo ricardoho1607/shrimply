@@ -1723,12 +1723,21 @@ nav.scrolled {
   max-width: min(780px, 100%);
 }
 
-.orson-loading-dots {
-  display: inline-block;
-  min-width: 18px;
-  text-align: left;
-  letter-spacing: 1px;
+.orson-wait {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  max-width: 100%;
+  border-radius: 4px 16px 16px;
+  padding: 9px 12px;
+  color: #0f4c75;
+  background: #edf5fa;
+  font-weight: 500;
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
 }
+
+.orson-wait svg { flex-shrink: 0; }
 
 .orson-message-stack {
   min-width: 0;
@@ -1762,10 +1771,24 @@ nav.scrolled {
   box-shadow: 0 6px 14px rgba(15, 76, 117, 0.18);
 }
 
-.orson-bubble.is-thinking {
-  color: var(--text-muted);
-  font-style: italic;
+.orson-trends {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.75rem), 1fr));
+  gap: 12px;
+  margin-block: 10px;
+  padding: 12px;
+  border-radius: 10px;
+  background: #e6f6f0;
+  color: #16383e;
+  white-space: normal;
+  font-variant-numeric: tabular-nums;
 }
+
+.orson-trend { min-width: 0; }
+.orson-trend strong { font-size: 1rem; font-weight: 700; }
+.orson-trend small, .orson-trend-heading { color: #345e61; font-weight: 500; font-size: 0.75rem; }
+.orson-trend-heading { display: flex; gap: 4px 8px; flex-wrap: wrap; align-items: center; }
+.orson-change { color: #18565a; font-weight: 600; }
 
 .orson-time {
   color: var(--text-faint);

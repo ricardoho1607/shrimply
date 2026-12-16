@@ -10,11 +10,12 @@ import { getFunctions, httpsCallable } from 'firebase/functions';
 import app, { auth } from '../config/firebase';
 import { useAgentOperations } from '../orson/useAgentOperations';
 import { linkOperationToReply, unlinkedDraftOperationIds, upsertReplyWithOperations } from '../orson/conversationOperations';
-import { agentActivityLabel } from '../shared/orsonAgentPresentation';
+import { useOrsonWait } from '../orson/useOrsonWait';
+import { trendDescription, trendSymbols } from '../orson/trend';
 import OrsonAgentCards from './components/OrsonAgentCards';
 import OrsonAgentInput from './components/OrsonAgentInput';
 import React, { useCallback, useState, useRef, useEffect, useMemo } from 'react';
-import { BackHandler, Keyboard, View, Text, TextInput, Pressable, TouchableOpacity, StyleSheet, KeyboardAvoidingView, Platform, StatusBar, ScrollView } from 'react-native';
+import { AccessibilityInfo, BackHandler, Keyboard, View, Text, TextInput, Pressable, TouchableOpacity, StyleSheet, KeyboardAvoidingView, Platform, StatusBar, ScrollView } from 'react-native';
 import type { NativeScrollEvent, NativeSyntheticEvent } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useRouter } from 'expo-router';
@@ -72,8 +73,22 @@ const starterQuestions = [
   },
 ] as const;
 
-const OrsonAnswerContent = React.memo(function OrsonAnswerContent({ message }: { message: string }) {
-  return parseOrsonMessageBlocks(cleanOrsonResponse(message)).map((block, index) => {
+const OrsonAnswerContent = React.memo(function OrsonAnswerContent({ message, complete, language }: {
+  message: string; complete: boolean; language: string;
+}) {
+  const blocks = parseOrsonMessageBlocks(cleanOrsonResponse(message), { showTrends: complete });
+  return blocks.map((block, index) => {
+    if (block.type === 'trends') return <View key={index} style={styles.trends}>
+      {block.items.map((item, line) => (
+        <View key={line} accessible accessibilityLabel={trendDescription(item, language)} style={styles.trend}>
+          <View style={styles.trendHeading}>
+            <Text style={styles.trendLabel}>{item.label}</Text>
+            <Text style={styles.trendChange}>{trendSymbols[item.direction]}{item.change && ' ' + item.change}</Text>
+          </View>
+          <Text style={styles.trendValue}>{item.before} → {item.after}{!!item.unit && <Text style={styles.trendLabel}> {item.unit}</Text>}</Text>
+        </View>
+      ))}
+    </View>;
     if (block.type === 'list') return <View key={index} style={{ marginVertical: 4 }}>{block.items.map((item, line) => (
       <Text key={line} style={[styles.messageText, styles.aiText]}>{block.ordered ? `${block.start + line}. ` : '• '}{item}</Text>
     ))}</View>;
@@ -138,7 +153,6 @@ function AIChatSession({ identity }: { identity: string }) {
   const [conversationLanguage, setConversationLanguage] = useState<string>(currentLanguage);
   const [streamingReplyId, setStreamingReplyId] = useState<string | null>(null);
   const [preview, setPreview] = useState<OrsonResponsePreview | null>(null);
-  const [analyzingDots, setAnalyzingDots] = useState('.');
   const [chatMenuOpen, setChatMenuOpen] = useState(false);
   const [contextPickerOpen, setContextPickerOpen] = useState(false);
   const [selectedCycleId, setSelectedCycleId] = useState<string>();
@@ -182,15 +196,13 @@ function AIChatSession({ identity }: { identity: string }) {
 
   const { sendMessage, loading, clearChat } = useGemini();
 
+  const waitingLabel = useOrsonWait(loading && !streamingReplyId, conversationLanguage);
   useEffect(() => {
-    if (!loading) {
-      return;
+    // Android reads live regions. VoiceOver needs a separate polite announcement.
+    if (waitingLabel && Platform.OS === 'ios') {
+      AccessibilityInfo.announceForAccessibilityWithOptions(waitingLabel, { queue: true });
     }
-    const interval = setInterval(() => {
-      setAnalyzingDots((prev) => (prev.length >= 3 ? '.' : prev + '.'));
-    }, 450);
-    return () => clearInterval(interval);
-  }, [loading, streamingReplyId]);
+  }, [waitingLabel]);
   const ponds = usePondStore(state => state.ponds);
   const cycles = usePondStore(state => state.cycles);
   const activePonds = useMemo(() => ponds.filter(isPondCycleActive), [ponds]);
@@ -263,7 +275,6 @@ function AIChatSession({ identity }: { identity: string }) {
             userScrolling.current = false;
             setPreview(null);
             setStreamingReplyId(null);
-            setAnalyzingDots('.');
             setInputText('');
             pendingReply.current = null;
             updateMessages(() => []);
@@ -309,7 +320,6 @@ function AIChatSession({ identity }: { identity: string }) {
       updateMessages(prev => [...prev, userMessage]);
       setInputText('');
     }
-    setAnalyzingDots('.');
     setPreview(null);
     let previewOpen = true;
     const upsertReply = (message: string, retryPrompt?: string) => {
@@ -480,8 +490,9 @@ function AIChatSession({ identity }: { identity: string }) {
             <View key={message.id} style={[styles.messageContainer, message.type === 'user' ? styles.userMessage : styles.aiMessage, !!message.operationIds?.length && styles.entryMessage]}>
               <View style={[styles.messageStack, message.type === 'user' && styles.userMessageStack, !!message.operationIds?.length && styles.entryStack]}>
                 {message.type === 'ai' && <Text style={styles.author}>Orson</Text>}
-                {(message.message || message.retryPrompt) && <View style={[styles.messageBubble, message.type === 'user' && styles.userBubble]}>
-                  {message.type === 'ai' ? <OrsonAnswerContent message={message.message} /> : <Text style={[styles.messageText, styles.userText]}>{message.message}</Text>}
+                {(message.message || message.retryPrompt) && <View style={[styles.messageBubble, message.type === 'user' ? styles.userBubble : styles.aiBubble]}>
+                  {message.type === 'ai' ? <OrsonAnswerContent message={message.message}
+                    complete={streamingReplyId !== message.id && !message.retryPrompt} language={currentLanguage} /> : <Text style={[styles.messageText, styles.userText]}>{message.message}</Text>}
                   {message.retryPrompt && (
                     <TouchableOpacity accessibilityRole="button" disabled={busy || Boolean(message.cycleId && !cycleContexts.some(cycle => cycle.id === message.cycleId && cycle.ponds.length))} onPress={() => handleSend(message.retryPrompt, message.id)}>
                       <Text style={styles.retryText}>{isIndonesian ? 'Respons terputus. Coba lagi' : 'Response interrupted. Retry'}</Text>
@@ -496,19 +507,14 @@ function AIChatSession({ identity }: { identity: string }) {
               </View>
             </View>
           ))}
-          {loading && !streamingReplyId && preview && (
-            <View style={[styles.messageContainer, styles.aiMessage]} accessibilityLiveRegion="polite">
+          {waitingLabel && (
+            <View style={[styles.messageContainer, styles.aiMessage]}>
               <View style={styles.messageStack}>
-                <View style={styles.messageBubble}>
-                  <Text style={[styles.messageText, styles.aiText]}>{preview.title}{'\n'}{preview.text}</Text>
+                <View style={styles.waitBubble}>
+                  <Ionicons name="sparkles-outline" size={15} color={farmSurfaceColors.primary} accessible={false} />
+                  <Text style={styles.waitText} accessibilityLiveRegion="polite">{waitingLabel}</Text>
                 </View>
-              </View>
-            </View>
-          )}
-          {loading && !agent.activityFinished && (!streamingReplyId || (agent.activity && agent.activity.step !== 'answer')) && (
-            <View style={styles.messageContainer}>
-              <View style={styles.messageStack}>
-                <Text style={styles.thinkingText}>{agentActivityLabel(agent.activity?.step || 'working', conversationLanguage)}{analyzingDots}{agent.elapsed >= 10 ? ` (${agent.elapsed}s)` : ''}</Text>
+                {preview && <Text style={[styles.messageText, styles.aiText]}>{preview.title}{'\n'}{preview.recordsText ?? preview.text}</Text>}
               </View>
             </View>
           )}
@@ -632,7 +638,15 @@ const styles = StyleSheet.create({
   messageText: { fontSize: 15, lineHeight: 23, flexShrink: 1 },
   userText: { color: farmSurfaceColors.onPrimary },
   aiText: { color: farmSurfaceColors.text },
-  thinkingText: { color: farmSurfaceColors.mutedText, fontSize: 15, lineHeight: 23, fontStyle: 'italic' },
+  aiBubble: { alignSelf: 'stretch' },
+  waitBubble: { maxWidth: '100%', flexDirection: 'row', alignItems: 'center', gap: 7, backgroundColor: farmSurfaceColors.inset, borderRadius: 16, borderTopLeftRadius: 4, paddingVertical: 9, paddingHorizontal: 12 },
+  waitText: { color: farmSurfaceColors.primary, fontSize: 14, fontWeight: '500', flexShrink: 1 },
+  trends: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginVertical: 10, padding: 12, borderRadius: 10, backgroundColor: '#e6f6f0' },
+  trend: { flexGrow: 1, flexShrink: 1, flexBasis: 140, maxWidth: '100%', gap: 4 },
+  trendHeading: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', rowGap: 4, columnGap: 8 },
+  trendLabel: { color: '#345e61', fontSize: 12, fontWeight: '500', flexShrink: 1 },
+  trendChange: { color: '#18565a', fontSize: 12, fontWeight: '600', fontVariant: ['tabular-nums'], flexShrink: 1 },
+  trendValue: { color: '#16383e', fontWeight: '700', fontSize: 16, fontVariant: ['tabular-nums'] },
   retryText: { minHeight: 44, paddingVertical: 10, color: farmSurfaceColors.text, fontSize: 13, fontWeight: '600' },
   timestamp: { color: farmSurfaceColors.mutedText, fontSize: 11 },
   inputContainer: { paddingHorizontal: 12, backgroundColor: farmSurfaceColors.card, zIndex: 1 },

@@ -1001,6 +1001,28 @@ service cloud.firestore {
         allow write: if false;
       }
 
+      // Unlike company-wide notifications, pond observations require viewFarm.
+      // Only the server controls the alert, its identity and severity.
+      match /pondAlerts/{pondId} {
+        function maySeePondAlerts() {
+          let company = companyDoc(companyId).data;
+          return signedIn() && currentSessionAllowed() && userBelongsToCompany(companyId)
+            && currentUserRole() in ['owner', 'co-owner', 'manager', 'technician', 'admin', 'mechanic']
+            && company.get('businessSize', '') != 'enterprise' && company.get('farmType', '') != 'buyer'
+            && hasCompanyPermission(companyId, 'viewFarm');
+        }
+        function ownReceiptsOnly() {
+          let next = request.resource.data;
+          let mine = next.receipts[request.auth.uid];
+          return next.diff(resource.data).affectedKeys().hasOnly(['receipts'])
+            && next.receipts.diff(resource.data.receipts).affectedKeys().hasOnly([request.auth.uid])
+            && mine is map && mine.keys().hasOnly(resource.data.items.keys())
+            && mine.values().hasOnly(['read', 'dismissed']);
+        }
+        allow read: if maySeePondAlerts();
+        allow update: if maySeePondAlerts() && ownReceiptsOnly();
+      }
+
       match /blocks/{blockId} {
         allow read: if currentSessionAllowed() && (isFounderAdmin() || hasCompanyPermission(companyId, 'viewFarm'));
         allow create: if currentSessionAllowed() && (hasCompanyPermission(companyId, 'manageEnterpriseBlocks')

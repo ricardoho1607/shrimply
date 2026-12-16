@@ -14,7 +14,9 @@ const setup = (kind = 'web', farm = {}) => {
   let hookLoading = false;
   const requests = [];
   const snapshots = [];
-  const timers = new Set();
+  const announcements = [];
+  let now = 0;
+  const timers = new Map();
   const storage = new Map();
   const memoizedComponents = new Set();
   const auth = { currentUser: null };
@@ -62,6 +64,14 @@ const setup = (kind = 'web', farm = {}) => {
   } }).outputText;
   const mockedRequire = name => {
     if (name === 'react') return react;
+    if (name.endsWith('/orson/useOrsonWait')) {
+      const code = ts.transpileModule(fs.readFileSync(localRequire.resolve(name), 'utf8'), {
+        compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
+      }).outputText;
+      const exports = {};
+      new Function('require', 'exports', 'setTimeout', 'clearTimeout', code)(mockedRequire, exports, window.setTimeout, window.clearTimeout);
+      return exports;
+    }
     if (name === 'react/jsx-runtime') {
       const jsx = (type, { children, ...props }, key) => react.createElement(type, { ...props, key }, ...[children].flat());
       return { jsx, jsxs: jsx, Fragment: 'Fragment' };
@@ -69,6 +79,7 @@ const setup = (kind = 'web', farm = {}) => {
     if (name.endsWith('/alerts/appAlert')) return { AppAlert: { alert: (_, __, actions) => actions?.find(action => action.text === 'Clear')?.onPress() } };
     if (name === 'react-native') return new Proxy({
       StyleSheet: { create: value => value }, Platform: { OS: 'ios' },
+      AccessibilityInfo: { announceForAccessibilityWithOptions: (label, options) => announcements.push({label,options}) },
       Keyboard: { dismiss() {} },
       BackHandler: { addEventListener: () => ({ remove() {} }) },
       Alert: { alert: (_, __, actions) => actions.find(action => action.text === 'Clear')?.onPress() },
@@ -126,7 +137,11 @@ const setup = (kind = 'web', farm = {}) => {
     return localRequire(name);
   };
   const loaded = { exports: {} };
-  const window = { setTimeout: callback => { timers.add(callback); return callback; }, clearTimeout: callback => timers.delete(callback), confirm: () => true };
+  const window = {
+    setTimeout: (callback, delay = 0) => { timers.set(callback, { due: now + delay, delay }); return callback; },
+    clearTimeout: callback => timers.delete(callback),
+    confirm: () => true,
+  };
   const document = { addEventListener() {}, removeEventListener() {} };
   const sessionStorage = { getItem: key => storage.get(key) ?? null, setItem: (key, value) => storage.set(key, value), removeItem: key => storage.delete(key) };
   new Function('require', 'module', 'exports', 'window', 'document', 'sessionStorage', 'setInterval', 'clearInterval', 'setTimeout', compiled)(
@@ -174,7 +189,17 @@ const setup = (kind = 'web', farm = {}) => {
     await Promise.resolve();
   };
   const settle = async () => { await new Promise(setImmediate); render(); };
-  return { storage, signIn, render, send, requests, text, elements, settle, OrsonIncompleteResponseError, reload: () => { cleanup(instance); instance = null; signIn(authState.user.uid, authState.company.id); }, flush: () => { [...timers].forEach(callback => callback()); timers.clear(); } };
+  const advance = ms => {
+    now += ms;
+    for (const [callback, timer] of [...timers]) if (timer.due <= now && timers.delete(callback)) callback();
+    render();
+  };
+  return {
+    storage, signIn, render, send, requests, text, elements, settle, OrsonIncompleteResponseError, advance, announcements,
+    waitTimers: () => [...timers.values()].filter(timer => timer.delay === 5000).length,
+    reload: () => { cleanup(instance); instance = null; signIn(authState.user.uid, authState.company.id); },
+    flush: () => { [...timers.keys()].forEach(callback => callback()); timers.clear(); },
+  };
 };
 
 test('legacy unscoped chat is never displayed or sent by a new account', async () => {
@@ -273,6 +298,24 @@ test('refresh restores only scoped history and retry replaces an incomplete bubb
   assert.ok(!ui.text().includes('Response interrupted.'));
 });
 
+test('web: restoring a pending reply cannot promote an unfinished trend or send it as history', async () => {
+  const ui = setup();
+  ui.signIn('A','company-A');
+  await ui.send('Compare feed');
+  const partial = 'Daily Feed: 32 → 38 kg/day';
+  ui.requests[0].options.onPartialResponse(partial);
+  ui.render(); ui.advance(250);
+  assert.ok(!ui.text().includes('Response interrupted.'));
+  ui.reload();
+  assert.ok(ui.text().includes(partial));
+  assert.ok(ui.text().includes('Response interrupted.'));
+  assert.ok(!ui.elements().some(node => node.props.className === 'orson-trend'));
+  await ui.send('What next?');
+  assert.ok(!JSON.stringify(ui.requests[1].options.conversationHistory).includes(partial));
+  ui.requests[1].resolve('New answer.');
+  await ui.settle();
+});
+
 const savedPreview = { title: 'Saved-record preview', text: 'PRIVATE PREVIEW: Pond A morning DO 3.2 mg/L on 2026-09-02' };
 
 for(const kind of ['web','mobile']) test(`${kind}: an Orson table renders cells without raw table syntax`,async()=>{
@@ -292,7 +335,7 @@ test('saved-record preview appears with activity, then only the answer is saved 
   const request = ui.requests[0];
   request.options.onPreview(savedPreview); ui.render(); ui.flush();
   assert.ok(ui.text().includes(savedPreview.text));
-  assert.ok(ui.text().includes('Working on your request'));
+  assert.ok(ui.text().includes('Orson is working on it…'));
   assert.ok([...ui.storage.values()].every(value => !value.includes('PRIVATE PREVIEW')));
   request.options.onPartialResponse(' \n '); ui.render();
   assert.ok(ui.text().includes(savedPreview.text), 'empty text must not hide the preview');
@@ -350,7 +393,7 @@ test('real mobile screen replaces preview on text and rejects callbacks after re
   await ui.send('Why is oxygen low in A1?');
   const first = ui.requests[0]; first.options.onPreview(savedPreview); ui.render();
   assert.ok(ui.text().includes(savedPreview.text));
-  assert.ok(ui.text().includes('Working on your request'));
+  assert.ok(ui.text().includes('Orson is working on it…'));
   first.options.onPartialResponse(' '); ui.render();
   assert.ok(ui.text().includes(savedPreview.text));
   first.options.onPartialResponse('The answer starts here'); ui.render();
@@ -460,3 +503,124 @@ test('mobile starters draft a question and retry keeps the original cycle', asyn
   ui.requests[2].resolve('Second cycle reply');
   await Promise.resolve(); ui.render();
 });
+
+for (const kind of ['web', 'mobile']) {
+  const trendLabels = ui => ui.elements().map(node => node.props['aria-label'] || node.props.accessibilityLabel)
+    .filter(label => /^(Daily Feed|Morning DO|pH):/.test(label));
+
+  test(kind + ': only completed Orson replies display trend graphics, including after re-opening', async () => {
+    const ui = setup(kind);
+    ui.signIn('A', 'company-A');
+    const question = 'Daily Feed: 32 kg/day → 38 kg/day (+18.8%)';
+    const answer = 'A1 today:\n- **Daily Feed:** 32 kg/day → 38 kg/day (+18.8%)\n- **Morning DO:** 5.8 mg/L → 5.2 mg/L (-10.3%)\n- pH: 7.5 → 7.5\n\nRecheck oxygen first.';
+    await ui.send(question);
+    const request = ui.requests[0];
+    request.options.onPartialResponse(answer);
+    ui.render();
+    assert.deepEqual(trendLabels(ui), []);
+    assert.ok(ui.text().includes('Recheck oxygen first.'));
+    assert.ok(!ui.text().includes('Response interrupted.'));
+    request.resolve(answer);
+    await ui.settle();
+    const labels = trendLabels(ui);
+    assert.equal(labels.length, 3);
+    assert.match(labels[0], /^Daily Feed:.*32 kg\/day.*38 kg\/day.*\+18.8%/);
+    assert.match(labels[1], /^Morning DO:.*5.8 mg\/L.*5.2 mg\/L.*-10.3%/);
+    assert.match(labels[2], /^pH:.*unchanged/);
+    for (const symbol of ['↑','↓','=']) assert.ok(ui.text().includes(symbol));
+    assert.ok(ui.text().includes('Recheck oxygen first.'));
+    assert.equal(ui.text().split(question).length - 1, 1, 'only the user text remains verbatim');
+    ui.flush(); ui.reload(); await ui.settle();
+    assert.deepEqual(trendLabels(ui), labels);
+    await ui.send('What next?');
+    assert.equal(ui.requests.length, 2);
+    assert.deepEqual(ui.requests[1].options.conversationHistory, [{role:'user',text:question},{role:'model',text:answer}]);
+    ui.requests[1].resolve('Continue monitoring.');
+    await ui.settle();
+  });
+
+  test(kind + ': interrupted comparisons remain readable without becoming cards', async () => {
+    const ui = setup(kind);
+    ui.signIn('A','company-A');
+    await ui.send('Compare feed');
+    const partial = 'Daily Feed: 32 → 38 kg/day';
+    ui.requests[0].options.onPartialResponse(partial);
+    ui.render();
+    ui.requests[0].reject(new ui.OrsonIncompleteResponseError(partial, 'MAX_TOKENS'));
+    await ui.settle(); ui.flush(); ui.reload(); await ui.settle();
+    assert.deepEqual(trendLabels(ui), []);
+    assert.ok(ui.text().includes(partial));
+  });
+}
+
+for (const kind of ['web','mobile']) {
+  const initial = 'Orson is working on it…';
+  const later = 'Still working…';
+  const status = ui => ui.elements().filter(node => kind === 'web'
+    ? node.props.role === 'status' && node.props['aria-live'] === 'polite'
+    : node.props.accessibilityLiveRegion === 'polite');
+
+  test(kind + ': show one patient, accessible status until the first real answer chunk', async () => {
+    const ui = setup(kind);
+    ui.signIn('A','company-A');
+    await ui.send('How is A1?');
+    const request = ui.requests[0];
+    assert.equal(status(ui).length, 1);
+    assert.ok(ui.text(status(ui)[0]).includes(initial));
+    request.options.onPreview({ title:'Preview', recordsText:'DO 5 mg/L', text:'DO 5 mg/L\nOrson is still checking details for your answer.' });
+    request.options.onPartialResponse(' \n');
+    ui.render();
+    ui.advance(4999);
+    assert.equal(status(ui).length, 1);
+    assert.ok(ui.text().includes(initial));
+    assert.ok(ui.text().includes('DO 5 mg/L'));
+    assert.ok(!ui.text().includes('still checking details'));
+    ui.advance(1);
+    assert.equal(status(ui).length, 1);
+    assert.ok(!ui.text().includes(initial));
+    assert.ok(ui.text().includes(later));
+    if (kind === 'mobile') assert.deepEqual(ui.announcements, [initial, later].map(label => ({label, options: {queue:true}})));
+    request.options.onPartialResponse('First words');
+    ui.render();
+    assert.equal(status(ui).length, 0);
+    assert.ok(ui.text().includes('First words'));
+    request.resolve('Final answer');
+    await ui.settle(); ui.flush();
+    assert.ok(![...ui.storage.values()].some(value => value.includes(initial) || value.includes(later)));
+    await ui.send('New turn');
+    assert.ok(ui.text().includes(initial));
+    assert.ok(!ui.text().includes(later));
+    assert.ok(!JSON.stringify(ui.requests[1]).includes(initial));
+    ui.requests[1].options.onPartialResponse('Quick reply');
+    ui.render();
+    assert.equal(ui.waitTimers(), 0);
+    ui.advance(5500);
+    assert.ok(!ui.text().includes(later));
+    ui.requests[1].resolve('Quick reply');
+    await ui.settle();
+  });
+
+  test(kind + ': no delayed status after early completion, failure, reset or account switch', async () => {
+    for (const exit of ['complete', 'failure', 'reset', 'account', 'unmount']) {
+      const ui = setup(kind);
+      ui.signIn('A','company-A');
+      await ui.send('How is the pond?');
+      assert.equal(ui.waitTimers(), 1, exit);
+      if (exit === 'complete') ui.requests[0].resolve('Fine.');
+      else if (exit === 'failure') ui.requests[0].reject(new ui.OrsonIncompleteResponseError('Partial answer', 'TIMEOUT'));
+      else if (exit === 'account') ui.signIn('B','company-B');
+      else if (exit === 'unmount') ui.signIn(null, null);
+      else if (kind === 'web') await ui.elements().find(node => node.type === 'button' && ui.text(node).includes('Reset')).props.onClick();
+      else {
+        ui.elements().find(node => node.props.accessibilityLabel === 'Chat options').props.onPress();
+        ui.render();
+        ui.elements().find(node => node.props.accessibilityLabel === 'Reset conversation').props.onPress();
+      }
+      await ui.settle();
+      assert.equal(ui.waitTimers(), 0, exit);
+      ui.advance(5500);
+      assert.ok(!ui.text().includes(initial) && !ui.text().includes(later), exit);
+      if (exit === 'failure') assert.ok(ui.text().includes('Partial answer'));
+    }
+  });
+}

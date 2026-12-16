@@ -12,6 +12,7 @@ import { farmSurfaceColors } from '../../constants/Colors';
 import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { useSidebar } from '../../context/sidebarContext';
+import { usePondAlerts } from '../hooks/usePondAlerts';
 import { hasFarmPermission } from '../../shared/permissions';
 import { getProfileDisplayName } from '../../shared/userProfile';
 import { feedCalculatorCopy } from '../../shared/feedCalculatorI18n';
@@ -187,7 +188,8 @@ export const RegularSidebar: React.FC = () => {
   const navigateAndClose = useDrawerNavigation();
   const { user, company } = useAuth();
   const { t, currentLanguage } = useLanguage();
-  const { setSidebarVisible, expandedSubmenu, toggleSubmenu } = useSidebar();
+  const { sidebarVisible, setSidebarVisible, expandedSubmenu, toggleSubmenu } = useSidebar();
+  const { unreadCount } = usePondAlerts(sidebarVisible);
   const reportsExpanded = expandedSubmenu === 'reports';
   const inventoryExpanded = expandedSubmenu === 'inventory';
 
@@ -220,7 +222,7 @@ export const RegularSidebar: React.FC = () => {
         {ADAPTIVE_SOPS_ENABLED && <DrawerMenuItem icon="checkmark-circle-outline" text={sopCopy(currentLanguage).todo} onPress={() => navigateAndClose('/todo')} />}
         {canUseOrson && <DrawerMenuItem icon="orson-ai" text={t.sidebar.aiAssistant} onPress={() => navigateAndClose('/AIChat')} />}
         {canUseOrson && hasFinanceAccess && <DrawerMenuItem icon="harvest-projections" text={t.financialReports?.harvestProjection || 'Harvest Projections'} onPress={() => navigateAndClose('/harvest-projection')} />}
-        <DrawerMenuItem icon="notifications" text={t.sidebar.notifications} onPress={() => navigateAndClose('/notifications')} />
+        <DrawerMenuItem icon="notifications" badge={unreadCount} text={t.sidebar.notifications} onPress={() => navigateAndClose('/notifications')} />
         <ToolsMenu drawer onOpenCalculator={() => navigateAndClose('/feed-calculator')} />
 
         <Text style={styles.drawerSection}>{sections.business}</Text>

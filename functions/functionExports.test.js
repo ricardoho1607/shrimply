@@ -49,6 +49,7 @@ const EXPECTED_FUNCTION_EXPORTS = [
   "onFeedOperationalChange",
   "onNotificationOperationalChange",
   "onOrsonDailyScheduleCompanyChange",
+  "onPondInboxChange",
   "onSopAdditivesEvidence",
   "onSopAssetEvidence",
   "onSopBlocksEvidence",
