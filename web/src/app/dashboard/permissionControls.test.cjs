@@ -68,12 +68,21 @@ test('admin role changes are audited and both clients receive the user update li
   assert.match(rules, /validStaffRoleValue\(request\.resource\.data\.role\)/);
   assert.match(rules, /companyDoc\(resource\.data\.companyId\)\.data\.ownerId != userId/);
 
-  for (const authContext of [
-    read('../../contexts/AuthContext.tsx'),
-    read('../../../../context/AuthContext.tsx'),
-  ]) {
-    assert.match(authContext, /onSnapshot\([\s\S]{0,120}doc\(db, ['"]users['"], firebaseUser\.uid\)/);
-    assert.match(authContext, /setUser\(userData\)/);
+  const authObserver = (file) => {
+    const context = read(file);
+    const start = context.indexOf('onAuthStateChanged(auth,');
+    const end = context.indexOf('\n    return () => {', start);
+    assert.ok(start >= 0 && end > start, file);
+    return context.slice(start, end);
+  };
+  const web = authObserver('../../contexts/AuthContext.tsx');
+  const mobile = authObserver('../../../../context/AuthContext.tsx');
+
+  assert.match(web, /userUnsubscribe = onSnapshot\(\s*doc\(db, ['"]users['"], firebaseUser\.uid\)/);
+  assert.match(mobile, /const uid = firebaseUser\.uid;[\s\S]*?userUnsubscribe = onSnapshot\(\s*doc\(db, ['"]users['"], uid\)/);
+  for (const observer of [web, mobile]) {
+    const liveUserListener = observer.slice(observer.indexOf('userUnsubscribe = onSnapshot('));
+    assert.match(liveUserListener, /setUser\(userData\)/);
   }
 });
 
