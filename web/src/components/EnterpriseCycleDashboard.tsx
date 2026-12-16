@@ -27,6 +27,7 @@ import { addDoc, collection, doc, serverTimestamp, updateDoc, writeBatch, runTra
 import { db } from '@/lib/firebase';
 import { useAuth } from '@/contexts/AuthContext';
 import { useFarmPermissions } from '@/hooks/useFarmPermissions';
+import { localizeAlert, readingLabel } from '../../../shared/enterpriseHealthCopy';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useDashboardCopy } from '@/hooks/useDashboardCopy';
 import {
@@ -119,7 +120,7 @@ export default function EnterpriseCycleDashboard({ ponds, timeZone }: Enterprise
   const canRecordPondData = hasPermission('recordPondData');
   const canStartCycles = canManageCycles && canManagePonds;
   const canAdd = canManagePonds || canStartCycles || canManageBlocks || canRecordPondData;
-  const { t } = useLanguage();
+  const { t, currentLanguage } = useLanguage();
   const copy = t.enterpriseCycle;
   const todayDate = getFarmDateKey(new Date(), timeZone);
   const { data: blocks, loading, error } = useCompanyBlocks<FarmBlock>('asc');
@@ -950,7 +951,7 @@ export default function EnterpriseCycleDashboard({ ponds, timeZone }: Enterprise
               <div className={styles.stablePanel}><CheckCircle2 size={21} />{copy.noAlerts}</div>
             ) : (
               <div className={styles.warningList}>
-                {visiblePondAlerts(selectedStatus.warnings).map((warning) => (
+                {visiblePondAlerts(selectedStatus.warnings).map(item => localizeAlert(item, currentLanguage)).map((warning) => (
                   <div
                     key={warning.code}
                     className={warning.severity === 'critical' ? styles.criticalItem : styles.warningItem}
@@ -971,14 +972,14 @@ export default function EnterpriseCycleDashboard({ ponds, timeZone }: Enterprise
               <div className={styles.readings}>
                 <strong>{copy.readings}</strong>
                 {selectedStatus.readings.map(row => (
-                  <div key={row.label}><span>{row.label}</span><b>{row.value} {row.unit}</b><small>{row.at}</small></div>
+                  <div key={row.label}><span>{readingLabel(row.label, currentLanguage)}</span><b>{row.value} {row.unit}</b><small>{row.at}</small></div>
                 ))}
               </div>
             )}
             {Boolean(selectedStatus.performance?.length) && (
               <div className={styles.alertCopy}>
                 <strong>{copy.performance}</strong>
-                {selectedStatus.performance.map(item => <p key={item.code}>{item.label}</p>)}
+                {selectedStatus.performance.map(item => <p key={item.code}>{localizeAlert(item, currentLanguage).label}</p>)}
               </div>
             )}
             <Link className={styles.saveButton} href={`/dashboard/ponds/detail?id=${selectedPond.id}`}>{t.enterprise.openPondDetails}</Link>

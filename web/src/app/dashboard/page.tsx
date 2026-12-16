@@ -31,6 +31,7 @@ import {
 import Link from 'next/link';
 import { doc, deleteDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
+import { localizeAlert } from '../../../../shared/enterpriseHealthCopy';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useDashboardCopy } from '@/hooks/useDashboardCopy';
 import { useCurrency } from '@/contexts/CurrencyContext';
@@ -193,7 +194,7 @@ function SummaryCard({ label, value, trend, trendType, loading, icon: Icon }: {
 type PondMetricsCalculator = typeof calculateMetrics;
 function PondCard({ pond, calculateMetrics, timeZone }: { pond: Pond; calculateMetrics: PondMetricsCalculator; timeZone?: string }) {
   const copy = useDashboardCopy();
-  const { t } = useLanguage();
+  const { t, currentLanguage } = useLanguage();
   const operationalToday = useFarmDateKey(timeZone, FARM_OPERATIONAL_DAY_ROLLOVER_HOUR);
   const m = calculateMetrics(pond, timeZone, operationalToday);
   const pondStatus = getWebPondStatus(
@@ -230,7 +231,7 @@ function PondCard({ pond, calculateMetrics, timeZone }: { pond: Pond; calculateM
           <span
             title={pondStatus.warnings[0]?.translationCode
               ? t.enterprise.warningMessages[pondStatus.warnings[0].translationCode]
-              : copy(pondStatus.warnings[0]?.label || '')}
+              : pondStatus.warnings[0] ? localizeAlert(pondStatus.warnings[0], currentLanguage).label : t.enterpriseCycle.needsData}
             style={{
               padding: '4px 7px',
               borderRadius: '999px',

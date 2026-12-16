@@ -458,6 +458,7 @@ export type OrsonRiskId =
   | 'missing_data';
 
 export interface OrsonRiskFinding {
+  displayValues?: Record<string, string | number | boolean>;
   id: OrsonRiskId;
   severity: OrsonRiskSeverity;
   confidence: number;

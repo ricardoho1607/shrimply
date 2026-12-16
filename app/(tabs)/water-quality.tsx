@@ -1300,7 +1300,7 @@ export default function WaterQualityScreen() {
 
                   <Text style={styles.conditionLabel}>{waterLabel('Ammonia test-kit unit')}</Text>
                   <View style={styles.conditionOptions}>
-                    {['', 'TAN-N', 'NH3-N', 'NH3'].map(basis=><TouchableOpacity key={basis || 'unknown'} accessibilityRole="radio" accessibilityState={{checked:values.ammoniaBasis===basis}} style={[styles.conditionOption,values.ammoniaBasis===basis&&styles.conditionOptionSelected]} onPress={()=>setValues(prev=>({...prev,ammoniaBasis:basis}))}><Text style={[styles.conditionOptionText,values.ammoniaBasis===basis&&styles.conditionOptionTextSelected]}>{basis || 'Unknown'}</Text></TouchableOpacity>)}
+                    {['', 'TAN-N', 'NH3-N', 'NH3'].map(basis=><TouchableOpacity key={basis || 'unknown'} accessibilityRole="radio" accessibilityState={{checked:values.ammoniaBasis===basis}} style={[styles.conditionOption,values.ammoniaBasis===basis&&styles.conditionOptionSelected]} onPress={()=>setValues(prev=>({...prev,ammoniaBasis:basis}))}><Text style={[styles.conditionOptionText,values.ammoniaBasis===basis&&styles.conditionOptionTextSelected]}>{basis || waterLabel('Check the test-kit label')}</Text></TouchableOpacity>)}
                   </View>
 
                   <Input label={waterLabel('Nitrite (mg/L)')} value={values.nitriteMgL} onChange={updateValue('nitriteMgL')} placeholder="0.00" />

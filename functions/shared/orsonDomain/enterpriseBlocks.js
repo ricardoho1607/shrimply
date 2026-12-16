@@ -91,6 +91,7 @@ const mergeEnterpriseWarnings = (existing, findings) => {
             code,
             translationCode: ORSON_TRANSLATION_CODES[finding.id],
             label: finding.summary,
+            displayValues: finding.displayValues,
             observedAt: finding.measurementEvidence?.[0]?.measuredAt || finding.eventDate,
             recommendation: finding.recommendation,
             severity: finding.severity === 'critical' ? 'critical' : 'warning',
@@ -152,6 +153,7 @@ const getEnterprisePondStatus = (pond, timeZone, asOf) => {
         const rising = earlier?.mortalityCount != null && yesterday?.mortalityCount != null
             && earlier.mortalityCount < yesterday.mortalityCount && yesterday.mortalityCount < mortalityCount;
         warnings.push({
+            displayValues: { count: mortalityCount, rising },
             code: 'mortality', translationCode: 'mortality', observedAt: today,
             label: `Estimated loss today: ${mortalityCount}${mortalityPercent ? ' (' + mortalityPercent.toFixed(2) + '%)' : ''}.${rising ? ' Increasing for two consecutive days.' : ''}`,
             recommendation: 'Verify the daily count, oxygen and feeding response.',
@@ -161,6 +163,7 @@ const getEnterprisePondStatus = (pond, timeZone, asOf) => {
     }
     if (recovered > 0)
         warnings.push({
+            displayValues: { count: recovered },
             code: 'recovered', severity: 'warning', observedAt: today, destination: 'pond_details',
             label: `Recovered today: ${recovered} dead shrimp. Total loss is unknown.`,
             recommendation: 'Inspect the pond and compare recovered counts with previous days.',

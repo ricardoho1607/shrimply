@@ -34,6 +34,7 @@ function render(role, businessSize, canManage = false, farm = {}) {
     '@/contexts/AuthContext': { useAuth: () => ({ user: { uid: 'user', role }, company: { businessSize }, loading: false, companyLoading: false }) },
     '@/hooks/useWebPondOverview': { useWebPondOverview: enabled => hook('ponds')(null, enabled) },
     '@/lib/webPondOverview': {},
+    '../../../../shared/enterpriseHealthCopy': { localizeAlert: warning => warning },
     '@/hooks/useDashboardData': { useCompanyCycles: hook('cycles'), useCompanyBlocks: hook('blocks') },
     '@/lib/pondLifecycle': require('../../lib/pondLifecycle.ts'),
     './water/WaterQualityModel': {},

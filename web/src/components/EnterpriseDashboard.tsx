@@ -11,6 +11,7 @@ import { CheckCircle2, ChevronDown, ChevronUp, ListPlus, Lock, Maximize2, Pencil
 import { addDoc, collection, deleteDoc, doc, serverTimestamp, updateDoc, writeBatch } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useAuth } from '@/contexts/AuthContext';
+import { localizeAlert } from '../../../shared/enterpriseHealthCopy';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useDashboardCopy } from '@/hooks/useDashboardCopy';
 import {
@@ -115,7 +116,7 @@ export default function EnterpriseDashboard({ ponds, timeZone }: EnterpriseDashb
   const copy = useDashboardCopy();
   const router = useRouter();
   const { user, company } = useAuth();
-  const { t } = useLanguage();
+  const { t, currentLanguage } = useLanguage();
   const { data: blocks, loading, error } = useCompanyBlocks<FarmBlock>('asc');
   const { data: members } = useCompanyMembers<CompanyMember>();
   const { data: cycles } = useCompanyCycles<FarmCycle>('asc');
@@ -1028,7 +1029,7 @@ export default function EnterpriseDashboard({ ponds, timeZone }: EnterpriseDashb
                     key={warning.code}
                     className={warning.severity === 'critical' ? styles.criticalItem : styles.warningItem}
                   >
-                    <span>{warning.translationCode ? t.enterprise.warningMessages[warning.translationCode] : warning.label}
+                    <span>{warning.translationCode ? t.enterprise.warningMessages[warning.translationCode] : localizeAlert(warning, currentLanguage).label}
                       {warning.value !== undefined ? ` (${warning.value.toFixed(warning.translationCode === 'mortality' ? 2 : 1)}${warning.unit || ''})` : ''}
                     </span>
                   </div>

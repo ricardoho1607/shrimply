@@ -5,6 +5,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { ActivityIndicator, Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, useWindowDimensions, View } from 'react-native';
+import { localizeAlert } from '../../../shared/enterpriseHealthCopy';
 import { useLanguage } from '../../../context/LanguageContext';
 import { useAuth } from '../../../context/AuthContext';
 import ProfileCompletionCard from '../onboarding/ProfileCompletionCard';
@@ -77,7 +78,7 @@ export default function EnterpriseDashboard({
   assignBlockTechnician,
 }: EnterpriseDashboardProps) {
   const router = useRouter();
-  const { t } = useLanguage();
+  const { t, currentLanguage } = useLanguage();
   const { company } = useAuth();
   const { width } = useWindowDimensions();
   const [expandedBlocks, setExpandedBlocks] = useState<Record<string, boolean>>({});
@@ -682,7 +683,7 @@ export default function EnterpriseDashboard({
                     {selectedStatus.warnings.map((warning) => (
                       <View key={warning.code} style={[styles.warningRow, warning.severity === 'critical' && styles.criticalRow]}>
                         <Text style={[styles.warningText, warning.severity === 'critical' && styles.criticalText]}>
-                          {warning.translationCode ? t.enterprise.warningMessages[warning.translationCode] : warning.label}
+                          {warning.translationCode ? t.enterprise.warningMessages[warning.translationCode] : localizeAlert(warning, currentLanguage).label}
                           {warning.value !== undefined ? ` (${warning.value.toFixed(warning.translationCode === 'mortality' ? 2 : 1)}${warning.unit || ''})` : ''}
                         </Text>
                       </View>

@@ -62,10 +62,12 @@ export function evaluateFieldWater(metrics: OrsonPondMetrics, now: Date) {
     title: string,
     summary: string,
     recommendation: string,
+    details: NonNullable<OrsonRiskFinding['displayValues']>,
     ...sources: Measurement[]
   ) => {
     findings.push({
       id,
+      displayValues: { value: sources[0].value, ...details },
       severity: critical ? 'critical' : 'warning',
       title,
       summary,
@@ -94,9 +96,11 @@ export function evaluateFieldWater(metrics: OrsonPondMetrics, now: Date) {
   };
   const minimum = oxygen.sort((a, b) => a.value - b.value)[0];
   let comparison = '';
+  let previousOxygen: number | null = null;
   if (minimum && minimum.value < 5) {
     const previous = metrics.dailyRecords14d.find((d) => d.date === shiftDateKey(minimum.date, -1));
     const prior = minimum.key === 'doMorning' ? previous?.doMorning : previous?.doEvening;
+    previousOxygen = prior ?? null;
     comparison = prior != null ? ` Previous day: ${prior} mg/L.` : '';
     add(
       'low_do',
@@ -104,6 +108,7 @@ export function evaluateFieldWater(metrics: OrsonPondMetrics, now: Date) {
       'Low dissolved oxygen',
       `Dissolved oxygen ${minimum.value} mg/L (below 5).${comparison}`,
       'Verify the reading and check aerator operation now.',
+      { previous: previousOxygen ?? '' },
       minimum,
     );
   }
@@ -117,6 +122,7 @@ export function evaluateFieldWater(metrics: OrsonPondMetrics, now: Date) {
       'Abnormal pH',
       `pH ${outside.value} is outside 7.5–8.5.`,
       'Recheck pH and alkalinity.',
+      {},
       outside,
     );
   if (ph.length === 2 && ph[0].date === ph[1].date) {
@@ -128,6 +134,7 @@ export function evaluateFieldWater(metrics: OrsonPondMetrics, now: Date) {
         'Daily pH change',
         `pH changed by ${swing} (${ph[0].value} to ${ph[1].value}).`,
         'Check alkalinity and compare with the previous day.',
+        { swing, evening: ph[1].value },
         ...ph,
       );
   }
@@ -140,6 +147,7 @@ export function evaluateFieldWater(metrics: OrsonPondMetrics, now: Date) {
       'Water temperature',
       `Water temperature ${extreme.value} °C is outside 23–32 °C.`,
       'Repeat the temperature check and measure oxygen.',
+      {},
       extreme,
     );
   const hot = temps.find((t) => t.value > 32 && t.date === minimum?.date);
@@ -150,6 +158,7 @@ export function evaluateFieldWater(metrics: OrsonPondMetrics, now: Date) {
       'Low oxygen and warm water',
       `Oxygen ${minimum.value} mg/L with water at ${hot.value} °C.${comparison}`,
       'Verify oxygen and aeration immediately.',
+      { previous: previousOxygen ?? '', temperature: hot.value },
       minimum,
       hot,
     );
@@ -162,6 +171,7 @@ export function evaluateFieldWater(metrics: OrsonPondMetrics, now: Date) {
         'Salinity shift',
         `Salinity moved from ${prior} to ${salt.value} ppt since yesterday.`,
         'Confirm salinity and check recent rain or water exchange.',
+        { prior },
         salt,
       );
   }
@@ -172,6 +182,7 @@ export function evaluateFieldWater(metrics: OrsonPondMetrics, now: Date) {
       'Low alkalinity',
       `Alkalinity ${alkalinity.value} mg/L as CaCO3 is below 80.`,
       'Confirm alkalinity and compare morning and evening pH.',
+      {},
       alkalinity,
     );
   const recheck = 'Confirm the test-kit units and repeat ammonia, pH and temperature together.';
@@ -184,6 +195,7 @@ export function evaluateFieldWater(metrics: OrsonPondMetrics, now: Date) {
         'Field NH3',
         `Field NH3 ${Number(nh3.toPrecision(4))} mg/L (${ammonia.value} mg/L ${ammoniaBasis}).`,
         recheck,
+        { nh3: Number(nh3.toPrecision(4)), basis: ammoniaBasis },
         ammonia,
       );
   }
@@ -198,6 +210,7 @@ export function evaluateFieldWater(metrics: OrsonPondMetrics, now: Date) {
         'Elevated TAN with water stress',
         `TAN ${ammonia.value} mg/L with ${stress.key.startsWith('do') ? 'oxygen ' + stress.value + ' mg/L' : 'pH ' + stress.value}.`,
         recheck,
+        { stress: stress.value, oxygen: stress.key.startsWith('do') },
         ammonia,
         stress,
       );
@@ -215,6 +228,7 @@ export function evaluateFieldWater(metrics: OrsonPondMetrics, now: Date) {
           'Estimated NH3',
           `Estimated NH3 ${Number(estimate.toPrecision(3))} mg/L from TAN-N ${ammonia.value} mg/L.`,
           recheck,
+          { nh3: Number(estimate.toPrecision(3)), estimated: true },
           ammonia,
           pairedPh[0],
           pairedTemps[0],
@@ -233,6 +247,7 @@ export function evaluateFieldWater(metrics: OrsonPondMetrics, now: Date) {
         'Elevated nitrite',
         `Nitrite ${Number(no2.toPrecision(3))} mg/L as NO2.${lowSalt ? ' Low salinity increases concern.' : ''}${lowDo ? ' Oxygen is also low.' : ''}`,
         'Verify the nitrite unit, salinity, chloride and oxygen.',
+        { no2: Number(no2.toPrecision(3)), lowSalt: Boolean(lowSalt), lowDo: Boolean(lowDo) },
         nitrite,
         ...(lowDo ? [lowDo] : []),
       );

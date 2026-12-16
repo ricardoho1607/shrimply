@@ -206,6 +206,7 @@ const analyzePondRisks = (metrics, generatedAt = new Date()) => {
         ].filter((item) => Boolean(item));
         findings.push(createFinding({
             id: 'lab_report_risk',
+            displayValues: { issue: latestLab.mainIssue ?? latestLab.keyRisks[0] ?? '', advice: latestLab.recommendations[0] ?? '' },
             measurementEvidence: [sourceFor(latestLab)],
             severity: labSeverity,
             confidence: 0.9,
@@ -222,6 +223,7 @@ const analyzePondRisks = (metrics, generatedAt = new Date()) => {
         if (isDoFresh) {
             findings.push(createFinding({
                 id: 'low_do',
+                displayValues: { value: metrics.doMinimumLatest },
                 severity: metrics.doMinimumLatest < 3.5 ? 'critical' : 'warning',
                 confidence: confidenceFromCompleteness(0.92, dataScore),
                 title: 'Low dissolved oxygen',
@@ -257,6 +259,7 @@ const analyzePondRisks = (metrics, generatedAt = new Date()) => {
     if (latestAmmoniaRecord && ['TAN', 'TAN-N'].includes(latestAmmoniaRecord.diagnosticMeasurements?.ammoniaBasis ?? 'TAN-N') && hasNumber(latestAmmoniaRecord.ammoniaMgL) && latestAmmoniaRecord.ammoniaMgL >= 1) {
         findings.push(createFinding({
             id: 'ammonia_elevated',
+            displayValues: { value: latestAmmoniaRecord.ammoniaMgL },
             severity: latestAmmoniaRecord.ammoniaMgL > 2 ? 'critical' : 'warning',
             confidence: confidenceFromCompleteness(0.86, dataScore),
             title: 'Field TAN is elevated',
@@ -286,6 +289,7 @@ const analyzePondRisks = (metrics, generatedAt = new Date()) => {
         && !metrics.dailyRecords14d.some(record => record.date > latestWeatherRecord.date && hasNumber(record.doMinimumMgL) && record.doMinimumMgL >= 5)) {
         findings.push(createFinding({
             id: 'heavy_rain_low_do',
+            displayValues: { value: latestWeatherRecord.doMinimumMgL ?? '' },
             severity: latestWeatherRecord.doMinimumMgL < 3.5 ? 'critical' : 'warning',
             confidence: 0.88,
             title: 'Heavy rain combined with low DO',
@@ -357,6 +361,7 @@ const analyzePondRisks = (metrics, generatedAt = new Date()) => {
             const isCritical = metrics.doMinimumLatest < 3.5 || (metrics.doMinimumLatest < 4 && metrics.latestTemperatureC > 32);
             findings.push(createFinding({
                 id: 'low_do_high_temperature',
+                displayValues: { value: metrics.doMinimumLatest, temperature: metrics.latestTemperatureC },
                 severity: isCritical ? 'critical' : 'warning',
                 confidence: confidenceFromCompleteness(0.86, dataScore),
                 title: 'Low DO combined with high temperature',
@@ -396,6 +401,7 @@ const analyzePondRisks = (metrics, generatedAt = new Date()) => {
             if (isDoLabCompatible) {
                 findings.push(createFinding({
                     id: 'low_do_high_tan',
+                    displayValues: { value: labWater.tanMgL, oxygen: metrics.doMinimumLatest },
                     severity: 'critical',
                     confidence: 0.9,
                     title: 'Low DO combined with high TAN',
@@ -434,6 +440,7 @@ const analyzePondRisks = (metrics, generatedAt = new Date()) => {
             if (isPhLabCompatible) {
                 findings.push(createFinding({
                     id: 'high_ph_high_tan',
+                    displayValues: { value: labWater.tanMgL, ph: latestPhMaximum },
                     severity: 'critical',
                     confidence: 0.9,
                     title: 'High pH combined with high TAN',
@@ -470,6 +477,7 @@ const analyzePondRisks = (metrics, generatedAt = new Date()) => {
     if (labWater && hasNumber(labWater.nh3MgL) && labWater.nh3MgL >= 0.01) {
         findings.push(createFinding({
             id: 'nh3_elevated',
+            displayValues: { value: labWater.nh3MgL },
             severity: labWater.nh3MgL > 0.05 ? 'critical' : 'warning',
             confidence: 0.92,
             title: 'Unionized ammonia is elevated',
@@ -487,6 +495,7 @@ const analyzePondRisks = (metrics, generatedAt = new Date()) => {
         if (isDoLabCompatible) {
             findings.push(createFinding({
                 id: 'high_nitrite_low_do',
+                displayValues: { value: labWater.nitriteMgL, oxygen: metrics.doMinimumLatest },
                 severity: 'critical',
                 confidence: 0.9,
                 title: 'High nitrite combined with low DO',
@@ -526,6 +535,7 @@ const analyzePondRisks = (metrics, generatedAt = new Date()) => {
         if (isPhLabCompatible) {
             findings.push(createFinding({
                 id: 'low_alkalinity_high_ph_swing',
+                displayValues: { value: labWater.alkalinityMgL, swing: metrics.phSwingLatest },
                 severity: 'warning',
                 confidence: 0.88,
                 title: 'Low alkalinity combined with unstable pH',
@@ -597,6 +607,7 @@ const analyzePondRisks = (metrics, generatedAt = new Date()) => {
     if (metrics.doMinimumTrend.direction === 'down' && hasNumber(metrics.doMinimumTrend.delta) && metrics.doMinimumTrend.delta <= -0.5) {
         findings.push(createFinding({
             id: 'do_decline',
+            displayValues: { value: Math.abs(metrics.doMinimumTrend.delta) },
             severity: hasNumber(metrics.doMinimumLatest) && metrics.doMinimumLatest < 4.2 ? 'warning' : 'watch',
             confidence: confidenceFromCompleteness(0.78, dataScore),
             title: 'DO trend is declining',
@@ -612,6 +623,7 @@ const analyzePondRisks = (metrics, generatedAt = new Date()) => {
     if (hasNumber(metrics.phSwingLatest) && metrics.phSwingLatest > 0.7) {
         findings.push(createFinding({
             id: 'ph_instability',
+            displayValues: { swing: metrics.phSwingLatest },
             severity: metrics.phSwingLatest > 1 ? 'warning' : 'watch',
             confidence: confidenceFromCompleteness(0.82, dataScore),
             title: 'Large pH swing',
@@ -647,6 +659,7 @@ const analyzePondRisks = (metrics, generatedAt = new Date()) => {
     if (metrics.feedAllocationTrend.direction === 'down' && hasNumber(feedChangeRatio) && feedChangeRatio <= -0.1) {
         findings.push(createFinding({
             id: 'feed_allocation_drop',
+            displayValues: { value: round(Math.abs(feedChangeRatio) * 100, 1) },
             severity: hasNumber(metrics.doMinimumLatest) && metrics.doMinimumLatest < 4 ? 'warning' : 'watch',
             confidence: confidenceFromCompleteness(0.84, dataScore),
             title: 'Feed allocation decreased',
@@ -662,6 +675,7 @@ const analyzePondRisks = (metrics, generatedAt = new Date()) => {
     if (hasNumber(metrics.feedBiomassModel.feedPressureRatio) && metrics.feedBiomassModel.feedPressureRatio > 1.25) {
         findings.push(createFinding({
             id: 'feed_pressure_high',
+            displayValues: { value: metrics.feedBiomassModel.feedPressureRatio },
             severity: metrics.feedBiomassModel.feedPressureRatio > 1.75 ? 'warning' : 'watch',
             confidence: confidenceFromCompleteness(0.86, dataScore),
             title: 'Feed pressure is high',
@@ -678,6 +692,7 @@ const analyzePondRisks = (metrics, generatedAt = new Date()) => {
     if (hasNumber(metrics.feedBiomassModel.feedPressureRatio) && metrics.feedBiomassModel.feedPressureRatio < 0.75) {
         findings.push(createFinding({
             id: 'feed_pressure_low',
+            displayValues: { value: metrics.feedBiomassModel.feedPressureRatio },
             severity: 'watch',
             confidence: confidenceFromCompleteness(0.7, dataScore),
             title: 'Feed pressure is low',
@@ -697,6 +712,7 @@ const analyzePondRisks = (metrics, generatedAt = new Date()) => {
         if (differenceRatio > 0.35) {
             findings.push(createFinding({
                 id: 'biomass_model_disagreement',
+                displayValues: { value: round(differenceRatio * 100, 1) },
                 severity: differenceRatio > 0.75 ? 'warning' : 'watch',
                 confidence: confidenceFromCompleteness(0.8, dataScore),
                 title: 'Biomass model disagreement',
@@ -716,6 +732,7 @@ const analyzePondRisks = (metrics, generatedAt = new Date()) => {
         if (metrics.smoothedAdgGPerDay < expectedAdg * 0.7) {
             findings.push(createFinding({
                 id: 'slow_growth',
+                displayValues: { value: metrics.smoothedAdgGPerDay },
                 severity: 'watch',
                 confidence: confidenceFromCompleteness(0.68, dataScore),
                 title: 'Slow growth signal',
@@ -735,6 +752,7 @@ const analyzePondRisks = (metrics, generatedAt = new Date()) => {
     if (hasNumber(metrics.fcr) && metrics.fcr > 1.6) {
         findings.push(createFinding({
             id: 'high_fcr',
+            displayValues: { value: metrics.fcr },
             severity: metrics.fcr > 2 ? 'warning' : 'watch',
             confidence: confidenceFromCompleteness(0.76, dataScore),
             title: 'High FCR',
@@ -769,6 +787,7 @@ const analyzePondRisks = (metrics, generatedAt = new Date()) => {
     if (hasNumber(metrics.salinityTrend.delta) && Math.abs(metrics.salinityTrend.delta) >= 5) {
         findings.push(createFinding({
             id: 'salinity_shock',
+            displayValues: { value: Math.abs(metrics.salinityTrend.delta) },
             severity: Math.abs(metrics.salinityTrend.delta) >= 8 ? 'warning' : 'watch',
             confidence: confidenceFromCompleteness(0.7, dataScore),
             title: 'Salinity shift detected',

@@ -1,3 +1,4 @@
+import { localizeAlert, readingLabel } from './enterpriseHealthCopy.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -191,4 +192,47 @@ test('an unrelated fresh lab report cannot renew a stale critical result', () =>
   };
   assert.equal(status([daily], { latestLabStatus }).risk, 'stable');
   assert.equal(status([daily], { latestLabStatus: { ...latestLabStatus, status: 'warning' } }).risk, 'warning');
+});
+
+
+test('the same warning retains its evidence across all dashboard languages', () => {
+  const hot = visiblePondAlerts(
+    status([
+      { ...daily, date: '2026-08-18' },
+      { ...daily, doMorning: 3.2, temperature: 32.4 },
+    ]).warnings,
+  )[0];
+  const samples = [
+    hot,
+    ...[
+      { doMorning: 4.4 },
+      { phMorning: 7.1 },
+      { phMorning: 7.55, phEvening: 8.45 },
+      { temperature: 35 },
+      { alkalinity: 65 },
+      { ammonia: 0.06, ammoniaBasis: 'NH3' },
+      { ammonia: 0.8, ammoniaBasis: 'TAN-N', phMorning: 8.3 },
+      { nitriteMgL: 0.15, nitriteBasis: 'NO2-N' },
+      { ammonia: 1.2, ammoniaBasis: 'TAN-N', phMorning: 8.7 },
+    ].flatMap((values) => status([{ ...daily, ...values }]).warnings),
+    ...status([daily], {
+      mortalityRecords: [
+        { date, count: 340, observationType: 'estimated_total' },
+        { date, count: 9, observationType: 'observed_recovered' },
+      ],
+    }).warnings,
+  ];
+  for (const language of ['id', 'vi', 'th', 'zh']) {
+    for (const warning of samples) {
+      const translated = localizeAlert(warning, language);
+      assert.notEqual(translated.label, warning.label, language + ' ' + warning.code);
+      assert.notEqual(translated.recommendation, warning.recommendation);
+      assert.doesNotMatch(translated.label, /undefined|NaN|null/);
+      assert.equal(translated.severity, warning.severity);
+    }
+    const { label } = localizeAlert(hot, language);
+    for (const value of ['3.2 mg/L', '32.4 °C', '5.2 mg/L']) assert.ok(label.includes(value));
+    assert.notEqual(readingLabel('DO AM', language), 'DO AM');
+  }
+  assert.equal(localizeAlert(hot, 'en'), hot);
 });

@@ -10,6 +10,7 @@ import { useRouter } from 'expo-router';
 import { type ReactNode, useMemo, useState } from 'react';
 import { ActivityIndicator, Keyboard, Modal, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, TouchableWithoutFeedback, useWindowDimensions, View } from 'react-native';
 import { useAuth } from '../../../context/AuthContext';
+import { localizeAlert, readingLabel } from '../../../shared/enterpriseHealthCopy';
 import { useLanguage } from '../../../context/LanguageContext';
 import {
   type FarmCycle,
@@ -119,7 +120,7 @@ export default function EnterpriseCycleDashboard({
   assignBlockTechnician,
 }: EnterpriseCycleDashboardProps) {
   const router = useRouter();
-  const { t } = useLanguage();
+  const { t, currentLanguage } = useLanguage();
   const copy = t.enterpriseCycle;
   const { company } = useAuth();
   const { width } = useWindowDimensions();
@@ -761,7 +762,7 @@ export default function EnterpriseCycleDashboard({
           <View style={styles.modalHeader}><View style={styles.modalHeaderCopy}><Text style={styles.modalTitle}>{selectedPond?.pondName}</Text><Text style={styles.modalText}>DOC {selectedStatus?.doc}</Text></View><TouchableOpacity style={styles.closeModalButton} onPress={() => setSelectedPond(null)} accessibilityLabel={t.harvest.close}><Ionicons name="close" size={21} color="#334B5C" /></TouchableOpacity></View>
           <ScrollView style={{ flexShrink: 1 }} contentContainerStyle={{ gap: 10 }}>
             {selectedStatus?.risk === 'stable' && <View style={styles.stablePanel}><Ionicons name="checkmark-circle" size={22} color="#1F6A39" /><Text style={styles.stableText}>{copy.noAlerts}</Text></View>}
-            {visiblePondAlerts(selectedStatus?.warnings ?? []).map(warning => (
+            {visiblePondAlerts(selectedStatus?.warnings ?? []).map(item => localizeAlert(item, currentLanguage)).map(warning => (
               <View key={warning.code} style={[styles.warningPanel, warning.severity === 'critical' && styles.criticalPanel]}>
                 <View style={{ flex: 1, gap: 5 }}>
                   {warning.observedAt && <Text style={styles.cycleDate}>{warning.observedAt}</Text>}
@@ -773,12 +774,12 @@ export default function EnterpriseCycleDashboard({
             {!!selectedStatus?.missing?.length && <Text style={styles.dataGap}>{copy.checkData} · {selectedStatus.missing.join(', ')}</Text>}
             {!!selectedStatus?.readings?.length && <Text style={styles.alertTitle}>{copy.readings}</Text>}
             {selectedStatus?.readings?.map(row => <View key={row.label} style={styles.reading}>
-              <Text style={styles.alertText}>{row.label}</Text>
+              <Text style={styles.alertText}>{readingLabel(row.label, currentLanguage)}</Text>
               <Text style={styles.bold}>{row.value} {row.unit}</Text>
               <Text style={styles.cycleDate}>{row.at}</Text>
             </View>)}
             {!!selectedStatus?.performance?.length && <Text style={styles.alertTitle}>{copy.performance}</Text>}
-            {selectedStatus?.performance?.map(item => <Text key={item.code} style={styles.alertText}>{item.label}</Text>)}
+            {selectedStatus?.performance?.map(item => <Text key={item.code} style={styles.alertText}>{localizeAlert(item, currentLanguage).label}</Text>)}
           </ScrollView>
           <TouchableOpacity style={styles.primaryButton} onPress={() => { const pondId = selectedPond?.id; setSelectedPond(null); if (pondId) router.push({ pathname: '/ponddetails', params: { pondId } }); }}><Text style={styles.primaryButtonText}>{t.enterprise.openPondDetails}</Text></TouchableOpacity>
         </View></View>
