@@ -5,6 +5,7 @@ const path = require('node:path');
 const ts = require('typescript');
 function harness(file, hookName, initialArgs, shared = {}) {
   const cells = [], effects = [], timers = new Map(), calls = shared.calls ||= [];
+  const delays = [];
   const cache = shared.cache ||= new Map();
   let cursor = 0, dirty = true, client, args = initialArgs, nextResponse, timerId = 0, day = '2026-11-03', operationalDay = '2026-11-03';
   const auth = { currentUser: { uid: 'owner', metadata: { lastSignInTime: 'session-1' } } };
@@ -30,7 +31,7 @@ function harness(file, hookName, initialArgs, shared = {}) {
   const code = ts.transpileModule(fs.readFileSync(path.join(__dirname, file), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
   new Function('require', 'exports', 'module', 'setTimeout', 'clearTimeout', code)(name => {
     if (!(name in modules)) throw Error(name); return modules[name];
-  }, mod.exports, mod, fn => { timers.set(++timerId, fn); return timerId; }, id => timers.delete(id));
+  }, mod.exports, mod, (fn, delay) => { delays.push(delay); timers.set(++timerId, fn); return timerId; }, id => timers.delete(id));
   const render = () => { dirty = false; cursor = 0; client = mod.exports[hookName](...args); while (effects.length) effects.shift()(); };
   const settle = async (runTimers = true) => {
     for (let i = 0; i < 15; i++) {
@@ -39,7 +40,7 @@ function harness(file, hookName, initialArgs, shared = {}) {
       await Promise.resolve(); await Promise.resolve();
     }
   };
-  return { context, auth, calls, cache, settle, render, setDay: value => { day = value; dirty = true; }, setOperationalDay: value => { operationalDay = value; dirty = true; }, remount: () => { cells.forEach(cell => cell?.cleanup?.()); cells.length = 0; dirty = true; }, get client() { return client; }, response: response => { nextResponse = response; },
+  return { context, auth, calls, delays, cache, settle, render, setDay: value => { day = value; dirty = true; }, setOperationalDay: value => { operationalDay = value; dirty = true; }, remount: () => { cells.forEach(cell => cell?.cleanup?.()); cells.length = 0; dirty = true; }, get client() { return client; }, response: response => { nextResponse = response; },
     rerender: next => { if (next) args = next; dirty = true; }, cleanup: () => cells.forEach(cell => cell?.cleanup?.()) };
 }
 function view(ids = ['a'], cursor = null) {
@@ -245,4 +246,17 @@ test('eager pond previews reject a new login, a removed team member, or revoked 
     assert.deepEqual(h.client.data, []);
     assert.equal(h.client.saved, false);
   }
+});
+
+test('a first pond request starts next tick; revision bursts retain their debounce', async t => {
+  const h = harness('useWebPondOverview.ts', 'useWebPondOverview', [true]);
+  t.after(h.cleanup);
+  await h.settle();
+  assert.deepEqual(h.delays, [0]);
+  h.context.company.webPondRevision = 1;
+  h.rerender(); await h.settle(false);
+  h.context.company.webPondRevision++;
+  h.rerender(); await h.settle();
+  assert.deepEqual(h.delays, [0, 100, 100]);
+  assert.equal(h.calls.length, 2);
 });

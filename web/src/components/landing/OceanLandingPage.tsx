@@ -37,6 +37,11 @@ export default function OceanLandingPage({ locale = 'en' }: { locale?: LandingLo
   const startHref = authEntryPath('/auth/join', locale);
   return (
     <main className="ocean-home">
+      {/* Match both CSS queries so a phone never downloads the wide painting too. */}
+      <link rel="preload" as="image" type="image/webp" fetchPriority="high"
+        href="/assets/pondlight-home-phone.webp" media="(max-width: 510px), (max-aspect-ratio: 7/10)" />
+      <link rel="preload" as="image" type="image/webp" fetchPriority="high"
+        href="/assets/pondlight-home-wide.webp" media="(width > 510px) and (aspect-ratio > 7/10)" />
       <Navigation />
       <a className="skip-link" href="#platform">
         {c.explore}
@@ -141,7 +146,7 @@ export default function OceanLandingPage({ locale = 'en' }: { locale?: LandingLo
           <p className="section-intro">{c.workflowIntro}</p>
         </div>
         <div className="field-guide">
-          <Image className="field-art" src="/assets/pond-rounds.webp" width={1050} height={1050} alt="" />
+          <Image className="field-art" loading="lazy" fetchPriority="low" src="/assets/pond-rounds.webp" width={1050} height={1050} alt="" />
           <div>
             <div className="steps">
               {c.steps.map((step, index) => (

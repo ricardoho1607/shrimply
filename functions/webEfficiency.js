@@ -7,7 +7,8 @@ const { onDocumentWritten } = require('firebase-functions/v2/firestore');
 const admin = require('./firebaseAdmin');
 const { assertCompanyMemberForCallable } = require('./shared/companyAccess');
 const { createFinanceIndex, summarizeEntries, selectEntries, keyFor } = require('./webFinanceIndex');
-const { withFinalHarvestDates } = require('./shared/orsonDomain/harvestCalculations');
+const { indexFinalHarvests, createProductionMemo } = require('./webPondSpeed');
+const productionMemo = createProductionMemo();
 const { calculatePondMetricsWithHarvest } = require('./shared/orsonDomain/pondCalculations');
 const { calculateWebPondMetrics } = require('./shared/orsonDomain/webPondOverview');
 const { getEnterprisePondStatus } = require('./shared/orsonDomain/enterpriseBlocks');
@@ -37,22 +38,20 @@ const notify = (companyId, source, before, after) => db().doc(`companies/${compa
     .map(([field, amount]) => [field, admin.firestore.FieldValue.increment(amount)])))
   .catch(error => { if (error.code !== 5 && error.code !== 'not-found') throw error; });
 
-async function loadPonds(companyId, overview = false, timeZone) {
+async function loadPonds(companyId, overview = false, timeZone, uid) {
   const source = db().collection(`companies/${companyId}/ponds`).orderBy('createdAt', overview ? 'asc' : 'desc');
   const [ponds, harvests] = await Promise.all([
     (overview ? source : source.select(...POND_FIELDS)).get(),
-    db().collection(`companies/${companyId}/harvestRecords`).get(),
+    db().collection(`companies/${companyId}/harvestRecords`).select('date', 'voided', 'cycleId', 'ponds').get(),
   ]);
-  const harvestRows = asRows(harvests), now = new Date();
-  return asRows(ponds).map(raw => {
-    const pond = withFinalHarvestDates(raw, harvestRows);
-    return overview ? buildOverview(pond, timeZone, now) : choices(pond);
+  const attachHarvestDates = indexFinalHarvests(asRows(harvests)), now = new Date();
+  return ponds.docs.map(doc => {
+    const pond = attachHarvestDates({ ...doc.data(), id: doc.id });
+    return overview ? buildOverview(pond, timeZone, now, { companyId, uid, version: doc.updateTime }) : choices(pond);
   });
 }
 
-function buildOverview(pond, timeZone, now = new Date()) {
-  const result = choices(pond), date = getFarmDateKey(now, timeZone);
-  const operationalDate = getFarmOperationalDateKey(now, timeZone);
+function productionMetrics(pond, timeZone, operationalDate) {
   const sorted = [...(pond.samplings || [])].sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
   const previousSamplings = sorted.slice(0, -1);
   const previousTime = Date.parse(previousSamplings.at(-1)?.date);
@@ -62,11 +61,22 @@ function buildOverview(pond, timeZone, now = new Date()) {
     currentBiomass: (pond.initialPopulation * (pond.initialWeight || 0.5)) / 1000,
     adjustedSR: 100, currentPopulation: pond.initialPopulation,
   };
-  return { ...result,
+  return {
+    metrics: calculateWebPondMetrics(pond, timeZone, operationalDate),
+    previous: { currentBiomass: prior.currentBiomass, adjustedSR: prior.adjustedSR, currentPopulation: prior.currentPopulation },
+  };
+}
+
+function buildOverview(pond, timeZone, now = new Date(), source) {
+  const date = getFarmDateKey(now, timeZone);
+  const operationalDate = getFarmOperationalDateKey(now, timeZone);
+  const production = productionMemo({ ...source, pondId: pond.id, timeZone, date, operationalDate,
+    finalHarvestDates: pond.finalHarvestDates }, () => productionMetrics(pond, timeZone, operationalDate));
+  return { ...choices(pond),
     // Daily completion badges still use today's records, not the full history.
     samplings: (pond.samplings || []).filter(record => record.date === date),
-    webOverview: { metrics: calculateWebPondMetrics(pond, timeZone, operationalDate),
-      previous: { currentBiomass: prior.currentBiomass, adjustedSR: prior.adjustedSR, currentPopulation: prior.currentPopulation },
+    // Re-evaluate health even when production metrics match: water evidence ages.
+    webOverview: { ...production,
       enterpriseStatus: getEnterprisePondStatus(pond, timeZone, now), date, operationalDate },
   };
 }
@@ -74,7 +84,7 @@ function buildOverview(pond, timeZone, now = new Date()) {
 exports.getWebPondOverview = onCall({ region: 'us-central1', timeoutSeconds: 120 }, async request => {
   const companyId = request.data?.companyId;
   const company = await assertCompanyMemberForCallable(db(), request.auth?.uid, companyId, 'viewFarm');
-  return clean({ ponds: await loadPonds(companyId, true, company.timeZone) });
+  return clean({ ponds: await loadPonds(companyId, true, company.timeZone, request.auth.uid) });
 });
 
 async function financeView(request) {

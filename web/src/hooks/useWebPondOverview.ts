@@ -23,6 +23,7 @@ export function useWebPondOverview<T>(enabled = true) {
   const [retryNumber, setRetryNumber] = useState(0);
   const [state, setState] = useState<{ scope: { identity: string }; data: T[]; error: Error | null; savedAt?: number; offline?: boolean; previewSession?: string } | null>(null);
   const origin = useRef({});
+  const requestedScope = useRef<typeof scope>(null);
   useEffect(() => subscribeWebSession((domain, source, denial) => {
     if (domain !== 'ponds' || source === origin.current) return;
     if (denial && scope) setState({ scope, data: [], error: denial instanceof Error ? denial : new Error('Ponds could not be loaded.') });
@@ -53,7 +54,11 @@ export function useWebPondOverview<T>(enabled = true) {
     if (cached) void Promise.resolve(cached).then(data => {
       if (active && auth.currentUser?.uid === uid && generation === webSessionGeneration('ponds')) setState({ scope, data, error: null });
     });
+    // Coalesce rapid live revisions, not the first visit to a farm.
+    const delay = requestedScope.current === scope ? 100 : 0;
     const timer = cached ? undefined : setTimeout(() => {
+      if (!active || auth.currentUser?.uid !== uid || generation !== webSessionGeneration('ponds')) return;
+      requestedScope.current = scope;
       const get = httpsCallable<{ companyId: string }, { ponds: T[] }>(getFunctions(app), 'getWebPondOverview');
       void requestWebSession(sessionKey, () => get({ companyId })).then(result => {
         if (active && auth.currentUser?.uid === uid && generation === webSessionGeneration('ponds')) {
@@ -76,7 +81,7 @@ export function useWebPondOverview<T>(enabled = true) {
         }
         if (active && auth.currentUser?.uid === uid) setState({ scope, data: cached?.value ?? [], error: cached ? null : error, savedAt: cached?.savedAt, offline: true });
       });
-    }, 100);
+    }, delay);
     return () => { active = false; clearTimeout(timer); };
   }, [scope, companyId, uid, sessionKey, retryNumber]);
   useEffect(() => {

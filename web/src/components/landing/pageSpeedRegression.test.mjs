@@ -62,3 +62,18 @@ test('llms.txt publishes crawlable Markdown links', () => {
   assert.match(keyPages, /- \[[^\]]+\]\(https:\/\/www\.shrimplytech\.com\/[^)]*\)/);
   assert.doesNotMatch(keyPages, /^-[^\n]*:\s+https:\/\//m);
 });
+
+test('the two homepage paintings are small and preloaded only on their matching layouts', () => {
+  const home = read('src/components/landing/OceanLandingPage.tsx');
+  const styles = read('src/components/landing/ocean-home.css');
+  for (const [file, query, limit] of [
+    ['pondlight-home-phone.webp', '(max-width: 510px), (max-aspect-ratio: 7/10)', 100_000],
+    ['pondlight-home-wide.webp', '(width > 510px) and (aspect-ratio > 7/10)', 160_000],
+  ]) {
+    const url = '/assets/' + file;
+    assert.ok(home.includes('href="' + url + '" media="' + query + '"'));
+    assert.ok(styles.includes("url('" + url + "')"));
+    assert.ok(fs.statSync(path.join(webRoot, 'public', 'assets', file)).size < limit);
+  }
+  assert.match(home, /loading="lazy" fetchPriority="low" src="\/assets\/pond-rounds.webp"/);
+});

@@ -38,7 +38,7 @@
 /* The sky occupies the top half of both paintings. */
 .ocean-home .farm-hero {
   position: relative;
-  background: #b9dff9 url('/assets/pondlight.webp') center bottom / cover no-repeat;
+  background: #b9dff9 url('/assets/pondlight-home-wide.webp') center bottom / cover no-repeat;
   min-height: clamp(max(705px, 58.5vw), 100svh, 68vw);
   padding: clamp(116px, 9.5vw, 200px) 4vw 0;
 }
@@ -111,7 +111,7 @@
 @media (max-width: 510px), (max-aspect-ratio: 7/10) {
   .ocean-home .farm-hero {
     min-height: max(710px, 165vw, 100svh);
-    background-image: url('/assets/pondlight-mobile.webp');
+    background-image: url('/assets/pondlight-home-phone.webp');
     background-position: 54% bottom;
     background-size: max(100%, 50svh, 330px) auto;
     padding-top: max(135px, 18svh);

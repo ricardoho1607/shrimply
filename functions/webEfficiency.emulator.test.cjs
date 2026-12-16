@@ -233,3 +233,30 @@ test('source triggers update targeted revisions and preserve the legacy revision
   await pondEvent();
   assert.deepEqual(await revisions(), [7, 5, 2, 4]);
 });
+
+test('warm dashboard rechecks access and reflects corrected readings, final harvests, and reversals', async () => {
+  const date = getFarmDateKey(new Date(), 'Asia/Jakarta');
+  const initial = { pondName: 'Warm A', createdAt: 1, initialPopulation: 12_000, initialWeight: 0.5,
+    docStart: '2026-09-01', cycleId: 'active', pondCycleId: 'pc', updatedAt: 42,
+    samplings: [{ date, mbw: 5, doMorning: '5', phMorning: '8' }] };
+  await put('ponds', 'p', initial);
+  const overview = async () => (await call('getWebPondOverview')).ponds[0];
+  const first = await overview();
+  assert.deepEqual(await overview(), first);
+  // A corrected source need not bump the date or app-supplied updatedAt.
+  await put('ponds', 'p', { ...initial, samplings: [{ date, mbw: 7, doMorning: '3', phMorning: '8' }] });
+  const corrected = await overview();
+  assert.equal(corrected.webOverview.metrics.mbw, 7);
+  assert.equal(corrected.webOverview.metrics.dissolvedOxygen, 3);
+  await put('harvestRecords', 'h', { date, cycleId: 'active',
+    ponds: [{ pondId: 'old', pondCycleId: 'pc', harvestType: 'final' }] });
+  assert.deepEqual((await overview()).finalHarvestDates, [date]);
+  await db.doc('companies/farm/harvestRecords/h').update({ voided: true });
+  assert.deepEqual((await overview()).finalHarvestDates, []);
+  assert.equal((await call('getWebPondOverview', {}, 'tech')).ponds[0].webOverview.metrics.mbw, 7);
+  await db.doc('users/tech').update({ permissionOverrides: { viewFarm: false } });
+  await assert.rejects(call('getWebPondOverview', {}, 'tech'), { code: 'permission-denied' });
+  await assert.rejects(call('getWebPondOverview', {}, 'outsider'), { code: 'permission-denied' });
+  await db.doc('users/owner').update({ founderAccessSuspended: true });
+  await assert.rejects(overview(), { code: 'permission-denied' });
+});
