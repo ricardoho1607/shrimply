@@ -8,7 +8,6 @@ import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
   Activity,
-  AlertTriangle,
   CalendarDays,
   CheckCircle2,
   ChevronDown,
@@ -775,7 +774,6 @@ export default function EnterpriseCycleDashboard({ ponds, timeZone }: Enterprise
                             <button title={label} aria-label={`${pond.pondName} ${label} DOC ${pondStatus?.doc ?? 0}`} key={pond.id} type="button" className={`${styles.pondTile} ${tone}`} onClick={() => setSelectedPond(pond)}>
                               <span>{pond.pondName}</span>
                               {pond.cycleStatus !== 'ended' && pondStatus?.risk === 'unknown' && <span className={styles.question}>?</span>}
-                              {pond.cycleStatus !== 'ended' && (pondStatus?.risk === 'warning' || pondStatus?.risk === 'high-risk') && <AlertTriangle size={14} aria-hidden="true" />}
                               <svg className={styles.waterline} viewBox="0 0 100 24" preserveAspectRatio="none" aria-hidden="true">
                                 <path d="M0 10 Q12 3 25 10 T50 10 T75 10 T100 10 V24 H0Z" />
                                 <path d="M0 16 Q12 23 25 16 T50 16 T75 16 T100 16 V24 H0Z" />
@@ -957,7 +955,6 @@ export default function EnterpriseCycleDashboard({ ponds, timeZone }: Enterprise
                     key={warning.code}
                     className={warning.severity === 'critical' ? styles.criticalItem : styles.warningItem}
                   >
-                    <AlertTriangle size={18} />
                     <div className={styles.alertCopy}>
                       {warning.observedAt && <small>{warning.observedAt}</small>}
                       <strong>{warning.label}</strong>

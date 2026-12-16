@@ -7,7 +7,7 @@ import { previewSopPondChange } from '@/lib/sopGuards';
 import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { AlertTriangle, CheckCircle2, ChevronDown, ChevronUp, ListPlus, Lock, Maximize2, Pencil, Play, Plus, Save, Trash2, X } from 'lucide-react';
+import { CheckCircle2, ChevronDown, ChevronUp, ListPlus, Lock, Maximize2, Pencil, Play, Plus, Save, Trash2, X } from 'lucide-react';
 import { addDoc, collection, deleteDoc, doc, serverTimestamp, updateDoc, writeBatch } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useAuth } from '@/contexts/AuthContext';
@@ -1028,7 +1028,6 @@ export default function EnterpriseDashboard({ ponds, timeZone }: EnterpriseDashb
                     key={warning.code}
                     className={warning.severity === 'critical' ? styles.criticalItem : styles.warningItem}
                   >
-                    <AlertTriangle size={18} />
                     <span>{warning.translationCode ? t.enterprise.warningMessages[warning.translationCode] : warning.label}
                       {warning.value !== undefined ? ` (${warning.value.toFixed(warning.translationCode === 'mortality' ? 2 : 1)}${warning.unit || ''})` : ''}
                     </span>

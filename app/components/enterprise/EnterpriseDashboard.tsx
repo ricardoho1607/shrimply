@@ -681,7 +681,6 @@ export default function EnterpriseDashboard({
                   <View style={styles.warningList}>
                     {selectedStatus.warnings.map((warning) => (
                       <View key={warning.code} style={[styles.warningRow, warning.severity === 'critical' && styles.criticalRow]}>
-                        <Ionicons name="alert-circle" size={19} color={warning.severity === 'critical' ? '#B42318' : '#B66A00'} />
                         <Text style={[styles.warningText, warning.severity === 'critical' && styles.criticalText]}>
                           {warning.translationCode ? t.enterprise.warningMessages[warning.translationCode] : warning.label}
                           {warning.value !== undefined ? ` (${warning.value.toFixed(warning.translationCode === 'mortality' ? 2 : 1)}${warning.unit || ''})` : ''}

@@ -622,7 +622,7 @@ export default function EnterpriseCycleDashboard({
                                 onPress={() => setSelectedPond(pond)}>
                                 <Text style={[styles.pondName, { color: colors.text }]} numberOfLines={2}>{pond.pondName}</Text>
                                 <Text style={[styles.pondMeta, { color: colors.text }]}>{meta}</Text>
-                                {!ended && risk !== 'stable' && <Ionicons style={styles.alertIcon} name={risk === 'unknown' ? 'help-circle-outline' : risk === 'warning' ? 'warning-outline' : 'warning'} size={12} color={colors.text} />}
+                                {!ended && risk === 'unknown' && <Ionicons style={styles.questionIcon} name="help-circle-outline" size={12} color={colors.text} />}
                                 <Svg width="100%" height={15} style={styles.waterline} viewBox="0 0 100 24" preserveAspectRatio="none">
                                   <Path d="M0 10 Q12 3 25 10 T50 10 T75 10 T100 10 V24 H0Z" fill={colors.signal} fillOpacity={0.24} />
                                   <Path d="M0 16 Q12 23 25 16 T50 16 T75 16 T100 16 V24 H0Z" fill={colors.signal} fillOpacity={0.24} />
@@ -763,7 +763,6 @@ export default function EnterpriseCycleDashboard({
             {selectedStatus?.risk === 'stable' && <View style={styles.stablePanel}><Ionicons name="checkmark-circle" size={22} color="#1F6A39" /><Text style={styles.stableText}>{copy.noAlerts}</Text></View>}
             {visiblePondAlerts(selectedStatus?.warnings ?? []).map(warning => (
               <View key={warning.code} style={[styles.warningPanel, warning.severity === 'critical' && styles.criticalPanel]}>
-                <Ionicons name="warning" size={18} color={warning.severity === 'critical' ? '#B42318' : '#8A5A00'} />
                 <View style={{ flex: 1, gap: 5 }}>
                   {warning.observedAt && <Text style={styles.cycleDate}>{warning.observedAt}</Text>}
                   <Text style={[styles.alertTitle, warning.severity === 'critical' && styles.criticalWarningText]}>{warning.label}</Text>
@@ -867,7 +866,7 @@ const styles = StyleSheet.create({
   count: { backgroundColor: '#F1F5F9', color: '#64748B', borderRadius: 6, overflow: 'hidden', fontSize: 11, fontWeight: '600', paddingHorizontal: 5, paddingVertical: 2 },
   selectedCount: { backgroundColor: '#0F4C75', color: 'white' },
   bold: { fontWeight: '700' },
-  alertIcon: { position: 'absolute', top: 3, right: 3 },
+  questionIcon: { position: 'absolute', top: 3, right: 3 },
   waterline: { position: 'absolute', bottom: 0, left: 0 },
   container: { flex: 1, backgroundColor: '#F4F8FC', paddingHorizontal: 16, paddingTop: 10, gap: 14 },
   enterpriseHeader: { minHeight: 54, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
