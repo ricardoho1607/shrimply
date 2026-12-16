@@ -491,7 +491,7 @@ function AIChatSession({ identity }: { identity: string }) {
             <View key={message.id} style={[styles.messageContainer, message.type === 'user' ? styles.userMessage : styles.aiMessage, !!message.operationIds?.length && styles.entryMessage]}>
               <View style={[styles.messageStack, message.type === 'user' && styles.userMessageStack, !!message.operationIds?.length && styles.entryStack]}>
                 {message.type === 'ai' && <Text style={styles.author}>Orson</Text>}
-                {(message.message || message.retryPrompt) && <View style={[styles.messageBubble, message.type === 'user' ? styles.userBubble : styles.aiBubble]}>
+                {(message.message || message.retryPrompt) && <View style={message.type === 'user' ? styles.userBubble : styles.aiReply}>
                   {message.type === 'ai' ? <OrsonAnswerContent message={message.message}
                     complete={streamingReplyId !== message.id && !message.retryPrompt} language={currentLanguage} /> : <Text style={[styles.messageText, styles.userText]}>{message.message}</Text>}
                   {message.retryPrompt && (
@@ -511,10 +511,7 @@ function AIChatSession({ identity }: { identity: string }) {
           {waitingLabel && (
             <View style={[styles.messageContainer, styles.aiMessage]}>
               <View style={styles.messageStack}>
-                <View style={styles.waitBubble}>
-                  <Ionicons name="sparkles-outline" size={15} color={farmSurfaceColors.primary} accessible={false} />
-                  <Text style={styles.waitText} accessibilityLiveRegion="polite">{waitingLabel}</Text>
-                </View>
+                <Text style={styles.waitText} accessibilityLiveRegion="polite">{waitingLabel}</Text>
                 {preview && <Text style={[styles.messageText, styles.aiText]}>{preview.title}{'\n'}{preview.recordsText ?? preview.text}</Text>}
               </View>
             </View>
@@ -634,20 +631,18 @@ const styles = StyleSheet.create({
   entryStack: { width: '100%' },
   userMessageStack: { alignItems: 'flex-end' },
   author: { color: farmSurfaceColors.primary, fontSize: 13, fontWeight: '700' },
-  messageBubble: { maxWidth: '100%' },
-  userBubble: { paddingHorizontal: 14, paddingVertical: 11, borderRadius: 16, borderTopRightRadius: 4, backgroundColor: farmSurfaceColors.primary },
+  userBubble: { maxWidth: '100%', paddingHorizontal: 14, paddingVertical: 11, borderRadius: 16, borderTopRightRadius: 4, backgroundColor: farmSurfaceColors.primary },
   messageText: { fontSize: 15, lineHeight: 23, flexShrink: 1 },
   userText: { color: farmSurfaceColors.onPrimary },
   aiText: { color: farmSurfaceColors.text },
-  aiBubble: { alignSelf: 'stretch' },
-  waitBubble: { maxWidth: '100%', flexDirection: 'row', alignItems: 'center', gap: 7, backgroundColor: farmSurfaceColors.inset, borderRadius: 16, borderTopLeftRadius: 4, paddingVertical: 9, paddingHorizontal: 12 },
-  waitText: { color: farmSurfaceColors.primary, fontSize: 14, fontWeight: '500', flexShrink: 1 },
-  trends: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginVertical: 10, padding: 12, borderRadius: 10, backgroundColor: '#e6f6f0' },
+  aiReply: { maxWidth: '100%', alignSelf: 'stretch' },
+  waitText: { color: farmSurfaceColors.primary, fontSize: 14, lineHeight: 22, fontWeight: '500', flexShrink: 1 },
+  trends: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginVertical: 10, padding: 12, borderRadius: 10, backgroundColor: farmSurfaceColors.ice },
   trend: { flexGrow: 1, flexShrink: 1, flexBasis: 140, maxWidth: '100%', gap: 4 },
   trendHeading: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', rowGap: 4, columnGap: 8 },
-  trendLabel: { color: '#345e61', fontSize: 12, fontWeight: '500', flexShrink: 1 },
-  trendChange: { color: '#18565a', fontSize: 12, fontWeight: '600', fontVariant: ['tabular-nums'], flexShrink: 1 },
-  trendValue: { color: '#16383e', fontWeight: '700', fontSize: 16, fontVariant: ['tabular-nums'] },
+  trendLabel: { color: farmSurfaceColors.secondaryText, fontSize: 12, fontWeight: '500', flexShrink: 1 },
+  trendChange: { color: farmSurfaceColors.primary, fontSize: 12, fontWeight: '600', fontVariant: ['tabular-nums'], flexShrink: 1 },
+  trendValue: { color: farmSurfaceColors.text, fontWeight: '700', fontSize: 16, fontVariant: ['tabular-nums'] },
   retryText: { minHeight: 44, paddingVertical: 10, color: farmSurfaceColors.text, fontSize: 13, fontWeight: '600' },
   timestamp: { color: farmSurfaceColors.mutedText, fontSize: 11 },
   inputContainer: { paddingHorizontal: 12, backgroundColor: farmSurfaceColors.card, zIndex: 1 },

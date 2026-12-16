@@ -589,6 +589,10 @@ for (const kind of ['web', 'mobile']) {
     await ui.settle();
     const labels = trendLabels(ui);
     assert.equal(labels.length, 3);
+    if (kind === 'mobile') {
+      const panel = ui.elements().find(node => node.props.style?.backgroundColor === '#e8f2f9' && ui.text(node).includes('Daily Feed'));
+      assert.ok(panel, 'the trend panel uses Shrimply light blue');
+    }
     assert.match(labels[0], /^Daily Feed:.*32 kg\/day.*38 kg\/day.*\+18.8%/);
     assert.match(labels[1], /^Morning DO:.*5.8 mg\/L.*5.2 mg\/L.*-10.3%/);
     assert.match(labels[2], /^pH:.*unchanged/);
@@ -631,7 +635,18 @@ for (const kind of ['web','mobile']) {
     await ui.send('How is A1?');
     const request = ui.requests[0];
     assert.equal(status(ui).length, 1);
-    assert.ok(ui.text(status(ui)[0]).includes(initial));
+    assert.equal(ui.text(status(ui)[0]).trim(), initial);
+    const statusesAreTextOnly = () => {
+      const current = status(ui)[0];
+      const parent = ui.elements().find(node => node.props.children?.includes(current));
+      assert.ok(parent);
+      assert.ok(!ui.elements(parent).some(node => node.type === 'Sparkles' || node.props.name === 'sparkles-outline'));
+      if (kind === 'mobile') {
+        assert.equal(parent.props.style.backgroundColor, undefined);
+        assert.equal(parent.props.style.borderRadius, undefined);
+      }
+    };
+    statusesAreTextOnly();
     request.options.onPreview({ title:'Preview', recordsText:'DO 5 mg/L', text:'DO 5 mg/L\nOrson is still checking details for your answer.' });
     request.options.onPartialResponse(' \n');
     ui.render();
@@ -644,11 +659,24 @@ for (const kind of ['web','mobile']) {
     assert.equal(status(ui).length, 1);
     assert.ok(!ui.text().includes(initial));
     assert.ok(ui.text().includes(later));
+    statusesAreTextOnly();
     if (kind === 'mobile') assert.deepEqual(ui.announcements, [initial, later].map(label => ({label, options: {queue:true}})));
     request.options.onPartialResponse('First words');
     ui.render();
     assert.equal(status(ui).length, 0);
     assert.ok(ui.text().includes('First words'));
+    if (kind === 'web') {
+      const row = ui.elements().find(node => node.props.className?.includes('is-ai') && ui.text(node).includes('First words'));
+      assert.ok(ui.elements(row).some(node => node.props.className === 'orson-reply'));
+      assert.ok(!ui.elements(row).some(node => node.props.className === 'orson-bubble'));
+      assert.ok(ui.elements(row).some(node => node.props.className === 'orson-author' && ui.text(node) === 'Orson'));
+      assert.ok(ui.elements().some(node => node.props.className === 'orson-bubble' && ui.text(node) === 'How is A1?'));
+    } else {
+      assert.ok(ui.elements().some(node => node.type === 'View' && node.props.style?.borderRadius === 16 && ui.text(node) === 'How is A1?'));
+      const reply = ui.elements().find(node => node.type === 'View' && node.props.style?.alignSelf === 'stretch' && ui.text(node) === 'First words');
+      assert.ok(reply);
+      for (const key of ['backgroundColor', 'borderWidth', 'borderRadius']) assert.equal(reply.props.style[key], undefined);
+    }
     request.resolve('Final answer');
     await ui.settle(); ui.flush();
     assert.ok(![...ui.storage.values()].some(value => value.includes(initial) || value.includes(later)));

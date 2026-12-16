@@ -13,7 +13,6 @@ import {
   Droplets,
   Ellipsis,
   Package,
-  Sparkles,
   Trash2,
   AlertCircle
 } from 'lucide-react';
@@ -415,7 +414,7 @@ function OrsonChat({ identity, companyId, uid }: { identity: string; companyId: 
                 <div key={msg.id} data-orson-message className={`orson-message-row ${msg.type === 'user' ? 'is-user' : 'is-ai'} ${msg.operationIds?.length ? 'has-operation' : ''}`}>
                   <div className="orson-message-stack">
                     {msg.type === 'ai' && <strong className="orson-author">Orson</strong>}
-                    {(msg.message || msg.retryPrompt) && <div className="orson-bubble">
+                    {(msg.message || msg.retryPrompt) && <div className={msg.type === 'user' ? 'orson-bubble' : 'orson-reply'}>
                       {msg.type === 'ai' ? <OrsonAnswerContent message={msg.message} tableLabel={copy('Pond readings table')}
                         complete={streamingReplyId !== msg.id && !msg.retryPrompt} language={currentLanguage} /> : msg.message}
                       {msg.retryPrompt && <div role="status">{copy('Response interrupted.')} <button type="button" disabled={loading || agent.busy || !pondsReady || Boolean(msg.cycleId && !isCycleAvailable(msg.cycleId)) || Boolean(msg.pondId && !ponds.some(pond => pond.id === msg.pondId))} onClick={() => handleSend(msg.retryPrompt, msg.id)}>{copy('Retry')}</button></div>}
@@ -445,10 +444,8 @@ function OrsonChat({ identity, companyId, uid }: { identity: string; companyId: 
               {waitingLabel && (
                 <div className="orson-message-row is-ai">
                   <div className="orson-message-stack">
-                    <div className="orson-wait" role="status" aria-live="polite" aria-atomic="true">
-                      <Sparkles size={15} aria-hidden="true" />{waitingLabel}
-                    </div>
-                    {preview && <div className="orson-bubble"><strong>{preview.title}</strong>{'\n'}{preview.recordsText ?? preview.text}</div>}
+                    <div className="orson-wait" role="status" aria-live="polite" aria-atomic="true">{waitingLabel}</div>
+                    {preview && <div className="orson-reply"><strong>{preview.title}</strong>{'\n'}{preview.recordsText ?? preview.text}</div>}
                   </div>
                 </div>
               )}

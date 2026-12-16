@@ -33,6 +33,7 @@ export const farmSurfaceColors = {
   pondSelected: '#b9d0e7',
   border: '#dfe4e8',
   inset: '#eef1f3',
+  ice: '#e8f2f9',
   text: '#0d2137',
   secondaryText: '#425a6c',
   mutedText: '#526777',
