@@ -37,6 +37,7 @@ export const article: ResourceArticle = {
         "Kalau kematian memuncak sebelum subuh, segera ukur oksigen terlarut (DO), terutama dekat dasar kolam mu. Sepanjang malam, udang dan mikroba terus memakai oksigen sementara alga berhenti menghasilkan oksigen tanpa cahaya. Cocokkan hasilnya dengan [panduan kualitas air kolam vaname](/id/resources/vannamei-water-quality-parameters).",
         "Kematian di awal siklus yang disertai nafsu makan turun dan hepatopankreas pucat patut dicurigai sebagai AHPND. Waktu kematian saja belum cukup. Minta laboratorium memeriksa sampel udang untuk memastikan penyebabnya.",
         "Kalau anco mendadak turun dan kematian naik, minta lab juga memeriksa [penyakit bintik putih](/id/resources/white-spot-syndrome-virus-shrimp).",
+        "[Apa itu penyakit TDSD pada udang vaname dan bagaimana cara mencegahnya?](/id/resources/penyakit-tdsd-udang-vaname)",
       ],
       items: [
         "Cek beberapa anco untuk melihat apakah sisa pakan bertambah.",

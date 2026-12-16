@@ -39,6 +39,7 @@ export const article: ResourceArticle = {
         "If deaths peak before dawn, check dissolved oxygen (DO) right away, especially near the bottom of your pond. Shrimp and microbes use oxygen all night, while algae stop making oxygen without light. Compare your readings with the [vannamei pond water quality guide](/resources/vannamei-water-quality-parameters).",
         "Early deaths with low appetite and a pale hepatopancreas give you reason to suspect AHPND. Timing alone cannot establish the cause. Ask a lab to examine shrimp samples.",
         "If feeding drops sharply and deaths rise, ask the lab to check for [white spot disease](/resources/white-spot-syndrome-virus-shrimp) too.",
+        "[What is TDSD in vannamei shrimp and how can you prevent it?](/resources/penyakit-tdsd-udang-vaname)",
       ],
       items: [
         "Check several feed trays for more leftover feed than usual.",

@@ -124,7 +124,7 @@ export async function generateMetadata({ params }: ResourcePageProps): Promise<M
   }
 
   const imageUrl = `${SITE_CONFIG.url}${article.image.src}`;
-  const includeLocalizedSocialMetadata = article.slug === "vannamei-growth-chart" || article.slug === bioflocRoundTankSlug || article.slug === "vannamei-stocking-density" || article.slug === ammoniaSlug || article.slug === vannameiSeedSelectionSlug || article.slug === vannameiProbioticsSlug || article.slug === brackishWaterResource.slug || article.slug === emsResourceSlug || article.slug === vannameiCycleBudget.slug || article.slug === vannameiBeginnerGuide.slug || article.slug === "vannamei-feeding-rate" || article.slug === "feed-tray-observations" || article.slug === "white-feces-disease-shrimp";
+  const includeLocalizedSocialMetadata = article.slug === "vannamei-growth-chart" || article.slug === bioflocRoundTankSlug || article.slug === "vannamei-stocking-density" || article.slug === ammoniaSlug || article.slug === vannameiSeedSelectionSlug || article.slug === vannameiProbioticsSlug || article.slug === brackishWaterResource.slug || article.slug === emsResourceSlug || article.slug === "penyakit-tdsd-udang-vaname" || article.slug === vannameiCycleBudget.slug || article.slug === vannameiBeginnerGuide.slug || article.slug === "vannamei-feeding-rate" || article.slug === "feed-tray-observations" || article.slug === "white-feces-disease-shrimp";
 
   return {
     ...metadata,

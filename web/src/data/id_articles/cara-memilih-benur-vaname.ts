@@ -35,6 +35,7 @@ export const article: ResourceArticle = {
         "Status SPF menunjukkan patogen mana yang dipantau pada stok induk. Benur yang dijual tanpa dokumen bisa terlihat sama, karena kamu tidak bisa melihat patogen dari warna atau gerakannya. Minta sertifikat hatchery dan hasil PCR untuk batch yang akan kamu beli. Cek tanggal, kode batch, dan daftar patogen yang dites. PCR memeriksa materi genetik patogen yang dicari pada sampel benur, jadi hasilnya berlaku untuk sampel dan patogen yang diperiksa.",
         "Pastikan laporan PCR lot itu mencakup [virus bintik putih (WSSV)](/id/resources/white-spot-syndrome-virus-shrimp).",
         "[Apa itu penyakit EHP pada udang vaname?](/id/resources/ehp-shrimp-disease)",
+        "[Apa itu penyakit TDSD pada udang vaname dan bagaimana cara mencegahnya?](/id/resources/penyakit-tdsd-udang-vaname)",
       ],
     },
     {
