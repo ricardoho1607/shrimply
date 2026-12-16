@@ -5,11 +5,13 @@ import {
   getAuthBindingKey,
   getAuthBootstrapKey,
   getFarmCacheKey,
+  getFarmStartupPreviewKey,
   parseAuthBindingSnapshot,
   parseAuthBootstrapSnapshot,
   parseFarmCacheSnapshot,
   type AuthBootstrapSnapshot,
 } from '../../shared/farmCache';
+import { createFarmStartupPreview, parseFarmStartupPreview } from '../../shared/farmStartupPreview';
 import {
   normalizePondLifecycle,
   usePondStore,
@@ -43,6 +45,7 @@ interface PendingFarmCacheWrite {
 }
 
 const pendingWrites = new Map<string, PendingFarmCacheWrite>();
+const inFlightCacheWrites = new Map<string, Promise<void>>();
 
 // Cached access is gated by Firebase's locally restored UID. A remote membership
 // revocation can only be enforced after reconnecting; permission denial then clears
@@ -98,18 +101,22 @@ export const hydrateFarmCache = async (
   userId: string,
   companyId: string,
   fallbackTimeZone?: string,
+  isCurrent = () => true,
 ): Promise<boolean> => {
+  if (!isCurrent()) return false;
   beginFarmCacheHydration(userId, companyId, fallbackTimeZone);
   const key = getFarmCacheKey(userId, companyId);
 
   try {
     const raw = await readProtectedItem(userId, key);
+    if (!isCurrent()) return false;
     const snapshot = raw ? parseFarmCacheSnapshot(raw, userId, companyId) : null;
     const currentState = usePondStore.getState();
     if (currentState.currentCompanyId !== companyId || currentState.farmCacheUserId !== userId) return false;
 
     if (!snapshot) {
       if (raw) await removeProtectedItem(key);
+      if (!isCurrent()) return false;
       usePondStore.setState({ farmCacheStatus: 'miss' });
       logCache(raw ? `invalid cache removed for ${companyId}` : `cache miss for ${companyId}`);
       return false;
@@ -130,12 +137,24 @@ export const hydrateFarmCache = async (
     return true;
   } catch (error) {
     console.error('[FarmCache] hydration failed:', error);
+    if (!isCurrent()) return false;
     await removeProtectedItem(key).catch(() => undefined);
     const currentState = usePondStore.getState();
-    if (currentState.currentCompanyId === companyId && currentState.farmCacheUserId === userId) {
+    if (isCurrent() && currentState.currentCompanyId === companyId && currentState.farmCacheUserId === userId) {
       usePondStore.setState({ farmCacheStatus: 'miss' });
     }
     return false;
+  }
+};
+
+export const loadFarmStartupPreview = async (userId: string, companyId: string) => {
+  try {
+    const raw = await readProtectedItem(userId, getFarmStartupPreviewKey(userId, companyId));
+    return raw ? parseFarmStartupPreview(raw, userId, companyId) : null;
+  } catch (error) {
+    // An unreadable projection must never prevent reading the full offline cache.
+    console.error('[FarmCache] startup preview unavailable:', error);
+    return null;
   }
 };
 
@@ -145,15 +164,33 @@ const writeFarmCache = async (
   state: FarmStateForCache,
   lastSyncedAt?: number,
 ): Promise<void> => {
-  const snapshot = createFarmCacheSnapshot(userId, companyId, {
-    ponds: state.ponds,
-    physicalPonds: state.physicalPonds,
-    cycles: state.cycles,
-    harvestRecords: selectHarvestRecordsForCache(state),
-    currentTimeZone: state.currentTimeZone,
-  }, { lastSyncedAt });
-  await writeProtectedItem(userId, getFarmCacheKey(userId, companyId), JSON.stringify(snapshot));
-  logCache(`persisted ${companyId}`);
+  const key = getFarmCacheKey(userId, companyId);
+  const pending = inFlightCacheWrites.get(key);
+  const save = async () => {
+    const snapshot = createFarmCacheSnapshot(userId, companyId, {
+      ponds: state.ponds,
+      physicalPonds: state.physicalPonds,
+      cycles: state.cycles,
+      harvestRecords: selectHarvestRecordsForCache(state),
+      currentTimeZone: state.currentTimeZone,
+    }, { lastSyncedAt });
+    await writeProtectedItem(userId, key, JSON.stringify(snapshot));
+    try {
+      const preview = createFarmStartupPreview(userId, companyId, state.ponds, lastSyncedAt ?? snapshot.cachedAt);
+      await writeProtectedItem(userId, getFarmStartupPreviewKey(userId, companyId), JSON.stringify(preview));
+    } catch (error) {
+      console.error('[FarmCache] startup preview persistence failed:', error);
+    }
+    logCache(`persisted ${companyId}`);
+  };
+  // Keep full and preview writes ordered; revocation waits for any in-flight save.
+  const write = pending ? pending.catch(() => undefined).then(save) : save();
+  inFlightCacheWrites.set(key, write);
+  try {
+    await write;
+  } finally {
+    if (inFlightCacheWrites.get(key) === write) inFlightCacheWrites.delete(key);
+  }
 };
 
 export const scheduleFarmCachePersist = (
@@ -190,7 +227,8 @@ export const flushFarmCachePersist = async (userId: string, companyId: string): 
 export const removeFarmCache = async (userId: string, companyId: string): Promise<void> => {
   const key = getFarmCacheKey(userId, companyId);
   clearPendingWrite(key);
-  await removeProtectedItem(key);
+  await inFlightCacheWrites.get(key)?.catch(() => undefined);
+  await Promise.all([removeProtectedItem(key), removeProtectedItem(getFarmStartupPreviewKey(userId, companyId))]);
 };
 
 export const clearUserFarmCaches = async (userId: string, preservePendingWork = false): Promise<void> => {
@@ -256,10 +294,7 @@ export const loadActiveAuthBootstrap = async (userId: string): Promise<AuthBoots
 };
 
 export const removeAuthBootstrap = async (userId: string, companyId: string): Promise<void> => {
-  const bindingKey = getAuthBindingKey(userId);
-  const rawBinding = await readProtectedItem(userId, bindingKey);
-  const binding = rawBinding ? parseAuthBindingSnapshot(rawBinding, userId) : null;
-  const keys = [getAuthBootstrapKey(userId, companyId)];
-  if (binding?.companyId === companyId || !binding) keys.push(bindingKey);
-  await Promise.all(keys.map(removeProtectedItem));
+  // A dangling binding is a cache miss. Don't remove a newer farm's active binding
+  // if the account switched while this old farm's records were being deleted.
+  await removeProtectedItem(getAuthBootstrapKey(userId, companyId));
 };

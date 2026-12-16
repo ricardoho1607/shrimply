@@ -1,6 +1,7 @@
 export const FARM_CACHE_VERSION = 1;
 
 const FARM_CACHE_PREFIX = 'shrimply:farm-cache';
+const FARM_STARTUP_PREVIEW_PREFIX = 'shrimply:farm-startup-preview';
 const AUTH_BOOTSTRAP_PREFIX = 'shrimply:auth-bootstrap';
 const AUTH_BINDING_PREFIX = 'shrimply:auth-binding';
 const PENDING_SYNC_PREFIX = 'shrimply:pending-sync';
@@ -9,6 +10,9 @@ const encodeKeyPart = (value: string): string => encodeURIComponent(value);
 
 export const getFarmCacheKey = (userId: string, companyId: string): string =>
   `${FARM_CACHE_PREFIX}:v${FARM_CACHE_VERSION}:${encodeKeyPart(userId)}:${encodeKeyPart(companyId)}`;
+
+export const getFarmStartupPreviewKey = (userId: string, companyId: string): string =>
+  `${FARM_STARTUP_PREVIEW_PREFIX}:v${FARM_CACHE_VERSION}:${encodeKeyPart(userId)}:${encodeKeyPart(companyId)}`;
 
 export const getAuthBootstrapKey = (userId: string, companyId: string): string =>
   `${AUTH_BOOTSTRAP_PREFIX}:v${FARM_CACHE_VERSION}:${encodeKeyPart(userId)}:${encodeKeyPart(companyId)}`;
@@ -26,6 +30,7 @@ export const isUserPendingWorkKey = (key: string, userId: string): boolean =>
 export const isUserScopedCacheKey = (key: string, userId: string): boolean => {
   const encodedUserId = encodeKeyPart(userId);
   return key.startsWith(`${FARM_CACHE_PREFIX}:v${FARM_CACHE_VERSION}:${encodedUserId}:`)
+    || key.startsWith(`${FARM_STARTUP_PREVIEW_PREFIX}:v${FARM_CACHE_VERSION}:${encodedUserId}:`)
     || key.startsWith(`${AUTH_BOOTSTRAP_PREFIX}:v${FARM_CACHE_VERSION}:${encodedUserId}:`)
     || key === getAuthBindingKey(userId)
     || key.startsWith(`${PENDING_SYNC_PREFIX}:${encodedUserId}:`)
@@ -129,7 +134,7 @@ export const createAuthBootstrapSnapshot = (
   cachedAt: Date.now(),
   user: toCacheSafeValue(selectRecordFields(user, [
     'id', 'uid', 'email', 'name', 'phone', 'profileImage', 'role',
-    'hasCompletedSetup', 'companyId', 'invitedBy', 'joinedDate',
+    'hasCompletedSetup', 'companyId', 'invitedBy', 'joinedDate', 'founderAccessSuspended',
   ])) as Record<string, unknown>,
   company: toCacheSafeValue(selectRecordFields(company, [
     'id', 'companyName', 'primaryLocation', 'farmType', 'businessSize',

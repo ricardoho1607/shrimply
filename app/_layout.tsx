@@ -1,7 +1,7 @@
 import AppAlertHost from '../components/alerts/AppAlertHost';
 import { useSopPush } from './hooks/useSopPush';
 // app/_layout.tsx
-import { Stack, useGlobalSearchParams, useRootNavigationState, useRouter, useSegments, type NativeStackNavigationOptions } from 'expo-router';
+import { Stack, useGlobalSearchParams, usePathname, useRootNavigationState, useRouter, useSegments, type NativeStackNavigationOptions } from 'expo-router';
 import * as Sentry from '@sentry/react-native';
 import * as Updates from 'expo-updates';
 import { StatusBar } from 'expo-status-bar';
@@ -21,6 +21,7 @@ import { StartupUpdateManager } from './components/StartupUpdateManager';
 import { FarmStackPageHeader } from './components/FarmPageHeader';
 import FarmEdgeGradient, { farmEdgeStyles } from './components/FarmEdgeGradient';
 import { farmSurfaceColors } from '../constants/Colors';
+import FarmStartupPreviewView from '../features/pond-management/FarmStartupPreviewView';
 
 const sentryDsn = process.env.EXPO_PUBLIC_SENTRY_DSN;
 
@@ -60,9 +61,10 @@ if (__DEV__) {
 }
 
 function RootLayoutNav() {
-  const { user, loading, isAuthenticated, emailVerified, needsRoleSelection, needsSetup, isBuyer } = useAuth();
+  const { user, loading, isAuthenticated, emailVerified, needsRoleSelection, needsSetup, isBuyer, farmStartupPreview } = useAuth();
   const { t } = useLanguage();
   const segments = useSegments() as string[];
+  const pathname = usePathname();
   const params = useGlobalSearchParams<{ edit?: string }>();
   const router = useRouter();
   const rootNavigationState = useRootNavigationState();
@@ -139,6 +141,9 @@ function RootLayoutNav() {
   const isLargeScreen = Platform.OS === 'web' && width > 1024;
 
   if (loading) {
+    if (Platform.OS !== 'web' && pathname === '/' && farmStartupPreview) {
+      return <FarmStartupPreviewView preview={farmStartupPreview} />;
+    }
     return (
       <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: farmSurfaceColors.background }}>
         <ActivityIndicator size="large" color={farmSurfaceColors.primary} />

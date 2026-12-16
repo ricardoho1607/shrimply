@@ -31,6 +31,7 @@ import { syncPublicCompanyProfile } from '../app/utils/publicCompanyProfile';
 import * as WebBrowser from 'expo-web-browser';
 import { getSystemTimeZone, isValidTimeZone, resolveFarmTimeZone } from '../shared/farmDate';
 import { isCompanyProfileComplete, isUserOnboardingComplete } from '../shared/onboarding';
+import { canPreviewFarmStartup, type FarmStartupPreview } from '../shared/farmStartupPreview';
 import type { FarmPermissionOverrides } from '../shared/permissions';
 import {
   clearUserFarmCaches,
@@ -38,6 +39,7 @@ import {
   hydrateFarmCache,
   loadActiveAuthBootstrap,
   loadCompanyAuthBootstrap,
+  loadFarmStartupPreview,
   persistAuthBootstrap,
   removeAuthBootstrap,
   removeFarmCache,
@@ -62,6 +64,7 @@ interface User {
   joinedDate?: string;
   lastActive?: string;
   permissionOverrides?: FarmPermissionOverrides;
+  founderAccessSuspended?: boolean;
 }
 
 type ProfileUpdate = Partial<Pick<User, 'name' | 'nickname' | 'phone' | 'profileImage'>>;
@@ -227,6 +230,7 @@ interface AuthContextType {
   needsSetup: boolean;
   isBuyer: boolean;
   isUsingCachedFarmData: boolean;
+  farmStartupPreview: FarmStartupPreview | null;
   isCompanyAuthoritativelyResolved: boolean;
   getCompanyLocationData: () => LocationData | null;
   getCompanyLocationString: () => string;
@@ -261,6 +265,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [loading, setLoading] = useState(false);
   const [initializing, setInitializing] = useState(true);
   const [cachedFarmAvailable, setCachedFarmAvailable] = useState(false);
+  const [farmStartupPreview, setFarmStartupPreview] = useState<FarmStartupPreview | null>(null);
   const previousCompanyRef = useRef<Company | null>(null);
   const authGenerationRef = useRef(0);
   const timeZoneMigrationRef = useRef<Set<string>>(new Set());
@@ -275,12 +280,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   }, []);
 
-  const setupCompanyListener = useCallback((userData: User) => {
+  const setupCompanyListener = useCallback((userData: User, isCurrent: () => boolean) => {
     const companyId = userData.companyId;
     if (!companyId) return () => undefined;
 
     setCompanyResolved(false);
     return onSnapshot(doc(db, 'companies', companyId), { includeMetadataChanges: true }, (companyDoc) => {
+      if (!isCurrent()) return;
       const isAuthoritative = !companyDoc.metadata.fromCache;
       if (companyDoc.exists()) {
         const companyData = { ...companyDoc.data(), id: companyDoc.id } as Company;
@@ -371,6 +377,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         setCachedFarmAvailable(false);
       }
     }, (error: { code?: string }) => {
+      if (!isCurrent()) return;
       console.error('Error listening to company data:', error);
       if (error.code === 'permission-denied') {
         const currentStore = usePondStore.getState();
@@ -397,160 +404,199 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const unsubscribe = onAuthStateChanged(auth, (firebaseUser: FirebaseUser | null) => {
       if (!isMounted) return;
       setEmailVerified(Boolean(firebaseUser?.emailVerified));
+      setFarmStartupPreview(null);
       const generation = ++authGenerationRef.current;
-      if (userUnsubscribe) {
-        userUnsubscribe();
-        userUnsubscribe = null;
-      }
-      if (companyUnsubscribe) {
-        companyUnsubscribe();
-        companyUnsubscribe = null;
-      }
+      userUnsubscribe?.();
+      companyUnsubscribe?.();
+      userUnsubscribe = null;
+      companyUnsubscribe = null;
 
-      if (firebaseUser) {
-        enableFarmCacheForUser(firebaseUser.uid);
-        clearPondData();
-        setUser(null);
-        previousCompanyRef.current = null;
-        setCompany(null);
-        setCachedFarmAvailable(false);
-        setCompanyResolved(false);
-        setInitializing(true);
+      clearPondData();
+      setUser(null);
+      previousCompanyRef.current = null;
+      setCompany(null);
+      setCachedFarmAvailable(false);
+      setCompanyResolved(!firebaseUser);
+      setInitializing(Boolean(firebaseUser));
+      if (!firebaseUser) return;
 
-        void (async () => {
-          try {
-            const activeBootstrap = await loadActiveAuthBootstrap(firebaseUser.uid);
-            if (!isMounted || generation !== authGenerationRef.current) return;
+      const uid = firebaseUser.uid;
+      enableFarmCacheForUser(uid);
+      const isCurrent = () => isMounted && generation === authGenerationRef.current && auth.currentUser?.uid === uid;
+      let latestUserSnapshot = 0;
+      let boundCompanyId: string | undefined;
+      let confirmedCompanyId: string | null | undefined;
+      let denied = false;
+      let invalidatedLocalRestore = false;
 
-            if (activeBootstrap) {
-              const cacheHit = await hydrateFarmCache(
-                firebaseUser.uid,
-                activeBootstrap.companyId,
-                activeBootstrap.company.timeZone as string | undefined,
-              );
-              if (!isMounted || generation !== authGenerationRef.current) return;
-              if (cacheHit) {
-                const cachedUser = activeBootstrap.user as unknown as User;
-                const cachedCompany = activeBootstrap.company as unknown as Company;
-                setUser(cachedUser);
-                previousCompanyRef.current = cachedCompany;
-                setCompany(cachedCompany);
-                setCachedFarmAvailable(true);
-                setInitializing(false);
-              }
+      const invalidateFarm = (companyId: string) => {
+        void Promise.all([
+          removeFarmCache(uid, companyId),
+          removeAuthBootstrap(uid, companyId),
+        ]).catch(error => console.error('[FarmCache] startup invalidation failed:', error));
+      };
+      const mayRestore = (companyId: string) => isCurrent() && !denied && !invalidatedLocalRestore
+        && (confirmedCompanyId === undefined || confirmedCompanyId === companyId);
+
+      // The server starts reading the profile while the device restores its saved view.
+      // Late disk work cannot outlive an auth generation or authoritative access loss.
+      const restore = (async () => {
+        const bootstrap = await loadActiveAuthBootstrap(uid);
+        if (!isCurrent() || !bootstrap || bootstrap.userId !== uid) return;
+        boundCompanyId = bootstrap.companyId;
+        if (!mayRestore(boundCompanyId)) {
+          invalidateFarm(boundCompanyId);
+          return;
+        }
+
+        const companyId = bootstrap.companyId;
+        let fullRestoreFinished = false;
+        if (Platform.OS !== 'web' && canPreviewFarmStartup(bootstrap, firebaseUser)) {
+          void loadFarmStartupPreview(uid, companyId).then(preview => {
+            if (preview && !fullRestoreFinished && mayRestore(companyId)) {
+              setFarmStartupPreview({ ...preview, companyName: String(bootstrap.company.companyName) });
             }
+          });
+        }
 
-            userUnsubscribe = onSnapshot(
-              doc(db, 'users', firebaseUser.uid),
-              async (userDoc) => {
-                if (!isMounted || generation !== authGenerationRef.current) return;
-                if (userDoc.exists()) {
-                  const userData = { ...userDoc.data(), id: userDoc.id, uid: firebaseUser.uid } as User;
-                  setUser(userData);
+        const cacheHit = await hydrateFarmCache(
+          uid, companyId, bootstrap.company.timeZone as string | undefined, () => mayRestore(companyId),
+        ).finally(() => { fullRestoreFinished = true; });
+        if (!mayRestore(companyId)) return;
+        setFarmStartupPreview(null);
+        if (cacheHit) {
+          const cachedUser = bootstrap.user as unknown as User;
+          const cachedCompany = bootstrap.company as unknown as Company;
+          setUser(cachedUser);
+          previousCompanyRef.current = cachedCompany;
+          setCompany(cachedCompany);
+          setCachedFarmAvailable(true);
+          setInitializing(false);
+        }
+      })().catch(error => {
+        console.error('[FarmCache] bootstrap failed:', error);
+        if (isCurrent()) setFarmStartupPreview(null);
+      });
 
-                  if (companyUnsubscribe) {
-                    companyUnsubscribe();
-                    companyUnsubscribe = null;
-                  }
-                  if (userData.companyId) {
-                    const currentStore = usePondStore.getState();
-                    const sameCachedIdentity = currentStore.currentCompanyId === userData.companyId
-                      && currentStore.farmCacheUserId === firebaseUser.uid
-                      && currentStore.farmCacheStatus === 'ready';
-
-                    if (!sameCachedIdentity) {
-                      setCachedFarmAvailable(false);
-                      previousCompanyRef.current = null;
-                      setCompany(null);
-                      setCompanyResolved(false);
-                      const companyBootstrap = await loadCompanyAuthBootstrap(firebaseUser.uid, userData.companyId);
-                      if (!isMounted || generation !== authGenerationRef.current) return;
-                      const cacheHit = await hydrateFarmCache(
-                        firebaseUser.uid,
-                        userData.companyId,
-                        companyBootstrap?.company.timeZone as string | undefined,
-                      );
-                      if (!isMounted || generation !== authGenerationRef.current) return;
-                      if (cacheHit && companyBootstrap) {
-                        const cachedCompany = companyBootstrap.company as unknown as Company;
-                        previousCompanyRef.current = cachedCompany;
-                        setCompany(cachedCompany);
-                        setCachedFarmAvailable(true);
-                        void persistAuthBootstrap(
-                          firebaseUser.uid,
-                          userData.companyId,
-                          { ...userData },
-                          { ...cachedCompany },
-                        ).catch((error) => console.error('[FarmCache] active binding update failed:', error));
-                      }
-                    }
-
-                    companyUnsubscribe = setupCompanyListener(userData);
-                  } else {
-                    const previousIdentity = usePondStore.getState();
-                    if (previousIdentity.currentCompanyId && previousIdentity.farmCacheUserId === firebaseUser.uid) {
-                      const previousCompanyId = previousIdentity.currentCompanyId;
-                      previousIdentity.clearData();
-                      void Promise.all([
-                        removeFarmCache(firebaseUser.uid, previousCompanyId),
-                        removeAuthBootstrap(firebaseUser.uid, previousCompanyId),
-                      ]).catch((error) => console.error('[FarmCache] detached company cleanup failed:', error));
-                    }
-                    setCachedFarmAvailable(false);
-                    previousCompanyRef.current = null;
-                    setCompany(null);
-                    setCompanyResolved(true);
-                  }
-                } else if (!userDoc.metadata.fromCache) {
-                  const newUser: User = {
-                    id: firebaseUser.uid, uid: firebaseUser.uid, email: firebaseUser.email || '',
-                    hasCompletedSetup: false, joinedDate: new Date().toISOString(), lastActive: new Date().toISOString()
-                  };
-                  await setDoc(doc(db, 'users', firebaseUser.uid), newUser);
-                  clearPondData();
-                  setCachedFarmAvailable(false);
-                  setUser(newUser);
-                  previousCompanyRef.current = null;
-                  setCompany(null);
-                  setCompanyResolved(true);
-                }
-                setInitializing(false);
-              },
-              (error: { code?: string }) => {
-                console.error('Error listening to user data:', error);
-                if (!isMounted || generation !== authGenerationRef.current) return;
-                if (error.code === 'permission-denied') {
-                  clearPondData();
-                  setCachedFarmAvailable(false);
-                  setUser(null);
-                  previousCompanyRef.current = null;
-                  setCompany(null);
-                  setCompanyResolved(true);
-                }
-                setInitializing(false);
-              }
-            );
-          } catch (error) {
-            console.error('[FarmCache] bootstrap failed:', error);
-            if (isMounted && generation === authGenerationRef.current) setInitializing(false);
+      userUnsubscribe = onSnapshot(
+        doc(db, 'users', uid),
+        async (userDoc) => {
+          if (!isCurrent()) return;
+          const version = ++latestUserSnapshot;
+          const userData = userDoc.exists() ? { ...userDoc.data(), id: userDoc.id, uid } as User : null;
+          if (!userDoc.metadata.fromCache) {
+            confirmedCompanyId = userData?.founderAccessSuspended ? null : userData?.companyId ?? null;
+            if (boundCompanyId && !invalidatedLocalRestore && !mayRestore(boundCompanyId)) {
+              invalidatedLocalRestore = true;
+              setFarmStartupPreview(null);
+              invalidateFarm(boundCompanyId);
+            }
           }
-        })();
-      } else {
-        clearPondData();
-        setUser(null);
-        previousCompanyRef.current = null;
-        setCompany(null);
-        setCachedFarmAvailable(false);
-        setCompanyResolved(true);
-        setInitializing(false);
-      }
+          const isLatest = () => isCurrent() && version === latestUserSnapshot;
+          await restore;
+          if (!isLatest()) return;
+          try {
+            companyUnsubscribe?.();
+            companyUnsubscribe = null;
+
+            if (userData && !userData.founderAccessSuspended) {
+              setUser(userData);
+              if (userData.companyId) {
+                const companyId = userData.companyId;
+                const currentStore = usePondStore.getState();
+                const sameCachedIdentity = currentStore.currentCompanyId === companyId
+                  && currentStore.farmCacheUserId === uid && currentStore.farmCacheStatus === 'ready';
+
+                if (!sameCachedIdentity) {
+                  setCachedFarmAvailable(false);
+                  previousCompanyRef.current = null;
+                  setCompany(null);
+                  setCompanyResolved(false);
+                  const bootstrap = await loadCompanyAuthBootstrap(uid, companyId);
+                  if (!isLatest()) return;
+                  const cacheHit = await hydrateFarmCache(uid, companyId, bootstrap?.company.timeZone as string | undefined, isLatest);
+                  if (!isLatest()) return;
+                  if (cacheHit && bootstrap) {
+                    const cachedCompany = bootstrap.company as unknown as Company;
+                    previousCompanyRef.current = cachedCompany;
+                    setCompany(cachedCompany);
+                    setCachedFarmAvailable(true);
+                    void persistAuthBootstrap(uid, companyId, { ...userData }, { ...cachedCompany })
+                      .catch(error => console.error('[FarmCache] active binding update failed:', error));
+                  }
+                }
+
+                companyUnsubscribe = setupCompanyListener(userData, isLatest);
+              } else {
+                const previousIdentity = usePondStore.getState();
+                if (previousIdentity.currentCompanyId && previousIdentity.farmCacheUserId === uid) {
+                  const previousCompanyId = previousIdentity.currentCompanyId;
+                  previousIdentity.clearData();
+                  invalidateFarm(previousCompanyId);
+                }
+                setCachedFarmAvailable(false);
+                previousCompanyRef.current = null;
+                setCompany(null);
+                setCompanyResolved(true);
+              }
+            } else if (userData?.founderAccessSuspended) {
+              clearPondData();
+              setUser(null);
+              setCachedFarmAvailable(false);
+              previousCompanyRef.current = null;
+              setCompany(null);
+              setCompanyResolved(true);
+            } else if (!userDoc.metadata.fromCache) {
+              const newUser: User = {
+                id: uid, uid, email: firebaseUser.email || '',
+                hasCompletedSetup: false, joinedDate: new Date().toISOString(), lastActive: new Date().toISOString(),
+              };
+              await setDoc(doc(db, 'users', uid), newUser);
+              if (!isLatest()) return;
+              clearPondData();
+              setCachedFarmAvailable(false);
+              setUser(newUser);
+              previousCompanyRef.current = null;
+              setCompany(null);
+              setCompanyResolved(true);
+            }
+          } catch (error) {
+            console.error('Error processing user data:', error);
+          } finally {
+            if (isLatest()) setInitializing(false);
+          }
+        },
+        (error: { code?: string }) => {
+          console.error('Error listening to user data:', error);
+          if (!isCurrent()) return;
+          latestUserSnapshot++;
+          if (error.code === 'permission-denied' || error.code === 'unauthenticated') {
+            setFarmStartupPreview(null);
+            denied = true;
+            companyUnsubscribe?.();
+            companyUnsubscribe = null;
+            const companyId = boundCompanyId ?? usePondStore.getState().currentCompanyId;
+            if (companyId) invalidateFarm(companyId);
+            clearPondData();
+            setCachedFarmAvailable(false);
+            setUser(null);
+            previousCompanyRef.current = null;
+            setCompany(null);
+            setCompanyResolved(true);
+            setInitializing(false);
+          } else {
+            // A connection error can still leave a valid offline farm on disk.
+            void restore.then(() => { if (isCurrent()) setInitializing(false); });
+          }
+        },
+      );
     });
 
     return () => {
       isMounted = false;
       unsubscribe();
-      if (userUnsubscribe) userUnsubscribe();
-      if (companyUnsubscribe) companyUnsubscribe();
+      userUnsubscribe?.();
+      companyUnsubscribe?.();
     };
   }, [clearPondData, setupCompanyListener]);
 
@@ -707,6 +753,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const signOut = async () => {
+    authGenerationRef.current += 1;
+    setFarmStartupPreview(null);
     const userId = user?.uid ?? auth.currentUser?.uid;
     if (userId) {
       try {
@@ -1189,11 +1237,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         && !isUserOnboardingComplete(effectiveUser, company, companyResolved || cachedFarmAvailable),
       isBuyer: effectiveRole === 'buyer',
       isUsingCachedFarmData: cachedFarmAvailable && !companyResolved,
+      farmStartupPreview: emailVerified && farmStartupPreview?.userId === auth.currentUser?.uid
+        ? farmStartupPreview : null,
       isCompanyAuthoritativelyResolved: companyResolved,
       getCompanyLocationData,
       getCompanyLocationString,
     };
-  }, [user, company, companyResolved, cachedFarmAvailable, loading, initializing, emailVerified, currentLanguage, updateUserProfile, inviteTeamMember, requestToJoinCompany, searchCompanies,
+  }, [user, company, companyResolved, cachedFarmAvailable, farmStartupPreview, loading, initializing, emailVerified, currentLanguage, updateUserProfile, inviteTeamMember, requestToJoinCompany, searchCompanies,
        getJoinRequests, approveJoinRequest, rejectJoinRequest, removeMember, requestCompanyDeletion, approveCompanyDeletion, cancelCompanyDeletion, getTeamMembers, acceptInvite,
        refreshUserData, refreshCompanyData, getCompanyLocationData, getCompanyLocationString]);
 
