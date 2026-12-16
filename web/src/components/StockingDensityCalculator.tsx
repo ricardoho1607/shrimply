@@ -3,26 +3,139 @@
 import { useState, useMemo } from "react";
 import { Check, Copy, RotateCcw, Info } from "lucide-react";
 
-type CulturePreset = {
-  name: string;
-  density: number;
-  description: string;
+const labels = {
+  en: {
+    area: "Pond area",
+    density: "Target stocking density",
+    sr: "Expected survival",
+    abw: "Harvest weight",
+    fcr: "Feed conversion ratio",
+    projection: "Pond production projections",
+    target: "Stocking target",
+    order: "Order",
+    count: "Shrimp at harvest",
+    unit: "shrimp",
+    biomass: "Harvest biomass",
+    feed: "Total feed demand",
+    bags: "bags",
+    capacity: "Carrying capacity check",
+    air: "Aeration",
+    ext: "Extensive",
+    semi: "Semi-intensive",
+    int: "Intensive",
+    super: "Super-intensive",
+    earth: "Tidal earthen pond",
+    paddle: "Earthen pond with paddlewheels",
+    lined: "HDPE with central drain",
+    round: "Round tank with oxygen injection",
+    light: "Check circulation on hot or cloudy days.",
+    night: "Run aeration overnight and remove sludge.",
+    backup: "Check the central drain and backup power.",
+    warning: "Increase aeration immediately if pre-dawn DO falls below 4.0 mg/L.",
+  },
+  id: {
+    area: "Luas kolam",
+    density: "Target padat tebar",
+    sr: "Perkiraan kelangsungan hidup",
+    abw: "Bobot panen",
+    fcr: "Rasio konversi pakan",
+    projection: "Proyeksi hasil kolam",
+    target: "Target tebar",
+    order: "Pesan",
+    count: "Jumlah udang saat panen",
+    unit: "ekor",
+    biomass: "Biomassa panen",
+    feed: "Total kebutuhan pakan",
+    bags: "sak",
+    capacity: "Cek daya dukung kolam",
+    air: "Aerasi",
+    ext: "Ekstensif",
+    semi: "Semi-intensif",
+    int: "Intensif",
+    super: "Super-intensif",
+    earth: "Kolam tanah pasang surut",
+    paddle: "Kolam tanah dengan kincir",
+    lined: "HDPE dengan drainase tengah",
+    round: "Bak bundar dengan injeksi oksigen",
+    light: "Cek arus saat panas atau mendung.",
+    night: "Nyalakan kincir sepanjang malam dan buang lumpur.",
+    backup: "Cek drainase tengah dan genset.",
+    warning: "Segera tambah aerasi kalau DO subuh di bawah 4,0 mg/L.",
+  },
+  vi: {
+    area: "Diện tích ao",
+    density: "Mật độ thả",
+    sr: "Tỷ lệ sống dự kiến",
+    abw: "Khối lượng khi thu",
+    fcr: "Hệ số chuyển đổi thức ăn",
+    projection: "Dự báo sản lượng ao",
+    target: "Số giống thả",
+    order: "Đặt mua",
+    count: "Số tôm khi thu",
+    unit: "con",
+    biomass: "Sinh khối khi thu",
+    feed: "Tổng thức ăn",
+    bags: "bao",
+    capacity: "Kiểm tra sức tải",
+    air: "Cấp khí",
+    ext: "Quảng canh",
+    semi: "Bán thâm canh",
+    int: "Thâm canh",
+    super: "Siêu thâm canh",
+    earth: "Ao đất theo thủy triều",
+    paddle: "Ao đất có quạt nước",
+    lined: "HDPE có hố xả giữa ao",
+    round: "Bể tròn cấp oxy tinh khiết",
+    light: "Kiểm tra dòng chảy khi nắng nóng hoặc nhiều mây.",
+    night: "Chạy quạt suốt đêm và hút bùn.",
+    backup: "Kiểm tra hố xả và máy phát dự phòng.",
+    warning: "Tăng cấp khí ngay nếu DO gần sáng dưới 4,0 mg/L.",
+  },
+  th: {
+    area: "พื้นที่บ่อ",
+    density: "ความหนาแน่นเป้าหมาย",
+    sr: "อัตรารอดที่คาดไว้",
+    abw: "น้ำหนักตอนจับ",
+    fcr: "อัตราแลกเนื้อ",
+    projection: "ประมาณการผลผลิต",
+    target: "จำนวนที่ปล่อย",
+    order: "จำนวนที่สั่ง",
+    count: "จำนวนกุ้งตอนจับ",
+    unit: "ตัว",
+    biomass: "ชีวมวลตอนจับ",
+    feed: "อาหารรวม",
+    bags: "กระสอบ",
+    capacity: "ตรวจความจุบ่อ",
+    air: "การเติมอากาศ",
+    ext: "ธรรมชาติ",
+    semi: "กึ่งพัฒนา",
+    int: "พัฒนา",
+    super: "หนาแน่นพิเศษ",
+    earth: "บ่อดินตามน้ำขึ้นลง",
+    paddle: "บ่อดินพร้อมเครื่องตีน้ำ",
+    lined: "HDPE มีท่อกลางบ่อ",
+    round: "บ่อกลมเติมออกซิเจนบริสุทธิ์",
+    light: "ตรวจการไหลเวียนเมื่อร้อนหรือมีเมฆมาก",
+    night: "เปิดเครื่องตีน้ำตลอดคืนและดูดเลน",
+    backup: "ตรวจท่อกลางบ่อและไฟสำรอง",
+    warning: "เพิ่มอากาศทันทีถ้า DO ก่อนฟ้าสางต่ำกว่า 4.0 mg/L",
+  },
 };
 
 const KG_PER_HP_LOW_AERATION = 250;
 const KG_PER_HP_HIGH_AERATION = 125;
 const KG_PER_HP_RANGE = `${KG_PER_HP_HIGH_AERATION}–${KG_PER_HP_LOW_AERATION}`;
 
-const PRESETS: CulturePreset[] = [
-  { name: "Extensive", density: 10, description: "Unlined earth pond, tidal / minimal aeration (5–15 PL/m²)" },
-  { name: "Semi-Intensive", density: 40, description: "Earth pond with paddlewheels (20–50 PL/m²)" },
-  { name: "Intensive", density: 100, description: `HDPE lined pond, central drain, about 1 HP per ${KG_PER_HP_RANGE} kg peak biomass (60–150 PL/m²)` },
-  { name: "Super-Intensive", density: 200, description: "Circular tank/RAS, continuous pure O2 + toilet drain (150–300+ PL/m²)" },
-];
-
 const AREA_PRESETS = [1000, 2500, 5000, 10000];
 
 export default function StockingDensityCalculator({ locale = "en" }: { locale?: "en" | "id" | "th" | "vi" } = {}) {
+  const copy = labels[locale];
+  const presets = [
+    { name: copy.ext, density: 10, description: copy.earth, range: "5-15" },
+    { name: copy.semi, density: 40, description: copy.paddle, range: "20-50" },
+    { name: copy.int, density: 100, description: copy.lined, range: "60-150" },
+    { name: copy.super, density: 200, description: copy.round, range: "150-300+" },
+  ];
   const isId = locale === "id";
   const isTh = locale === "th";
   const isVi = locale === "vi";
@@ -56,43 +169,43 @@ export default function StockingDensityCalculator({ locale = "en" }: { locale?: 
   const systemCheck = useMemo(() => {
     if (biomassDensityKgM2 < 0.6) {
       return {
-        level: "Extensive / Light Load",
+        level: copy.ext,
         badgeColor: "#0F4C75",
         bgColor: "rgba(187, 225, 250, 0.2)",
         borderColor: "rgba(50, 130, 184, 0.28)",
-        summary: "Safe for standard unlined earth ponds with tidal or minimal mechanical aeration (1–2 HP).",
-        aerationTip: "Ensure basic water circulation during hot afternoons and cloudy mornings.",
+        summary: copy.earth,
+        aerationTip: copy.light,
       };
     }
     if (biomassDensityKgM2 <= 1.2) {
       return {
-        level: "Semi-Intensive Load",
+        level: copy.semi,
         badgeColor: "#0F4C75",
         bgColor: "rgba(187, 225, 250, 0.2)",
         borderColor: "rgba(50, 130, 184, 0.28)",
-        summary: "Suitable for firm-bottom earth ponds or hybrid lined ponds with dedicated paddlewheels.",
-        aerationTip: `Plan for about 1 HP of aeration per ${KG_PER_HP_RANGE} kg of peak biomass.`,
+        summary: copy.paddle,
+        aerationTip: copy.night,
       };
     }
     if (biomassDensityKgM2 <= 2.5) {
       return {
-        level: "Intensive Load",
+        level: copy.int,
         badgeColor: "#0F4C75",
         bgColor: "rgba(187, 225, 250, 0.2)",
         borderColor: "rgba(50, 130, 184, 0.28)",
-        summary: "High biomass density. Requires HDPE pond lining, central sludge pit, and continuous overnight aeration.",
-        aerationTip: "Pre-dawn dissolved oxygen must stay above 4.0 mg/L. Have a standby diesel generator ready for power cuts.",
+        summary: copy.lined,
+        aerationTip: copy.night,
       };
     }
     return {
-      level: "Super-Intensive Load",
+      level: copy.super,
       badgeColor: "#0F4C75",
       bgColor: "rgba(187, 225, 250, 0.2)",
       borderColor: "rgba(50, 130, 184, 0.28)",
-      summary: "Extreme biomass density. Requires circular HDPE tanks or raceways, central toilet flushed 3–4x daily, pure O2 or venturi aeration, and automated feeding.",
-      aerationTip: "Risk of oxygen crash within 15–20 minutes of aerator failure. Automatic power transfer and backup systems are mandatory.",
+      summary: copy.round,
+      aerationTip: copy.backup,
     };
-  }, [biomassDensityKgM2]);
+  }, [biomassDensityKgM2, copy]);
 
   const handleReset = () => {
     setPondArea(2500);
@@ -103,21 +216,21 @@ export default function StockingDensityCalculator({ locale = "en" }: { locale?: 
   };
 
   const handleCopySummary = async () => {
-    const text = `Shrimply Vannamei Stocking Plan:
-- Pond Area: ${pondArea.toLocaleString()} m²
-- Stocking Density: ${density} PL/m²
-- Expected Survival: ${survival}%
-- Target Harvest ABW: ${harvestAbw} g (Count ${shrimpCountPerKg}/kg)
-- Expected FCR: ${fcr}
-----------------------------------
-- Total PL Order: ${totalPl.toLocaleString()} PL (+5% buffer: ${plWithBuffer.toLocaleString()} PL)
-- Projected Harvest Population: ${survivingPopulation.toLocaleString()} shrimp
-- Projected Harvest Biomass: ${harvestBiomassKg.toLocaleString(undefined, { maximumFractionDigits: 0 })} kg (${harvestBiomassTons.toFixed(2)} MT)
-- Biomass Density: ${biomassDensityKgM2.toFixed(2)} kg/m² (${biomassDensityTonsHa.toFixed(1)} MT/ha)
-- Required Aeration: ${recommendedHpRange.minHp}–${recommendedHpRange.maxHp} HP (about 1 HP per ${KG_PER_HP_RANGE} kg of peak biomass)
-- Estimated Feed Demand: ${projectedFeedKg.toLocaleString()} kg (~${feedBags25kg} bags of 25kg)
-- Feasibility: ${systemCheck.level}
-Calculated via Shrimply (shrimplytech.com/resources/vannamei-stocking-density)`;
+    const text = `Shrimply | ${copy.projection}
+- ${copy.area} ${pondArea.toLocaleString()} m²
+- ${copy.density} ${density} PL/m²
+- ${copy.sr} ${survival}%
+- ${copy.abw} ${harvestAbw} g (~${shrimpCountPerKg} ${copy.unit}/kg)
+- FCR ${fcr}
+- ${copy.target} ${totalPl.toLocaleString()} PL
+- ${copy.order} (+5%) ${plWithBuffer.toLocaleString()} PL
+- ${copy.count} ${survivingPopulation.toLocaleString()} ${copy.unit}
+- ${copy.biomass} ${harvestBiomassKg.toLocaleString()} kg (${harvestBiomassTons.toFixed(2)} t)
+- ${biomassDensityKgM2.toFixed(2)} kg/m² (${biomassDensityTonsHa.toFixed(1)} t/ha)
+- ${copy.air} ${recommendedHpRange.minHp}–${recommendedHpRange.maxHp} HP (1 HP / ${KG_PER_HP_RANGE} kg)
+- ${copy.feed} ${projectedFeedKg.toLocaleString()} kg (~${feedBags25kg} ${copy.bags} × 25 kg)
+- ${copy.capacity} ${systemCheck.level}
+https://www.shrimplytech.com${locale === "en" ? "" : "/" + locale}/resources/vannamei-stocking-density`;
 
     try {
       await navigator.clipboard.writeText(text);
@@ -145,9 +258,9 @@ Calculated via Shrimply (shrimplytech.com/resources/vannamei-stocking-density)`;
           <span className="eyebrow" style={{ color: "var(--blue)", marginBottom: "8px", display: "inline-block" }}>
             {isId ? "Alat Bantu Tambak Interaktif" : isTh ? "เครื่องมือจำลองการเลี้ยงกุ้ง" : isVi ? "Công cụ trang trại tương tác" : "Interactive Farm Tool"}
           </span>
-          <h2 style={{ fontSize: "1.75rem", fontWeight: 700, color: "var(--navy)", margin: 0, lineHeight: 1.2 }}>
+          <h3 style={{ fontSize: "1.75rem", fontWeight: 700, color: "var(--navy)", margin: 0, lineHeight: 1.2 }}>
             {isId ? "Kalkulator Padat Tebar & Biomassa Vannamei" : isTh ? "เครื่องคำนวณความหนาแน่นและชีวมวลกุ้งแวนนาไม" : isVi ? "Công cụ tính mật độ thả giống & sinh khối tôm thẻ" : "Vannamei Stocking & Biomass Calculator"}
-          </h2>
+          </h3>
           <p style={{ margin: "6px 0 0 0", color: "var(--ocean)", fontSize: "0.95rem", fontWeight: 500, maxWidth: "680px" }}>
             {isId
               ? "Simulasikan luas kolam, target padat tebar, tingkat kelangsungan hidup (SR), dan target bobot panen untuk menghitung kebutuhan benur, daya dukung kolam, dan kebutuhan kincir air."
@@ -212,7 +325,7 @@ Calculated via Shrimply (shrimplytech.com/resources/vannamei-stocking-density)`;
           {isId ? "Preset Cepat Sistem Budidaya" : isTh ? "ระบบการเลี้ยงกุ้งสำเร็จรูป" : isVi ? "Cấu hình nhanh hệ thống nuôi" : "Quick Culture System Presets"}
         </div>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 170px), 1fr))", gap: "10px" }}>
-          {PRESETS.map((preset) => {
+          {presets.map((preset) => {
             const isSelected = density === preset.density;
             return (
               <button
@@ -238,7 +351,7 @@ Calculated via Shrimply (shrimplytech.com/resources/vannamei-stocking-density)`;
                   </span>
                 </div>
                 <div style={{ fontSize: "0.76rem", color: "var(--muted)", lineHeight: 1.3 }}>
-                  {preset.description}
+                  {preset.description} ({preset.range} PL/m²)
                 </div>
               </button>
             );
@@ -263,7 +376,7 @@ Calculated via Shrimply (shrimplytech.com/resources/vannamei-stocking-density)`;
         <div>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "6px" }}>
             <label htmlFor="calc-pond-area" style={{ fontWeight: 700, fontSize: "0.88rem", color: "var(--navy)" }}>
-              Pond Area (m²)
+              {copy.area} (m²)
             </label>
             <span style={{ fontSize: "0.85rem", fontWeight: 700, color: "var(--blue)" }}>
               {pondArea.toLocaleString()} m² ({(pondArea / 10000).toFixed(2)} ha)
@@ -317,7 +430,7 @@ Calculated via Shrimply (shrimplytech.com/resources/vannamei-stocking-density)`;
         <div>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "6px" }}>
             <label htmlFor="calc-density" style={{ fontWeight: 700, fontSize: "0.88rem", color: "var(--navy)" }}>
-              Target Stocking Density
+              {copy.density}
             </label>
             <span style={{ fontSize: "0.9rem", fontWeight: 700, color: "var(--blue)" }}>
               {density} PL / m²
@@ -334,9 +447,9 @@ Calculated via Shrimply (shrimplytech.com/resources/vannamei-stocking-density)`;
             style={{ width: "100%", accentColor: "var(--blue)", cursor: "pointer", marginBottom: "8px" }}
           />
           <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.75rem", color: "var(--muted)" }}>
-            <span>5 PL/m² (Extensive)</span>
-            <span>150 (Intensive)</span>
-            <span>300+ (Super)</span>
+            <span>5 PL/m²</span>
+            <span>150</span>
+            <span>300+</span>
           </div>
         </div>
 
@@ -344,7 +457,7 @@ Calculated via Shrimply (shrimplytech.com/resources/vannamei-stocking-density)`;
         <div>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "6px" }}>
             <label htmlFor="calc-survival" style={{ fontWeight: 700, fontSize: "0.88rem", color: "var(--navy)" }}>
-              Expected Survival Rate
+              {copy.sr} (SR)
             </label>
             <span style={{ fontSize: "0.9rem", fontWeight: 700, color: "var(--blue)" }}>
               {survival}%
@@ -361,9 +474,9 @@ Calculated via Shrimply (shrimplytech.com/resources/vannamei-stocking-density)`;
             style={{ width: "100%", accentColor: "var(--blue)", cursor: "pointer", marginBottom: "8px" }}
           />
           <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.75rem", color: "var(--muted)" }}>
-            <span>30% (Challenged)</span>
-            <span>75% (Industry avg)</span>
-            <span>95% (Peak SPF)</span>
+            <span>30%</span>
+            <span>75%</span>
+            <span>95%</span>
           </div>
         </div>
 
@@ -371,10 +484,10 @@ Calculated via Shrimply (shrimplytech.com/resources/vannamei-stocking-density)`;
         <div>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "6px" }}>
             <label htmlFor="calc-abw" style={{ fontWeight: 700, fontSize: "0.88rem", color: "var(--navy)" }}>
-              Target Harvest Size (ABW)
+              {copy.abw} (ABW)
             </label>
             <span style={{ fontSize: "0.9rem", fontWeight: 700, color: "var(--blue)" }}>
-              {harvestAbw} g (~{shrimpCountPerKg} pcs/kg)
+              {harvestAbw} g (~{shrimpCountPerKg} {copy.unit}/kg)
             </span>
           </div>
           <input
@@ -388,9 +501,9 @@ Calculated via Shrimply (shrimplytech.com/resources/vannamei-stocking-density)`;
             style={{ width: "100%", accentColor: "var(--blue)", cursor: "pointer", marginBottom: "8px" }}
           />
           <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.75rem", color: "var(--muted)" }}>
-            <span>12 g (83 count)</span>
-            <span>20 g (50 count)</span>
-            <span>35 g (28 count)</span>
+            <span>12 g (83 {copy.unit}/kg)</span>
+            <span>20 g (50 {copy.unit}/kg)</span>
+            <span>35 g (28 {copy.unit}/kg)</span>
           </div>
         </div>
 
@@ -399,9 +512,9 @@ Calculated via Shrimply (shrimplytech.com/resources/vannamei-stocking-density)`;
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "6px" }}>
             <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
               <label htmlFor="calc-fcr" style={{ fontWeight: 700, fontSize: "0.88rem", color: "var(--navy)" }}>
-                Expected Feed Conversion Ratio (FCR)
+                {copy.fcr} (FCR)
               </label>
-              <span title="Ratio of feed weight given to biomass gained" style={{ color: "var(--muted)", cursor: "help" }}>
+              <span title={copy.fcr} style={{ color: "var(--muted)", cursor: "help" }}>
                 <Info size={14} />
               </span>
             </div>
@@ -421,7 +534,7 @@ Calculated via Shrimply (shrimplytech.com/resources/vannamei-stocking-density)`;
               style={{ flex: 1, minWidth: 0, accentColor: "var(--blue)", cursor: "pointer" }}
             />
             <span style={{ fontSize: "0.82rem", color: "var(--ocean)", fontWeight: 500, minWidth: "120px" }}>
-              Standard: 1.25 – 1.40
+              FCR 1.25 – 1.40
             </span>
           </div>
         </div>
@@ -430,7 +543,7 @@ Calculated via Shrimply (shrimplytech.com/resources/vannamei-stocking-density)`;
       {/* Primary Results Display */}
       <div style={{ marginBottom: "28px" }}>
         <div style={{ fontSize: "0.82rem", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.05em", color: "var(--muted)", marginBottom: "12px" }}>
-          Pond Production Projections
+          {copy.projection}
         </div>
 
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 210px), 1fr))", gap: "14px" }}>
@@ -444,13 +557,13 @@ Calculated via Shrimply (shrimplytech.com/resources/vannamei-stocking-density)`;
             }}
           >
             <div style={{ fontSize: "0.78rem", fontWeight: 700, color: "var(--muted)", textTransform: "uppercase", letterSpacing: "0.04em", marginBottom: "6px" }}>
-              1. Total PL Seed Order
+              1. {copy.target}
             </div>
             <div style={{ fontSize: "1.75rem", fontWeight: 800, color: "var(--navy)", lineHeight: 1.1, marginBottom: "6px" }}>
               {totalPl.toLocaleString()} <span style={{ fontSize: "0.95rem", fontWeight: 600, color: "var(--blue)" }}>PL</span>
             </div>
             <div style={{ fontSize: "0.78rem", color: "var(--ocean)", fontWeight: 500 }}>
-              Order <strong style={{ color: "var(--navy)" }}>{plWithBuffer.toLocaleString()} PL</strong> (+5% acclimation buffer)
+              {copy.order} <strong style={{ color: "var(--navy)" }}>{plWithBuffer.toLocaleString()} PL</strong> (+5%)
             </div>
           </div>
 
@@ -464,17 +577,17 @@ Calculated via Shrimply (shrimplytech.com/resources/vannamei-stocking-density)`;
             }}
           >
             <div style={{ fontSize: "0.78rem", fontWeight: 700, color: "var(--muted)", textTransform: "uppercase", letterSpacing: "0.04em", marginBottom: "6px" }}>
-              2. Projected Shrimp at Harvest
+              2. {copy.count}
             </div>
             <div style={{ fontSize: "1.75rem", fontWeight: 800, color: "var(--navy)", lineHeight: 1.1, marginBottom: "6px" }}>
-              {survivingPopulation.toLocaleString()} <span style={{ fontSize: "0.95rem", fontWeight: 600, color: "var(--blue)" }}>heads</span>
+              {survivingPopulation.toLocaleString()} <span style={{ fontSize: "0.95rem", fontWeight: 600, color: "var(--blue)" }}>{copy.unit}</span>
             </div>
             <div style={{ fontSize: "0.78rem", color: "var(--ocean)", fontWeight: 500 }}>
-              Based on {survival}% survival from stocking
+              SR {survival}%
             </div>
           </div>
 
-          {/* Card 3: Projected Harvest Biomass */}
+          {/* Card 3: Harvest biomass */}
           <div
             style={{
               background: "rgba(30, 111, 168, 0.06)",
@@ -484,13 +597,13 @@ Calculated via Shrimply (shrimplytech.com/resources/vannamei-stocking-density)`;
             }}
           >
             <div style={{ fontSize: "0.78rem", fontWeight: 700, color: "var(--blue)", textTransform: "uppercase", letterSpacing: "0.04em", marginBottom: "6px" }}>
-              3. Projected Harvest Biomass
+              3. {copy.biomass}
             </div>
             <div style={{ fontSize: "1.75rem", fontWeight: 800, color: "var(--navy)", lineHeight: 1.1, marginBottom: "6px" }}>
               {harvestBiomassKg.toLocaleString(undefined, { maximumFractionDigits: 0 })} <span style={{ fontSize: "0.95rem", fontWeight: 600, color: "var(--blue)" }}>kg</span>
             </div>
             <div style={{ fontSize: "0.78rem", color: "var(--ocean)", fontWeight: 600 }}>
-              {harvestBiomassTons.toFixed(2)} Metric Tons ({biomassDensityKgM2.toFixed(2)} kg/m²)
+              {harvestBiomassTons.toFixed(2)} t ({biomassDensityKgM2.toFixed(2)} kg/m²)
             </div>
           </div>
 
@@ -530,13 +643,13 @@ Calculated via Shrimply (shrimplytech.com/resources/vannamei-stocking-density)`;
             }}
           >
             <div style={{ fontSize: "0.78rem", fontWeight: 700, color: "var(--muted)", textTransform: "uppercase", letterSpacing: "0.04em", marginBottom: "6px" }}>
-              5. Total Cycle Feed Demand
+              5. {copy.feed}
             </div>
             <div style={{ fontSize: "1.75rem", fontWeight: 800, color: "var(--navy)", lineHeight: 1.1, marginBottom: "6px" }}>
               {projectedFeedKg.toLocaleString()} <span style={{ fontSize: "0.95rem", fontWeight: 600, color: "var(--blue)" }}>kg</span>
             </div>
             <div style={{ fontSize: "0.78rem", color: "var(--ocean)", fontWeight: 500 }}>
-              ~{feedBags25kg.toLocaleString()} bags (25 kg) at {fcr.toFixed(2)} FCR
+              ~{feedBags25kg.toLocaleString()} {copy.bags} (25 kg) · {fcr.toFixed(2)} FCR
             </div>
           </div>
         </div>
@@ -557,7 +670,7 @@ Calculated via Shrimply (shrimplytech.com/resources/vannamei-stocking-density)`;
         <div style={{ flex: 1 }}>
           <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap", marginBottom: "4px" }}>
             <span style={{ fontSize: "0.78rem", fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.05em", color: systemCheck.badgeColor }}>
-              Carrying Capacity Check
+              {copy.capacity}
             </span>
             <span
               style={{
@@ -577,7 +690,7 @@ Calculated via Shrimply (shrimplytech.com/resources/vannamei-stocking-density)`;
             {systemCheck.summary}
           </p>
           <div style={{ fontSize: "0.84rem", color: "var(--ocean)", fontWeight: 500 }}>
-            <strong>Aeration & Water Guard:</strong> {systemCheck.aerationTip}
+            <strong>{copy.air}</strong> {systemCheck.aerationTip} {copy.warning}
           </div>
         </div>
       </div>

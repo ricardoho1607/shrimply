@@ -393,7 +393,7 @@ export default async function ResourceArticlePageVI({ params }: ResourcePageProp
             )}
             <div style={{ display: "flex", flexWrap: "wrap", gap: "14px", marginTop: "34px", alignItems: "center" }}>
               <span className="eyebrow" style={{ color: "var(--blue)" }}>{article.readTime}</span>
-              <ResourceEditorialLink locale="vi" publishedAt={article.publishedAt} updatedAt={article.updatedAt} showUpdatedDate={article.slug === "vannamei-growth-chart" || article.slug === "ehp-shrimp-disease" || article.slug === "white-spot-syndrome-virus-shrimp" || article.slug === "vannamei-water-quality-parameters" || article.slug === vannameiCycleBudget.slug || article.slug === vannameiBeginnerGuide.slug || article.slug === "vannamei-feeding-rate" || article.slug === "fcr-shrimp-farming" || article.slug === "feed-tray-observations" || article.slug === "white-feces-disease-shrimp"} />
+              <ResourceEditorialLink locale="vi" publishedAt={article.publishedAt} updatedAt={article.updatedAt} showUpdatedDate={article.slug === "vannamei-stocking-density" || article.slug === "vannamei-growth-chart" || article.slug === "ehp-shrimp-disease" || article.slug === "white-spot-syndrome-virus-shrimp" || article.slug === "vannamei-water-quality-parameters" || article.slug === vannameiCycleBudget.slug || article.slug === vannameiBeginnerGuide.slug || article.slug === "vannamei-feeding-rate" || article.slug === "fcr-shrimp-farming" || article.slug === "feed-tray-observations" || article.slug === "white-feces-disease-shrimp"} />
             </div>
             {article.slug === "vannamei-stocking-density" ? (
               <div style={{ marginTop: "28px" }}>
