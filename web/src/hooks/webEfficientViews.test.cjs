@@ -3,11 +3,22 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const ts = require('typescript');
+const overviewRequestPath = path.join(__dirname, '../lib/webPondOverviewRequest.ts');
+function overviewRequestModule(firebase, navigator) {
+  const mod = { exports: {} };
+  const code = ts.transpileModule(fs.readFileSync(overviewRequestPath, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
+  new Function('require', 'exports', 'module', 'navigator', code)(name => {
+    assert.equal(name, 'firebase/functions'); return firebase;
+  }, mod.exports, mod, navigator);
+  return mod.exports;
+}
+const failure = code => Object.assign(new Error(code), { code });
 function harness(file, hookName, initialArgs, shared = {}) {
   const cells = [], effects = [], timers = new Map(), calls = shared.calls ||= [];
   const delays = [];
   const cache = shared.cache ||= new Map();
-  let cursor = 0, dirty = true, client, args = initialArgs, nextResponse, timerId = 0, day = '2026-11-03', operationalDay = '2026-11-03';
+  const responses = [], network = { onLine: true };
+  let cursor = 0, dirty = true, client, args = initialArgs, timerId = 0, day = '2026-11-03', operationalDay = '2026-11-03';
   const auth = { currentUser: { uid: 'owner', metadata: { lastSignInTime: 'session-1' } } };
   const context = { user: { uid: 'owner', role: 'owner', companyId: 'farm' }, company: { id: 'farm', ownerId: 'owner', timeZone: 'UTC' } };
   const same = (a, b) => a && b && a.length === b.length && a.every((item, i) => item === b[i]);
@@ -25,8 +36,15 @@ function harness(file, hookName, initialArgs, shared = {}) {
   const snapshots = shared.snapshots ||= new Map();
   const modules = { '../../../shared/permissions': require('../../../shared/permissions.ts'), react, '@/lib/webSessionCache': sessionModule.exports, '@/lib/webViewCache': { readWebView: async key => shared.read ? shared.read(key) : cache.get(key) || null, readWebViewSnapshot: async key => shared.readSnapshot ? shared.readSnapshot(key) : snapshots.get(key) || null, saveWebView: async (key, value, valid, signInTime) => { if (valid && !valid()) return; cache.set(key, value); snapshots.set(key, { signInTime, savedAt: Date.now(), value }); }, removeWebView: async key => { cache.delete(key); snapshots.delete(key); }, isWebViewConnectionError: error => error.code === 'functions/unavailable' }, '@/lib/firebase': { app: {}, auth }, '@/contexts/AuthContext': { useAuth: () => context },
     './useFarmDateKey': { useFarmDateKey: (_, hour) => hour ? operationalDay : day }, '../../../shared/farmDate': { FARM_OPERATIONAL_DAY_ROLLOVER_HOUR: 3 },
-    'firebase/functions': { getFunctions: () => ({}), httpsCallable: (_, name) => async data => { calls.push({ name, data }); const result = nextResponse; nextResponse = undefined; return result || { data: name === 'getWebPondOverview' ? { ponds: [{ id: 'p' }] } : view() }; } },
+    'firebase/functions': {
+      getFunctions: (_, region = 'us-central1') => ({ region }),
+      httpsCallable: ({ region }, name, options) => async data => {
+        calls.push({ region, name, data, timeout: options?.timeout });
+        return responses.shift() || { data: name.startsWith('getWebPondOverview') ? { ponds: [{ id: 'p' }] } : view() };
+      },
+    },
   };
+  if (hookName === 'useWebPondOverview') modules['@/lib/webPondOverviewRequest'] = overviewRequestModule(modules['firebase/functions'], network);
   const mod = { exports: {} };
   const code = ts.transpileModule(fs.readFileSync(path.join(__dirname, file), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
   new Function('require', 'exports', 'module', 'setTimeout', 'clearTimeout', code)(name => {
@@ -40,7 +58,7 @@ function harness(file, hookName, initialArgs, shared = {}) {
       await Promise.resolve(); await Promise.resolve();
     }
   };
-  return { context, auth, calls, delays, cache, settle, render, setDay: value => { day = value; dirty = true; }, setOperationalDay: value => { operationalDay = value; dirty = true; }, remount: () => { cells.forEach(cell => cell?.cleanup?.()); cells.length = 0; dirty = true; }, get client() { return client; }, response: response => { nextResponse = response; },
+  return { context, auth, calls, delays, cache, network, settle, render, setDay: value => { day = value; dirty = true; }, setOperationalDay: value => { operationalDay = value; dirty = true; }, remount: () => { cells.forEach(cell => cell?.cleanup?.()); cells.length = 0; dirty = true; }, get client() { return client; }, response: (...values) => { responses.splice(0, responses.length, ...values); },
     rerender: next => { if (next) args = next; dirty = true; }, cleanup: () => cells.forEach(cell => cell?.cleanup?.()) };
 }
 function view(ids = ['a'], cursor = null) {
@@ -93,9 +111,11 @@ for (const [file, hook, args, rows] of [
   h.context.user = null; h.auth.currentUser = null; h.rerender(); await h.settle();
   h.context.user = { uid: 'owner', role: 'owner', companyId: 'farm' }; h.auth.currentUser = { uid: 'owner' }; h.rerender();
   const offline = Object.assign(new Error('Offline'), { code: 'functions/unavailable' });
+  h.network.onLine = false;
   h.response({ then(_, reject) { reject(offline); } }); await h.settle();
   assert.equal(h.client.saved, true);
   assert.ok(rows(h.client).length);
+  h.network.onLine = true;
   const denied = Object.assign(new Error('Permission removed'), { code: 'functions/permission-denied' });
   h.response({ then(_, reject) { reject(denied); } });
   if (h.client.refresh) await h.client.refresh(); else h.client.retry();
@@ -259,4 +279,96 @@ test('a first pond request starts next tick; revision bursts retain their deboun
   h.rerender(); await h.settle();
   assert.deepEqual(h.delays, [0, 100, 100]);
   assert.equal(h.calls.length, 2);
+});
+
+test('pond overview defaults to Singapore, retries a transient failure once on Iowa, and tries Singapore again next time', async t => {
+  const h = harness('useWebPondOverview.ts', 'useWebPondOverview', [true]);
+  t.after(h.cleanup);
+  await h.settle();
+  assert.deepEqual(h.calls, [{ region: 'asia-southeast1', name: 'getWebPondOverviewSingapore', data: { companyId: 'farm' }, timeout: 5000 }]);
+  h.response({ then(_, reject) { reject(failure('functions/unavailable')); } }, { data: { ponds: [{ id: 'iowa' }] } });
+  h.client.retry();
+  await h.settle();
+  assert.deepEqual(h.calls.slice(1), [
+    { region: 'asia-southeast1', name: 'getWebPondOverviewSingapore', data: { companyId: 'farm' }, timeout: 5000 },
+    { region: 'us-central1', name: 'getWebPondOverview', data: { companyId: 'farm' }, timeout: 5000 },
+  ]);
+  assert.deepEqual(h.client.data, [{ id: 'iowa' }]);
+  assert.equal(h.client.error, null);
+  h.client.retry();
+  await h.settle();
+  assert.equal(h.calls.length, 4);
+  assert.equal(h.calls[3].region, 'asia-southeast1');
+});
+
+test('pond overview does not retry permission, auth, scope, missing endpoint, quota or ambiguous internal errors', async t => {
+  for (const code of ['functions/permission-denied', 'functions/unauthenticated', 'functions/invalid-argument', 'functions/not-found', 'functions/resource-exhausted', 'functions/internal', 'auth/network-request-failed']) {
+    const h = harness('useWebPondOverview.ts', 'useWebPondOverview', [true]);
+    t.after(h.cleanup);
+    const problem = failure(code);
+    h.response({ then(_, reject) { reject(problem); } });
+    await h.settle();
+    assert.deepEqual(h.calls.map(call => call.region), ['asia-southeast1'], code);
+    assert.equal(h.client.error, problem);
+    assert.deepEqual(h.client.data, []);
+  }
+});
+
+test('pond overview surfaces the Iowa error without retrying again after a transient Singapore failure', async t => {
+  const h = harness('useWebPondOverview.ts', 'useWebPondOverview', [true]);
+  t.after(h.cleanup);
+  const denial = failure('functions/permission-denied');
+  h.response({ then(_, reject) { reject(failure('functions/deadline-exceeded')); } }, { then(_, reject) { reject(denial); } });
+  await h.settle();
+  assert.deepEqual(h.calls.map(call => call.region), ['asia-southeast1', 'us-central1']);
+  assert.equal(h.client.error, denial);
+  assert.deepEqual(h.client.data, []);
+});
+
+test('pond overview does not start Iowa after the signed-in session or permission scope changes', async t => {
+  for (const invalidate of [
+    (_, h) => { h.auth.currentUser = null; h.context.user = null; h.rerender(); },
+    (_, h) => { h.auth.currentUser.metadata.lastSignInTime = 'new-session'; },
+    shared => { shared.sessionModule.exports.clearWebSessionCache('ponds'); },
+    (_, h) => { h.network.onLine = false; },
+  ]) {
+    const shared = {};
+    const h = harness('useWebPondOverview.ts', 'useWebPondOverview', [true], shared);
+    t.after(h.cleanup);
+    let reject;
+    h.response(new Promise((_, fail) => { reject = fail; }));
+    await h.settle();
+    invalidate(shared, h);
+    reject(failure('functions/unavailable'));
+    await h.settle(false);
+    assert.deepEqual(h.calls.map(call => call.region), ['asia-southeast1']);
+  }
+});
+
+test('overview client cannot keep waiting past ten seconds or start fallback after its overall deadline', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const calls = [];
+  let reject;
+  const app = {};
+  const request = overviewRequestModule({
+    getFunctions: (currentApp, region = 'us-central1') => { assert.equal(currentApp, app); return { region }; },
+    httpsCallable: ({ region }, name) => () => {
+      calls.push({ region, name });
+      return new Promise((_, fail) => { reject = fail; });
+    },
+  }, { onLine: true });
+  let settled = false;
+  const response = request.requestWebPondOverview(app, 'farm', () => true).finally(() => { settled = true; });
+  const result = assert.rejects(response, { code: 'functions/deadline-exceeded' });
+  t.mock.timers.tick(9999);
+  await Promise.resolve();
+  assert.equal(settled, false);
+  assert.equal(calls.length, 1);
+  t.mock.timers.tick(1);
+  await result;
+  assert.equal(settled, true);
+  reject(failure('functions/deadline-exceeded'));
+  await Promise.resolve();
+  await Promise.resolve();
+  assert.deepEqual(calls, [{ region: 'asia-southeast1', name: 'getWebPondOverviewSingapore' }]);
 });

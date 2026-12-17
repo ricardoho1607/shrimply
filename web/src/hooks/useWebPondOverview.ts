@@ -1,8 +1,8 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { getFunctions, httpsCallable } from 'firebase/functions';
 import { app, auth } from '@/lib/firebase';
+import { requestWebPondOverview } from '@/lib/webPondOverviewRequest';
 import { readWebViewSnapshot, saveWebView, removeWebView, isWebViewConnectionError } from '@/lib/webViewCache';
 import { clearWebSessionCache, readWebSession, requestWebSession, subscribeWebSession, webSessionGeneration, writeWebSession } from '@/lib/webSessionCache';
 import { useAuth } from '@/contexts/AuthContext';
@@ -59,15 +59,20 @@ export function useWebPondOverview<T>(enabled = true) {
     const timer = cached ? undefined : setTimeout(() => {
       if (!active || auth.currentUser?.uid !== uid || generation !== webSessionGeneration('ponds')) return;
       requestedScope.current = scope;
-      const get = httpsCallable<{ companyId: string }, { ponds: T[] }>(getFunctions(app), 'getWebPondOverview');
-      void requestWebSession(sessionKey, () => get({ companyId })).then(result => {
-        if (active && auth.currentUser?.uid === uid && generation === webSessionGeneration('ponds')) {
+      const requestSignInTime = auth.currentUser?.metadata?.lastSignInTime;
+      // The request is shared across mounts. Use the auth/session generation,
+      // not the first consumer's mount state, to authorize a potential retry.
+      const isCurrentSession = () => auth.currentUser?.uid === uid &&
+        auth.currentUser?.metadata?.lastSignInTime === requestSignInTime &&
+        generation === webSessionGeneration('ponds');
+      void requestWebSession(sessionKey, () => requestWebPondOverview<T>(app, companyId, isCurrentSession)).then(result => {
+        if (active && isCurrentSession()) {
           writeWebSession(sessionKey, result.data.ponds, generation);
           setState({ scope, data: result.data.ponds, error: null });
-          void saveWebView(`ponds:${scope.identity}`, result.data.ponds, () => generation === webSessionGeneration('ponds') && auth.currentUser?.uid === uid, auth.currentUser?.metadata?.lastSignInTime);
+          void saveWebView(`ponds:${scope.identity}`, result.data.ponds, isCurrentSession, requestSignInTime);
         }
       }).catch(async error => {
-        const valid = () => active && auth.currentUser?.uid === uid && generation === webSessionGeneration('ponds');
+        const valid = () => active && isCurrentSession();
         if (!valid()) return;
         const cached = isWebViewConnectionError(error) ? await readWebViewSnapshot<T[]>(`ponds:${scope.identity}`) : null;
         if (!valid()) return;

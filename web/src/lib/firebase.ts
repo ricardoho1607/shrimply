@@ -110,6 +110,7 @@ if (useLocalOrsonEmulators && typeof window !== "undefined") {
     connectAuthEmulator(auth, "http://127.0.0.1:9099", { disableWarnings: true });
     connectFirestoreEmulator(db, "127.0.0.1", 8187);
     connectFunctionsEmulator(getFunctions(app), "127.0.0.1", 5001);
+    connectFunctionsEmulator(getFunctions(app, "asia-southeast1"), "127.0.0.1", 5001);
     emulatorRuntime.__shrimplyOrsonEmulatorsConnected = true;
   }
 }
