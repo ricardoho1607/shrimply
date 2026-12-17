@@ -35,6 +35,7 @@ export const article: ResourceArticle = {
       heading: "Bệnh đốm trắng lây nhanh đến mức nào?",
       body: [
         "WSSV rất dễ lây và có thể làm 80-100% tôm của bạn chết trong 3-10 ngày.",
+        "Nếu số tôm chết tăng dần và cơ đuôi trắng hoặc đỏ, đọc [Vì sao tôm thẻ chân trắng đỏ thân và bệnh Myo (IMNV) là gì?](/vi/resources/penyakit-myo-imnv-udang-vaname) để biết dấu hiệu và cách kiểm tra Myo.",
         "WSSV là vi rút ADN sợi kép thuộc họ Nimaviridae. WOAH đưa bệnh do WSSV vào danh mục theo dõi. [EHP](/vi/resources/ehp-shrimp-disease) thường làm tôm chậm lớn, phân đàn, còn WSSV có thể làm tôm chết đột ngột. Tôm ăn xác tôm bệnh cũng tiếp xúc với vi rút. Nước, vợt ướt và cua có thể mang mầm bệnh sang ao khác trước khi bạn thấy đốm.",
         "Nếu ao có 100.000 con, 100.000 × 80% là 80.000 con chết. Ở mức 100%, bạn mất cả 100.000 con trong 3-10 ngày. Đây là ví dụ tính rủi ro. Chờ thêm một ngày để thấy đốm có thể khiến bạn lỡ cơ hội thu hoạch.",
       ],

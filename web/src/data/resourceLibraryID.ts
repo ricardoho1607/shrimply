@@ -2,6 +2,7 @@ import { article as vannameiBeginnerGuide } from "./id_articles/cara-budidaya-ud
 import { article as vannameiCycleBudget } from "./id_articles/modal-budidaya-udang-vaname";
 import { article as emsAhpnd } from "./id_articles/ems-ahpnd-vibrio-udang-vaname";
 import { article as tdsd } from "./id_articles/penyakit-tdsd-udang-vaname";
+import { article as myo } from "./id_articles/penyakit-myo-imnv-udang-vaname";
 import { article as vannameiBrackishWater } from "./id_articles/udang-vaname-air-payau-salinitas-rendah";
 import { article as bioflocRoundTank } from "./id_articles/bioflok-udang-vaname-tambak-bundar";
 import { article as vannameiProbiotics } from "./id_articles/probiotik-udang-vaname";
@@ -76,6 +77,7 @@ export const resourceArticlesID: ResourceArticle[] = [
   shrimpDiseaseAlerts,
   emsAhpnd,
   tdsd,
+  myo,
   shrimpMortalityTracking,
   whiteFecesDiseaseShrimp,
   ehpShrimpDisease,

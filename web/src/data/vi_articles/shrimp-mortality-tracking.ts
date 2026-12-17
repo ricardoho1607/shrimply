@@ -77,6 +77,7 @@ export const article: ResourceArticle = {
       heading: "Tại sao ghi nhận hao hụt là công cụ sống còn trong kiểm soát chi phí",
       body: [
         "Hao hụt tôm làm thay đổi trực tiếp số lượng cá thể sống trong ao. Khi số liệu này bị bỏ quên hoặc ghi chép đối phó, ao nuôi sẽ rơi vào tình trạng 'sinh khối ảo' (Phantom biomass), khi người nuôi tin rằng đàn tôm vẫn đủ số lượng, trong khi hàng vạn con đã chết và phân hủy dưới đáy ao.",
+        "Nếu số tôm chết tăng dần và cơ đuôi trắng hoặc đỏ, đọc [Vì sao tôm thẻ chân trắng đỏ thân và bệnh Myo (IMNV) là gì?](/vi/resources/penyakit-myo-imnv-udang-vaname) để biết dấu hiệu và cách kiểm tra Myo.",
         "[Bạn tính FCR cho tôm thẻ chân trắng thế nào?](/vi/resources/fcr-shrimp-farming) Nếu bạn giữ nguyên khẩu phần sau khi tôm chết, thức ăn dễ dư và FCR có thể tăng.",
         "Mặt khác, đồ thị tỷ lệ hao hụt hàng ngày hoạt động như hệ thống cảnh báo sớm. Số tôm chết tăng từ 5 con lên 20 con, 50 con và 100 con mỗi ngày là hồi chuông báo động đỏ về dịch bệnh, có giá trị hành động cao hơn rất nhiều so với con số tỷ lệ sống (SR) thụ động nhận được vào ngày tát cạn thu hoạch ao.",
       ],

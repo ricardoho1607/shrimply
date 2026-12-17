@@ -35,6 +35,7 @@ export const article: ResourceArticle = {
       heading: "Apa itu penyakit bintik putih pada udang vaname?",
       body: [
         "Penyakit bintik putih disebabkan oleh WSSV yang sangat menular dan bisa mematikan 80-100% udang mu dalam 3-10 hari.",
+        "Kalau kematian naik pelan dan otot ekor memutih atau memerah, baca [Kenapa tubuh udang vaname memerah dan apa itu penyakit Myo (IMNV)?](/id/resources/penyakit-myo-imnv-udang-vaname) untuk mencari tanda dan langkah pemeriksaan Myo.",
         "WSSV adalah virus DNA untai ganda dari keluarga Nimaviridae yang masuk daftar penyakit WOAH. Kalau [EHP](/id/resources/ehp-shrimp-disease) biasanya bikin pertumbuhan lambat dan ukuran tidak rata, WSSV bisa memicu kematian mendadak. Udang yang makan bangkai terinfeksi ikut terpapar. Air, serok basah dan kepiting bisa membawa virus ke petak lain sebelum kamu melihat bintik.",
         "Kalau kolam mu berisi 100.000 ekor, 100.000 × 80% = 80.000 ekor. Pada 100%, semua 100.000 ekor mati. Itu gambaran risiko dalam 3-10 hari, bukan ramalan. Menunggu bintik satu hari saja bisa menghabiskan kesempatan panen darurat.",
       ],

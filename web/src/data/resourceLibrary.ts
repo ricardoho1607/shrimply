@@ -9,6 +9,7 @@ import { article as vannameiBeginnerGuide } from "./en_articles/cara-budidaya-ud
 import { article as vannameiCycleBudget } from "./en_articles/modal-budidaya-udang-vaname";
 import { article as emsAhpnd } from "./en_articles/ems-ahpnd-vibrio-udang-vaname";
 import { article as tdsd } from "./en_articles/penyakit-tdsd-udang-vaname";
+import { article as myo } from "./en_articles/penyakit-myo-imnv-udang-vaname";
 import { article as vannameiBrackishWater } from "./en_articles/udang-vaname-air-payau-salinitas-rendah";
 import { article as bioflocRoundTank } from "./en_articles/bioflok-udang-vaname-tambak-bundar";
 import { article as vannameiProbiotics } from "./en_articles/probiotik-udang-vaname";
@@ -1938,6 +1939,7 @@ export const resourceArticles: ResourceArticle[] = [
         heading: "Why mortality records are not optional",
         body: [
           "Mortality directly changes the estimated population in a pond. If losses are missed, biomass can be overstated, feed can be overissued, and FCR can look worse or better than reality.",
+          "If deaths rise slowly and tail muscle turns white or red, read [Why do vannamei shrimp turn red, and what is Myo (IMNV)?](/resources/penyakit-myo-imnv-udang-vaname) for Myo signs and testing.",
           "Mortality is also an early warning signal. A small daily increase may matter more than a single isolated count if it continues across several days.",
         ],
       },
@@ -2312,6 +2314,7 @@ export const resourceArticles: ResourceArticle[] = [
         heading: "What does white spot disease do to my shrimp?",
         body: [
           "WSSV is highly contagious and can kill 80-100% of your shrimp in 3-10 days.",
+          "If deaths rise slowly and tail muscle turns white or red, read [Why do vannamei shrimp turn red, and what is Myo (IMNV)?](/resources/penyakit-myo-imnv-udang-vaname) for Myo signs and testing.",
           "WSSV is a double-stranded DNA virus in the Nimaviridae family. WOAH lists infection with WSSV as a disease of concern. While [EHP](/resources/ehp-shrimp-disease) usually causes slow, uneven growth, WSSV can cause sudden losses. Shrimp that eat infected carcasses are exposed too. Water, wet nets and crabs can carry the virus to another pond before spots appear.",
           "For a pond of 100,000 shrimp, 100,000 × 80% means 80,000 deaths. At 100%, you lose all 100,000 in 3-10 days. This illustrates the risk, not a forecast for your pond. Waiting one day for spots could cost you the chance to harvest.",
         ],
@@ -2688,6 +2691,7 @@ export const resourceArticles: ResourceArticle[] = [
   },
   { ...emsAhpnd, author: { ...defaultResourceAuthor, type: "Organization" } },
   { ...tdsd, author: { ...defaultResourceAuthor, type: "Organization" } },
+  { ...myo, author: { ...defaultResourceAuthor, type: "Organization" } },
   { ...vannameiBrackishWater, author: { ...defaultResourceAuthor, type: "Organization" } },
 ];
 
