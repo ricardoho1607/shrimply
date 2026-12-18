@@ -54,6 +54,7 @@ export const article: ResourceArticle = {
       heading: "Oxy hòa tan (DO) bao nhiêu là an toàn cho tôm thẻ?",
       body: [
         "DO trên 5 mg/L là mốc an toàn, DO từ 4 đến 5 mg/L hoặc đang giảm cần theo dõi sát, còn DO kéo dài dưới 4 mg/L rất nguy hiểm, nhất là gần 3 mg/L hoặc khi tôm dạt bờ.",
+        "[Ao nuôi tôm thẻ chân trắng cần bao nhiêu máy quạt nước?](/vi/resources/kincir-air-aerasi-tambak-udang-vaname)",
         "Dùng máy đo DO đã hiệu chuẩn ở vài điểm và độ sâu khác nhau. Tôm và vi khuẩn phân hủy bùn dùng oxy gần đáy, nên DO ở mặt ao có thể cao hơn mức tôm của bạn đang chịu.",
         "Ban ngày tảo có ánh sáng để tạo oxy. Ban đêm tảo ngừng tạo oxy, còn tôm, tảo và vi khuẩn trong nước và bùn vẫn hô hấp. Vì vậy DO thường thấp nhất ngay trước lúc mặt trời mọc.",
         "Một ao chứa 1.000 m³ nước (1.000 m² × 1 m) có DO trung bình 5 mg/L chỉ có khoảng 5 kg oxy hòa tan. Cách tính là 5 mg/L × 1.000.000 L = 5.000.000 mg = 5.000 g. Lượng oxy ít ỏi này có thể cạn trước bình minh nếu ao dùng oxy nhanh hơn mức quạt nước bổ sung cả đêm.",

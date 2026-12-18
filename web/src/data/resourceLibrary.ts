@@ -10,6 +10,7 @@ import { article as vannameiCycleBudget } from "./en_articles/modal-budidaya-uda
 import { article as emsAhpnd } from "./en_articles/ems-ahpnd-vibrio-udang-vaname";
 import { article as tdsd } from "./en_articles/penyakit-tdsd-udang-vaname";
 import { article as myo } from "./en_articles/penyakit-myo-imnv-udang-vaname";
+import { article as aeration } from "./en_articles/kincir-air-aerasi-tambak-udang-vaname";
 import { article as vannameiBrackishWater } from "./en_articles/udang-vaname-air-payau-salinitas-rendah";
 import { article as bioflocRoundTank } from "./en_articles/bioflok-udang-vaname-tambak-bundar";
 import { article as vannameiProbiotics } from "./en_articles/probiotik-udang-vaname";
@@ -333,6 +334,7 @@ export const resourceArticles: ResourceArticle[] = [
         heading: "What dissolved oxygen (DO) is safe for vannamei shrimp?",
         body: [
           "DO above 5 mg/L is the safe target, a reading of 4 to 5 mg/L or a falling trend needs a close watch, and persistent DO below 4 mg/L is dangerous, especially near 3 mg/L or when your shrimp crowd the banks.",
+          "[How many paddlewheel aerators does a vannamei shrimp pond need?](/resources/kincir-air-aerasi-tambak-udang-vaname)",
           "Use a calibrated DO meter at several spots and depths. Shrimp and bacteria breaking down sludge use oxygen near the bottom, so surface DO can be higher than the level your shrimp experience.",
           "Algae make oxygen in daylight. After dark they stop making it, while your shrimp, algae and bacteria in the water and sludge keep breathing. DO is usually lowest just before sunrise.",
           "A pond holding 1,000 m³ (1,000 m² × 1 m) at an average DO of 5 mg/L holds only about 5 kg of dissolved oxygen. The calculation is 5 mg/L × 1,000,000 L = 5,000,000 mg = 5,000 g. That small reserve can run out before dawn when overnight oxygen use exceeds what aeration supplies.",
@@ -2692,6 +2694,7 @@ export const resourceArticles: ResourceArticle[] = [
   { ...emsAhpnd, author: { ...defaultResourceAuthor, type: "Organization" } },
   { ...tdsd, author: { ...defaultResourceAuthor, type: "Organization" } },
   { ...myo, author: { ...defaultResourceAuthor, type: "Organization" } },
+  { ...aeration, author: { ...defaultResourceAuthor, type: "Organization" } },
   { ...vannameiBrackishWater, author: { ...defaultResourceAuthor, type: "Organization" } },
 ];
 

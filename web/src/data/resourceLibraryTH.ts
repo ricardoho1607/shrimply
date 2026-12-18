@@ -3,6 +3,7 @@ import { article as vannameiCycleBudget } from "./th_articles/modal-budidaya-uda
 import { article as emsAhpnd } from "./th_articles/ems-ahpnd-vibrio-udang-vaname";
 import { article as tdsd } from "./th_articles/penyakit-tdsd-udang-vaname";
 import { article as myo } from "./th_articles/penyakit-myo-imnv-udang-vaname";
+import { article as aeration } from "./th_articles/kincir-air-aerasi-tambak-udang-vaname";
 import { article as vannameiBrackishWater } from "./th_articles/udang-vaname-air-payau-salinitas-rendah";
 import { article as bioflocRoundTank } from "./th_articles/bioflok-udang-vaname-tambak-bundar";
 import { article as vannameiProbiotics } from "./th_articles/probiotik-udang-vaname";
@@ -78,6 +79,7 @@ export const resourceArticlesTH: ResourceArticle[] = [
   emsAhpnd,
   tdsd,
   myo,
+  aeration,
   shrimpMortalityTracking,
   whiteFecesDiseaseShrimp,
   ehpShrimpDisease,

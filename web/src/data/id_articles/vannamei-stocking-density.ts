@@ -85,6 +85,7 @@ export const article: ResourceArticle = {
         "Aerasi dan kemampuan membuang lumpur membatasi daya dukung kolam mu, yaitu total bobot udang yang bisa kamu pelihara tanpa mengganggu kualitas air dan pertumbuhan.",
         "Malam hari, alga berhenti menghasilkan oksigen, tapi udang, alga dan bakteri tetap bernapas. Sisa pakan dan kotoran jadi lumpur. Saat bakteri menguraikannya, amonia dilepas dan oksigen terpakai. Cek [kualitas air](/id/resources/vannamei-water-quality-parameters) dekat dasar menjelang subuh, saat oksigen terlarut (DO) sering paling rendah.",
         "Kolam Ricardo seluas 2.000 m² memakai 16 HP dan menghasilkan panen 2 ton. Itu setara dengan 1 kg/m², 80 HP/ha dan 1 HP per 125 kg. Untuk menghitung kisaran daya, bagi biomassa puncak (kg) dengan 250 lalu 125.",
+        "[Berapa kincir air yang dibutuhkan tambak udang vaname?](/id/resources/kincir-air-aerasi-tambak-udang-vaname)",
         "Contoh hitungan, 100 PL/m² × 50% SR × 15 g = 0,75 kg/m². Dengan 80 PL/m² × 85% SR × 25 g, hasilnya 1,70 kg/m². Walau tebar lebih sedikit, udang yang bertahan dan tumbuh besar bisa membuat beban kolam lebih dari dua kali lipat.",
       ],
       table: {

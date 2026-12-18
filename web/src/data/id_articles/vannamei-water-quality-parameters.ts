@@ -54,6 +54,7 @@ export const article: ResourceArticle = {
       heading: "DO (oksigen terlarut) udang vaname berapa yang aman?",
       body: [
         "DO aman di atas 5 mg/L, DO 4 sampai 5 mg/L atau tren turun perlu kamu awasi, dan DO yang bertahan di bawah 4 mg/L berbahaya, terutama menjelang subuh, mendekati 3 mg/L, atau saat udang mu mulai menepi.",
+        "[Berapa kincir air yang dibutuhkan tambak udang vaname?](/id/resources/kincir-air-aerasi-tambak-udang-vaname)",
         "Pakai DO meter yang sudah dikalibrasi. Ukur di beberapa titik dan kedalaman karena udang dan bakteri pengurai di lumpur memakai oksigen dekat dasar. Bacaan di permukaan bisa lebih tinggi daripada yang dialami udang mu.",
         "Siang hari alga membuat oksigen saat kena cahaya. Malam hari alga berhenti membuat oksigen, sementara udang, alga, dan bakteri di air dan lumpur terus bernapas. Itu sebabnya DO biasanya paling rendah sebelum matahari terbit.",
         "Kolam berisi 1.000 m³ air (1.000 m² × 1 m) pada DO rata-rata 5 mg/L hanya menyimpan sekitar 5 kg oksigen terlarut. Hitungannya 5 mg/L × 1.000.000 L = 5.000.000 mg = 5.000 g. Cadangan ini tipis dan bisa habis menjelang subuh kalau pemakaian oksigen sepanjang malam lebih besar daripada pasokan dari aerasi.",

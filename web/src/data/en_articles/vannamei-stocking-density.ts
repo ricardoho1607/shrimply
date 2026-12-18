@@ -90,6 +90,7 @@ export const article: ResourceArticle = {
         "Aeration and sludge removal limit carrying capacity, the weight of shrimp your pond can support while maintaining water quality and growth.",
         "At night algae stop producing oxygen, but shrimp, algae and bacteria keep breathing. Feed waste and faeces settle as sludge. Bacteria use oxygen and release ammonia as they break down waste. Check [water quality](/resources/vannamei-water-quality-parameters) near the bottom just before dawn when dissolved oxygen (DO) is often lowest.",
         "Ricardo harvested 2 tonnes from a 2,000 m² pond with 16 HP. That works out to 1 kg/m², 80 HP/ha and 1 HP per 125 kg. Divide peak biomass (kg) by 250 and then by 125 to estimate each end of the power range.",
+        "[How many paddlewheel aerators does a vannamei shrimp pond need?](/resources/kincir-air-aerasi-tambak-udang-vaname)",
         "Compare two calculations. At 100 PL/m² × 50% SR × 15 g you get 0.75 kg/m². At 80 PL/m² × 85% SR × 25 g you get 1.70 kg/m². Fewer PL can mean more than twice the biomass if more shrimp survive and grow larger.",
       ],
       table: {

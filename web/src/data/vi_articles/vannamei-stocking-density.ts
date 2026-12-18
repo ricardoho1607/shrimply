@@ -86,6 +86,7 @@ export const article: ResourceArticle = {
         "Khả năng cấp khí và loại bỏ bùn quyết định sức tải của ao, tức tổng khối lượng tôm mà ao nuôi được trong khi vẫn giữ chất lượng nước và tốc độ tăng trưởng.",
         "Ban đêm tảo ngừng tạo oxy nhưng tôm, tảo và vi khuẩn vẫn hô hấp. Phân và thức ăn thừa lắng thành bùn. Vi khuẩn phân hủy chất thải, tiêu thụ oxy và giải phóng amoniac. Kiểm tra [chất lượng nước](/vi/resources/vannamei-water-quality-parameters) sát đáy trước bình minh khi oxy hòa tan (DO) thường thấp nhất.",
         "Ao 2.000 m² của Ricardo dùng 16 HP và thu 2 tấn, tương đương 1 kg/m², 80 HP/ha và 1 HP cho 125 kg. Lấy sinh khối tối đa (kg) lần lượt chia cho 250 và 125 để ước tính khoảng công suất.",
+        "[Ao nuôi tôm thẻ chân trắng cần bao nhiêu máy quạt nước?](/vi/resources/kincir-air-aerasi-tambak-udang-vaname)",
         "So sánh hai phép tính. Với 100 PL/m² × 50% SR × 15 g bạn có 0,75 kg/m². Với 80 PL/m² × 85% SR × 25 g bạn có 1,70 kg/m². Thả ít hơn vẫn có thể tạo sinh khối cao hơn gấp đôi nếu nhiều tôm sống và lớn hơn.",
       ],
       table: {
