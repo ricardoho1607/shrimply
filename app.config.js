@@ -70,8 +70,8 @@ export default {
       [
         'expo-splash-screen',
         {
-          image: './assets/images/Shrimply2Logo.png',
-          imageWidth: 200,
+          image: './assets/images/shrimply-startup.png',
+          imageWidth: 240,
           resizeMode: 'contain',
           backgroundColor: '#ffffff',
         },

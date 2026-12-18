@@ -10,8 +10,9 @@ import { LanguageProvider, useLanguage } from '../context/LanguageContext';
 import { CurrencyProvider } from '../context/CurrencyContext';
 import { LanguageCurrencySync } from '../context/LanguageCurrencySync';
 import { SidebarProvider } from '../context/sidebarContext';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { ActivityIndicator, Platform, Text, useWindowDimensions, View } from 'react-native';
+import StartupLogo from '../components/StartupLogo';
 import { RegularSidebar, BuyerSidebar, StaticSidebar, StaticBuyerSidebar } from './components/sidebarComponents';
 import MobileSidebarLayout from './components/MobileSidebarLayout';
 import { useNotificationChecker } from './hooks/useNotificationChecker';
@@ -242,6 +243,9 @@ function RootLayoutNav() {
 }
 
 function RootLayout() {
+  // Keep the launch overlay outside the sync provider, which remounts on account changes.
+  const [showStartup, setShowStartup] = useState(Platform.OS !== 'web');
+
   return (
     <LanguageProvider>
       <CurrencyProvider>
@@ -254,6 +258,7 @@ function RootLayout() {
                 <AppAlertHost />
               </SidebarProvider>
             </FirebaseSyncProvider>
+            {showStartup && <StartupLogo onFinish={() => setShowStartup(false)} />}
           </AuthProvider>
         </LanguageCurrencySync>
       </CurrencyProvider>
