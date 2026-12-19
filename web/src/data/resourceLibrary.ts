@@ -11,6 +11,7 @@ import { article as emsAhpnd } from "./en_articles/ems-ahpnd-vibrio-udang-vaname
 import { article as tdsd } from "./en_articles/penyakit-tdsd-udang-vaname";
 import { article as myo } from "./en_articles/penyakit-myo-imnv-udang-vaname";
 import { article as aeration } from "./en_articles/kincir-air-aerasi-tambak-udang-vaname";
+import { article as partialHarvest } from "./en_articles/panen-parsial-udang-vaname";
 import { article as vannameiBrackishWater } from "./en_articles/udang-vaname-air-payau-salinitas-rendah";
 import { article as bioflocRoundTank } from "./en_articles/bioflok-udang-vaname-tambak-bundar";
 import { article as vannameiProbiotics } from "./en_articles/probiotik-udang-vaname";
@@ -2491,6 +2492,7 @@ export const resourceArticles: ResourceArticle[] = [
         heading: "Partial or final harvest?",
         body: [
           "A partial harvest (thinning) reduces the shrimp count in your pond. The remaining shrimp face less competition for oxygen and space. A final harvest ends the crop so you can prepare the pond for the next stocking.",
+          "[When should you partially harvest vannamei shrimp and how much should you take?](/resources/panen-parsial-udang-vaname)",
         ],
         table: {
           columns: ["What to compare", "Partial harvest", "Final harvest"],
@@ -2696,6 +2698,7 @@ export const resourceArticles: ResourceArticle[] = [
   { ...tdsd, author: { ...defaultResourceAuthor, type: "Organization" } },
   { ...myo, author: { ...defaultResourceAuthor, type: "Organization" } },
   { ...aeration, author: { ...defaultResourceAuthor, type: "Organization" } },
+  { ...partialHarvest, author: { ...defaultResourceAuthor, name: "Tim Operasional Teknis Shrimply", type: "Organization" } },
   { ...vannameiBrackishWater, author: { ...defaultResourceAuthor, type: "Organization" } },
 ];
 

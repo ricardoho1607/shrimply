@@ -79,6 +79,7 @@ export const article: ResourceArticle = {
       heading: "Thu tỉa hay thu dứt điểm?",
       body: [
         "Thu tỉa giúp giảm số tôm trong ao. Tôm còn lại ít phải tranh nhau oxy và chỗ sống hơn. Thu dứt điểm kết thúc vụ để bạn chuẩn bị ao cho đợt thả giống sau.",
+        "[Khi nào nên thu tỉa tôm thẻ chân trắng và mỗi lần thu bao nhiêu?](/vi/resources/panen-parsial-udang-vaname)",
       ],
       table: {
         columns: ["Nội dung", "Thu tỉa", "Thu dứt điểm"],

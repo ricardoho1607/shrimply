@@ -129,6 +129,7 @@ export const article: ResourceArticle = {
         "Udang vaname biasanya mencapai size 50 (20 gram) dalam 85 sampai 100 hari dan size 30 sampai 35 (28 sampai 32 gram) dalam 115 sampai 130 hari.",
         "Di atas padat tebar 120 sampai 150 ekor per m², laju tumbuh per ekor bisa turun 15 sampai 25 persen. Udang lebih banyak berebut pakan dan oksigen. Pakai [panduan padat tebar](/id/resources/vannamei-stocking-density) untuk menilai beban kolam mu.",
         "Kalau ABW mendekati target pembeli, cek kekerasan kulit sebelum panen dan [catat hasil panen parsial](/id/resources/shrimp-harvest-tracking) agar perkiraan biomassa untuk pakan dan aerasi tetap sesuai.",
+        "[Kapan panen parsial udang vaname dilakukan dan berapa banyak yang dipanen?](/id/resources/panen-parsial-udang-vaname)",
         "Catat ABW, ADG, pakan, anco, DO, dan mortalitas tiap 7 sampai 10 hari per kolam. Bandingkan kurva kolam mu dengan target DOC. Orson membantu membaca tren dan memperkirakan size panen.",
       ],
     },

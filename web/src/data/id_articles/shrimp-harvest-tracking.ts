@@ -80,6 +80,7 @@ export const article: ResourceArticle = {
       heading: "Panen parsial atau panen total?",
       body: [
         "Panen parsial (penjarangan) mengurangi jumlah udang di kolam mu. Udang yang tersisa berebut lebih sedikit oksigen dan ruang. Panen total mengakhiri siklus supaya kamu bisa menyiapkan kolam untuk tebar berikutnya.",
+        "[Kapan panen parsial udang vaname dilakukan dan berapa banyak yang dipanen?](/id/resources/panen-parsial-udang-vaname)",
       ],
       table: {
         columns: ["Yang dibandingkan", "Panen parsial", "Panen total"],

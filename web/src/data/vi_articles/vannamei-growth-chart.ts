@@ -128,6 +128,7 @@ export const article: ResourceArticle = {
         "Tôm thẻ thường đạt cỡ 50 (20 gam) trong 85 đến 100 ngày và cỡ 30 đến 35 (28 đến 32 gam) trong 115 đến 130 ngày.",
         "Khi thả trên 120 đến 150 con mỗi m², tốc độ lớn của từng con có thể giảm 15 đến 25 phần trăm vì tôm cạnh tranh thức ăn và oxy nhiều hơn. Dùng [hướng dẫn mật độ thả](/vi/resources/vannamei-stocking-density) để đánh giá tải ao.",
         "Khi ABW gần đạt cỡ người mua cần, kiểm tra độ cứng của vỏ và [ghi lại các lần thu tỉa](/vi/resources/shrimp-harvest-tracking) để cập nhật sinh khối dùng tính thức ăn và sục khí.",
+        "[Khi nào nên thu tỉa tôm thẻ chân trắng và mỗi lần thu bao nhiêu?](/vi/resources/panen-parsial-udang-vaname)",
         "Ghi ABW, ADG, thức ăn, nhá, DO và số tôm chết theo ao mỗi 7 đến 10 ngày. So đường tăng trưởng của ao với mục tiêu theo DOC. Orson giúp bạn đọc xu hướng và ước tính cỡ thu hoạch.",
       ],
     },

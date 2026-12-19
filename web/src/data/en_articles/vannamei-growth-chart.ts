@@ -125,6 +125,7 @@ export const article: ResourceArticle = {
         "Vannamei shrimp typically reach size 50 (20 grams) in 85 to 100 days and size 30 to 35 (28 to 32 grams) in 115 to 130 days.",
         "Above a stocking density of 120 to 150 shrimp per m², individual growth can fall by 15 to 25 percent as more shrimp compete for feed and oxygen. Use the [stocking density guide](/resources/vannamei-stocking-density) to assess your pond's load.",
         "When ABW nears your buyer's target, check shell hardness and [record partial harvests](/resources/shrimp-harvest-tracking) to keep your biomass estimate for feed and aeration up to date.",
+        "[When should you partially harvest vannamei shrimp and how much should you take?](/resources/panen-parsial-udang-vaname)",
         "Record ABW, ADG, feed, tray checks, DO and mortality by pond every 7 to 10 days. Compare your pond's growth curve with the target for that DOC. Orson helps you read the trend and estimate harvest size.",
       ],
     },
