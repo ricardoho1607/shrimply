@@ -963,32 +963,19 @@ function ConsultantSession() {
                     ))}
                   </View>
                 </ScrollView>
-                {block?.key && farm.permissions.useOrson && (
-                  <Button
-                    title={browse.recap === "" ? "Reviewing…" : "Orson recap"}
-                    primary
-                    disabled={model.busy}
-                    onPress={() => void browse.generate()}
-                  />
-                )}
-                <Text style={s.muted}>
-                  {!block
-                    ? "Select a block for an Orson recap."
-                    : !block.key
-                      ? "Recaps require a block."
-                      : farm.permissions.useOrson
-                        ? "Includes all approved active ponds in this block. Uses one farm chat."
-                        : "The farm owner can enable Orson access."}
-                </Text>
-                {!!browse.recap && (
-                  <View style={s.recap}>
-                    <Text style={s.h3}>Orson · {block?.name}</Text>
-                    <Text selectable style={s.body}>
-                      {browse.recap}
-                    </Text>
-                    <Button title="Dismiss" onPress={browse.closeRecap} />
-                  </View>
-                )}
+                <View style={s.row}>
+                  {block?.key && farm.permissions.useOrson && (
+                    <Button
+                      title={browse.recapLabel}
+                      primary
+                      disabled={browse.recapDisabled}
+                      onPress={() => void browse.openRecap()}
+                    />
+                  )}
+                  {!!browse.recapHint && (
+                    <Text style={s.muted}>{browse.recapHint}</Text>
+                  )}
+                </View>
               </View>
             )}
             {!!clients.length && (
@@ -1240,6 +1227,52 @@ function ConsultantSession() {
           </Pressable>
         ))}
       </View>
+      {browse.recap !== null && farm && block && (
+        <Modal
+          transparent
+          animationType="fade"
+          onRequestClose={browse.closeRecap}
+        >
+          <View style={s.recapOverlay}>
+            <Pressable
+              style={StyleSheet.absoluteFill}
+              accessible={false}
+              onPress={browse.closeRecap}
+            />
+            <View style={s.recap} accessibilityViewIsModal>
+              <View style={s.between}>
+                <Ionicons
+                  name="sparkles-outline"
+                  size={20}
+                  color={colors.text}
+                />
+                <View style={{ flex: 1 }}>
+                  <Text accessibilityRole="header" style={s.h3}>
+                    Orson recap
+                  </Text>
+                  <Text style={s.muted}>
+                    {farm.companyName} · {block.name}
+                  </Text>
+                </View>
+                <FarmHeaderButton
+                  label="Close recap"
+                  icon="close"
+                  onPress={browse.closeRecap}
+                />
+              </View>
+              <ScrollView style={s.recapBody}>
+                <Text
+                  selectable
+                  accessibilityLiveRegion="polite"
+                  style={s.body}
+                >
+                  {browse.recap || "Reviewing this block’s ponds…"}
+                </Text>
+              </ScrollView>
+            </View>
+          </View>
+        </Modal>
+      )}
       <Modal
         visible={
           (!!note && noteAllowed) ||
@@ -1529,10 +1562,25 @@ const s = StyleSheet.create({
     borderRadius: 11,
   },
   chosen: { backgroundColor: colors.card },
+  recapOverlay: {
+    flex: 1,
+    justifyContent: "center",
+    alignItems: "center",
+    backgroundColor: colors.modalBackdrop,
+    padding: 16,
+  },
   recap: {
-    backgroundColor: colors.ice,
-    padding: 12,
-    borderRadius: 12,
+    ...farmPageStyles.card,
+    width: "100%",
+    maxWidth: 420,
+    maxHeight: "75%",
+    padding: 16,
+  },
+  recapBody: {
+    flexGrow: 0,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+    paddingTop: 12,
     marginTop: 10,
   },
   eyebrow: {

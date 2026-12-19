@@ -19,9 +19,11 @@ export function useConsultantFarms(model: ReturnType<typeof useConsultants>) {
   const [farmType, setFarmType] = useState("");
   const [filter, setFilter] = useState("All");
   const [lens, setLens] = useState<"Water" | "Growth" | "Feeding">("Water");
-  const [recap, setRecap] = useState<{ scope: string; text: string } | null>(
-    null,
-  );
+  const [recap, setRecap] = useState<{
+    scope: string;
+    text: string;
+    open: boolean;
+  } | null>(null);
   const clients = model.workspace?.clients || [];
   const farm = clients.find((c) => c.companyId === farmId);
   const ponds = clients.flatMap((c) =>
@@ -61,8 +63,11 @@ export function useConsultantFarms(model: ReturnType<typeof useConsultants>) {
         b.overdue - a.overdue ||
         a.companyName.localeCompare(b.companyName),
     );
-  const source = farm ? (block?.ponds ?? farmPonds)
-    : tab === "Attention" || tab === "Watchlist" ? active : [];
+  const source = farm
+    ? (block?.ponds ?? farmPonds)
+    : tab === "Attention" || tab === "Watchlist"
+      ? active
+      : [];
   const visible = source
     .filter(
       (p) =>
@@ -86,7 +91,7 @@ export function useConsultantFarms(model: ReturnType<typeof useConsultants>) {
     setBlockKey(key);
     setSearch("");
     setFilter("All");
-    setRecap(null);
+    if (key === undefined || key !== block?.key) setRecap(null);
   };
   const navigate = (next: FarmTab, id = "") => {
     setTab(next);
@@ -106,13 +111,20 @@ export function useConsultantFarms(model: ReturnType<typeof useConsultants>) {
           block.ponds.map((p) => [p.id, p.updatedAt]),
         ])
       : "";
-  const generate = async () => {
-    if (!scope || !farm || !block?.key || model.busy) return;
-    setRecap({ scope, text: "" });
+  const currentRecap = scope && recap?.scope === scope ? recap : null;
+  const openRecap = async () => {
+    if (!scope || !farm || !block?.key) return;
+    // Reopening unchanged results must not consume a second farm chat.
+    if (currentRecap) {
+      setRecap({ ...currentRecap, open: true });
+      return;
+    }
+    if (model.busy) return;
+    setRecap({ scope, text: "", open: true });
     const answer = await model.blockRecap(farm.companyId, block.key);
     setRecap((current) =>
       current?.scope === scope && answer
-        ? { scope, text: answer.answer }
+        ? { ...current, text: answer.answer }
         : null,
     );
   };
@@ -136,8 +148,20 @@ export function useConsultantFarms(model: ReturnType<typeof useConsultants>) {
     setFilter,
     lens,
     setLens,
-    generate,
-    recap: scope && recap?.scope === scope ? recap.text : null,
-    closeRecap: () => setRecap(null),
+    openRecap,
+    recap: currentRecap?.open ? currentRecap.text : null,
+    recapLabel: currentRecap ? "View recap" : "Orson recap",
+    recapDisabled: model.busy && !currentRecap,
+    recapHint: !block
+      ? "Select a block for an Orson recap."
+      : !block.key
+        ? "Recaps require a block."
+        : !farm?.permissions.useOrson
+          ? "The farm owner can enable Orson access."
+          : currentRecap
+            ? ""
+            : "Uses one farm chat",
+    closeRecap: () =>
+      setRecap((current) => current && { ...current, open: false }),
   };
 }

@@ -551,41 +551,52 @@ function ConsultantSession() {
                   </button>
                 ))}
               </div>
-              {block?.key && farm.permissions.useOrson ? (
+              {browse.recapHint && <small>{browse.recapHint}</small>}
+              {block?.key && farm.permissions.useOrson && (
                 <button
                   className={styles.primary}
-                  disabled={model.busy}
-                  onClick={() => void browse.generate()}
+                  aria-haspopup="dialog"
+                  disabled={browse.recapDisabled}
+                  onClick={() => void browse.openRecap()}
                 >
-                  <Sparkles size={16} />
-                  {browse.recap === "" ? "Reviewing…" : "Orson recap"}
+                  <Sparkles size={16} /> {browse.recapLabel}
                 </button>
-              ) : null}
-              <small>
-                {!block
-                  ? "Select a block for an Orson recap."
-                  : !block.key
-                    ? "Recaps require a block."
-                    : farm.permissions.useOrson
-                      ? "Includes all approved active ponds in this block. Uses one farm chat."
-                      : "The farm owner can enable Orson access."}
-              </small>
+              )}
             </div>
           )}
-          {browse.recap && block && (
-            <section className={styles.answer} aria-live="polite">
-              <div className={styles.inlineRow}>
-                <strong>Orson · {block.name}</strong>
+          {browse.recap !== null && farm && block && (
+            <AccessibleDialog
+              title={`Orson recap for ${block.name}`}
+              onClose={browse.closeRecap}
+              dismissOnBackdrop
+              className={styles.recap}
+              style={{
+                margin: "auto",
+                width: "min(420px, calc(100vw - 32px))",
+                height: "fit-content",
+                maxHeight: "75dvh",
+              }}
+            >
+              <div className={styles.recapHeader}>
+                <Sparkles size={20} aria-hidden />
+                <div>
+                  <h2>Orson recap</h2>
+                  <small>
+                    {farm.companyName} · {block.name}
+                  </small>
+                </div>
                 <button
-                  aria-label="Dismiss recap"
+                  aria-label="Close recap"
                   className={styles.iconButton}
                   onClick={browse.closeRecap}
                 >
-                  <X size={16} />
+                  <X size={19} />
                 </button>
               </div>
-              {browse.recap}
-            </section>
+              <p role="status">
+                {browse.recap || "Reviewing this block’s ponds…"}
+              </p>
+            </AccessibleDialog>
           )}
           {workspace && clients.length > 0 && (
             <div className={styles.toolbar}>

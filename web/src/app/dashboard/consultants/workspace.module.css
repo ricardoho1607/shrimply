@@ -197,9 +197,6 @@
   border-radius: 16px;
   background: white;
 }
-.blockBar small {
-  width: 100%;
-}
 .blocks {
   flex: 1;
   gap: 6px;
@@ -523,6 +520,7 @@
 .pondName .badges:empty {
   display: none;
 }
+.recap::backdrop,
 .detail::backdrop,
 .editor::backdrop {
   background: #0d213742;
@@ -539,8 +537,37 @@
   border-radius: 10px;
   margin: 12px 0;
 }
-.answer .inlineRow {
-  margin-bottom: 6px;
+.recap {
+  padding: 18px 20px;
+  border-radius: 16px;
+  background: white;
+  color: var(--ink);
+  box-shadow: 0 16px 56px #0d21372b;
+  overflow-wrap: anywhere;
+}
+.recap[open] {
+  display: flex;
+  flex-direction: column;
+}
+.recapHeader {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 12px;
+  align-items: center;
+  color: var(--navy);
+}
+.recapHeader h2 {
+  margin: 0;
+}
+.recap p {
+  border-top: 1px solid var(--line);
+  margin: 14px 0 0;
+  padding-top: 14px;
+  font-size: 14px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 @media (max-width: 930px) {
   .pondRow .readings {

@@ -2,8 +2,8 @@
 import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react';
 
 /** Native modal dialogs supply focus containment and make the background inert. */
-export default function AccessibleDialog({ title, onClose, children, style, className, busy = false }: {
-  title: string; onClose: () => void; children: ReactNode; style?: CSSProperties; className?: string; busy?: boolean;
+export default function AccessibleDialog({ title, onClose, children, style, className, busy = false, dismissOnBackdrop = false }: {
+  title: string; onClose: () => void; children: ReactNode; style?: CSSProperties; className?: string; busy?: boolean; dismissOnBackdrop?: boolean;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -13,6 +13,11 @@ export default function AccessibleDialog({ title, onClose, children, style, clas
     return () => { dialog?.close(); previous?.focus(); };
   }, []);
   return <dialog ref={ref} aria-label={title} aria-modal="true" className={className}
+    onClick={event => {
+      if (!dismissOnBackdrop || busy || event.target !== event.currentTarget) return;
+      const rect = event.currentTarget.getBoundingClientRect();
+      if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) onClose();
+    }}
     onKeyDown={event => {
       if (event.key !== 'Tab') return;
       const controls = Array.from(event.currentTarget.querySelectorAll<HTMLElement>(
