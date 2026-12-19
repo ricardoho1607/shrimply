@@ -78,7 +78,7 @@ export const article: ResourceArticle = {
           [
             "Fase Pertumbuhan Pesat & Puncak Biomassa",
             "DOC 46 – 80",
-            "Kalkulasi feeding rate berdasarkan sampling MBW mingguan, pengoperasian kincir penuh malam hari (minimal 1 HP per 400–500 kg biomassa)",
+            "Hitung pakan dari hasil sampling bobot rata-rata (MBW) mingguan. Untuk [daya kincir](/id/resources/kincir-air-aerasi-tambak-udang-vaname), gunakan 1 HP per 125-250 kg biomassa puncak sebagai perkiraan awal. Sesuaikan daya dan jam nyala dengan bacaan oksigen terlarut (DO) menjelang subuh.",
             "Monitoring ADG (target > 0,25–0,35 g/hari), konfirmasi FCR berjalan, kontrol sisa pakan anco",
             "Akumulasi bahan organik di dasar kolam; siphon rutin central drain untuk mencegah lonjakan amonia bebas (NH3) dan nitrit (NO2)",
           ],

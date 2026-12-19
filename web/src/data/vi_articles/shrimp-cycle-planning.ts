@@ -79,7 +79,7 @@ export const article: ResourceArticle = {
           [
             "Giai đoạn tăng trưởng bứt phá & Đạt đỉnh sinh khối",
             "DOC 46 – 80",
-            "Tính toán khẩu phần ăn dựa trên kết quả chài mẫu MBW định kỳ hàng tuần, vận hành tối đa công suất quạt nước về đêm (tối thiểu 1 HP cho mỗi 400–500 kg sinh khối mục tiêu)",
+            "Tính khẩu phần từ trọng lượng trung bình (MBW) của mẫu chài hằng tuần. Khi tính [công suất quạt nước](/vi/resources/kincir-air-aerasi-tambak-udang-vaname), lấy 1 HP cho mỗi 125-250 kg sinh khối cao nhất trong ao làm mốc ban đầu. Điều chỉnh công suất và thời gian chạy theo oxy hòa tan (DO) trước bình minh.",
             "Theo dõi sát tốc độ tăng trưởng ngày (mục tiêu ADG > 0,25–0,35 g/ngày), kiểm tra hệ số FCR lũy kế, giám sát chặt chẽ lượng thức ăn dư trên nhá",
             "Chất hữu cơ tích tụ nhiều ở khu vực rốn ao; xi-phông đáy định kỳ hàng ngày để ngăn chặn khí độc amonia tự do (NH3) và khí độc nitrit (NO2-) bùng phát",
           ],

@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-require-imports */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -57,3 +56,21 @@ test('resource articles place author & editorial review at bottom of article bef
   assert.ok(authorIdx < relatedIdx, 'Author section must be located before related pages');
 });
 
+
+test('updated farm guides link to each localised aeration guide by its canonical slug', () => {
+  const data = path.join(__dirname, '../../data');
+  const slug = fs.readFileSync(path.join(data, 'aerationResource.ts'), 'utf8').match(/slug: "([^"]+)"/)?.[1];
+  assert.ok(slug);
+  for (const [locale, name] of [
+    ['id', 'shrimp-cycle-planning'],
+    ['th', 'shrimp-cycle-planning'],
+    ['vi', 'shrimp-cycle-planning'],
+    ['id', 'shrimp-farm-cogs'],
+  ]) {
+    const content = fs.readFileSync(path.join(data, locale + '_articles', name + '.ts'), 'utf8');
+    assert.ok(fs.existsSync(path.join(data, locale + '_articles', slug + '.ts')), locale + ' guide exists');
+    assert.ok(content.includes('(/' + locale + '/resources/' + slug + ')'), name + ' links to the localised guide');
+    assert.doesNotMatch(content, /(?:1 HP|1 แรงม้า)[^".]{0,65}400[–-]500/, name + ' does not reinstate the retired aeration sizing rule');
+  }
+  assert.ok(fs.existsSync(path.join(data, 'en_articles', slug + '.ts')), 'English guide exists');
+});

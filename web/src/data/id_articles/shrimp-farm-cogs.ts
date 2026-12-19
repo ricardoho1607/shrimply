@@ -125,7 +125,7 @@ export const article: ResourceArticle = {
             "12% – 18%",
             "Tarif listrik industri PLN untuk kincir air aerasi dan pompa tandon, solar industri genset cadangan",
             "Operasional kincir berlebihan di awal siklus saat biomassa masih kecil, mesin pompa diesel tua yang boros bahan bakar",
-            "Tambah kincir bertahap mengikuti kurva biomassa (1 HP per 400–500 kg udang), servis rutin motor/gearbox, hindari jam tarif puncak PLN bila memungkinkan",
+            "Rencanakan [daya kincir](/id/resources/kincir-air-aerasi-tambak-udang-vaname) dengan perkiraan awal 1 HP per 125-250 kg biomassa puncak. Sesuaikan jam nyala dengan bacaan oksigen terlarut (DO) menjelang subuh dan servis motor serta gearbox rutin. Jangan kurangi aerasi yang dibutuhkan demi menghemat listrik.",
           ],
           [
             "Probiotik, Mineral, & Kimia",
