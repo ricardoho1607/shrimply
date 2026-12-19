@@ -190,3 +190,16 @@ test('older production subscriptions stay excluded after expiry and on a new che
   await notify(await checkout());
   assert.equal((await dashboard('partner')).summary.earned, 0);
 });
+
+test('native summary returns only the current user’s code, minimum and balances after a web request', async () => {
+  await ready();
+  await request();
+  assert.deepEqual(await dashboard('partner', { view: 'summary', uid: 'other' }), {
+    summary: { code, companies: 1, earned: 125000, held: 0, available: 0, reserved: 125000, paid: 0 },
+    minimum: 100000,
+  });
+  const other = await dashboard('other', { view: 'summary', uid: 'partner', code });
+  assert.notEqual(other.summary.code, code);
+  assert.equal(other.summary.earned, 0);
+  assert.equal(other.summary.reserved, 0);
+});

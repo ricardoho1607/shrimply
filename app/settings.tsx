@@ -343,6 +343,11 @@ export default function Settings() {
               />
             )}
             <SettingItem
+              icon="gift-outline"
+              title={t.referrals.title}
+              onPress={() => router.navigate('/referrals')}
+            />
+            <SettingItem
               icon="notifications-outline"
               title={t.nav.notifications}
               onPress={() => router.navigate('/notifications')}

@@ -75,6 +75,11 @@ exports.getReferralDashboard = onCall(async request => {
     }).get();
     summary = totals.data();
   }
+  // The native screen only needs the signed-in user's code and balances.
+  if (view === 'summary' && !founder) {
+    const { code, companies, earned, held, available, reserved, paid } = summary;
+    return { summary: { code, companies, earned, held, available, reserved, paid }, minimum: MINIMUM };
+  }
   let result;
   if (view === 'accounts' && founder && !uid) {
     result = await page(accounts, accounts.orderBy('createdAt', 'desc'), cursor,

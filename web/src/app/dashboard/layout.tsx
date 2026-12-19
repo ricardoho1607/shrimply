@@ -259,7 +259,9 @@ function DashboardLayoutShell({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (loading) return;
     if (!isAuthenticated) {
-      router.push('/auth');
+      const referrals = pathname === '/dashboard/settings'
+        && new URLSearchParams(window.location.search).get('tab') === 'referrals';
+      router.push(referrals ? '/auth?from=referrals' : '/auth');
       return;
     }
     if (!emailVerified) {

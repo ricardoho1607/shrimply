@@ -176,6 +176,7 @@ function RootLayoutNav() {
         animationDuration: 240,
       }} />
       <Stack.Screen name="billing" options={{ presentation: 'card' }} />
+      <Stack.Screen name="referrals" options={{ presentation: 'card' }} />
       <Stack.Screen name="privacy-policy" options={{ presentation: 'card' }} />
       <Stack.Screen name="feed-calculator" options={{ presentation: 'card' }} />
       <Stack.Screen

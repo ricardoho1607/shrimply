@@ -24,7 +24,9 @@ Payments are prepaid. Paid-plan renewal is started from Web Settings → Billing
 
 ## Subscription referrals
 
-Signed-in users get a permanent personal code in Web Settings → Referrals. A company owner may enter one outside referrer’s code on the first paid order review. The price stays unchanged. The first verified production activation locks the choice, including a checkout without a code. A pending or abandoned order does not reserve it. Owners and team members cannot earn from their own company.
+Signed-in users get a permanent personal code in Settings → Referrals on the app or web. The app shows only the code and personal earnings summary. Sharing opens the phone’s share sheet. Payout requests and bank details stay on the web. The app opens the web Referrals tab and refreshes the balance on return.
+
+A company owner may enter one outside referrer’s code on the first paid order review. The price stays unchanged. The first verified production activation locks the choice, including a checkout without a code. A pending or abandoned order does not reserve it. Owners and team members cannot earn from their own company.
 
 Each eligible Midtrans activation earns 25% of the payment in whole rupiah, rounded down. Renewals, plan changes and later returns to a paid plan use the same company link. The order ID identifies one earning. Refunds and chargebacks reduce the commission. A partial reversal without a usable cumulative amount puts the earning under review with zero available commission until a verified update supplies the amount. A refund after payout offsets future commissions.
 
