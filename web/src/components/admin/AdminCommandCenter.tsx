@@ -11,6 +11,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { createAdminIntelligenceRepository } from '@/lib/admin/adminRepository';
 import type { AccountIntelligence, AdminAuditEvent, AdminViewMode, DetailedFarm, FarmBusinessSize, PlatformHealthOverview, PlatformOverviewMetrics, SecurityPostureData, SupportOverviewData } from '@/lib/admin/types';
 import { AccountDetail } from './AccountDetail';
+import ReferralPanel from '../ReferralPanel';
 import { AdminActions } from './AdminActions';
 import { AdminAuditView } from './AdminAuditView';
 import { AdminFarmsView } from './AdminFarmsView';
@@ -39,6 +40,7 @@ export default function AdminCommandCenter() {
     if (requestedUserId || viewParam === 'user' || viewParam === 'users' || viewParam === 'intelligence') {
       return 'user';
     }
+    if (viewParam === 'referrals') return 'referrals';
     if (viewParam === 'farms') return 'farms';
     if (viewParam === 'support') return 'support';
     if (viewParam === 'security') return 'security';
@@ -386,6 +388,9 @@ export default function AdminCommandCenter() {
     } else if (viewParam === 'overview') {
       setActiveView('overview');
       if (!requestedUserId) setSelectedId(null);
+    } else if (viewParam === 'referrals') {
+      setActiveView('referrals');
+      if (!requestedUserId) setSelectedId(null);
     } else if (viewParam === 'farms') {
       setActiveView('farms');
       if (!requestedUserId) setSelectedId(null);
@@ -557,6 +562,7 @@ export default function AdminCommandCenter() {
 
   const getPageTitle = () => {
     if (activeView === 'overview') return 'Platform Overview';
+    if (activeView === 'referrals') return 'Referrals & payouts';
     if (activeView === 'farms') return 'Farms & Operations Fleet';
     if (activeView === 'support') return 'Support & Operational Triage';
     if (activeView === 'security') return 'Security Posture & Access Control';
@@ -623,6 +629,8 @@ export default function AdminCommandCenter() {
             onPingServices={handlePingServices}
             pinging={pinging}
           />
+        ) : activeView === 'referrals' ? (
+          <ReferralPanel founder />
         ) : activeView === 'farms' ? (
           <AdminFarmsView
             farms={farms}

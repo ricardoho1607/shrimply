@@ -22,6 +22,7 @@ export default function JoinPage() {
   const { signUp, isAuthenticated, emailVerified, needsRoleSelection, needsSetup, user } = useAuth();
   const router = useRouter();
   const searchParams = useSearchParams();
+  const referral = searchParams.get('ref')?.trim().toUpperCase();
   const inviteToken = searchParams.get('token') || undefined;
   const { t, language, pending } = useAuthLanguage(searchParams.get('lang'));
   const loginHref = authEntryPath(ROUTES.auth, language, inviteToken);
@@ -135,6 +136,9 @@ export default function JoinPage() {
             </div>
             <h2 id="signup-heading">{t.auth.joinShrimply}</h2>
             <p>{t.auth.signupIntro}</p>
+            {referral && /^[A-F0-9]{10}$/.test(referral) && <p style={{ background: '#e1f3eb', color: '#105a46', padding: 12, borderRadius: 12 }}>
+              Referral {referral} · Sign up or sign in here for 20% off your company’s first 4 paid months. We’ll check eligibility at checkout.
+            </p>}
           </div>
 
           <form onSubmit={handleJoin} className="auth-form">

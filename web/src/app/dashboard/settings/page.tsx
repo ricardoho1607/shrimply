@@ -14,6 +14,7 @@ import {
   ShieldCheck, 
   Bell, 
   CreditCard,
+  Gift,
   Camera,
   Save,
   Loader2,
@@ -43,6 +44,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useCompanyMembers } from '@/hooks/useDashboardData';
 import { getSupportedTimeZones, getSystemTimeZone, resolveFarmTimeZone } from '../../../../../shared/farmDate';
 import { useFarmPermissions } from '@/hooks/useFarmPermissions';
+import ReferralPanel from '@/components/ReferralPanel';
 import CompanyBillingPanel from '@/components/CompanyBillingPanel';
 
 const settingsShellStyle: React.CSSProperties = {
@@ -108,7 +110,7 @@ export default function SettingsPage() {
 
 function SettingsContent() {
   const requestedTab = useSearchParams().get('tab');
-  const initialTab = requestedTab === 'company' || requestedTab === 'organization' ? requestedTab : 'profile';
+  const initialTab = requestedTab === 'company' || requestedTab === 'organization' || requestedTab === 'referrals' ? requestedTab : 'profile';
   return <SettingsForm key={initialTab} initialTab={initialTab} />;
 }
 
@@ -400,6 +402,7 @@ function SettingsForm({ initialTab }: { initialTab: string }) {
             { id: 'organization', label: t.companyDetails.organizationStructure || 'Organization', icon: Users },
             { id: 'preferences', label: t.settings.preferences || 'Preferences', icon: Globe },
             { id: 'notifications', label: t.settings.notifications || 'Notifications', icon: Bell },
+            { id: 'referrals', label: copy('Referrals'), icon: Gift },
             { id: 'billing', label: t.settings.billingPlans || 'Billing & Plans', icon: CreditCard },
           ].map((tab) => (
             <button
@@ -854,8 +857,10 @@ function SettingsForm({ initialTab }: { initialTab: string }) {
             </div>
           )}
 
+          {activeTab === 'referrals' && <ReferralPanel key={user?.uid} />}
+
           {activeTab === 'billing' && company?.id && (
-            <CompanyBillingPanel companyId={company.id} />
+            <CompanyBillingPanel key={company.id} companyId={company.id} />
           )}
 
           {activeTab === 'notifications' && (

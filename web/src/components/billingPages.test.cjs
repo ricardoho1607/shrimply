@@ -35,7 +35,7 @@ test('lifetime companies see unlimited usage and no purchase, renewal or downgra
   let stateIndex = 0;
   const Billing = component('CompanyBillingPanel.tsx', {
     react: { ...React, useEffect: () => {}, useCallback: fn => fn, useState: initial => [stateIndex++ === 0 ? summary : initial === true ? false : initial, () => {}] },
-    '@/lib/firebase': { app: {} }, 'firebase/functions': {}, './BillingOrderReview': () => null,
+    '@/lib/referralInvite': { syncInvite() {} }, '@/lib/firebase': { app: {} }, 'firebase/functions': {}, './BillingOrderReview': () => null,
   });
   const html = renderToStaticMarkup(React.createElement(Billing, { companyId: 'company' }));
   assert.match(html, /Lifetime free/);
@@ -91,4 +91,25 @@ test('web checkout requires an order review and does not infer paid status from 
   assert.match(source, /onConfirm=\{\(\) => void changePlan\(selectedPlan\)\}/);
   assert.match(source, /summary\.canManageBilling/);
   assert.doesNotMatch(source, /transaction_status|status_code|URLSearchParams/);
+});
+
+test('a first referral shows the full price, discount and amount due. Annual renewals only discount remaining months', () => {
+  const Review = component('BillingOrderReview.tsx');
+  const props = {
+    companyName: 'Demo Farm', busy: false, onCancel() {}, onConfirm() {},
+    selection: { planId: 'plus', planName: 'Plus', amount: 150000, interval: 'monthly', pondLimit: 30, monthlyRequests: 300 },
+  };
+  const eligible = renderToStaticMarkup(React.createElement(Review, { ...props, referralCode: 'A01B23C45D', discountMonths: 4, onReferralChange() {} }));
+  assert.match(eligible, /Referral code \(optional\)/);
+  assert.match(eligible, /A01B23C45D/);
+  assert.match(eligible, /150\.000/);
+  assert.match(eligible, /25%/);
+  assert.match(eligible, /30\.000/);
+  assert.match(eligible, /120\.000/);
+  const renewal = renderToStaticMarkup(React.createElement(Review, { ...props, discountMonths: 3,
+    selection: { ...props.selection, amount: 1500000, interval: 'annual' } }));
+  assert.match(renewal, /20% off 3 months/);
+  assert.match(renewal, /1\.425\.000/);
+  assert.doesNotMatch(renewal, /Referral code/);
+  assert.doesNotMatch(renderToStaticMarkup(React.createElement(Review, props)), /Referral code/);
 });

@@ -5,7 +5,8 @@ import { showAppAlert } from '@/lib/appDialogs';
 import React, { useRef, useState } from 'react';
 import { Search, Info, ArrowLeft } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
+import ReferralPanel from '@/components/ReferralPanel';
 import Image from 'next/image';
 import { OnboardingLoading, useOnboardingGuard } from '@/hooks/useOnboardingGuard';
 import { getErrorMessage, withTimeout } from '@/lib/asyncUtils';
@@ -17,9 +18,14 @@ import { ROUTES } from '@/config/routes';
 type StaffRole = 'co-owner' | 'manager' | 'technician' | 'admin' | 'mechanic';
 
 export default function CompanySearchPage() {
+  return <React.Suspense fallback={<OnboardingLoading />}><CompanySearch /></React.Suspense>;
+}
+
+function CompanySearch() {
   const isReady = useOnboardingGuard('setup');
   const { user, searchCompanies, requestToJoinCompany } = useAuth();
   const router = useRouter();
+  const tab = useSearchParams().get('tab');
   const { t } = useLanguage();
   const { pendingRequest, loading: pendingRequestLoading } = usePendingJoinRequest(user?.uid);
   const [searchTerm, setSearchTerm] = useState('');
@@ -80,7 +86,12 @@ export default function CompanySearchPage() {
 
   if (!isReady) return <OnboardingLoading />;
   if (pendingRequestLoading) return <OnboardingLoading />;
-  if (pendingRequest && user?.role !== 'buyer') return <PendingJoinRequestScreen request={pendingRequest} />;
+  const invite = user?.role === 'technician' && <button type="button" className="btn-primary" onClick={() => router.push('/setup/search?tab=referrals')}>Invite your farm owner · Earn 25%</button>;
+  if (invite && tab === 'referrals') return <main style={{ maxWidth: 760, margin: 'auto', padding: 20 }}>
+    <button type="button" style={{ marginBottom: 18 }} onClick={() => router.replace(ROUTES.setupSearch)}>Back to farm search</button>
+    <ReferralPanel key={user?.uid} />
+  </main>;
+  if (pendingRequest && user?.role !== 'buyer') return <PendingJoinRequestScreen request={pendingRequest}>{invite}</PendingJoinRequestScreen>;
 
   return (
     <main className="company-search-shell">
@@ -104,6 +115,7 @@ export default function CompanySearchPage() {
           }}
         />
         <h1>Find Your Farm</h1>
+        {invite}
         <p>
           Search for the company you want to join. Your administrator will need to approve your request.
         </p>

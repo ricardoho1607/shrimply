@@ -20,7 +20,31 @@ The current plans differ by pond capacity, Orson allowance, and support level. E
 3. In Midtrans, set the payment notification URL to `https://us-central1-investashrimp-5d9e5.cloudfunctions.net/midtransBillingWebhook`.
 4. Deploy the billing functions and Firestore rules together. The web checkout will remain unavailable until the secret and webhook are configured.
 
-Payments are prepaid. Paid-plan renewal is started from Web Settings → Billing & Plans. The mobile app shows the company plan and usage but does not open an external checkout.
+Payments are prepaid. Paid-plan renewal is started from Web Settings → Billing & Plans. The mobile app shows the company plan and usage. Its Upgrade button opens web billing.
+
+## Subscription referrals
+
+Signed-in users get a permanent code in Settings → Referrals on the app or web. Technicians can also invite their farm owner from Find Company before joining. The app shares the code and a personal link and shows earnings. Payout requests and bank details stay on the website. Balances refresh when the user returns to the app.
+
+Share links point to `https://www.shrimplytech.com/auth/join?ref=CODE`. Open the link and sign up or sign in using the same browser. The browser holds the code until sign-in. The server saves the first valid invitation for that account, including while it awaits email verification. Setup and changing devices after the save do not lose the referral. Only the company owner can confirm the first paid order. The review fills the code automatically. The owner can change or remove it before paying. After the first verified production activation, the company cannot change or add a referrer. An abandoned checkout does not consume the offer.
+
+The owner and referrer must have separate verified email accounts. Gmail and Googlemail dots and plus tags are treated as the same inbox. The server checks Firebase Auth identities and account status. A technician on the same team can earn, while the owner and other team members cannot. Review same-team entries in Admin → Referrals → Commissions. Open requests flag accounts with a history of same-team commissions. Check the paying owner and the referrer before approving. Separate inboxes alone do not prove that two accounts belong to different people.
+
+A referred company gets 20% off its first four paid months, counted across Plus and Pro and plan changes. Each order discounts only the remaining eligible portion of its prepaid term, rounded to the nearest rupiah. Plus costs Rp120,000 for each eligible monthly payment, Rp400,000 for a full eligible four-month cycle or Rp1,400,000 for a first annual payment. Renewals use the remaining months automatically. The server computes and checks the amount. Refunds do not refill the discount. If an overlapping payment would exceed the limit or a first discounted referral becomes ineligible before settlement, the order is marked `requiresRefundReview` with `activationSkipped: referral-conflict`. Review and refund manually. The conflicting order grants no access or commission. A disabled referrer earns no new commissions. An already linked company's remaining discount continues.
+
+Each eligible Midtrans activation earns 25% of the amount actually paid after discounts in whole rupiah, rounded down. Renewals, plan changes and later returns to a paid plan use the same company link. The order ID identifies one earning. Refunds and chargebacks reduce the commission. A partial reversal without a usable cumulative amount puts the earning under review with zero available commission until a verified update supplies the amount. A refund after payout offsets future commissions.
+
+Each payment clears after 30 days. From Rp100,000, a user with a verified email can request the full available balance with bank name, account holder and account number. Only one request can be open. Company names are hidden from referrers.
+
+In Admin → Referrals, search by code or open the referrer account. Approve a request, reveal the bank details and check the amount and transfer history before paying manually. Record the transfer reference after sending the money. Rejection requires a reason and releases the balance. The user sees the reference or reason. Approval, viewing bank details and closing the request create audit entries. Closing deletes the separate bank details document and keeps only the bank name and final four digits in payout history.
+
+All referral data is server-managed. The existing Firestore catch-all denies direct client access. For release, the three referral indexes in `firestore.indexes.json` must be ready. The affected functions are `saveReferralInvite`, `getReferralDashboard`, `requestReferralPayout`, `manageReferralPayout`, `getCompanyBillingSummary`, `createMidtransPlanPayment` and `midtransBillingWebhook`. Update the backend before publishing the web client. No production accounts need backfilling.
+
+Run local payment and permission tests with simulated Midtrans responses using the Firestore emulator.
+
+```sh
+npx firebase emulators:exec --project demo-shrimply-referrals --config firebase.orson-agent-test.json --only firestore "node --test functions/referrals.emulator.test.cjs"
+```
 
 ## Lifetime promises to existing companies
 

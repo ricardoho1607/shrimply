@@ -1459,3 +1459,12 @@ test('committed auth, permission, membership and suspension changes clear sessio
   h.triggerAuthChange(null); h.triggerAuthChange({ uid: 'u', emailVerified: true });
   assert.ok(h.getCacheClearCount() > count);
 });
+
+
+test('referral handoff survives a queued sign-in and waits for setup checks before returning', async () => {
+  const options = { search: '?from=referrals' };
+  const routes = await runAuthPageTest({ companyLoading: true }, { companyLoading: false }, options);
+  assert.deepEqual(routes, ['/dashboard/settings?tab=referrals']);
+  assert.deepEqual(await runAuthPageTest({ needsSetup: true }, null, options), ['/setup']);
+  assert.deepEqual(await runAuthPageTest({}, null, { search: '?from=https://example.invalid' }), ['/dashboard']);
+});

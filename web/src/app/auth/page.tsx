@@ -34,6 +34,7 @@ export default function AuthPage() {
   const [loginError, setLoginError] = useState<'networkError' | 'invalidLogin' | 'loginError' | null>(null);
   const router = useRouter();
   const searchParams = new URLSearchParams(query ?? '');
+  const returnToReferrals = searchParams.get('from') === 'referrals';
   const inviteToken = searchParams.get('token') || undefined;
   const { t, language, pending } = useAuthLanguage(searchParams.get('lang'));
   const home = LANDING_LOCALES.includes(language as LandingLocale) ? landingPath(language as LandingLocale, '/') : '/';
@@ -68,10 +69,15 @@ export default function AuthPage() {
     }
 
     if (needsSetup) {
-      router.replace(getRequiredSetupRoute(user?.role));
+      router.replace(returnToReferrals && user?.role === 'technician'
+        ? '/setup/search?tab=referrals' : getRequiredSetupRoute(user?.role));
       return;
     }
 
+    if (returnToReferrals) {
+      router.replace('/dashboard/settings?tab=referrals');
+      return;
+    }
     router.replace(ROUTES.dashboard);
   }, [
     authLoading,
@@ -81,6 +87,7 @@ export default function AuthPage() {
     loginRequested,
     needsRoleSelection,
     needsSetup,
+    returnToReferrals,
     router,
     user?.role,
   ]);
@@ -93,7 +100,9 @@ export default function AuthPage() {
     
     try {
       // A submit queued before hydration can run before AuthQuery's effect.
-      const token = new URLSearchParams(window.location.search).get('token') || undefined;
+      const submittedQuery = new URLSearchParams(window.location.search);
+      if (query === null) setQuery(submittedQuery.toString());
+      const token = submittedQuery.get('token') || undefined;
       await signIn(String(credentials.get('email') ?? ''), String(credentials.get('password') ?? ''), token);
       setLoginRequested(true);
     } catch (err: unknown) {

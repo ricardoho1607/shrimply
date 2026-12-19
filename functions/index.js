@@ -16,6 +16,7 @@ Object.assign(exports, require("./adminIntelligence")({ admin }));
 Object.assign(exports, require("./operationalNotifications")({ admin, assertCompanyMemberForCallable }));
 exports.onPondInboxChange = require("./pondInbox").onPondInboxChange;
 Object.assign(exports, require("./billing"));
+Object.assign(exports, require("./referrals"));
 
 Object.assign(exports, require('./diseasePrivacy'));
 
