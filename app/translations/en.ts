@@ -587,9 +587,10 @@ companySetup: {
   referrals: {
     title: 'Referrals',
     code: 'Your referral code',
-    share: 'Share code',
-    pitch: 'Earn 25% of every subscription payment, including renewals. The company pays the same price.',
-    invitation: 'Use my Shrimply referral code {{code}} at your company’s first paid checkout on www.shrimplytech.com. I earn 25% of each payment at no extra cost to you.',
+    inviteOwner: 'Invite your farm owner · Earn 25%',
+    share: 'Share invite link',
+    pitch: 'Earn 25% of each payment, including renewals. The company gets 20% off its first 4 paid months.',
+    invitation: 'Get 20% off your first 4 paid months on Shrimply. My code is {{code}}. I earn 25% of each payment.\nhttps://www.shrimplytech.com/auth/join?ref={{code}}',
     earnings: 'Earnings',
     companies: 'Companies referred',
     earned: 'Total earned',

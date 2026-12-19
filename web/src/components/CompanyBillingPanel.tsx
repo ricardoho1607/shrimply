@@ -8,7 +8,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { Check, CreditCard, Loader2, Sparkles } from 'lucide-react';
 import { getFunctions, httpsCallable } from 'firebase/functions';
 import { app } from '@/lib/firebase';
-import BillingOrderReview from './BillingOrderReview';
+import BillingOrderReview, { reviewPrice } from './BillingOrderReview';
+import { syncInvite } from '@/lib/referralInvite';
 
 type PlanId = 'free' | 'plus' | 'pro';
 type BillingInterval = 'monthly' | 'cycle' | 'annual';
@@ -42,6 +43,8 @@ interface BillingSummary {
   intervals: Array<{ id: BillingInterval; label: string; months: number }>;
   canManageBilling: boolean;
   canUseReferral?: boolean;
+  savedCode?: string;
+  discountMonths?: number;
 }
 
 const formatIdr = (value: number) => new Intl.NumberFormat('id-ID', {
@@ -58,7 +61,9 @@ export default function CompanyBillingPanel({ companyId }: { companyId: string }
   const [loading, setLoading] = useState(true);
   const [workingPlanId, setWorkingPlanId] = useState<PlanId | null>(null);
   const [error, setError] = useState('');
-  const [referralCode, setReferralCode] = useState('');
+  const [editedCode, setReferralCode] = useState<string | null>(null);
+  const referralCode = summary?.canUseReferral ? (editedCode ?? summary.savedCode ?? '') : '';
+  const discountMonths = /^[A-F0-9]{10}$/.test(referralCode) ? 4 : summary?.discountMonths ?? 0;
   const [selectedPlan, setSelectedPlan] = useState<PlanDefinition | null>(null);
 
   const loadSummary = useCallback(async (quiet = false) => {
@@ -69,6 +74,7 @@ export default function CompanyBillingPanel({ companyId }: { companyId: string }
         getFunctions(app),
         'getCompanyBillingSummary',
       );
+      await syncInvite();
       const result = await callable({ companyId });
       setSummary(result.data);
     } catch (loadError) {
@@ -93,7 +99,7 @@ export default function CompanyBillingPanel({ companyId }: { companyId: string }
     try {
       if (plan.id !== 'free') {
         const callable = httpsCallable<
-          { companyId: string; planId: PlanId; interval: BillingInterval; returnUrl: string; referralCode?: string },
+          { companyId: string; planId: PlanId; interval: BillingInterval; returnUrl: string; referralCode?: string; expectedAmount: number },
           { redirectUrl: string }
         >(getFunctions(app), 'createMidtransPlanPayment');
         const result = await callable({
@@ -101,7 +107,8 @@ export default function CompanyBillingPanel({ companyId }: { companyId: string }
           planId: plan.id,
           interval,
           returnUrl: window.location.href,
-          ...(summary.canUseReferral && referralCode.trim() ? { referralCode: referralCode.trim() } : {}),
+          expectedAmount: reviewPrice(plan.prices[interval], interval, discountMonths).total,
+          ...(summary.canUseReferral && editedCode !== null ? { referralCode } : {}),
         });
         window.location.assign(result.data.redirectUrl);
         return;
@@ -118,7 +125,8 @@ export default function CompanyBillingPanel({ companyId }: { companyId: string }
     } catch (changeError) {
       const field = (changeError as { details?: { field?: string } })?.details?.field;
       setError(field === 'referralCode'
-        ? 'Check the code. Your company can only use an outside referrer’s code on its first payment.'
+        ? 'Check the referral code. Owners cannot use their own code. Only technicians can refer their own team.'
+        : field === 'amount' ? 'The price changed. Refresh billing to review the new total.'
         : getUserErrorMessage(changeError, 'Could not update the company plan.'));
     } finally {
       setWorkingPlanId(null);
@@ -140,6 +148,7 @@ export default function CompanyBillingPanel({ companyId }: { companyId: string }
     {error && <p role="alert" style={{ color: '#B42318' }}>{error}</p>}
     <BillingOrderReview
       referralCode={referralCode}
+      discountMonths={discountMonths}
       onReferralChange={summary.canUseReferral ? setReferralCode : undefined}
       companyName={summary.companyName || companyId}
       selection={{

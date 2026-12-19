@@ -69,7 +69,8 @@ export default function AuthPage() {
     }
 
     if (needsSetup) {
-      router.replace(getRequiredSetupRoute(user?.role));
+      router.replace(returnToReferrals && user?.role === 'technician'
+        ? '/setup/search?tab=referrals' : getRequiredSetupRoute(user?.role));
       return;
     }
 

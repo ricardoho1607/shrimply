@@ -274,7 +274,9 @@ function DashboardLayoutShell({ children }: { children: React.ReactNode }) {
       return;
     }
     if (needsSetup) {
-      router.push(getRequiredSetupRoute(user?.role));
+      const invite = user?.role === 'technician' && pathname === '/dashboard/settings'
+        && new URLSearchParams(window.location.search).get('tab') === 'referrals';
+      router.push(invite ? '/setup/search?tab=referrals' : getRequiredSetupRoute(user?.role));
       return;
     }
   }, [companyLoading, emailVerified, isAuthenticated, needsRoleSelection, needsSetup, loading, pathname, router, user?.role]);

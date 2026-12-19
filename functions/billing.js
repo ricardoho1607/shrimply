@@ -21,7 +21,7 @@ const {
 } = require('./shared/companyPlans');
 const { resolveEntitlements, timestampMillis, hasLifetimeGrant } = require('./shared/companyEntitlements');
 
-const { checkoutReferral, applyReferralPayment, canRefer } = require('./shared/referralLedger');
+const { checkoutReferral, applyReferralPayment, referralOffer } = require('./shared/referralLedger');
 
 const midtransServerKeySecret = defineSecret('MIDTRANS_SERVER_KEY');
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -234,7 +234,9 @@ exports.getCompanyBillingSummary = onCall(async (request) => {
     plans: publicPlanCatalog(),
     intervals: Object.values(BILLING_INTERVALS),
     canManageBilling,
-    canUseReferral: canManageBilling && entitlements.planId !== 'lifetime' && await canRefer(db, companyId),
+    ...(canManageBilling && entitlements.planId !== 'lifetime'
+      ? await referralOffer(db, { ...company, id: companyId })
+      : { canUseReferral: false, discountMonths: 0 }),
     payments: paymentsSnapshot ? paymentsSnapshot.docs.map(snapshot => {
       const payment = snapshot.data();
       return { orderId: snapshot.id, planName: getPlan(payment.planId).name, amount: payment.amount, status: payment.status, activated: Boolean(payment.activatedAt), createdAt: timestampOrNull(payment.createdAt) };
@@ -357,10 +359,13 @@ exports.createMidtransPlanPayment = onCall({ timeoutSeconds: 30, secrets: [midtr
   const planId = normalizePlanId(request.data?.planId);
   const interval = normalizeBillingInterval(request.data?.interval);
   if (planId === 'free') throw new HttpsError('invalid-argument', 'The Free plan does not require payment.');
-  const amount = getPlanPrice(planId, interval);
-  if (!Number.isInteger(amount) || amount <= 0) throw new HttpsError('failed-precondition', 'This plan is not available for online purchase.');
+  const price = getPlanPrice(planId, interval);
+  if (!Number.isInteger(price) || price <= 0) throw new HttpsError('failed-precondition', 'This plan is not available for online purchase.');
 
-  const referral = await checkoutReferral(db, company, request.data?.referralCode);
+  const { referral, amount, discount, discountMonths } = await checkoutReferral(db, company, request.data?.referralCode, interval, price);
+  if (request.data?.expectedAmount != null && request.data.expectedAmount !== amount) {
+    throw new HttpsError('failed-precondition', 'The price changed. Refresh your billing page before paying.', { field: 'amount' });
+  }
   const serverKey = getMidtransServerKey();
   if (!serverKey) throw new HttpsError('failed-precondition', 'Midtrans billing is not configured yet.');
   const environment = resolveMidtransEnvironment(serverKey);
@@ -380,6 +385,7 @@ exports.createMidtransPlanPayment = onCall({ timeoutSeconds: 30, secrets: [midtr
     planId,
     interval,
     amount,
+    ...(discount ? { discount, discountMonths, originalAmount: price } : {}),
     currency: 'IDR',
     priceVersion: PRICE_VERSION,
     environment,
@@ -510,7 +516,7 @@ exports.midtransBillingWebhook = onRequest({ timeoutSeconds: 30, secrets: [midtr
         settlementTime: typeof body.settlement_time === 'string' ? body.settlement_time.slice(0, 80) : null,
         updatedAt: admin.firestore.FieldValue.serverTimestamp(),
       };
-      await applyReferralPayment({
+      const referralConflict = await applyReferralPayment({
         db, tx: transaction, order, company: companySnapshot.data(), body,
         activating: paid && !alreadyActivated && !hasLifetimeGrant(grantSnapshot.data()),
       });
@@ -518,10 +524,10 @@ exports.midtransBillingWebhook = onRequest({ timeoutSeconds: 30, secrets: [midtr
       transaction.set(paymentRef, paymentUpdate, { merge: true });
 
       if (!paid || alreadyActivated) return;
-      if (hasLifetimeGrant(grantSnapshot.data())) {
+      if (referralConflict || hasLifetimeGrant(grantSnapshot.data())) {
         // An older unpaid checkout can settle after a grant. Preserve the grant and
         // flag this payment for a human refund review; never silently charge again.
-        const review = { requiresRefundReview: true, activationSkipped: 'lifetime-grant' };
+        const review = { requiresRefundReview: true, activationSkipped: referralConflict || 'lifetime-grant' };
         transaction.set(orderRef, review, { merge: true });
         transaction.set(paymentRef, review, { merge: true });
         return;

@@ -100,7 +100,7 @@ export function usePendingJoinRequest(userId?: string) {
   };
 }
 
-export function PendingJoinRequestScreen({ request }: { request: PendingJoinRequest }) {
+export function PendingJoinRequestScreen({ request, children }: { request: PendingJoinRequest; children?: React.ReactNode }) {
   const copy = useDashboardCopy();
   const { signOut } = useAuth();
   const { t } = useLanguage();
@@ -130,6 +130,7 @@ export function PendingJoinRequestScreen({ request }: { request: PendingJoinRequ
           title={t.onboardingProgress.pendingApproval}
           detail={t.onboardingProgress.pendingDetail}
         />
+        {children}
         <section style={{
         width: '100%',
         background: '#FFFFFF',

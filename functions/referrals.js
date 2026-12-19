@@ -5,7 +5,7 @@ const { AggregateField } = require('firebase-admin/firestore');
 const admin = require('./firebaseAdmin');
 const { onCall } = require('./shared/guardedCallable');
 const { assertFounder } = require('./shared/founderAccess');
-const { accountRef, ensureAccount } = require('./shared/referralLedger');
+const { accountRef, ensureAccount, saveInvite } = require('./shared/referralLedger');
 const { enforceFixedWindowLimits } = require('./abuseProtection');
 
 const HOLD = 30 * 86400000;
@@ -48,6 +48,13 @@ async function page(collection, query, cursor, serialize) {
   return { rows: docs.slice(0, PAGE_SIZE).map(serialize), next: docs.length > PAGE_SIZE ? docs[PAGE_SIZE - 1].id : null };
 }
 
+exports.saveReferralInvite = onCall(async request => {
+  const db = admin.firestore();
+  const uid = await signedIn(request, db);
+  if (request.data?.recipient !== uid) throw new HttpsError('permission-denied', 'Sign in again to save the invitation.');
+  return saveInvite(db, uid, request.data?.code);
+});
+
 exports.getReferralDashboard = onCall(async request => {
   const db = admin.firestore();
   const self = await signedIn(request, db);
@@ -88,17 +95,17 @@ exports.getReferralDashboard = onCall(async request => {
     const entries = db.collection('referralEarnings');
     const query = uid ? entries.where('uid', '==', uid) : entries;
     result = await page(entries, query.orderBy('createdAt', 'desc'), cursor, doc => {
-      const { companyName, companyId, uid: referrer, ...entry } = doc.data();
+      const { companyName, companyId, ownerId, sameTeam, uid: referrer, ...entry } = doc.data();
       return { ...entry, id: doc.id, availableAt: entry.createdAt + HOLD,
-        ...(founder ? { companyName, companyId, uid: referrer } : {}) };
+        ...(founder ? { companyName, companyId, ownerId: ownerId || null, sameTeam: !!sameTeam, uid: referrer } : {}) };
     });
   } else if (view === 'payouts' || (view === 'open' && founder && !uid)) {
     const payouts = db.collection('referralPayouts');
     const query = uid ? payouts.where('uid', '==', uid)
       : view === 'open' ? payouts.where('status', 'in', openStates) : payouts;
     result = await page(payouts, query.orderBy('createdAt', 'desc'), cursor, doc => {
-      const { approvedBy, closedBy, uid: referrer, ...entry } = doc.data();
-      return { ...entry, id: doc.id, ...(founder ? { uid: referrer, approvedBy: approvedBy || null, closedBy: closedBy || null } : {}) };
+      const { approvedBy, closedBy, hasTeamEarnings, uid: referrer, ...entry } = doc.data();
+      return { ...entry, id: doc.id, ...(founder ? { uid: referrer, hasTeamEarnings: !!hasTeamEarnings, approvedBy: approvedBy || null, closedBy: closedBy || null } : {}) };
     });
   } else invalid('Choose a referral view.');
   return { summary, ...result, minimum: MINIMUM, now: Date.now() };
@@ -107,6 +114,7 @@ exports.getReferralDashboard = onCall(async request => {
 exports.requestReferralPayout = onCall(async request => {
   const db = admin.firestore();
   const uid = await signedIn(request, db);
+  if (!request._guardedAccess.identity.emailVerified) conflict('Verify your email before requesting a payout.');
   const bank = clean(request.data?.bank);
   const holder = clean(request.data?.holder);
   const number = clean(request.data?.number).replace(/[ -]/g, '');
@@ -119,7 +127,7 @@ exports.requestReferralPayout = onCall(async request => {
     const amount = account.available;
     if (amount < MINIMUM || request.data?.amount !== amount) conflict('Your available balance changed. Refresh and try again.');
     tx.create(payout, {
-      uid, code: account.code, amount, bank, last4: number.slice(-4), status: 'requested', createdAt: Date.now(),
+      uid, code: account.code, hasTeamEarnings: !!account.hasTeamEarnings, amount, bank, last4: number.slice(-4), status: 'requested', createdAt: Date.now(),
     });
     tx.create(db.collection('referralBankDetails').doc(payout.id), { bank, holder, number });
     tx.update(accountRef(db, uid), { reserved: amount, openId: payout.id });

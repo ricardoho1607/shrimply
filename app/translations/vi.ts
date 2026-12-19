@@ -585,9 +585,10 @@ companySetup: {
   referrals: {
     title: 'Giới thiệu',
     code: 'Mã giới thiệu của bạn',
-    share: 'Chia sẻ mã',
-    pitch: 'Nhận 25% mỗi lần công ty thanh toán phí đăng ký, kể cả khi gia hạn. Giá không đổi.',
-    invitation: 'Dùng mã giới thiệu Shrimply {{code}} của tôi khi công ty bạn thanh toán lần đầu tại www.shrimplytech.com. Tôi nhận 25% mỗi lần thanh toán và bạn không phải trả thêm phí.',
+    inviteOwner: 'Mời chủ trại · Nhận 25%',
+    share: 'Chia sẻ liên kết mời',
+    pitch: 'Nhận 25% mỗi lần thanh toán, kể cả gia hạn. Công ty được giảm 20% trong 4 tháng trả phí đầu tiên.',
+    invitation: 'Giảm 20% cho 4 tháng trả phí đầu tiên trên Shrimply. Mã của tôi là {{code}}. Tôi nhận 25% mỗi lần thanh toán.\nhttps://www.shrimplytech.com/auth/join?ref={{code}}',
     earnings: 'Thu nhập',
     companies: 'Công ty đã giới thiệu',
     earned: 'Tổng hoa hồng',

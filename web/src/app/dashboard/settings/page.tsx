@@ -860,7 +860,7 @@ function SettingsForm({ initialTab }: { initialTab: string }) {
           {activeTab === 'referrals' && <ReferralPanel key={user?.uid} />}
 
           {activeTab === 'billing' && company?.id && (
-            <CompanyBillingPanel companyId={company.id} />
+            <CompanyBillingPanel key={company.id} companyId={company.id} />
           )}
 
           {activeTab === 'notifications' && (

@@ -108,6 +108,7 @@ function RootLayoutNav() {
     }
 
     if (needsSetup) {
+      if (firstSegment === 'referrals' && user?.role === 'technician') return;
       let setupPath = '/company-setup2'; // Owners use the validated, resumable farm setup flow
 
       if (user?.role === 'buyer') {

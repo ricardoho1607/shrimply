@@ -16,11 +16,11 @@ type RecordBase = { id: string; code: string; createdAt: number; uid?: string };
 type Earning = RecordBase & {
   alias: string; companyName?: string; companyId?: string; amount: number; commission: number;
   planId: string; interval: string; availableAt: number; refunded: number; first: boolean;
-  adjustment?: string; review?: boolean;
+  adjustment?: string; review?: boolean; discount?: number; sameTeam?: boolean; ownerId?: string;
 };
 type Payout = RecordBase & {
   amount: number; bank: string; last4: string; status: 'requested' | 'approved' | 'paid' | 'rejected';
-  approvedAt?: number; closedAt?: number; note?: string;
+  approvedAt?: number; closedAt?: number; note?: string; hasTeamEarnings?: boolean;
 };
 type Bank = { bank: string; holder: string; number: string };
 type Row = Earning | Payout | (RecordBase & Summary);
@@ -43,13 +43,14 @@ function message(error: unknown) {
 
 function ShareCode({ code }: { code: string }) {
   const [notice, setNotice] = useState('');
-  async function share(copyOnly: boolean) {
-    const text = 'My Shrimply referral code is ' + code + '. Enter it at your first subscription checkout at www.shrimplytech.com. I earn 25% on each payment. Your price stays the same.';
+  const link = 'https://www.shrimplytech.com/auth/join?ref=' + code;
+  async function share(action: 'code' | 'link' | 'share') {
+    const text = 'Get 20% off your company’s first 4 paid months on Shrimply. My code is ' + code + '. I earn 25% of each payment.\n' + link;
     try {
-      if (!copyOnly && navigator.share) await navigator.share({ text });
+      if (action === 'share' && navigator.share) await navigator.share({ text });
       else {
-        await navigator.clipboard.writeText(copyOnly ? code : text);
-        setNotice(copyOnly ? 'Code copied' : 'Message copied');
+        await navigator.clipboard.writeText(action === 'code' ? code : action === 'link' ? link : text);
+        setNotice(action === 'code' ? 'Code copied' : action === 'link' ? 'Link copied' : 'Message copied');
       }
     } catch (error) {
       if ((error as Error).name !== 'AbortError') setNotice('Select the code above to copy it.');
@@ -59,11 +60,12 @@ function ShareCode({ code }: { code: string }) {
     <div className={styles.line}><Gift size={19} /><strong>Your referral code</strong></div>
     <div className={styles.line}>
       <strong className={styles.code}>{code}</strong>
-      <button onClick={() => void share(true)}><Copy size={15} /> Copy</button>
-      <button className={styles.primary} onClick={() => void share(false)}><Share2 size={15} /> Share</button>
+      <button onClick={() => void share('code')}><Copy size={15} /> Copy code</button>
+      <button onClick={() => void share('link')}><Copy size={15} /> Copy link</button>
+      <button className={styles.primary} onClick={() => void share('share')}><Share2 size={15} /> Share</button>
       <small role="status">{notice}</small>
     </div>
-    <p>Earn <strong>25% of every subscription payment</strong>, including renewals. Ask another company’s owner to enter your code at their first paid checkout. Their price stays the same.</p>
+    <p>Earn <strong>25% of every subscription payment</strong>, including renewals. Share your link with an owner for <strong>20% off their first 4 paid months</strong>. Technicians can refer their own farm. Owners cannot refer themselves.</p>
   </section>;
 }
 
@@ -246,9 +248,13 @@ export default function ReferralPanel({ founder = false }: { founder?: boolean }
                 <p>{row.first ? 'First payment' : 'Repeat payment'} · {row.planId === 'plus' ? 'Plus' : 'Pro'} · {row.interval === 'cycle' ? '4 months' : row.interval === 'annual' ? 'Annual' : 'Monthly'} · {money(row.amount)}</p>
                 <small>{row.review ? 'Refund under review' : row.commission === 0 ? 'Reversed' : row.availableAt > data.now ? 'Available ' + date(row.availableAt) : 'Cleared'}</small>
               </div>
+              {!!row.discount && <small>Referral discount {money(row.discount)}</small>}
+              {founder && row.sameTeam && <strong>Same-team technician</strong>}
+              {founder && row.ownerId && <a href={'/admin?view=user&user=' + encodeURIComponent(row.ownerId)}>View paying owner</a>}
               {!!row.refunded && <small>Reversed payment amount {money(row.refunded)}</small>}
               {founder && <small>Order {row.id} · Company {row.companyId}</small>}
             </> : 'status' in row ? <>
+              {founder && row.hasTeamEarnings && <p>This referrer has earned from their own team. Check the owner and technician accounts before approval.</p>}
               <small>Request {row.id}{row.approvedAt && ' · Approved ' + date(row.approvedAt)}{row.closedAt && ' · Closed ' + date(row.closedAt)}</small>
               {row.note && <p>{row.status === 'paid' ? 'Transfer reference' : 'Reason'} · {row.note}</p>}
               {founder && (row.status === 'requested' || row.status === 'approved') && <PayoutActions row={row} reload={reload} />}

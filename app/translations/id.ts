@@ -585,9 +585,10 @@ companySetup: {
   referrals: {
     title: 'Referral',
     code: 'Kode referral Anda',
-    share: 'Bagikan kode',
-    pitch: 'Dapatkan 25% dari setiap pembayaran langganan, termasuk perpanjangan. Harga tetap sama untuk perusahaan.',
-    invitation: 'Gunakan kode referral Shrimply saya {{code}} saat perusahaan Anda pertama kali membayar langganan di www.shrimplytech.com. Saya mendapat 25% dari setiap pembayaran tanpa biaya tambahan bagi Anda.',
+    inviteOwner: 'Undang pemilik tambak · Dapatkan 25%',
+    share: 'Bagikan tautan undangan',
+    pitch: 'Dapatkan 25% dari setiap pembayaran, termasuk perpanjangan. Perusahaan mendapat diskon 20% untuk 4 bulan berbayar pertama.',
+    invitation: 'Diskon 20% untuk 4 bulan berbayar pertama di Shrimply. Kode saya {{code}}. Saya mendapat 25% dari setiap pembayaran.\nhttps://www.shrimplytech.com/auth/join?ref={{code}}',
     earnings: 'Penghasilan',
     companies: 'Perusahaan yang diajak',
     earned: 'Total komisi',

@@ -603,9 +603,10 @@ companySetup: {
   referrals: {
     title: '推荐奖励',
     code: '你的推荐码',
-    share: '分享推荐码',
-    pitch: '每笔订阅付款（包括续费）均可获得 25% 的佣金。被推荐公司的价格不变。',
-    invitation: '请在贵公司首次付费订阅时，在 www.shrimplytech.com 输入我的 Shrimply 推荐码 {{code}}。每笔付款我可获得 25% 的佣金，你无需额外付费。',
+    inviteOwner: '邀请养殖场主 · 获得 25% 佣金',
+    share: '分享邀请链接',
+    pitch: '每笔付款（含续费）可获得 25% 的佣金。受邀公司前 4 个付费月享八折优惠（减免 20%）。',
+    invitation: '使用我的推荐码 {{code}}，前 4 个付费月可享 Shrimply 八折优惠（减免 20%）。我将获得每笔付款的 25% 作为佣金。\nhttps://www.shrimplytech.com/auth/join?ref={{code}}',
     earnings: '佣金概览',
     companies: '已推荐公司',
     earned: '累计佣金',

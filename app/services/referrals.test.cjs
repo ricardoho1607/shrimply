@@ -26,7 +26,11 @@ test('mobile requests only a personal summary and opens web referrals without se
 test('each supported language provides a share message with one code and the same commission rate', () => {
   const { translations } = require('../translations/index.ts');
   for (const { referrals } of Object.values(translations)) {
-    assert.equal(referrals.invitation.split('{{code}}').length, 2);
+    const message = referrals.invitation.replaceAll('{{code}}', 'AB12345678');
+    assert.match(message, /https:\/\/www\.shrimplytech\.com\/auth\/join\?ref=AB12345678$/);
+    assert.doesNotMatch(message, /{{code}}/);
+    assert.match(message, /20%/);
+    assert.match(referrals.inviteOwner, /25%/);
     assert.match(referrals.invitation, /25%/);
     assert.match(referrals.invitation, /www\.shrimplytech\.com/);
     assert.match(referrals.rules, /\{\{amount\}\}/);

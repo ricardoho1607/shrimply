@@ -53,7 +53,7 @@ function PersonalReferrals() {
   async function share(code: string) {
     setError('');
     try {
-      await Share.share({ message: copy.invitation.replace('{{code}}', code) });
+      await Share.share({ message: copy.invitation.replaceAll('{{code}}', code) });
     } catch { setError(copy.shareError); }
   }
 

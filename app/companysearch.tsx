@@ -153,6 +153,11 @@ export default function CompanySearchScreen() {
             title={pendingRequest ? t.onboardingProgress.pendingApproval : t.onboardingProgress.join}
             detail={pendingRequest ? t.onboardingProgress.pendingDetail : t.onboardingProgress.joinDetail}
           />
+          {user?.role === 'technician' && (
+            <TouchableOpacity accessibilityRole="button" style={[farmPageStyles.secondaryButton, { marginVertical: 10 }]} onPress={() => router.push('/referrals')}>
+              <Text style={farmPageStyles.secondaryButtonText}>{t.referrals.inviteOwner}</Text>
+            </TouchableOpacity>
+          )}
           <View style={styles.searchRow}>
             <View style={styles.searchInput}>
               <Ionicons name="search" size={20} color={farmSurfaceColors.secondaryText} />
