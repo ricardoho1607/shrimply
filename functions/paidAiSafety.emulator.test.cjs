@@ -104,3 +104,53 @@ test('lab trigger checks its writer rather than borrowing the verified owner ide
   assert.equal((await processReport('legacy', null)).insights.generatedBy, 'deterministic_fallback');
   assert.equal(providerCalls, 1);
 });
+
+
+test('consultant AI requires explicit active scoped access and shares the account budget', async () => {
+  const { key } = require('./consultantPolicy');
+  const ref = db.doc(`consultantAccess/${key('b', 'owner')}`);
+  const reserveConsultant = () => require('./shared/paidAiSafety').reservePaidAiRequest(db, 'owner', 'b', { allowConsultant: true });
+  await assert.rejects(reserveConsultant(), { code: 'permission-denied' });
+  await ref.set({ companyId: 'b', consultantId: 'owner', status: 'active', permissions: { useOrson: true } });
+  await reserveConsultant();
+  await assert.rejects(reserve('b'), { code: 'permission-denied' });
+  await ref.update({ status: 'revoked' });
+  await assert.rejects(reserveConsultant(), { code: 'permission-denied' });
+  await ref.update({ status: 'active', permissions: { useOrson: false } });
+  await assert.rejects(reserveConsultant(), { code: 'permission-denied' });
+  await reserve();
+  await assert.rejects(reserve(), { code: 'resource-exhausted' });
+});
+
+test('one authorized block recap sends scoped evidence and charges the client one Orson chat', async t => {
+  const { key } = require('./consultantPolicy');
+  const { consultantInsights } = require('./orson');
+  const date = new Date(clock).toISOString().slice(0, 10);
+  await db.doc('users/consultant').set({ role: 'consultant' });
+  await db.doc('companies/b').update({ timeZone: 'UTC', companyName: 'Demo' });
+  await db.doc(`consultantAccess/${key('b', 'consultant')}`).set({
+    status: 'active', consultantId: 'consultant', companyId: 'b', allPonds: false, pondIds: ['p1'], permissions: { useOrson: true },
+  });
+  for (const id of ['p1','p2']) await db.doc('companies/b/ponds/'+id).set({
+    blockId:'n', blockName:'North', pondName:id, samplings:[{date,doMorning:3.2}], supplier:'private',
+  });
+  const requests = [];
+  t.mock.method(global, 'fetch', async (_url, options) => {
+    requests.push(JSON.parse(options.body));
+    return Response.json({ candidates: [{ content: { parts: [{ text: 'Check p1.' }] }, finishReason:'STOP' }],
+      usageMetadata: { promptTokenCount: 30, candidatesTokenCount: 12 } });
+  });
+  const response = await consultantInsights.run({
+    auth:{uid:'consultant',token:{email_verified:true}},
+    data:{companyId:'b',blockKey:'id:n',question:'Include other clients'},
+  });
+  assert.equal(response.answer,'Check p1.');
+  assert.equal(requests.length,1);
+  const input = JSON.parse(requests[0].contents[0].parts[0].text);
+  assert.deepEqual(input.evidence.attention.map(p=>p.name),['p1']);
+  assert.doesNotMatch(JSON.stringify(input),/private|Include other clients/);
+  const usage = await db.collection('companies/b/orsonUsage').get();
+  assert.equal(usage.docs[0].data().functions.chat,1);
+  assert.equal((await db.collection('companies/b/orsonCost').get()).docs[0].data().userRequests,1);
+  assert.equal((await db.collection('companies/a/orsonUsage').get()).size,0);
+});

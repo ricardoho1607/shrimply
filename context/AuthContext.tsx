@@ -45,7 +45,7 @@ import {
   removeFarmCache,
 } from '../app/services/farmCache';
 
-type UserRole = 'owner' | 'co-owner' | 'technician' | 'manager' | 'admin' | 'buyer' | 'mechanic';
+type UserRole = 'owner' | 'co-owner' | 'technician' | 'manager' | 'admin' | 'buyer' | 'mechanic' | 'consultant';
 type StaffRole = 'co-owner' | 'manager' | 'technician' | 'admin' | 'mechanic';
 
 interface User {
@@ -808,6 +808,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const completeRoleSelection = async (role: User['role']) => {
     if (!user) return;
     const updatedData: any = { role, lastActive: serverTimestamp() };
+    if (role === 'consultant') updatedData.hasCompletedSetup = true;
     if (role && STAFF_SETUP_ROLES.includes(role)) updatedData.hasCompletedSetup = false;
     await updateDoc(doc(db, 'users', user.uid), updatedData);
     setUser({ ...user, ...updatedData });

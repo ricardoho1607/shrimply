@@ -6,6 +6,8 @@ admin.initializeApp();
 Object.assign(exports, require("./testerRequests"));
 Object.assign(exports, require("./verificationEmail"));
 Object.assign(exports, require("./teamAccess"));
+const { consultantWorkspace, refreshConsultantPond } = require("./consultants");
+Object.assign(exports, { consultantWorkspace, refreshConsultantPond });
 Object.assign(exports, require("./orson"));
 Object.assign(exports, require("./adminMetrics"));
 Object.assign(exports, require("./orsonLearning")({

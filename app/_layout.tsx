@@ -69,7 +69,7 @@ function RootLayoutNav() {
   const params = useGlobalSearchParams<{ edit?: string }>();
   const router = useRouter();
   const rootNavigationState = useRootNavigationState();
-  const homePath = isBuyer ? '/indexbuyer' : '/';
+  const homePath = user?.role === 'consultant' ? '/consultants' : isBuyer ? '/indexbuyer' : '/';
 
   useNotificationChecker();
   useMobileActivityTracker();
@@ -111,7 +111,9 @@ function RootLayoutNav() {
       if (firstSegment === 'referrals' && user?.role === 'technician') return;
       let setupPath = '/company-setup2'; // Owners use the validated, resumable farm setup flow
 
-      if (user?.role === 'buyer') {
+      if (user?.role === 'consultant') {
+        setupPath = '/consultants';
+      } else if (user?.role === 'buyer') {
         setupPath = '/buyersetup';
       } else if (user?.role === 'co-owner' || user?.role === 'technician' || user?.role === 'manager' || user?.role === 'admin' || user?.role === 'mechanic') {
         setupPath = '/companysearch';
@@ -127,6 +129,8 @@ function RootLayoutNav() {
 
     const isInSetup = segments?.includes('company-setup') || segments?.includes('company-setup2') || segments?.includes('buyersetup') || segments?.includes('companysearch');
     const isEditingCompanySetup = segments?.includes('company-setup2') && params.edit === 'true';
+
+    if (user?.role === 'consultant' && firstSegment === '(tabs)') { handleRedirect('/consultants'); return; }
 
     if (!firstSegment) {
       handleRedirect(homePath);

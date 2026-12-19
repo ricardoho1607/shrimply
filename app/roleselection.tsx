@@ -12,7 +12,7 @@ import { farmSurfaceColors } from '../constants/Colors';
 import { farmPageStyles } from './components/FarmPageHeader';
 
 interface RoleOption {
-  id: 'owner' | 'co-owner' | 'technician' | 'manager' | 'admin' | 'buyer' | 'mechanic';
+  id: 'owner' | 'co-owner' | 'technician' | 'manager' | 'admin' | 'buyer' | 'mechanic' | 'consultant';
   title: string;
   description: string;
   icon: string;
@@ -118,7 +118,8 @@ export default function RoleSelectionScreen() {
         t.roleSelection.adminFeature4,
       ],
       requiresCompany: true
-    }
+    },
+    { id: 'consultant', title: 'Consultant', description: 'Monitor and advise multiple farm companies.', icon: 'people-outline', features: ['Approved client access', 'Compare ponds', 'Advice and follow-ups', 'Personal watchlist'], requiresCompany: false },
   ];
 
   const handleRoleSelect = async (role: RoleOption) => {
@@ -128,6 +129,7 @@ export default function RoleSelectionScreen() {
     console.log('Role selection started:', role.id);
 
     try {
+      if (role.id === 'consultant') { await completeRoleSelection(role.id); router.replace('/consultants' as any); return; }
       // If buyer role is selected, navigate to buyer setup
       if (role.id === 'buyer') {
         await completeRoleSelection(role.id);

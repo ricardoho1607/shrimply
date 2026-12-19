@@ -3,6 +3,8 @@
   "main": "expo-router/entry",
   "version": "3.2.0",
   "scripts": {
+    "test:consultants": "node --require ./scripts/register-typescript.cjs --test functions/consultantPolicy.test.cjs functions/farmDate.test.js functions/functionExports.test.js",
+    "test:consultants:emulator": "firebase emulators:exec --project demo-shrimply-agent --config firebase.consultants-test.json --only firestore \"node --test --test-concurrency=1 functions/consultants.emulator.test.cjs functions/paidAiSafety.emulator.test.cjs\"",
     "cloudflare:build": "node scripts/build-cloudflare.cjs",
     "cloudflare:verify": "node scripts/verify-cloudflare.cjs",
     "cloudflare:rollback": "node scripts/rollback-cloudflare.cjs",

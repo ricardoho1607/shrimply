@@ -721,6 +721,10 @@ const recordOrsonModelCost = async (db, companyId, timeZone, generated, useWebLo
   }, { merge: true });
 };
 
+exports.consultantInsights = require('./consultants').createConsultantInsights({
+  reserveServerOrsonRequest, recordOrsonModelCost, modelKey: geminiApiKeySecret,
+});
+
 const isExplicitDeletion = (text) => {
   const message = String(text || "");
   return /\b(?:delete|remove|void|cancel|batalkan|hapus|hilangkan)\b/i.test(message) ||

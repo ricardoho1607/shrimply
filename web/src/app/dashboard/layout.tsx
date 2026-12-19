@@ -70,6 +70,7 @@ const NAV_STRUCTURE = (t: DashboardTranslations, copy: (text: string) => string)
     { label: getString(t.sidebar.aiAssistant, 'Orson AI'), icon: 'orson-ai', href: '/dashboard/ai' },
     { label: getString(t.financialReports.harvestProjection, 'Harvest Projections'), icon: 'harvest-projections', href: '/dashboard/projections' },
     { label: getString(t.nav.notifications, 'Notifications'), icon: 'notifications', href: '/dashboard/notifications' },
+    { label: 'Consultant workspace', icon: 'company-details', href: '/dashboard/consultants' },
   ],
   business: [
     { label: getString(t.finance.title, 'Finance'), icon: 'finance', href: '/dashboard/finance' },
@@ -156,6 +157,14 @@ function DashboardLayoutShell({ children }: { children: React.ReactNode }) {
     }),
     system: navigation.system,
   };
+
+  const consultant = user?.role === 'consultant';
+  const accountName = consultant ? user.name || 'My account' : company?.companyName || copy('Company Details');
+  if (consultant) {
+    visibleNavigation.management = [{ label: 'My farms', icon: 'company-details', href: '/dashboard/consultants' }];
+    visibleNavigation.appServices = [];
+    visibleNavigation.business = [];
+  }
 
   const sectionLabels: Record<string, string> = {
     management: copy('Management'),
@@ -273,6 +282,7 @@ function DashboardLayoutShell({ children }: { children: React.ReactNode }) {
       router.push('/roleselection');
       return;
     }
+    if (user?.role === 'consultant' && pathname === '/dashboard') { router.replace('/dashboard/consultants'); return; }
     if (needsSetup) {
       const invite = user?.role === 'technician' && pathname === '/dashboard/settings'
         && new URLSearchParams(window.location.search).get('tab') === 'referrals';
@@ -741,7 +751,7 @@ function DashboardLayoutShell({ children }: { children: React.ReactNode }) {
       }}>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', flex: 1, overflowY: 'auto', padding: '10px 2px 0 0' }}>
-          {Object.entries(visibleNavigation).filter(([groupKey]) => groupKey !== 'system').map(([groupKey, items], groupIndex) => (
+          {Object.entries(visibleNavigation).filter(([groupKey, items]) => groupKey !== 'system' && items.length > 0).map(([groupKey, items], groupIndex) => (
             <div key={groupKey} style={{ display: 'flex', flexDirection: 'column', gap: 0 }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                 <div className="sidebar-section-label" style={{ fontSize: '0.62rem', fontWeight: 600, color: '#94a3b8', letterSpacing: '0.12em', textTransform: 'uppercase', padding: '2px 8px 4px', fontFamily: 'var(--sans)' }}>
@@ -889,7 +899,7 @@ function DashboardLayoutShell({ children }: { children: React.ReactNode }) {
               ref={companyMenuTriggerRef}
               type="button"
               className="sidebar-link sidebar-company-trigger"
-              aria-label={company?.companyName || copy('Company Details')}
+              aria-label={accountName}
               aria-expanded={companyMenuOpen}
               aria-controls="company-menu"
               onClick={() => { setNavigationTooltip(null); setCompanyMenuOpen((open) => !open); }}
@@ -910,23 +920,23 @@ function DashboardLayoutShell({ children }: { children: React.ReactNode }) {
               }}
             >
               <span aria-hidden="true" style={{ width: '24px', height: '24px', flex: '0 0 24px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', borderRadius: '50%', background: 'var(--primary-dim)', color: 'var(--primary)', fontSize: '0.65rem', fontWeight: 700 }}>
-                {(company?.companyName?.trim() || copy('Company Details')).split(/\s+/).slice(0, 2).map((word) => Array.from(word)[0]).join('').toLocaleUpperCase()}
+                {accountName.trim().split(/\s+/).slice(0, 2).map((word) => Array.from(word)[0]).join('').toLocaleUpperCase()}
               </span>
               <div className="sidebar-company-copy" style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ overflow: 'hidden', color: 'inherit', fontSize: '0.8rem', fontWeight: pathname === '/dashboard/company' ? 600 : 500, lineHeight: 1.2, textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                  {company?.companyName || copy('Company Details')}
+                  {accountName}
                 </div>
                 <div style={{ overflow: 'hidden', color: '#94a3b8', fontSize: '0.62rem', fontWeight: 500, lineHeight: 1.2, textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                  {company?.farmType || copy('Company Details')}
+                  {consultant ? 'Consultant' : company?.farmType || copy('Company Details')}
                 </div>
               </div>
             </button>
             {companyMenuOpen && (
               <div id="company-menu" className="company-menu">
-                <Link href="/dashboard/company" onClick={() => setCompanyMenuOpen(false)} style={{ display: 'block', borderBottom: '1px solid var(--border)', marginBottom: '6px' }}>
-                  <strong style={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{company?.companyName || copy('Company Details')}</strong>
+                {!consultant && <Link href="/dashboard/company" onClick={() => setCompanyMenuOpen(false)} style={{ display: 'block', borderBottom: '1px solid var(--border)', marginBottom: '6px' }}>
+                  <strong style={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{accountName}</strong>
                   <span style={{ display: 'block', color: 'var(--text-muted)', marginTop: '3px' }}>{(companyPlan && companyPlan.companyId === company?.id && companyPlan.name) || copy('Loading...')}</span>
-                </Link>
+                </Link>}
                 <Link href="/dashboard/settings" onClick={() => setCompanyMenuOpen(false)}>
                   <DashboardIcon name="settings" size={20} /> {getString(t.nav.settings, 'Settings')}
                 </Link>

@@ -14,7 +14,7 @@ import { OnboardingLoading, useOnboardingGuard } from '@/hooks/useOnboardingGuar
 import { getRequiredSetupRoute } from '@/config/routes';
 import OnboardingProgress from '@/components/OnboardingProgress';
 
-type UserRole = 'owner' | 'co-owner' | 'technician' | 'manager' | 'admin' | 'buyer' | 'mechanic';
+type UserRole = 'owner' | 'co-owner' | 'technician' | 'manager' | 'admin' | 'buyer' | 'mechanic' | 'consultant';
 
 type RoleOption = {
   id: UserRole;
@@ -74,7 +74,8 @@ export default function RoleSelectionPage() {
       title: t.roleSelection.administrator || 'Administrator',
       description: t.roleSelection.adminDesc || 'Manage farm systems, users, and operational access.',
       requiresCompany: true
-    }
+    },
+    { id: 'consultant', title: 'Consultant', description: 'Monitor and advise multiple farm companies with approved access.', requiresCompany: false },
   ];
 
   const handleRoleSelect = async (role: RoleOption) => {

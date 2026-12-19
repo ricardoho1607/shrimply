@@ -29,7 +29,14 @@ async function reservePaidAiRequest(db, uid, companyId, options = {}) {
   }
   const userSnap = options.userSnap ?? await db.collection('users').doc(uid).get();
   const profile = userSnap.data();
-  if (profile?.companyId !== companyId || profile.founderAccessSuspended === true) {
+  let consultantAllowed = false;
+  if (options.allowConsultant === true && profile?.companyId !== companyId) {
+    const { key } = require('../consultantPolicy');
+    const access = (await db.collection('consultantAccess').doc(key(companyId, uid)).get()).data();
+    consultantAllowed = access?.status === 'active' && access.companyId === companyId
+      && access.consultantId === uid && access.permissions?.useOrson === true;
+  }
+  if (!profile || (profile.companyId !== companyId && !consultantAllowed) || profile.founderAccessSuspended === true) {
     throw new HttpsError('permission-denied', 'Finish setup for your current company before using AI.');
   }
   const extraLimits = Array.isArray(options.extraLimits) ? options.extraLimits : [];

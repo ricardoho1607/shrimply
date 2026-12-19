@@ -22,6 +22,7 @@ export type AppRoute = typeof ROUTES[keyof typeof ROUTES];
 
 export const getRequiredSetupRoute = (role?: string | null): string => {
   const destination = getSetupDestination(role as OnboardingRole | undefined);
+  if (destination === 'consultant') return '/dashboard/consultants';
   if (destination === 'company') return ROUTES.setupCompany;
   if (destination === 'buyer') return ROUTES.setupBuyer;
   if (destination === 'join') return ROUTES.setupSearch;
