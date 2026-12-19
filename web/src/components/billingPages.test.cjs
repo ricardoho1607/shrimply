@@ -92,3 +92,17 @@ test('web checkout requires an order review and does not infer paid status from 
   assert.match(source, /summary\.canManageBilling/);
   assert.doesNotMatch(source, /transaction_status|status_code|URLSearchParams/);
 });
+
+test('the referral field only appears on eligible reviews and leaves the total unchanged', () => {
+  const Review = component('BillingOrderReview.tsx');
+  const props = {
+    companyName: 'Demo Farm', busy: false, onCancel() {}, onConfirm() {},
+    selection: { planId: 'plus', planName: 'Plus', amount: 150000, interval: 'monthly', pondLimit: 30, monthlyRequests: 300 },
+  };
+  const eligible = renderToStaticMarkup(React.createElement(Review, { ...props, referralCode: 'A01B23C45D', onReferralChange() {} }));
+  assert.match(eligible, /Referral code \(optional\)/);
+  assert.match(eligible, /A01B23C45D/);
+  assert.match(eligible, /150\.000/);
+  assert.match(eligible, /25%/);
+  assert.doesNotMatch(renderToStaticMarkup(React.createElement(Review, props)), /Referral code/);
+});

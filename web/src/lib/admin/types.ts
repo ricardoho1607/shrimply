@@ -311,7 +311,7 @@ export interface PlatformHealthOverview {
   }>;
 }
 
-export type AdminViewMode = 'overview' | 'user' | 'farms' | 'subscriptions' | 'support' | 'security' | 'audit';
+export type AdminViewMode = 'overview' | 'user' | 'farms' | 'referrals' | 'subscriptions' | 'support' | 'security' | 'audit';
 
 export interface DetailedFarmPond {
   id: string;

@@ -9,10 +9,12 @@ export interface BillingOrderSelection {
   monthlyRequests: number;
 }
 
-export default function BillingOrderReview({ companyName, selection, busy, onCancel, onConfirm }: {
+export default function BillingOrderReview({ companyName, selection, busy, onCancel, onConfirm, referralCode, onReferralChange }: {
   companyName: string;
   selection: BillingOrderSelection;
   busy: boolean;
+  referralCode?: string;
+  onReferralChange?: (code: string) => void;
   onCancel: () => void;
   onConfirm: () => void;
 }) {
@@ -28,6 +30,15 @@ export default function BillingOrderReview({ companyName, selection, busy, onCan
       <dt>Includes</dt><dd style={{ margin: 0 }}>{selection.pondLimit} physical ponds · Unlimited team members · {selection.monthlyRequests} total Orson requests/month (daily/weekly limits also apply)</dd>
       <dt style={{ borderTop: '1px solid #dbe4ea', paddingTop: 16, fontWeight: 800 }}>Total payment</dt><dd style={{ borderTop: '1px solid #dbe4ea', paddingTop: 16, margin: 0, fontWeight: 800, fontSize: 24 }}>{amount} <span style={{ fontSize: 12 }}>IDR</span></dd>
     </dl>
+    {onReferralChange && (
+      <div style={{ display: 'grid', gap: 6, marginTop: 20 }}>
+        <label htmlFor="referral-code" style={{ fontSize: 14, fontWeight: 700 }}>Referral code (optional)</label>
+        <input id="referral-code" value={referralCode} disabled={busy} placeholder="Enter a code" autoComplete="off"
+          onChange={event => onReferralChange(event.target.value.trim().toUpperCase())}
+          aria-describedby="referral-help" style={{ font: 'inherit', color: 'inherit', width: '100%', maxWidth: 280, boxSizing: 'border-box', border: '1px solid #97aeba', borderRadius: 9, padding: '10px 12px' }} />
+        <small id="referral-help" style={{ lineHeight: 1.5, color: '#526979' }}>First payment only. The referrer earns 25% on this payment and renewals. Your price stays the same.</small>
+      </div>
+    )}
     <p style={{ background: '#e7f1f8', padding: 16, borderRadius: 10, fontSize: 14, lineHeight: 1.7, margin: '22px 0 16px' }}>This payment is only for your company’s Shrimply subscription. It is not a marketplace purchase, escrow payment or seller payout. Access activates after Midtrans payment confirmation is verified.</p>
     <p style={{ fontSize: 13, lineHeight: 1.7, color: '#526979' }}>No automatic debit. Renewing the same plan extends its active period. Switching paid plans starts a new period, without automatic proration or refund. Review the <Link href="/pricing#subscription-terms" target="_blank" rel="noopener noreferrer">subscription details and support information</Link> before paying.</p>
     <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginTop: 24 }}>

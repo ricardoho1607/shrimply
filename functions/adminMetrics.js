@@ -4,7 +4,6 @@ const admin = require("./firebaseAdmin");
 const {
   deriveAccountStatus,
   getInitials,
-  hasPlatformOwnerClaim,
   maskEmail,
 } = require("./adminIntelligenceCore");
 const {
@@ -12,19 +11,7 @@ const {
   logCallableAppCheckStatus,
 } = require("./abuseProtection");
 
-const ADMIN_EMAILS = new Set(["ricardofransiskusho@gmail.com"]);
-
-const assertFounder = (request, action) => {
-  const uid = request.auth?.uid;
-  const email = String(request.auth?.token?.email || "").toLowerCase();
-  if (!uid) {
-    throw new HttpsError("unauthenticated", `You must be signed in to ${action}.`);
-  }
-  if (!ADMIN_EMAILS.has(email) || !hasPlatformOwnerClaim(request.auth)) {
-    throw new HttpsError("permission-denied", "This action requires the founder account and platform-owner claim.");
-  }
-  return uid;
-};
+const { assertFounder } = require("./shared/founderAccess");
 
 const toDate = (value) => {
   if (!value) return null;

@@ -21,6 +21,8 @@ const {
 } = require('./shared/companyPlans');
 const { resolveEntitlements, timestampMillis, hasLifetimeGrant } = require('./shared/companyEntitlements');
 
+const { checkoutReferral, applyReferralPayment, canRefer } = require('./shared/referralLedger');
+
 const midtransServerKeySecret = defineSecret('MIDTRANS_SERVER_KEY');
 const DAY_MS = 24 * 60 * 60 * 1000;
 const PLAN_RANK = Object.freeze({ free: 0, plus: 1, pro: 2 });
@@ -232,6 +234,7 @@ exports.getCompanyBillingSummary = onCall(async (request) => {
     plans: publicPlanCatalog(),
     intervals: Object.values(BILLING_INTERVALS),
     canManageBilling,
+    canUseReferral: canManageBilling && entitlements.planId !== 'lifetime' && await canRefer(db, companyId),
     payments: paymentsSnapshot ? paymentsSnapshot.docs.map(snapshot => {
       const payment = snapshot.data();
       return { orderId: snapshot.id, planName: getPlan(payment.planId).name, amount: payment.amount, status: payment.status, activated: Boolean(payment.activatedAt), createdAt: timestampOrNull(payment.createdAt) };
@@ -357,6 +360,7 @@ exports.createMidtransPlanPayment = onCall({ timeoutSeconds: 30, secrets: [midtr
   const amount = getPlanPrice(planId, interval);
   if (!Number.isInteger(amount) || amount <= 0) throw new HttpsError('failed-precondition', 'This plan is not available for online purchase.');
 
+  const referral = await checkoutReferral(db, company, request.data?.referralCode);
   const serverKey = getMidtransServerKey();
   if (!serverKey) throw new HttpsError('failed-precondition', 'Midtrans billing is not configured yet.');
   const environment = resolveMidtransEnvironment(serverKey);
@@ -383,7 +387,10 @@ exports.createMidtransPlanPayment = onCall({ timeoutSeconds: 30, secrets: [midtr
     createdAt,
     updatedAt: createdAt,
   };
-  await Promise.all([orderRef.create(orderRecord), paymentRef.create(orderRecord)]);
+  const batch = db.batch();
+  batch.create(orderRef, referral ? { ...orderRecord, referral } : orderRecord);
+  batch.create(paymentRef, orderRecord);
+  await batch.commit();
 
   const response = await fetch(endpoint, {
     method: 'POST',
@@ -503,6 +510,10 @@ exports.midtransBillingWebhook = onRequest({ timeoutSeconds: 30, secrets: [midtr
         settlementTime: typeof body.settlement_time === 'string' ? body.settlement_time.slice(0, 80) : null,
         updatedAt: admin.firestore.FieldValue.serverTimestamp(),
       };
+      await applyReferralPayment({
+        db, tx: transaction, order, company: companySnapshot.data(), body,
+        activating: paid && !alreadyActivated && !hasLifetimeGrant(grantSnapshot.data()),
+      });
       transaction.set(orderRef, paymentUpdate, { merge: true });
       transaction.set(paymentRef, paymentUpdate, { merge: true });
 
@@ -544,6 +555,7 @@ exports.midtransBillingWebhook = onRequest({ timeoutSeconds: 30, secrets: [midtr
         currentPeriodEnd: entitlements.currentPeriodEnd,
         graceUntil: entitlements.graceUntil,
         latestOrderId: body.order_id,
+        ...(order.environment === 'production' ? { hasPaidSubscription: true } : {}),
         provider: 'midtrans',
         autoRenew: false,
         priceVersion: PRICE_VERSION,
