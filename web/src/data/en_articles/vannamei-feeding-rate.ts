@@ -13,7 +13,7 @@ export const article: Omit<ResourceArticle, "author" | "reviewer"> = {
   quickAnswerLabel: "Quick Answer",
   authorBlockLabel: "Author and Expert Reviewer",
   publishedAt: "2026-08-31",
-  updatedAt: "2026-12-08",
+  updatedAt: "2026-12-19",
   image: {
     ...feedingRateImage,
     alt: "Vannamei feeding rate card showing 14 g, 3.3% of biomass, and 33 kg of daily feed for 1,000 kg of biomass",
@@ -83,7 +83,7 @@ export const article: Omit<ResourceArticle, "author" | "reviewer"> = {
       heading: "How do you calculate shrimp pond biomass?",
       body: [
         "Biomass is the estimated number of live shrimp multiplied by their average body weight (ABW) from your latest sample.",
-        "Estimate live shrimp by multiplying the stocked count by the survival rate (SR) and dividing by 100, then subtract shrimp taken in partial harvests if they are still in the estimate. Multiply the remaining count by ABW in grams and divide by 1,000 to get biomass in kg.",
+        "Estimate live shrimp by multiplying the stocked count by the survival rate (SR) and dividing by 100, then subtract shrimp taken in partial harvests if they are still in the estimate. See [how to calculate shrimp survival rate after a partial harvest](/resources/vannamei-stocking-density#survival-rate). Multiply the remaining count by ABW in grams and divide by 1,000 to get biomass in kg.",
         "Daily feed (kg) = biomass (kg) × feeding rate ÷ 100. At 14 g, 1,000 kg × 3.3% = 33 kg of feed per day.",
         "At 12.0 g ABW the calculator interpolates 3.47% between two chart points. At 3,500 kg of biomass, 3,500 kg × 3.47% ≈ 121.5 kg per day, or about 30.4 kg per meal across 4 meals.",
         "Another example: 200,000 stocked shrimp at 80% SR with 20,000 taken in partial harvests leaves 140,000 shrimp. At 8.0 g ABW, biomass is 1,120 kg. At 4.10%, the starting ration is 45.9 kg per day.",

@@ -84,6 +84,24 @@ export default function VannameiShrimpFarmingLanding() {
               </article>
             ))}
           </div>
+          <section
+            className="feature-card r d1"
+            aria-labelledby="vannamei-daily-feed"
+            style={{ maxWidth: "760px", margin: "40px auto 0" }}
+          >
+            <div className="van-card-label">Feeding tool</div>
+            <h2 id="vannamei-daily-feed" className="feature-title" style={{ marginBottom: "16px" }}>
+              Estimate your daily shrimp feed
+            </h2>
+            <p style={{ fontWeight: 500, marginBottom: "20px" }}>
+              Enter the latest average shrimp weight and the biomass still in your pond, or estimate the biomass from stocking,
+              survival and partial harvests. Get a starting ration in kilograms per day and a per-meal split.
+              Check feed trays and water quality before changing the ration.
+            </p>
+            <Link href="/resources/vannamei-feeding-rate#calculator" className="btn-outline">
+              Open the shrimp feed calculator
+            </Link>
+          </section>
         </div>
       </section>
 

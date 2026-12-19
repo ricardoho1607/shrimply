@@ -441,7 +441,7 @@ export default async function ResourceArticlePage({ params }: ResourcePageProps)
               <div className="resource-article-content">
                 <div style={{ display: "grid", gap: "54px" }}>
                   {article.sections.map(section => (
-                    <section key={section.heading}>
+                    <section key={section.heading} id={section.anchor} style={section.anchor ? { scrollMarginTop: "100px" } : undefined}>
                       <h2 className="section-title" style={{ fontSize: "clamp(2rem, 3vw, 3rem)", marginBottom: "24px" }}>
                         {section.heading}
                       </h2>

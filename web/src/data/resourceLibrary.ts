@@ -105,6 +105,7 @@ export type ResourceArticle = {
   keyTakeawaysAfterContent?: boolean;
   sections: {
     heading: string;
+    anchor?: string;
     keyTakeawaysBefore?: boolean;
     calculator?: boolean;
     body: string[];

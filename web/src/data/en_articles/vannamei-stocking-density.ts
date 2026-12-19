@@ -30,7 +30,7 @@ export const article: ResourceArticle = {
     "vannamei stocking calculator",
   ],
   publishedAt: "2026-08-29",
-  updatedAt: "2026-12-16",
+  updatedAt: "2026-12-19",
   image: {
     src: "/resources/images/vannamei-density-pondlight.jpg",
     alt: "Four stocking systems and formulas for PL per m² and m³",
@@ -45,7 +45,7 @@ export const article: ResourceArticle = {
   keyTakeawaysAfterContent: true,
   keyTakeaways: [
     "Match vannamei stocking density to your system and allow about 1 HP per 125-250 kg of peak biomass.",
-    "Add 5% only to your order. Use SR for the harvest projection.",
+    "Add 5% only to your order. Use survival rate to project harvest, not to raise the stocking count.",
     "Divide stocking density (PL/m²) by average water depth (m) to get PL/m³. For example, 100 PL/m² ÷ 1.2 m ≈ 83 PL/m³.",
     "Below 4.0 mg/L pre-dawn DO, increase aeration and cut feed by 15-25%.",
   ],
@@ -75,6 +75,15 @@ export const article: ResourceArticle = {
         "At 75% SR, 250,000 × 75% = 187,500 shrimp at harvest. At an average body weight (ABW) of 20 g, biomass = 187,500 × 20 g ÷ 1,000 = 3,750 kg. Plan for 15-30 HP.",
       ],
       calculator: true,
+    },
+    {
+      anchor: "survival-rate",
+      heading: "How do you calculate shrimp survival rate?",
+      body: [
+        "Survival rate (SR) is the percentage of the shrimp actually stocked that survived. Use the number put into the pond, not the number ordered. Before harvest, SR is an estimate. Start with records from comparable crops and update the estimate as you collect sample weights, mortality records and harvest records. A weight sample alone cannot tell you how many shrimp are alive.",
+        "To estimate how many shrimp are still in the pond, multiply the stocked count by the estimated SR, then subtract any shrimp already taken in partial harvests if that SR still includes them. For example, 200,000 stocked × 80% = 160,000 estimated survivors. If that includes 20,000 already harvested, about 140,000 remain. Do not subtract those shrimp again if your count already reflects what is left in the pond.",
+        "Once the crop is fully harvested, calculate the observed crop SR: (shrimp from all partial harvests + shrimp from the final harvest) ÷ shrimp actually stocked × 100. If the final harvest counts 130,000 and the partial harvest counted 20,000, then (20,000 + 130,000) ÷ 200,000 × 100 = 75%. If you only have weights, estimate the count for each harvest by dividing its weight in kg by that harvest’s average weight per shrimp in kg. Mark the result as an estimate rather than an exact count.",
+      ],
     },
     {
       heading: "How do I calculate stocking density per m³ in a round tank?",
@@ -175,6 +184,11 @@ export const article: ResourceArticle = {
     },
   ],
   sources: [
+    {
+      title: "Shrimp Standard, Appendix VI: Survival rate calculation",
+      publisher: "Aquaculture Stewardship Council",
+      url: "https://asc-aqua.org/wp-content/uploads/2023/07/ASC-Shrimp-Standard_v1.2.1.pdf#page=147",
+    },
     {
       title: "Cultured Aquatic Species Fact Sheet: Penaeus vannamei",
       publisher: "FAO",
