@@ -83,3 +83,57 @@ test('block groups keep same-name blocks separate and exclude ended ponds', () =
   assert.equal(result.overduePonds,35);
   assert.equal(result.needReview,0);
 });
+
+test('consultant warnings match visible pond warnings and show concurrent lab alerts without report contents', () => {
+  const {getEnterprisePondStatus, visiblePondAlerts} = require('./shared/orsonDomain/enterpriseBlocks');
+  const {consultantAlerts, pondBadges, reviewCount} = require('../shared/consultants.ts');
+  const date = '2026-10-27';
+  const water = {reportType:'water_quality', sampleDate:date, status:'warning', labReportId:'private-id',
+    mainIssue:'private-text', recommendations:['private-instructions'], metrics:{waterQuality:{date,tanMgL:1.2}}};
+  const pond = {id:'p', blockId:'north', initialPopulation:10000, docStart:'2026-10-01', pondName:'Pond 1',
+    samplings:[{date, doMorning:3, phMorning:7, phEvening:8.8, temperatureMorning:34,
+      feedData:{totalDailyFeed:'12', feedingResponse:'weak'}}],
+    mortalityRecords:[{date,count:120}], latestLabStatus:{...water,byType:{water_quality:water,
+      plankton:{reportType:'plankton',sampleDate:date,status:'critical'}}}};
+  const status = getEnterprisePondStatus(pond,'UTC',new Date(now));
+  const summary = P.summarizePond('c','p',pond,'UTC',now);
+  summary.targets = P.targets({oxygenMin:4,phMin:7.5});
+  const alerts = consultantAlerts(summary);
+  assert.deepEqual(new Set(alerts.map(a=>a.code)),new Set([...visiblePondAlerts(status.warnings),...status.performance].map(a=>a.code)));
+  assert.ok(alerts.some(a=>a.code==='mortality' && a.severity==='critical'));
+  assert.ok(alerts.every(a=>a.action));
+  assert.deepEqual(alerts.filter(a=>a.code==='lab_report_risk').map(a=>a.title),['Plankton lab','Water quality lab']);
+  assert.ok(pondBadges(summary).visible.some(a=>a.title==='Plankton lab'));
+  assert.equal(reviewCount([summary]),1);
+  assert.doesNotMatch(JSON.stringify([summary,P.blockEvidence([summary],summary.targets)]),/private-/);
+});
+
+test('lab report dates and cycle restrict warnings and actions even when another type is fresh', () => {
+  const {blockActions} = require('./shared/consultantReview');
+  const report = {reportType:'water_quality',sampleDate:'2026-10-27',status:'critical',cycleId:'new'};
+  const pond = {blockId:'north',cycleId:'new',samplings:[{date:'2026-10-27',doMorning:6,phMorning:8,feed:10}]};
+  const summarize = (latestLabStatus, cycleStatus='active')=>P.summarizePond('c','p',{...pond,latestLabStatus,cycleStatus},'UTC',now);
+  for (const changes of [{cycleId:'old'},{sampleDate:'2026-10-19'},{sampleDate:'2026-10-28'},{status:'watch'},{status:'good'}]) {
+    assert.deepEqual(consultantIssues(summarize({...report,...changes})),[]);
+  }
+  const closed = summarize(report,'ended');
+  assert.deepEqual(blockActions([closed],closed.targets),[]);
+  const summary = summarize({...report,byType:{plankton:{...report,sampleDate:'2026-10-17',reportType:'plankton'}}});
+  assert.deepEqual(consultantIssues(summary),['Water quality lab']);
+  const group = blockActions([summary,{...summary,name:'Second'}],summary.targets);
+  assert.equal(group.length,1);
+  assert.deepEqual(group[0].ponds,['p','Second']);
+  assert.equal(group[0].severity,'critical');
+  assert.match(group[0].action,/water quality lab/);
+});
+
+test('block actions include every affected pond beyond the model sample and separate record checks', () => {
+  const {blockActions} = require('./shared/consultantReview');
+  const p = P.summarizePond('a','p',{blockId:'1',samplings:[{date:'2026-10-27',doMorning:3}]},'UTC',now);
+  const ponds = Array.from({length:35},(_,i)=>({...p,name:'Pond '+i}));
+  const actions = blockActions(ponds,p.targets);
+  assert.equal(actions[0].severity,'critical');
+  assert.equal(actions[0].ponds.length,35);
+  assert.equal(actions.at(-1).severity,'records');
+  assert.match(actions.at(-1).action,/pH, feed/);
+});

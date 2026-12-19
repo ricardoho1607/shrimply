@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type {
   ConsultantWorkspace,
+  ConsultantAction,
   ConsultantDetail,
   ConsultantManagement,
   ConsultantNote,
@@ -258,7 +259,10 @@ export function useConsultants(
   return {
     blockRecap: (companyId: string, blockKey: string) =>
       perform(() =>
-        call<{ answer: string }>("insights", { companyId, blockKey }),
+        call<{ answer: string; actions: ConsultantAction[] }>("insights", {
+          companyId,
+          blockKey,
+        }),
       ),
     paged,
     workspace: workspace && workspace.uid === uid ? workspace.value : null,

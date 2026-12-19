@@ -45,7 +45,7 @@ async function main() {
         hasCompletedSetup: true,
       });
   }
-  const today = new Date().toISOString().slice(0, 10);
+  const today = require("../../functions/shared/orsonDomain/farmDate").getFarmDateKey(new Date(),"Asia/Jakarta");
   for (const [id, name, count] of [
     ["blue", "Blue Farm", 4],
     ["sunrise", "Sunrise Aquaculture", 3],
@@ -90,7 +90,7 @@ async function main() {
           mbw: 12 + i - day * 0.2,
           feed: 0,
           feedData: {
-            totalDailyFeed: String(20 + i),
+            totalDailyFeed: String(57 + 3*i),
             feedingResponse: id === "sunrise" && i === 1 ? "weak" : "normal",
           },
           doMorning: id === "blue" && i === 1 ? 3.2 : 5.1 + i / 10,
@@ -107,6 +107,11 @@ async function main() {
           ...(id === "green" ? {} : {
             blockId: i < 3 ? "north" : "south", blockName: i < 3 ? "North" : "South",
           }),
+          ...(id === "blue" && i === 2 ? {latestLabStatus:{
+            reportType:"plankton", sampleDate:today, status:"warning", labReportId:"demo-plankton",
+            mainIssue:"The lab flagged a change in plankton balance.",
+            recommendations:["Compare water colour and transparency with the last sample. Recheck morning oxygen."]
+          }} : {}),
           pondName: `Pond ${i}`,
           docStart: new Date(Date.parse(today) - 60 * 86400000)
             .toISOString()

@@ -26,8 +26,11 @@ const demo = createConsultantService({
   db:require("firebase-admin/firestore").getFirestore(),
   generateInsights: async ({evidence}) => {
     if (!evidence.attention) return "Demo only. Live Orson is disabled.";
-    const rows = evidence.attention.map(p => p.name + " · " + [...p.issues, ...p.overdue.map(k => "Check " + k + " records")].join(", "));
-    return "Demo only · " + evidence.block + "\\n" + (rows.join("\\n") || "No review flags in approved active ponds.");
+    const rows = evidence.attention.map(p => p.name + " · " + [
+      ...p.findings.map(f => f.title + (f.title === "Low oxygen" && p.oxygenMgL.value !== null ? " (" + p.oxygenMgL.value + " mg/L)" : "")),
+      ...[...p.overdue,...p.missing].map(k => "Check " + k + " records")
+    ].join(", "));
+    return "Demo only · " + evidence.farmDate + "\\n" + (rows.join("\\n") || "No review flags in approved active ponds.");
   }
 });
 exports.consultantInsights = require("firebase-functions/v2/https").onCall(req => demo.handle({

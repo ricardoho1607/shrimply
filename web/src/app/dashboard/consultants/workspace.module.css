@@ -260,10 +260,9 @@
 }
 .workspace .farmRow {
   display: grid;
-  grid-template-columns: 42px minmax(0, 1fr) minmax(85px, 15%) minmax(
-      185px,
-      26%
-    ) 20px;
+  grid-template-columns:
+    42px minmax(0, 1fr) minmax(85px, 15%) minmax(185px, 26%)
+    20px;
   text-align: left;
   width: 100%;
   border: 0;
@@ -551,7 +550,7 @@
 }
 .recapHeader {
   display: grid;
-  grid-template-columns: auto 1fr auto;
+  grid-template-columns: 1fr auto;
   gap: 12px;
   align-items: center;
   color: var(--navy);
@@ -559,13 +558,53 @@
 .recapHeader h2 {
   margin: 0;
 }
+.warning[data-level="critical"] {
+  background: #fee2e2;
+  color: #991b1b;
+}
+.warning[data-level="performance"],
+.warning[data-level="records"] {
+  background: #edf2f6;
+  color: #425e78;
+}
+.alertList,
+.action {
+  font-size: 14px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.alert,
+.action {
+  margin-top: 10px;
+}
+.alert + .alert,
+.action + .action {
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+}
+.alert > div,
+.action > div {
+  margin-top: 4px;
+}
+.action .warning {
+  margin-left: 8px;
+  vertical-align: middle;
+}
+.recap h3 {
+  font-size: 15px;
+  margin: 16px 0 0;
+  color: var(--navy);
+}
 .recap p {
+  margin: 0;
+  white-space: pre-wrap;
+}
+.recapBody {
   border-top: 1px solid var(--line);
   margin: 14px 0 0;
   padding-top: 14px;
   font-size: 14px;
   line-height: 1.6;
-  white-space: pre-wrap;
   overflow-y: auto;
   overscroll-behavior: contain;
 }

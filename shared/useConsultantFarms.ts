@@ -1,5 +1,6 @@
 import { useState } from "react";
 import {
+  type ConsultantAction,
   attentionOrder,
   consultantBlocks,
   consultantIssues,
@@ -22,6 +23,7 @@ export function useConsultantFarms(model: ReturnType<typeof useConsultants>) {
   const [recap, setRecap] = useState<{
     scope: string;
     text: string;
+    actions: ConsultantAction[];
     open: boolean;
   } | null>(null);
   const clients = model.workspace?.clients || [];
@@ -120,11 +122,11 @@ export function useConsultantFarms(model: ReturnType<typeof useConsultants>) {
       return;
     }
     if (model.busy) return;
-    setRecap({ scope, text: "", open: true });
+    setRecap({ scope, text: "", open: true, actions: [] });
     const answer = await model.blockRecap(farm.companyId, block.key);
     setRecap((current) =>
       current?.scope === scope && answer
-        ? { ...current, text: answer.answer }
+        ? { ...current, text: answer.answer, actions: answer.actions ?? [] }
         : null,
     );
   };
@@ -150,6 +152,7 @@ export function useConsultantFarms(model: ReturnType<typeof useConsultants>) {
     setLens,
     openRecap,
     recap: currentRecap?.open ? currentRecap.text : null,
+    recapActions: currentRecap?.actions || [],
     recapLabel: currentRecap ? "View recap" : "Orson recap",
     recapDisabled: model.busy && !currentRecap,
     recapHint: !block

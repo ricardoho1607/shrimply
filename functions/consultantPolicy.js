@@ -1,4 +1,5 @@
 "use strict";
+const { pondAlerts } = require("./consultantAlerts");
 const crypto = require("node:crypto");
 const { HttpsError } = require("firebase-functions/v2/https");
 const {
@@ -191,6 +192,7 @@ function summarizePond(
   pond,
   timeZone = "UTC",
   now = Date.now(),
+  options = {},
 ) {
   const farmDate = getFarmDateKey(new Date(now), timeZone);
   const records = currentRecords(pond).filter(
@@ -212,6 +214,7 @@ function summarizePond(
     timeZone,
     { currentDateKey: farmDate },
   );
+  const active = !["ended", "closed"].includes(pond.cycleStatus);
   const response = history.find((h) => h.feedingResponse);
   return {
     id: pondId,
@@ -223,7 +226,10 @@ function summarizePond(
       : text(pond.blockName)
         ? "name:" + text(pond.blockName)
         : null,
-    active: !["ended", "closed"].includes(pond.cycleStatus),
+    active,
+    ...(active
+      ? pondAlerts({ ...pond, id: pondId }, timeZone, new Date(now), options)
+      : { alerts: [], missing: [], nextCheck: null }),
     cycleId: text(pond.cycleId) || null,
     docStart: validDate(pond.docStart?.slice(0, 10))
       ? pond.docStart.slice(0, 10)
@@ -260,14 +266,24 @@ function summarizePond(
 // prompt even for large blocks, keeping flagged readings ahead of record gaps.
 function blockEvidence(ponds, reviewTargets) {
   const {
-    consultantIssues,
+    consultantAlerts,
+    recordGaps,
     overdueReadings,
   } = require("./shared/consultantReview");
   const rows = ponds.map((pond) => {
     const current = { ...pond, targets: reviewTargets };
+    const alerts = consultantAlerts(current);
     return {
       name: pond.name,
-      issues: consultantIssues(current),
+      issues: alerts.map((item) => item.title),
+      // Keep free-text lab findings and advice out of the model prompt.
+      findings: alerts.map(({ code, title, severity, date, detail }) => ({
+        title,
+        severity,
+        date,
+        detail: code === "lab_report_risk" ? "" : detail,
+      })),
+      missing: recordGaps(current),
       overdue: overdueReadings(current),
       oxygenMgL: pond.oxygen,
       ph: pond.ph,
@@ -279,9 +295,11 @@ function blockEvidence(ponds, reviewTargets) {
     };
   });
   const flagged = rows
-    .filter((r) => r.issues.length || r.overdue.length)
+    .filter((r) => r.issues.length || r.overdue.length || r.missing.length)
     .sort(
       (a, b) =>
+        Number(b.findings[0]?.severity === "critical") -
+          Number(a.findings[0]?.severity === "critical") ||
         b.issues.length - a.issues.length ||
         b.overdue.length - a.overdue.length,
     );

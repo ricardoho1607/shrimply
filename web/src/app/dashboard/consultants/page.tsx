@@ -7,7 +7,6 @@ import {
   RefreshCw,
   Plus,
   ChevronRight,
-  Sparkles,
   Waves,
   CircleAlert,
   Clock3,
@@ -30,6 +29,10 @@ import {
 } from "../../../../../shared/useConsultants";
 import {
   consultantIssues,
+  consultantAlerts,
+  alertLabel,
+  pondBadges,
+  recordGaps,
   consultantOverdue,
   overdueReadings,
   reviewCount,
@@ -240,20 +243,45 @@ function ConsultantSession() {
       ))}
     </div>
   );
-  const flags = (p: ConsultantPond) => (
-    <span className={styles.badges}>
-      {consultantIssues(p).map((issue) => (
-        <span className={styles.warning} key={issue}>
-          {issue}
-        </span>
-      ))}
-      {consultantOverdue(p) && (
-        <span className={styles.mutedBadge}>
-          Overdue · {overdueReadings(p).join(", ")}
-        </span>
-      )}
-    </span>
-  );
+  const flags = (p: ConsultantPond, expanded = false) => {
+    const { visible, more } = pondBadges(p);
+    const gaps = recordGaps(p);
+    return (
+      <div className={expanded ? styles.alertList : styles.badges}>
+        {(expanded ? consultantAlerts(p) : visible).map((alert, i) => (
+          <div
+            key={alert.code + i}
+            className={expanded ? styles.alert : undefined}
+          >
+            <span className={styles.warning} data-level={alert.severity}>
+              {expanded && alertLabel(alert.severity) + " · "}
+              {alert.title}
+            </span>
+            {expanded && (
+              <>
+                {alert.date && <small> {alert.date}</small>}
+                {alert.detail && <div>{alert.detail}</div>}
+                <div>{alert.action}</div>
+              </>
+            )}
+          </div>
+        ))}
+        {!expanded && more > 0 && (
+          <span className={styles.mutedBadge}>+{more} more</span>
+        )}
+        {consultantOverdue(p) && (
+          <span className={styles.mutedBadge}>
+            Overdue · {overdueReadings(p).join(", ")}
+          </span>
+        )}
+        {gaps.length > 0 && (
+          <span className={styles.mutedBadge}>
+            Check data · {gaps.join(", ")}
+          </span>
+        )}
+      </div>
+    );
+  };
   const pondRow = (p: (typeof all)[number]) => (
     <article className={styles.pondRow} key={key(p.companyId, p.id)}>
       <label className={styles.check}>
@@ -559,7 +587,7 @@ function ConsultantSession() {
                   disabled={browse.recapDisabled}
                   onClick={() => void browse.openRecap()}
                 >
-                  <Sparkles size={16} /> {browse.recapLabel}
+                  {browse.recapLabel}
                 </button>
               )}
             </div>
@@ -578,7 +606,6 @@ function ConsultantSession() {
               }}
             >
               <div className={styles.recapHeader}>
-                <Sparkles size={20} aria-hidden />
                 <div>
                   <h2>Orson recap</h2>
                   <small>
@@ -593,9 +620,30 @@ function ConsultantSession() {
                   <X size={19} />
                 </button>
               </div>
-              <p role="status">
-                {browse.recap || "Reviewing this block’s ponds…"}
-              </p>
+              <div className={styles.recapBody}>
+                <p role="status">
+                  {browse.recap || "Reviewing this block’s ponds…"}
+                </p>
+                {browse.recapActions.length > 0 && (
+                  <>
+                    <h3>Next actions</h3>
+                    {browse.recapActions.map(
+                      ({ severity, ponds, action }, index) => (
+                        <div className={styles.action} key={index}>
+                          <strong>{ponds.join(", ")}</strong>
+                          <span
+                            className={styles.warning}
+                            data-level={severity}
+                          >
+                            {alertLabel(severity)}
+                          </span>
+                          <div>{action}</div>
+                        </div>
+                      ),
+                    )}
+                  </>
+                )}
+              </div>
             </AccessibleDialog>
           )}
           {workspace && clients.length > 0 && (
@@ -874,9 +922,9 @@ function ConsultantSession() {
           )}
           {pondView && (
             <p className={styles.subtle}>
-              Review flags use farm targets and weak feeding responses. Overdue
-              means oxygen, pH or feed records are missing or late. Dates are
-              local to the farm.
+              Flags include pond warnings, lab results, performance and farm
+              targets. Overdue means oxygen, pH or feed records are missing or
+              late. Dates are local to the farm.
             </p>
           )}
           {tab === "Follow-ups" && (
@@ -974,7 +1022,7 @@ function ConsultantSession() {
                     {model.error}
                   </p>
                 )}
-                {flags(model.detail.pond)}
+                {flags(model.detail.pond, true)}
                 <p>
                   Culture day {number(model.detail.pond.cultureDay)} · Density{" "}
                   {number(model.detail.pond.density, "/m²")}

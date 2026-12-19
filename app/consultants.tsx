@@ -21,7 +21,10 @@ import { useAuth } from "../context/AuthContext";
 import { hasFarmPermission } from "../shared/permissions";
 import { useConsultants, type ConsultantCall } from "../shared/useConsultants";
 import {
-  consultantIssues,
+  consultantAlerts,
+  alertLabel,
+  pondBadges,
+  recordGaps,
   consultantOverdue,
   overdueReadings,
   reviewCount,
@@ -479,8 +482,8 @@ function Access({
       ))}
       <Text style={s.h2}>Farm review targets</Text>
       <Text style={s.muted}>
-        Optional review targets, not a diagnosis. Blank water targets do not
-        generate water alerts.
+        These optional targets add checks to the standard pond warnings.
+        Leave them blank to use the standard checks alone.
       </Text>
       {(
         [
@@ -641,18 +644,36 @@ function ConsultantSession() {
       ))}
     </View>
   );
-  const flags = (p: ConsultantPond) => (
-    <>
-      {consultantIssues(p).map((issue) => (
-        <Text key={issue} style={s.badge}>
-          {issue}
-        </Text>
-      ))}
-      {consultantOverdue(p) && (
-        <Text style={s.muted}>Overdue · {overdueReadings(p).join(", ")}</Text>
-      )}
-    </>
-  );
+  const flags = (p: ConsultantPond, expanded = false) => {
+    const { visible, more } = pondBadges(p);
+    const gaps = recordGaps(p);
+    return (
+      <>
+        {(expanded ? consultantAlerts(p) : visible).map((alert, i) => (
+          <View key={alert.code + i} style={expanded ? s.alertItem : undefined}>
+            <Text style={[s.badge, s[alert.severity]]}>
+              {expanded && alertLabel(alert.severity) + " · "}
+              {alert.title}
+            </Text>
+            {expanded && (
+              <>
+                {!!alert.date && <Text style={s.muted}>{alert.date}</Text>}
+                {!!alert.detail && <Text style={s.body}>{alert.detail}</Text>}
+                <Text style={s.body}>{alert.action}</Text>
+              </>
+            )}
+          </View>
+        ))}
+        {!expanded && more > 0 && <Text style={s.muted}>+{more} more</Text>}
+        {consultantOverdue(p) && (
+          <Text style={s.muted}>Overdue · {overdueReadings(p).join(", ")}</Text>
+        )}
+        {gaps.length > 0 && (
+          <Text style={s.muted}>Check data · {gaps.join(", ")}</Text>
+        )}
+      </>
+    );
+  };
   const metrics = (p: ConsultantPond) => (
     <View style={s.metrics}>
       {readouts(p).map(([label, value, date]) => (
@@ -1129,8 +1150,9 @@ function ConsultantSession() {
                   </Text>
                 )}
                 <Text style={s.muted}>
-                  Review flags use farm targets and weak feeding responses.
-                  Overdue means oxygen, pH or feed records are missing or late.
+                  Flags include pond warnings, lab results, performance and farm
+                  targets. Overdue means oxygen, pH or feed records are missing
+                  or late.
                 </Text>
                 {farm?.scope.allPonds && (
                   <Button
@@ -1241,11 +1263,6 @@ function ConsultantSession() {
             />
             <View style={s.recap} accessibilityViewIsModal>
               <View style={s.between}>
-                <Ionicons
-                  name="sparkles-outline"
-                  size={20}
-                  color={colors.text}
-                />
                 <View style={{ flex: 1 }}>
                   <Text accessibilityRole="header" style={s.h3}>
                     Orson recap
@@ -1268,6 +1285,25 @@ function ConsultantSession() {
                 >
                   {browse.recap || "Reviewing this block’s ponds…"}
                 </Text>
+                {browse.recapActions.length > 0 && (
+                  <View style={s.alertItem}>
+                    <Text style={s.h3} accessibilityRole="header">
+                      Next actions
+                    </Text>
+                    {browse.recapActions.map(
+                      ({ ponds, action, severity }, index) => (
+                        <View key={index} style={s.alertItem}>
+                          <Text style={[s.badge, s[severity]]}>
+                            {ponds.join(", ")} · {alertLabel(severity)}
+                          </Text>
+                          <Text selectable style={s.body}>
+                            {action}
+                          </Text>
+                        </View>
+                      ),
+                    )}
+                  </View>
+                )}
               </ScrollView>
             </View>
           </View>
@@ -1425,7 +1461,7 @@ function ConsultantSession() {
                     Day {number(model.detail.pond.cultureDay)} · Density{" "}
                     {number(model.detail.pond.density, "/m²")}
                   </Text>
-                  {flags(model.detail.pond)}
+                  {flags(model.detail.pond, true)}
                   {lenses}
                   {metrics(model.detail.pond)}
                   <Text style={s.muted}>
@@ -1653,6 +1689,11 @@ const s = StyleSheet.create({
     gap: 9,
     paddingVertical: 10,
   },
+  alertItem: { marginVertical: 8, gap: 3 },
+  critical: { color: "#991b1b", backgroundColor: "#fee2e2" },
+  warning: { color: colors.warningText, backgroundColor: colors.warningInset },
+  performance: { color: "#425e78", backgroundColor: "#edf2f6" },
+  records: { color: "#425e78", backgroundColor: "#edf2f6" },
   badge: {
     color: colors.warningText,
     backgroundColor: colors.warningInset,

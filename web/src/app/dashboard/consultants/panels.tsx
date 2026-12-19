@@ -484,8 +484,8 @@ export function AccessPanel({
       <section className={styles.panel}>
         <h2>Farm review targets</h2>
         <p>
-          These targets flag readings for consultant review. They do not
-          diagnose a problem or replace your farm’s operating procedures.
+          These optional targets add checks to the standard pond warnings.
+          Leave them blank to use the standard checks alone.
         </p>
         <form
           onSubmit={(e) => {

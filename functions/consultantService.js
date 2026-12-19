@@ -3,6 +3,7 @@ const { HttpsError } = require("firebase-functions/v2/https");
 const { hasUserPermission } = require("./shared/permissions");
 const { getFarmDateKey } = require("./shared/orsonDomain/farmDate");
 const P = require("./consultantPolicy");
+const { blockActions } = require("./shared/consultantReview");
 
 function createConsultantService({ db, now = Date.now, generateInsights }) {
   const grantRef = (companyId, uid) =>
@@ -99,7 +100,7 @@ function createConsultantService({ db, now = Date.now, generateInsights }) {
     if (!(await db.doc(`consultantCompanies/${companyId}`).get()).exists)
       return;
     // Read the current pond in a transaction, rather than replaying an old event.
-    await db.runTransaction(async (tx) => {
+    return db.runTransaction(async (tx) => {
       const [enabled, company, pond] = await Promise.all([
         tx.get(db.doc(`consultantCompanies/${companyId}`)),
         tx.get(db.doc(`companies/${companyId}`)),
@@ -111,16 +112,15 @@ function createConsultantService({ db, now = Date.now, generateInsights }) {
         tx.delete(ref);
         return;
       }
-      tx.set(
-        ref,
-        P.summarizePond(
-          companyId,
-          pondId,
-          pond.data(),
-          company.data().timeZone || "UTC",
-          now(),
-        ),
+      const summary = P.summarizePond(
+        companyId,
+        pondId,
+        pond.data(),
+        company.data().timeZone || "UTC",
+        now(),
       );
+      tx.set(ref, summary);
+      return summary;
     });
   }
   async function enableCompany(companyId) {
@@ -203,28 +203,29 @@ function createConsultantService({ db, now = Date.now, generateInsights }) {
       );
     }
     const timeZone = ctx.company.timeZone || "UTC";
-    const farmDate = getFarmDateKey(new Date(now()), timeZone);
-    const ponds = docs
-      .filter((s) => s.exists)
-      .map((s) => {
-        const p = s.data();
-        return {
-          ...p,
-          targets: P.targets(marker?.targets),
-          farmDate,
-          cultureDay:
-            p.cultureDay === null
-              ? null
-              : Math.max(
-                  0,
-                  p.cultureDay +
-                    Math.floor(
-                      (Date.parse(farmDate) - Date.parse(p.farmDate)) /
-                        86400000,
-                    ),
-                ),
-        };
-      });
+    const time = now();
+    const farmDate = getFarmDateKey(new Date(time), timeZone);
+    const summaries = docs.filter((s) => s.exists).map((s) => s.data());
+    // Upgrade old snapshots lazily, limited to this consultant's approved ponds.
+    // Recheck at the start of the farm day and when timed readings expire.
+    const stale = summaries
+      .map((p, i) => ({ p, i }))
+      .filter(
+        ({ p }) =>
+          !p.alerts ||
+          (p.active &&
+            (p.farmDate !== farmDate || (p.nextCheck && p.nextCheck <= time))),
+      );
+    for (let i = 0; i < stale.length; i += 10) {
+      await Promise.all(
+        stale.slice(i, i + 10).map(async ({ p, i }) => {
+          summaries[i] = await refreshPond(ctx.companyId, p.id);
+        }),
+      );
+    }
+    const ponds = summaries
+      .filter(Boolean)
+      .map((p) => ({ ...p, targets: P.targets(marker?.targets) }));
     const notes = await notesFor(ctx);
     await recheck(ctx);
     return {
@@ -672,6 +673,7 @@ function createConsultantService({ db, now = Date.now, generateInsights }) {
           snap.data(),
           ctx.company.timeZone || "UTC",
           time,
+          { includeLabGuidance: true },
         );
         if (pond.active && pond.blockKey === blockKey) ponds.push(pond);
       }
@@ -687,10 +689,10 @@ function createConsultantService({ db, now = Date.now, generateInsights }) {
         company: ctx.company,
         evidence: P.blockEvidence(ponds, reviewTargets),
         question:
-          "Recap only this block's approved active ponds in at most 100 words. Use up to three short lines. Prioritize listed issues with pond names, values and dates. Separate overdue or missing records from target breaches. Give one practical verification step. Mention omitted flagged ponds if any. If there are no flags, say so without implying safety. Never invent targets, measurements or other ponds.",
+          "Recap only this block's approved active ponds in up to three short lines. Name the most urgent ponds, including lab warnings, with values and dates when available. Separate performance concerns and record gaps from active warnings. The interface lists next actions separately, so summarize findings only. Mention omitted flagged ponds if any. If there are no flags, say so without implying safety. Never invent targets, measurements or other ponds.",
       });
       await recheck(ctx);
-      return { answer };
+      return { answer, actions: blockActions(ponds, reviewTargets) };
     }
     if (["detail", "export", "insights"].includes(action)) {
       const pondId = P.id(data.pondId);
@@ -718,6 +720,7 @@ function createConsultantService({ db, now = Date.now, generateInsights }) {
           pondSnap.data(),
           ctx.company.timeZone || "UTC",
           now(),
+          { includeLabGuidance: action === "detail" },
         ),
         targets: P.targets(marker?.targets),
       };

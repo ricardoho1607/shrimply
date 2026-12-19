@@ -218,3 +218,39 @@ test('block recap uses only approved active ponds from one farm and one block', 
   }});
   await assert.rejects(recap(), {code:'permission-denied'});
 });
+
+test('lab warnings, details and next actions stay inside approved ponds, then expire on farm day change', async () => {
+  await grant('a','consultant',limited,{useOrson:true});
+  for(const [id,reportType] of [['p1','plankton'],['p2','water_quality']]) {
+    await db.doc('companies/a/ponds/'+id).update({blockId:'north',
+      latestLabStatus:{reportType,status:'critical',sampleDate:'2026-10-20',mainIssue:'Sample finding',recommendations:['Check the plankton sample.'],notes:'private-report'},
+      samplings:[{date:'2026-10-27',doMorning:6,phMorning:8,feed:10}]});
+  }
+  const list = async ()=>(await call('list')).clients[0].ponds;
+  const ponds = await list();
+  const detail = (await call('detail',{companyId:'a',pondId:'p1'})).pond;
+  assert.equal(detail.alerts[0].title,ponds[0].alerts[0].title);
+  assert.equal(detail.alerts[0].detail,'Sample finding');
+  assert.equal(detail.alerts[0].action,'Check the plankton sample.');
+  assert.doesNotMatch(JSON.stringify(detail),/private-report/);
+  const result = await call('insights',{companyId:'a',blockKey:'id:north'});
+  assert.deepEqual(result.actions.map(a=>a.ponds),[['a-p1']]);
+  assert.equal(result.actions[0].action,detail.alerts[0].action);
+  const single = await call('insights',{companyId:'a',pondId:'p1',question:'Review'});
+  assert.doesNotMatch(JSON.stringify([ponds,result.answer,single.answer]),/Sample finding|Check the plankton sample|private-report/);
+  assert.match(result.answer,/Plankton lab/);
+  assert.doesNotMatch(JSON.stringify([ponds,result]),/private-report|a-p2|Water quality lab/);
+  service = createConsultantService({db,now:()=>clock+86400000});
+  assert.deepEqual((await list())[0].alerts,[]);
+});
+
+test('older cache entries update and timestamped oxygen warnings expire without a pond write', async () => {
+  await grant();
+  await db.doc('companies/a/ponds/p1').update({samplings:[{date:'2026-10-26',measuredAt:'2026-10-26T02:00:00Z',doMorning:3}]});
+  await db.doc('consultantCompanies/a').set({enabled:true,ready:true});
+  await db.doc('companies/a/consultantPonds/p1').set({id:'p1',active:true,farmDate:'2026-10-27'});
+  const list = async ()=>(await call('list')).clients[0].ponds[0];
+  assert.equal((await list()).alerts[0].code,'low_do');
+  service = createConsultantService({db,now:()=>clock+3600001});
+  assert.deepEqual((await list()).alerts,[]);
+});

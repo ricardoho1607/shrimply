@@ -1,8 +1,10 @@
 import {
   consultantIssues,
+  consultantAlerts,
+  recordGaps,
   overdueReadings,
 } from "../functions/shared/consultantReview";
-export { consultantIssues, overdueReadings };
+export { consultantIssues, consultantAlerts, overdueReadings, recordGaps };
 
 export type ConsultantPermissions = {
   viewFinance: boolean;
@@ -47,7 +49,22 @@ export type ConsultantHistory = {
   salinity: number | null;
   feedingResponse: string | null;
 };
+export type ConsultantAlert = {
+  code: string;
+  title: string;
+  detail: string;
+  severity: "critical" | "warning" | "performance";
+  date: string | null;
+  action: string;
+};
+export type ConsultantAction = {
+  severity: ConsultantAlert["severity"] | "records";
+  ponds: string[];
+  action: string;
+};
 export type ConsultantPond = {
+  alerts: ConsultantAlert[];
+  missing: string[];
   id: string;
   companyId: string;
   name: string;
@@ -165,6 +182,8 @@ export function consultantBlocks<T extends ConsultantPond>(ponds: T[]) {
   );
 }
 export const attentionOrder = (a: ConsultantPond, b: ConsultantPond) =>
+  Number(consultantAlerts(b)[0]?.severity === "critical") -
+    Number(consultantAlerts(a)[0]?.severity === "critical") ||
   consultantIssues(b).length - consultantIssues(a).length ||
   Number(consultantOverdue(b)) - Number(consultantOverdue(a)) ||
   a.name.localeCompare(b.name, undefined, { numeric: true });
@@ -173,3 +192,19 @@ export const consultantNumber = (value: number | null, unit = "") =>
   value === null || !Number.isFinite(value)
     ? "Missing"
     : `${Number(value.toFixed(2))}${unit}`;
+
+export const alertLabel = (severity: ConsultantAction["severity"]) =>
+  ({
+    critical: "Critical",
+    warning: "Warning",
+    performance: "Performance",
+    records: "Records",
+  })[severity];
+
+export function pondBadges(pond: ConsultantPond) {
+  const alerts = consultantAlerts(pond);
+  const lab = alerts.find((a) => a.code === "lab_report_risk");
+  const visible = alerts.slice(0, 2);
+  if (lab && !visible.includes(lab)) visible[1] = lab;
+  return { visible, more: alerts.length - visible.length };
+}
