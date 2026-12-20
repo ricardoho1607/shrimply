@@ -118,6 +118,9 @@ function pondAlerts(pond, timeZone, now, { includeLabGuidance = false } = {}) {
         : item.severity,
       date: item.observedAt || null,
       detail: item.label,
+      // Reuse the regular pond translator’s measurement fields. Lab text stays in the branch above.
+      ...(item.displayValues ? { displayValues: item.displayValues } : {}),
+      ...(typeof item.value === "number" ? { value: item.value } : {}),
       action:
         item.recommendation ||
         "Verify the latest pond readings with the farm team.",

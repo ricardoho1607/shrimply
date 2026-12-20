@@ -7,6 +7,7 @@ const cell = (value: unknown) => {
 export function consultantCsv(
   companyName: string,
   detail: ConsultantDetail,
+  translate: (key: string) => string = (key) => key,
 ): string {
   const rows: unknown[][] = [
     [
@@ -21,7 +22,7 @@ export function consultantCsv(
       "Temperature (°C)",
       "Salinity (ppt)",
       "Feeding response",
-    ],
+    ].map((key) => translate(key)),
     ...detail.history.map((h) => [
       companyName,
       detail.pond.name,
@@ -33,7 +34,7 @@ export function consultantCsv(
       h.ph,
       h.temperature,
       h.salinity,
-      h.feedingResponse,
+      h.feedingResponse && translate(h.feedingResponse),
     ]),
   ];
   return "\uFEFF" + rows.map((row) => row.map(cell).join(",")).join("\r\n");

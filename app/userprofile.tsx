@@ -9,6 +9,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { useRouter } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
 import { useAuth } from '../context/AuthContext';
+import { consultantText } from '../shared/consultantCopy';
 import { useLanguage } from '../context/LanguageContext';
 import { MAX_PROFILE_NICKNAME_LENGTH } from '../shared/userProfile';
 import { uploadProfileImage } from './utils/imageUpload';
@@ -20,7 +21,8 @@ type ProfileDraft = { uid?: string; name?: string; nickname?: string; phone?: st
 export default function UserProfileScreen() {
   const router = useRouter();
   const { user, updateUserProfile } = useAuth();
-  const { t } = useLanguage();
+  const { t, currentLanguage } = useLanguage();
+  const copy = t.userProfile;
   const [draft, setDraft] = useState<ProfileDraft>(() => ({ uid: user?.uid }));
   const [loading, setLoading] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -47,7 +49,7 @@ export default function UserProfileScreen() {
       const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
       
       if (status !== 'granted') {
-        Alert.alert('Permission Denied', 'We need camera roll permissions to upload a profile picture.');
+        Alert.alert(copy.permissionDenied, copy.libraryPermission);
         return;
       }
 
@@ -63,7 +65,7 @@ export default function UserProfileScreen() {
       }
     } catch (error) {
       console.error('Error picking image:', error);
-      Alert.alert('Error', 'Failed to pick image');
+      Alert.alert(t.messages.error, copy.pickFailed);
     }
   };
 
@@ -72,7 +74,7 @@ export default function UserProfileScreen() {
       const { status } = await ImagePicker.requestCameraPermissionsAsync();
       
       if (status !== 'granted') {
-        Alert.alert('Permission Denied', 'We need camera permissions to take a photo.');
+        Alert.alert(copy.permissionDenied, copy.cameraPermission);
         return;
       }
 
@@ -87,18 +89,18 @@ export default function UserProfileScreen() {
       }
     } catch (error) {
       console.error('Error taking photo:', error);
-      Alert.alert('Error', 'Failed to take photo');
+      Alert.alert(t.messages.error, copy.photoFailed);
     }
   };
 
   const showImageOptions = () => {
     Alert.alert(
-      'Profile Picture',
-      'Choose an option',
+      copy.picture,
+      copy.choose,
       [
-        { text: 'Take Photo', onPress: takePhoto },
-        { text: 'Choose from Library', onPress: pickImage },
-        { text: 'Cancel', style: 'cancel' }
+        { text: copy.takePhoto, onPress: takePhoto },
+        { text: copy.library, onPress: pickImage },
+        { text: t.actions.cancel, style: 'cancel' }
       ]
     );
   };
@@ -106,7 +108,7 @@ export default function UserProfileScreen() {
   const handleSave = async () => {
     if (!user || !updateUserProfile || loading) return;
     if (!name.trim()) {
-      Alert.alert('Required Field', 'Please enter your name');
+      Alert.alert(copy.required, copy.nameRequired);
       return;
     }
 
@@ -120,7 +122,7 @@ export default function UserProfileScreen() {
           imageUrl = await uploadProfileImage(draft.photo, user.uid);
         } catch (uploadError) {
           console.error('Image upload failed:', uploadError);
-          Alert.alert('Upload Failed', 'Could not upload your profile picture. Please try again.');
+          Alert.alert(copy.uploadFailed, copy.retryUpload);
           return;
         } finally {
           setUploading(false);
@@ -135,12 +137,12 @@ export default function UserProfileScreen() {
         ...(imageUrl ? { profileImage: imageUrl } : {}),
       });
 
-      Alert.alert('Success', 'Profile updated successfully!', [
+      Alert.alert(t.messages.success, copy.updated, [
         { text: 'OK', onPress: closeProfile }
       ]);
     } catch (error: any) {
       console.error('Error updating profile:', error);
-      Alert.alert('Error', 'Failed to update profile. Please try again.');
+      Alert.alert(t.messages.error, copy.retrySave);
     } finally {
       setLoading(false);
       setUploading(false);
@@ -152,14 +154,14 @@ export default function UserProfileScreen() {
       <StatusBar barStyle="dark-content" />
       
       <SafeAreaView style={styles.topSafeArea} edges={['top', 'left', 'right']}>
-        <FarmPageHeader title="My Profile" onBack={closeProfile} backLabel={t.actions?.back || 'Go back'} backDisabled={loading} />
+        <FarmPageHeader title={copy.title} onBack={closeProfile} backLabel={t.actions.back} backDisabled={loading} />
       </SafeAreaView>
 
       <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
         <ScrollView style={[styles.scrollView, farmEdgeStyles.underHeaderScroll]} contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
           {/* Profile Picture Section */}
           <View style={styles.profileImageSection}>
-            <TouchableOpacity style={styles.profileImageContainer} onPress={showImageOptions} disabled={loading} accessibilityRole="button" accessibilityLabel="Change profile photo">
+            <TouchableOpacity style={styles.profileImageContainer} onPress={showImageOptions} disabled={loading} accessibilityRole="button" accessibilityLabel={copy.changePhoto}>
               {profileImage ? (
                 <Image source={{ uri: profileImage }} style={styles.profileImage} />
               ) : (
@@ -175,26 +177,26 @@ export default function UserProfileScreen() {
                 )}
               </View>
             </TouchableOpacity>
-            <Text style={styles.profileImageHint}>Tap to change profile picture</Text>
-            {uploading && <Text style={styles.uploadingText}>Uploading image...</Text>}
+            <Text style={styles.profileImageHint}>{copy.photoHint}</Text>
+            {uploading && <Text style={styles.uploadingText}>{copy.uploadingImage}</Text>}
           </View>
 
           {/* User Info Card */}
           <View style={styles.card}>
             <View style={styles.cardHeader}>
               <Ionicons name="person-circle" size={24} color={farmSurfaceColors.text} />
-              <Text style={styles.cardTitle}>Personal Information</Text>
+              <Text style={styles.cardTitle}>{copy.personal}</Text>
             </View>
 
             <View style={styles.inputGroup}>
-              <Text style={styles.label}>Full Name *</Text>
+              <Text style={styles.label}>{copy.fullName} *</Text>
               <TextInput
                 style={styles.input}
                 value={name}
                 onChangeText={name => setDraft(current => ({ ...current, name }))}
-                accessibilityLabel="Full name"
+                accessibilityLabel={copy.fullName}
                 editable={!loading}
-                placeholder="Enter your full name"
+                placeholder={copy.nameHint}
                 placeholderTextColor={farmSurfaceColors.mutedText}
               />
             </View>
@@ -214,23 +216,23 @@ export default function UserProfileScreen() {
             </View>
 
             <View style={styles.inputGroup}>
-              <Text style={styles.label}>Email</Text>
+              <Text style={styles.label}>{t.forms.email}</Text>
               <View style={styles.disabledInput}>
                 <Text style={styles.disabledText}>{user?.email}</Text>
                 <Ionicons name="lock-closed" size={16} color={farmSurfaceColors.mutedText} />
               </View>
-              <Text style={styles.hint}>Email cannot be changed</Text>
+              <Text style={styles.hint}>{copy.emailHint}</Text>
             </View>
 
             <View style={styles.inputGroup}>
-              <Text style={styles.label}>Phone Number</Text>
+              <Text style={styles.label}>{t.forms.phoneNumber}</Text>
               <TextInput
                 style={styles.input}
                 value={phone}
                 onChangeText={phone => setDraft(current => ({ ...current, phone }))}
-                accessibilityLabel="Phone number"
+                accessibilityLabel={t.forms.phoneNumber}
                 editable={!loading}
-                placeholder="Enter your phone number"
+                placeholder={copy.phoneHint}
                 placeholderTextColor={farmSurfaceColors.mutedText}
                 keyboardType="phone-pad"
               />
@@ -241,29 +243,30 @@ export default function UserProfileScreen() {
           <View style={styles.card}>
             <View style={styles.cardHeader}>
               <Ionicons name="shield-checkmark" size={24} color={farmSurfaceColors.text} />
-              <Text style={styles.cardTitle}>Account Information</Text>
+              <Text style={styles.cardTitle}>{copy.account}</Text>
             </View>
 
             <View style={styles.infoRow}>
-              <Text style={styles.infoLabel}>Role</Text>
+              <Text style={styles.infoLabel}>{copy.role}</Text>
               <View style={styles.roleBadge}>
                 <Text style={styles.roleText}>
-                  {user?.role === 'owner' ? 'Farm Owner' :
-                   user?.role === 'co-owner' ? 'Co-owner' :
-                   user?.role === 'manager' ? 'Manager' :
-                   user?.role === 'technician' ? 'Technician' :
-                   user?.role === 'mechanic' ? 'Mechanic' :
-                   user?.role === 'admin' ? 'Administrator' :
-                   user?.role === 'buyer' ? 'Buyer' : 'Member'}
+                  {user?.role === 'owner' ? t.roleSelection.farmOwner :
+                   user?.role === 'co-owner' ? t.roleSelection.coOwner :
+                   user?.role === 'manager' ? t.roleSelection.manager :
+                   user?.role === 'technician' ? t.shrimpReports.technician :
+                   user?.role === 'mechanic' ? t.roleSelection.mechanic :
+                   user?.role === 'admin' ? t.roleSelection.administrator :
+                   user?.role === 'consultant' ? consultantText('Consultant', currentLanguage) :
+                   user?.role === 'buyer' ? copy.buyer : copy.member}
                 </Text>
               </View>
             </View>
 
             {user?.joinedDate && (
               <View style={styles.infoRow}>
-                <Text style={styles.infoLabel}>Member Since</Text>
+                <Text style={styles.infoLabel}>{copy.joined}</Text>
                 <Text style={styles.infoValue}>
-                  {new Date(user.joinedDate).toLocaleDateString('en-US', { 
+                  {new Date(user.joinedDate).toLocaleDateString(currentLanguage, {
                     year: 'numeric', 
                     month: 'long', 
                     day: 'numeric' 
@@ -284,13 +287,13 @@ export default function UserProfileScreen() {
               <>
                 <ActivityIndicator color={farmSurfaceColors.onPrimary} />
                 <Text style={styles.saveButtonText}>
-                  {uploading ? 'Uploading...' : 'Saving...'}
+                  {uploading ? copy.uploading : copy.saving}
                 </Text>
               </>
             ) : (
               <>
                 <Ionicons name="checkmark-circle" size={22} color={farmSurfaceColors.onPrimary} />
-                <Text style={styles.saveButtonText}>Save Changes</Text>
+                <Text style={styles.saveButtonText}>{t.companySetup.saveChanges}</Text>
               </>
             )}
           </TouchableOpacity>

@@ -2,6 +2,7 @@ import type { ColorValue } from 'react-native';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 
 export type DashboardIconName =
+  | 'consultants'
   | 'company-details'
   | 'watchlist'
   | 'attention'
@@ -42,6 +43,8 @@ interface DashboardIconProps {
 export default function DashboardIcon({ name, size = 22, color = '#0d2137', strokeWidth = 1.75 }: DashboardIconProps) {
   const icon = (() => {
     switch (name) {
+      case 'consultants':
+        return <><Circle cx="9" cy="8" r="3.5"/><Path d="M2.5 20v-1a6.5 5 0 0 1 13 0v1M15.5 5a3.3 3.3 0 0 1 0 6.5M17.5 14.5c2.6.6 4 2.1 4 4.5v1"/></>;
       case 'company-details':
         return <><Path d="M4 19V9l8-4 8 4v10"/><Path d="M8 19v-5h8v5"/><Path d="M3 20h18"/><Path d="M6.5 10.5c1 .7 2 .7 3 0s2-.7 3 0 2 .7 3 0 2 .7 3 0"/></>;
       case 'watchlist':

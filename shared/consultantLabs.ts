@@ -27,13 +27,16 @@ export const labStatus = {
   unknown: "Unrated",
 };
 
-export function labDate(date: string) {
-  return new Date(date + "T00:00:00Z").toLocaleDateString("en-GB", {
-    timeZone: "UTC",
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  });
+export function labDate(date: string, language = "en") {
+  return new Date(date + "T00:00:00Z").toLocaleDateString(
+    language === "en" ? "en-GB" : language,
+    {
+      timeZone: "UTC",
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+    },
+  );
 }
 
 export function labUnit(reading: LabReading) {
@@ -45,17 +48,25 @@ export function labUnit(reading: LabReading) {
     : unit + " as " + basis;
 }
 
-export function labValue(value: LabReading["value"], unit = "") {
+export function labValue(
+  value: LabReading["value"],
+  unit = "",
+  language = "en",
+) {
   if (typeof value === "string") return value;
   return (
-    value.toLocaleString("en-US", { maximumSignificantDigits: 17 }) +
+    value.toLocaleString(language, { maximumSignificantDigits: 17 }) +
     (unit === "%" ? "%" : "")
   );
 }
 
 // Compare the same test from the preceding sample of this report type.
 // A change of units or measurement basis can make two numbers misleading.
-export function labComparison(samples: ConsultantLabSample[], index: number) {
+export function labComparison(
+  samples: ConsultantLabSample[],
+  index: number,
+  language = "en",
+) {
   const sample = samples[index];
   const previous = samples
     .slice(index + 1)
@@ -70,9 +81,9 @@ export function labComparison(samples: ConsultantLabSample[], index: number) {
       reading.basis !== "Basis unknown";
     return {
       ...reading,
-      display: labValue(reading.value, reading.unit),
+      display: labValue(reading.value, reading.unit, language),
       unitLabel: labUnit(reading),
-      prior: comparable ? labValue(prior.value, prior.unit) : null,
+      prior: comparable ? labValue(prior.value, prior.unit, language) : null,
     };
   });
   return { rows, previous: previous?.sampleDate };

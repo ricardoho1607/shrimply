@@ -15,11 +15,12 @@ import { useSidebar } from '../../context/sidebarContext';
 import { usePondAlerts } from '../hooks/usePondAlerts';
 import { hasFarmPermission } from '../../shared/permissions';
 import { getProfileDisplayName } from '../../shared/userProfile';
+import { consultantText } from '../../shared/consultantCopy';
 import { feedCalculatorCopy } from '../../shared/feedCalculatorI18n';
 import DashboardIcon, { type DashboardIconName } from './icons/DashboardIcon';
 
 const DASHBOARD_ICON_NAMES: Record<string, DashboardIconName> = {
-  home: 'home', 'orson-ai': 'orson-ai',
+  consultants: 'consultants', home: 'home', 'orson-ai': 'orson-ai',
   'harvest-projections': 'harvest-projections', notifications: 'notifications', finance: 'finance', reports: 'reports',
   'financial-reports': 'financial-reports', 'sampling-reports': 'sampling-reports', 'daily-operations': 'daily-operations',
   'cycle-reports': 'cycle-reports', inventory: 'inventory', 'feeds-additives': 'feeds-additives',
@@ -223,7 +224,7 @@ export const RegularSidebar: React.FC = () => {
         {canUseOrson && <DrawerMenuItem icon="orson-ai" text={t.sidebar.aiAssistant} onPress={() => navigateAndClose('/AIChat')} />}
         {canUseOrson && hasFinanceAccess && <DrawerMenuItem icon="harvest-projections" text={t.financialReports?.harvestProjection || 'Harvest Projections'} onPress={() => navigateAndClose('/harvest-projection')} />}
         <DrawerMenuItem icon="notifications" badge={unreadCount} text={t.sidebar.notifications} onPress={() => navigateAndClose('/notifications')} />
-        <DrawerMenuItem icon="people-outline" text="Consultant workspace" onPress={() => navigateAndClose('/consultants')} />
+        <DrawerMenuItem icon="consultants" text={consultantText('Consultant workspace', currentLanguage)} onPress={() => navigateAndClose('/consultants')} />
         <ToolsMenu drawer onOpenCalculator={() => navigateAndClose('/feed-calculator')} />
 
         <Text style={styles.drawerSection}>{sections.business}</Text>
@@ -277,7 +278,7 @@ export const BuyerSidebar: React.FC = () => {
         <Text style={styles.drawerSection}>{drawerSections[currentLanguage].services}</Text>
         <DrawerMenuItem icon="document-text-outline" text="My Listings" onPress={() => navigateAndClose('/marketplace/buyerlisting')} />
         <DrawerMenuItem icon="notifications" text={t.sidebar.notifications} onPress={() => navigateAndClose('/notifications')} />
-        <DrawerMenuItem icon="people-outline" text="Consultant workspace" onPress={() => navigateAndClose('/consultants')} />
+        <DrawerMenuItem icon="consultants" text={consultantText('Consultant workspace', currentLanguage)} onPress={() => navigateAndClose('/consultants')} />
       </ScrollView>
       <DrawerFooter
         bottomInset={insets.bottom}
@@ -290,7 +291,6 @@ export const BuyerSidebar: React.FC = () => {
 };
 
 export const StaticSidebar: React.FC = () => {
-  const insets = useSafeAreaInsets();
   const { user, company, signOut } = useAuth();
   const { t, currentLanguage } = useLanguage();
   const router = useRouter();
@@ -376,7 +376,7 @@ export const StaticSidebar: React.FC = () => {
             </>
           )}
           <View style={styles.separator} />
-          <MenuButton icon="people-outline" text="Consultant workspace" onPress={() => navigateTo('/consultants')} />
+          <MenuButton icon="consultants" text={consultantText('Consultant workspace', currentLanguage)} onPress={() => navigateTo('/consultants')} />
           <MenuButton icon="settings" text={t.nav.settings} onPress={() => navigateTo('/settings')} color="#0d2137" />
           <MenuButton icon="logout" text={t.sidebar.signOut} onPress={handleSignOut} color="#ff3b30" />
         </View>
@@ -421,7 +421,7 @@ export const StaticBuyerSidebar: React.FC = () => {
         <View style={styles.menuContainer}>
           <MenuButton icon="business" text="Suppliers" onPress={() => navigateTo('/indexbuyer')} active color="#27AE60" />
           <View style={styles.separator} />
-          <MenuButton icon="people-outline" text="Consultant workspace" onPress={() => navigateTo('/consultants')} />
+          <MenuButton icon="consultants" text={consultantText('Consultant workspace', currentLanguage)} onPress={() => navigateTo('/consultants')} />
           <MenuButton icon="settings" text={t.nav.settings} onPress={() => navigateTo('/settings')} color="#0d2137" />
           <MenuButton icon="logout" text={t.sidebar.signOut} onPress={handleSignOut} color="#ff3b30" />
         </View>

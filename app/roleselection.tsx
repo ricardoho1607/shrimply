@@ -6,6 +6,7 @@ import { View, Text, TouchableOpacity, StyleSheet, SafeAreaView, ScrollView, Act
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useAuth } from '../context/AuthContext';
 import { useRouter } from 'expo-router';
+import { consultantText } from '../shared/consultantCopy';
 import { useLanguage } from '../context/LanguageContext';
 import OnboardingProgress from './components/onboarding/OnboardingProgress';
 import { farmSurfaceColors } from '../constants/Colors';
@@ -21,9 +22,9 @@ interface RoleOption {
 }
 
 export default function RoleSelectionScreen() {
-  const { completeRoleSelection, user, signOut } = useAuth();
+  const { completeRoleSelection, signOut } = useAuth();
   const router = useRouter();
-  const { t } = useLanguage();
+  const { t, currentLanguage } = useLanguage();
   const [loading, setLoading] = useState(false);
   const [selectedRole, setSelectedRole] = useState<string | null>(null);
 
@@ -119,7 +120,19 @@ export default function RoleSelectionScreen() {
       ],
       requiresCompany: true
     },
-    { id: 'consultant', title: 'Consultant', description: 'Monitor and advise multiple farm companies.', icon: 'people-outline', features: ['Approved client access', 'Compare ponds', 'Advice and follow-ups', 'Personal watchlist'], requiresCompany: false },
+    {
+      id: 'consultant',
+      title: consultantText('Consultant', currentLanguage),
+      description: consultantText('Monitor and advise multiple farm companies.', currentLanguage),
+      icon: 'people-outline',
+      features: [
+        consultantText('Approved client access', currentLanguage),
+        consultantText('Compare ponds', currentLanguage),
+        consultantText('Advice & follow-ups', currentLanguage),
+        consultantText('Personal watchlist', currentLanguage),
+      ],
+      requiresCompany: false,
+    },
   ];
 
   const handleRoleSelect = async (role: RoleOption) => {
@@ -260,13 +273,13 @@ export default function RoleSelectionScreen() {
               try {
                 await signOut();
                 router.replace('/auth');
-              } catch (e) {
-                Alert.alert('Error', 'Failed to logout');
+              } catch {
+                Alert.alert(t.messages.error, t.sidebar.signOutFailed);
               }
             }}
           >
             <Ionicons name="log-out-outline" size={18} color={farmSurfaceColors.danger} />
-            <Text style={{ color: farmSurfaceColors.danger, marginLeft: 5, fontWeight: '600' }}>Logout</Text>
+            <Text style={{ color: farmSurfaceColors.danger, marginLeft: 5, fontWeight: '600' }}>{t.sidebar.signOut}</Text>
           </TouchableOpacity>
         </View>
 

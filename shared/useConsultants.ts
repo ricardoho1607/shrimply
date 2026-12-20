@@ -16,6 +16,7 @@ export function useConsultants(
   uid: string | undefined,
   call: ConsultantCall,
   isActive: () => boolean,
+  language?: string,
 ) {
   const [workspace, setWorkspace] = useState<{
     uid: string;
@@ -236,6 +237,7 @@ export function useConsultants(
       const value = await call<{ answer: string }>("insights", {
         ...selected,
         question,
+        ...(language && { language }),
       });
       if (valid(uid) && selection.current === selected) setAnswer(value.answer);
     });
@@ -300,6 +302,7 @@ export function useConsultants(
         call<{ answer: string; actions: ConsultantAction[] }>("insights", {
           companyId,
           blockKey,
+          ...(language && { language }),
         }),
       ),
     paged,

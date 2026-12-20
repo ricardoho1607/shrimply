@@ -187,6 +187,18 @@ test('a verified new user can complete consultant setup without joining a compan
   await assertFails(getDoc(doc(client, 'companies/a/ponds/p1')));
 });
 
+test('pond answers and block recaps only receive supported reply languages', async () => {
+  await grant('a', 'consultant', limited, { useOrson: true });
+  await db.doc('companies/a/ponds/p1').update({ blockId: 'north' });
+  service = createConsultantService({ db, now: () => clock, generateInsights: async ({ replyLanguage }) => replyLanguage || 'default' });
+  const pond = { companyId: 'a', pondId: 'p1', question: 'Review' };
+  const block = { companyId: 'a', blockKey: 'id:north' };
+  assert.equal((await call('insights', { ...pond, language: 'id' })).answer, 'Indonesian');
+  assert.equal((await call('insights', { ...block, language: 'zh' })).answer, 'Simplified Chinese');
+  assert.equal((await call('insights', { ...block, language: 'unknown' })).answer, 'default');
+  assert.equal((await call('insights', pond)).answer, 'default');
+});
+
 test('block recap uses only approved active ponds from one farm and one block', async () => {
   const recap = (blockKey = 'id:north') => call('insights', { companyId: 'a', blockKey, pondIds: ['p2'] });
   for (const c of ['a','b']) {

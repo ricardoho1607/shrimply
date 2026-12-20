@@ -23,6 +23,13 @@ import * as FileSystem from "expo-file-system/legacy";
 import * as Sharing from "expo-sharing";
 import { useRouter, useIsFocused } from "expo-router";
 import app from "../config/firebase";
+import { useLanguage } from "../context/LanguageContext";
+import {
+  consultantText,
+  localizeConsultantAlert,
+  localizeConsultantAction,
+  labReadingText,
+} from "../shared/consultantCopy";
 import { useSidebar } from "../context/sidebarContext";
 import { useAuth } from "../context/AuthContext";
 import { hasFarmPermission } from "../shared/permissions";
@@ -35,7 +42,7 @@ import {
   consultantOverdue,
   overdueReadings,
   reviewCount,
-  consultantNumber as number,
+  consultantNumber,
   consultantPondKey as key,
   type ConsultantPond,
   type ConsultantDetail,
@@ -67,6 +74,15 @@ import FarmPageHeader, {
   farmPageStyles,
 } from "./components/FarmPageHeader";
 import { AppAlert } from "../components/alerts/appAlert";
+
+function useConsultantText() {
+  const { currentLanguage: language } = useLanguage();
+  return {
+    language,
+    tr: (key: string, values?: Record<string, string | number>) =>
+      consultantText(key, language, values),
+  };
+}
 
 const consultantTabs = [
   ["Farms", "company-details"],
@@ -149,9 +165,10 @@ function LabSample({
   samples: ConsultantLabPage["samples"];
   index: number;
 }) {
+  const { tr, language } = useConsultantText();
   const [open, setOpen] = useState(index === 0);
   const sample = samples[index];
-  const { rows, previous } = labComparison(samples, index);
+  const { rows, previous } = labComparison(samples, index, language);
   return (
     <View style={s.card}>
       <Pressable
@@ -161,11 +178,11 @@ function LabSample({
         style={s.between}
       >
         <View style={{ flex: 1 }}>
-          <Text style={s.h3}>{sample.type}</Text>
-          <Text style={s.date}>{labDate(sample.sampleDate)}</Text>
+          <Text style={s.h3}>{tr(sample.type)}</Text>
+          <Text style={s.date}>{labDate(sample.sampleDate, language)}</Text>
         </View>
         <Text style={[s.badge, s[sample.status]]}>
-          {labStatus[sample.status]}
+          {tr(labStatus[sample.status])}
         </Text>
         <Ionicons
           name={open ? "chevron-down" : "chevron-forward"}
@@ -177,35 +194,47 @@ function LabSample({
         <View style={{ marginTop: 12 }}>
           {sample.alerts.map((alert, i) => (
             <View key={i} style={s.alertItem}>
-              <Text style={[s.badge, s[alert.severity]]}>{alert.title}</Text>
-              {!!alert.action && <Text style={s.body}>{alert.action}</Text>}
+              <Text style={[s.badge, s[alert.severity]]}>
+                {tr(alert.title)}
+              </Text>
+              {!!alert.action && (
+                <Text style={s.body}>
+                  {localizeConsultantAction(alert.action, language)}
+                </Text>
+              )}
             </View>
           ))}
           {rows.length ? (
             <>
               <View style={s.labRow}>
-                <Text style={[s.label, s.labName]}>Test</Text>
-                <Text style={[s.label, s.labValue]}>Result</Text>
+                <Text style={[s.label, s.labName]}>{tr("Test")}</Text>
+                <Text style={[s.label, s.labValue]}>{tr("Result")}</Text>
                 {!!previous && (
                   <View style={s.labValue}>
-                    <Text style={[s.label, s.right]}>Previous</Text>
-                    <Text style={[s.date, s.right]}>{labDate(previous)}</Text>
+                    <Text style={[s.label, s.right]}>{tr("Previous")}</Text>
+                    <Text style={[s.date, s.right]}>
+                      {labDate(previous, language)}
+                    </Text>
                   </View>
                 )}
               </View>
               {rows.map((row) => (
                 <View key={row.key} style={s.labRow}>
                   <View style={s.labName}>
-                    <Text style={s.body}>{row.label}</Text>
+                    <Text style={s.body}>
+                      {labReadingText(row.label, language)}
+                    </Text>
                     {!!row.unitLabel && (
-                      <Text style={s.date}>{row.unitLabel}</Text>
+                      <Text style={s.date}>
+                        {labReadingText(row.unitLabel, language)}
+                      </Text>
                     )}
                   </View>
                   <View style={s.labValue}>
                     <Text
                       accessibilityLabel={
                         row.severity
-                          ? row.display + " · " + labStatus[row.severity]
+                          ? row.display + " · " + tr(labStatus[row.severity])
                           : undefined
                       }
                       style={[
@@ -220,21 +249,22 @@ function LabSample({
                   </View>
                   {!!previous && (
                     <Text style={[s.body, s.labValue]}>
-                      {row.prior ?? "N/A"}
+                      {row.prior ?? tr("N/A")}
                     </Text>
                   )}
                 </View>
               ))}
               {!!previous && rows.some((r) => r.prior === null) && (
                 <Text style={s.muted}>
-                  N/A means there is no matching previous reading in the same
-                  units and basis.
+                  {tr(
+                    "N/A means there is no matching previous reading in the same units and basis.",
+                  )}
                 </Text>
               )}
             </>
           ) : (
             <Text style={s.muted}>
-              No measurements recorded for this sample.
+              {tr("No measurements recorded for this sample.")}
             </Text>
           )}
         </View>
@@ -252,19 +282,22 @@ function LabResults({
   busy: boolean;
   loadMore: () => void;
 }) {
+  const { tr } = useConsultantText();
   if (!page.samples.length && !page.nextCursor)
     return (
-      <Text style={s.muted}>No confirmed lab results for this cycle.</Text>
+      <Text style={s.muted}>
+        {tr("No confirmed lab results for this cycle.")}
+      </Text>
     );
   return (
     <View style={{ marginTop: 12 }}>
-      <Text style={s.muted}>Confirmed samples · Current cycle</Text>
+      <Text style={s.muted}>{tr("Confirmed samples · Current cycle")}</Text>
       {page.samples.map((_, index) => (
         <LabSample key={index} samples={page.samples} index={index} />
       ))}
       {!!page.nextCursor && (
         <Button
-          title={busy ? "Loading…" : "Load older samples"}
+          title={busy ? tr("Loading…") : tr("Load older samples")}
           disabled={busy}
           onPress={loadMore}
         />
@@ -345,35 +378,41 @@ function Notes({
   owner?: boolean;
   edit: (note: ConsultantNote) => void;
 }) {
+  const { tr } = useConsultantText();
   return (
     <View>
-      {!standalone && <Text style={s.h2}>Advice & follow-ups</Text>}
+      {!standalone && <Text style={s.h2}>{tr("Advice & follow-ups")}</Text>}
       {!notes.length && (
         <View style={standalone && dashboard.emptyState}>
           <Text style={standalone ? dashboard.emptySubtitle : s.muted}>
-            No advice in this view yet.
+            {tr("No advice in this view yet.")}
           </Text>
         </View>
       )}
       {notes.map((n) => (
         <View style={s.card} key={`${n.companyId}:${n.id}`}>
           <Text style={s.h3}>
-            {n.companyName} · {n.pondName || "Company advice"}
+            {n.companyName} · {n.pondName || tr("Company advice")}
           </Text>
           <Text style={s.badge}>
-            {n.visibility === "draft" ? "Private draft" : n.status}
+            {n.visibility === "draft" ? tr("Private draft") : tr(n.status)}
           </Text>
           <Text style={s.body}>{n.observation}</Text>
           <Text style={s.body}>{n.recommendation}</Text>
           <Text style={s.muted}>
             {n.authorName} ·{" "}
             {n.followUpDate
-              ? `Follow up ${n.followUpDate}`
-              : "No follow-up date"}
+              ? tr("Follow up {date}", { date: n.followUpDate })
+              : tr("No follow-up date")}
           </Text>
-          {!!n.outcome && <Text style={s.body}>Outcome: {n.outcome}</Text>}
+          {!!n.outcome && (
+            <Text style={s.body}>
+              {tr("Outcome:")}
+              {n.outcome}
+            </Text>
+          )}
           {(owner || n.authorId === uid) && (
-            <Button title="Edit / follow up" onPress={() => edit(n)} />
+            <Button title={tr("Edit / follow up")} onPress={() => edit(n)} />
           )}
         </View>
       ))}
@@ -391,6 +430,7 @@ function NoteForm({
   close: () => void;
   ownerReply: boolean;
 }) {
+  const { tr } = useConsultantText();
   const [observation, setObservation] = useState(note.observation || "");
   const [recommendation, setRecommendation] = useState(
     note.recommendation || "",
@@ -415,67 +455,72 @@ function NoteForm({
   };
   return (
     <View>
-      <Text style={s.h2}>{note.id ? "Follow up on advice" : "New advice"}</Text>
+      <Text style={s.h2}>
+        {note.id ? tr("Follow up on advice") : tr("New advice")}
+      </Text>
       <Text style={s.muted}>
-        {note.companyName} · {note.pondName || "Company advice"}
+        {note.companyName} · {note.pondName || tr("Company advice")}
       </Text>
       <Field
-        label="Observation"
+        label={tr("Observation")}
         value={observation}
         onChange={setObservation}
         multiline
         disabled={ownerReply}
       />
       <Field
-        label="Recommendation"
+        label={tr("Recommendation")}
         value={recommendation}
         onChange={setRecommendation}
         multiline
         disabled={ownerReply}
       />
       <Field
-        label="Follow-up date (YYYY-MM-DD)"
+        label={tr("Follow-up date (YYYY-MM-DD)")}
         value={date}
         onChange={setDate}
         disabled={ownerReply}
       />
-      <Text style={s.label}>Status</Text>
+      <Text style={s.label}>{tr("Status")}</Text>
       <View style={s.row}>
         {(["open", "acknowledged", "completed"] as const).map((v) => (
           <Button
             key={v}
-            title={v}
+            title={tr(v)}
             primary={status === v}
             onPress={() => setStatus(v)}
           />
         ))}
       </View>
       <Field
-        label="Outcome / reply"
+        label={tr("Outcome / reply")}
         value={outcome}
         onChange={setOutcome}
         multiline
       />
       <Text style={s.muted}>
-        Drafts are private. Shared advice is visible to approved people in this
-        farm.
+        {tr(
+          "Drafts are private. Shared advice is visible to approved people in this farm.",
+        )}
       </Text>
       {note.visibility !== "shared" && (
         <Button
-          title="Save draft"
+          title={tr("Save draft")}
           disabled={model.busy || !observation || !recommendation}
           onPress={() => void save("draft")}
         />
       )}
       <Button
         title={
-          note.visibility === "shared" ? "Save changes" : "Share with farm"
+          note.visibility === "shared"
+            ? tr("Save changes")
+            : tr("Share with farm")
         }
         primary
         disabled={model.busy || !observation || !recommendation}
         onPress={() => void save("shared")}
       />
-      <Button title="Cancel" onPress={close} />
+      <Button title={tr("Cancel")} onPress={close} />
     </View>
   );
 }
@@ -486,6 +531,7 @@ function Access({
   model: Model;
   editNote: (note: ConsultantNote) => void;
 }) {
+  const { tr } = useConsultantText();
   const data = model.management;
   const [email, setEmail] = useState("");
   const [scope, setScope] = useState<ConsultantScope>({
@@ -522,30 +568,37 @@ function Access({
     );
   return (
     <View>
-      <Text style={s.h2}>Access · {data.companyName}</Text>
+      <Text style={s.h2}>
+        {tr("Access")} · {data.companyName}
+      </Text>
       <Text style={s.muted}>
-        Invitations appear when the consultant signs in with the invited email.
-        They expire after 7 days.
+        {tr(
+          "Invitations appear when the consultant signs in with the invited email. They expire after 7 days.",
+        )}
       </Text>
       {!editing && !requestId && (
-        <Field label="Consultant email" value={email} onChange={setEmail} />
+        <Field
+          label={tr("Consultant email")}
+          value={email}
+          onChange={setEmail}
+        />
       )}
       <Text style={s.h3}>
         {requestId
-          ? "Approve request"
+          ? tr("Approve request")
           : editing
-            ? "Edit access"
-            : "Invite consultant"}
+            ? tr("Edit access")
+            : tr("Invite consultant")}
       </Text>
       <Check
-        label="All current and future ponds"
+        label={tr("All current and future ponds")}
         checked={scope.allPonds}
         onPress={() => setScope({ allPonds: !scope.allPonds, pondIds: [] })}
       />
       {!scope.allPonds && (
         <View>
           <Text style={s.muted}>
-            Future pond records and cycles require a new selection.
+            {tr("Future pond records and cycles require a new selection.")}
           </Text>
           {data.ponds.map((p) => (
             <Check
@@ -566,9 +619,9 @@ function Access({
       )}
       {(
         [
-          ["viewFinance", "View finance assigned to approved ponds"],
-          ["exportReports", "Export approved operational records"],
-          ["useOrson", "Use this company’s Orson allowance"],
+          ["viewFinance", tr("View finance assigned to approved ponds")],
+          ["exportReports", tr("Export approved operational records")],
+          ["useOrson", tr("Use this company’s Orson allowance")],
         ] as const
       ).map(([k, label]) => (
         <Check
@@ -582,10 +635,10 @@ function Access({
         primary
         title={
           requestId
-            ? "Approve access"
+            ? tr("Approve access")
             : editing
-              ? "Save access"
-              : "Create invitation"
+              ? tr("Save access")
+              : tr("Create invitation")
         }
         disabled={model.busy || (!scope.allPonds && !scope.pondIds.length)}
         onPress={() =>
@@ -608,8 +661,10 @@ function Access({
             })
         }
       />
-      {(editing || requestId) && <Button title="Cancel edit" onPress={reset} />}
-      <Text style={s.h2}>Current consultants</Text>
+      {(editing || requestId) && (
+        <Button title={tr("Cancel edit")} onPress={reset} />
+      )}
+      <Text style={s.h2}>{tr("Current consultants")}</Text>
       {data.grants
         .filter((g) => g.status === "active")
         .map((g) => (
@@ -617,12 +672,12 @@ function Access({
             <Text style={s.h3}>{g.consultantName}</Text>
             <Text style={s.muted}>
               {g.allPonds
-                ? "All current and future ponds"
-                : `${g.pondIds.length} pond records`}
+                ? tr("All current and future ponds")
+                : tr("{count} pond records", { count: g.pondIds.length })}
             </Text>
             <View style={s.row}>
               <Button
-                title="Edit access"
+                title={tr("Edit access")}
                 onPress={() => {
                   setEditing(g.consultantId);
                   setRequestId(null);
@@ -631,16 +686,18 @@ function Access({
                 }}
               />
               <Button
-                title="Revoke"
+                title={tr("Revoke")}
                 disabled={model.busy}
                 onPress={() =>
                   AppAlert.alert(
-                    "Revoke consultant access?",
-                    "This consultant will no longer be able to load this company’s data.",
+                    tr("Revoke consultant access?"),
+                    tr(
+                      "This consultant will no longer be able to load this company’s data.",
+                    ),
                     [
-                      { text: "Cancel", style: "cancel" },
+                      { text: tr("Cancel"), style: "cancel" },
                       {
-                        text: "Revoke",
+                        text: tr("Revoke"),
                         style: "destructive",
                         onPress: () =>
                           void model.mutate("revoke", {
@@ -655,15 +712,15 @@ function Access({
             </View>
           </View>
         ))}
-      <Text style={s.h2}>Invitations and requests</Text>
+      <Text style={s.h2}>{tr("Invitations and requests")}</Text>
       {data.invitations.map((i) => (
         <View key={i.id} style={s.card}>
           <Text style={s.body}>
-            {i.email} · {i.status}
+            {i.email} · {tr(i.status)}
           </Text>
           {i.status === "requested" && (
             <Button
-              title="Choose access"
+              title={tr("Choose access")}
               onPress={() => {
                 reset();
                 setRequestId(i.id);
@@ -671,23 +728,26 @@ function Access({
             />
           )}
           <Button
-            title={i.status === "requested" ? "Decline" : "Cancel invitation"}
+            title={
+              i.status === "requested" ? tr("Decline") : tr("Cancel invitation")
+            }
             disabled={model.busy}
             onPress={() => void model.mutate("decline", { invitationId: i.id })}
           />
         </View>
       ))}
-      <Text style={s.h2}>Farm review targets</Text>
+      <Text style={s.h2}>{tr("Farm review targets")}</Text>
       <Text style={s.muted}>
-        These optional targets add checks to the standard pond warnings. Leave
-        them blank to use the standard checks alone.
+        {tr(
+          "These optional targets add checks to the standard pond warnings. Leave them blank to use the standard checks alone.",
+        )}
       </Text>
       {(
         [
-          ["oxygenMin", "Minimum oxygen (mg/L)"],
-          ["phMin", "Minimum pH"],
-          ["phMax", "Maximum pH"],
-          ["overdueDays", "Days before records are overdue"],
+          ["oxygenMin", tr("Minimum oxygen (mg/L)")],
+          ["phMin", tr("Minimum pH")],
+          ["phMax", tr("Maximum pH")],
+          ["overdueDays", tr("Days before records are overdue")],
         ] as const
       ).map(([k, label]) => (
         <Field
@@ -698,7 +758,7 @@ function Access({
         />
       ))}
       <Button
-        title="Save targets"
+        title={tr("Save targets")}
         disabled={model.busy}
         onPress={() =>
           void model
@@ -726,16 +786,22 @@ export default function ConsultantsScreen() {
   return <ConsultantSession key={user?.uid || "signed-out"} />;
 }
 function ConsultantSession() {
+  const { tr, language } = useConsultantText();
   const { user, company, loading, emailVerified } = useAuth();
   const insets = useSafeAreaInsets();
   const [tabHeight, setTabHeight] = useState(0);
   const router = useRouter();
+  const number = (value: number | null, unit = "") =>
+    value == null || !Number.isFinite(value)
+      ? tr("Missing")
+      : consultantNumber(value, unit === " g/day" ? " " + tr("g/day") : unit);
   const model = useConsultants(
     !loading && emailVerified ? user?.uid : undefined,
     call,
     isActive,
+    language,
   );
-  const browse = useConsultantFarms(model);
+  const browse = useConsultantFarms(model, language);
   const {
     tab,
     farm,
@@ -829,27 +895,31 @@ function ConsultantSession() {
   const readouts = (p: ConsultantPond) =>
     lens === "Water"
       ? [
-          ["Oxygen", number(p.oxygen.value, " mg/L"), p.oxygen.date],
+          [tr("Oxygen"), number(p.oxygen.value, " mg/L"), p.oxygen.date],
           ["pH", number(p.ph.value), p.ph.date],
           [
-            "Temperature",
+            tr("Temperature"),
             number(p.temperature.value, " °C"),
             p.temperature.date,
           ],
-          ["Salinity", number(p.salinity.value, " ppt"), p.salinity.date],
+          [tr("Salinity"), number(p.salinity.value, " ppt"), p.salinity.date],
         ]
       : lens === "Growth"
         ? [
-            ["Weight", number(p.weight.value, " g"), p.weight.date],
-            ["Growth", number(p.growth, " g/day"), p.weight.date],
-            ["Est. survival", number(p.survival, "%"), p.weight.date],
-            ["Est. biomass", number(p.biomass, " kg"), p.weight.date],
+            [tr("Weight"), number(p.weight.value, " g"), p.weight.date],
+            [tr("Growth"), number(p.growth, " g/day"), p.weight.date],
+            [tr("Est. survival"), number(p.survival, "%"), p.weight.date],
+            [tr("Est. biomass"), number(p.biomass, " kg"), p.weight.date],
           ]
         : [
-            ["Daily feed", number(p.feed.value, " kg"), p.feed.date],
-            ["Response", p.feedingResponse || "Missing", p.feedingResponseDate],
-            ["Est. FCR", number(p.fcr), p.weight.date],
-            ["Culture day", number(p.cultureDay), p.farmDate],
+            [tr("Daily feed"), number(p.feed.value, " kg"), p.feed.date],
+            [
+              tr("Response"),
+              tr(p.feedingResponse || "Missing"),
+              p.feedingResponseDate,
+            ],
+            [tr("Est. FCR"), number(p.fcr), p.weight.date],
+            [tr("Culture day"), number(p.cultureDay), p.farmDate],
           ];
   const lenses = (detail = false) => (
     <FarmCompactFilter<typeof lens | "Lab results">
@@ -857,7 +927,7 @@ function ConsultantSession() {
       options={[
         ...readings.map((value) => ({
           value,
-          label: value,
+          label: tr(value),
           disabled: detail && model.labLoading,
         })),
         ...(detail
@@ -865,7 +935,9 @@ function ConsultantSession() {
               {
                 value: "Lab results" as const,
                 label:
-                  model.labLoading && !model.labs ? "Loading…" : "Lab results",
+                  model.labLoading && !model.labs
+                    ? tr("Loading…")
+                    : tr("Lab results"),
                 disabled: model.busy,
               },
             ]
@@ -881,6 +953,11 @@ function ConsultantSession() {
       }}
     />
   );
+  const recapAlerts = new Map(
+    (browse.recap && block ? block.ponds : []).flatMap((pond) =>
+      consultantAlerts(pond).map((alert) => [alert.action, alert] as const),
+    ),
+  );
   const flags = (p: ConsultantPond, expanded = false) => {
     const { visible, more } = pondBadges(p);
     const gaps = recordGaps(p);
@@ -889,24 +966,39 @@ function ConsultantSession() {
         {(expanded ? consultantAlerts(p) : visible).map((alert, i) => (
           <View key={alert.code + i} style={expanded ? s.alertItem : undefined}>
             <Text style={[s.badge, s[alert.severity]]}>
-              {expanded && alertLabel(alert.severity) + " · "}
-              {alert.title}
+              {expanded && tr(alertLabel(alert.severity)) + " · "}
+              {tr(alert.title)}
             </Text>
             {expanded && (
               <>
                 {!!alert.date && <Text style={s.muted}>{alert.date}</Text>}
-                {!!alert.detail && <Text style={s.body}>{alert.detail}</Text>}
-                <Text style={s.body}>{alert.action}</Text>
+                {!!alert.detail && (
+                  <Text style={s.body}>
+                    {localizeConsultantAlert(alert, language)}
+                  </Text>
+                )}
+                <Text style={s.body}>
+                  {localizeConsultantAction(alert.action, language, alert)}
+                </Text>
               </>
             )}
           </View>
         ))}
-        {!expanded && more > 0 && <Text style={s.muted}>+{more} more</Text>}
+        {!expanded && more > 0 && (
+          <Text style={s.muted}>{tr("+{count} more", { count: more })}</Text>
+        )}
         {consultantOverdue(p) && (
-          <Text style={s.muted}>Overdue · {overdueReadings(p).join(", ")}</Text>
+          <Text style={s.muted}>
+            {tr("Overdue")} ·{" "}
+            {overdueReadings(p)
+              .map((v) => tr(v))
+              .join(", ")}
+          </Text>
         )}
         {gaps.length > 0 && (
-          <Text style={s.muted}>Check data · {gaps.join(", ")}</Text>
+          <Text style={s.muted}>
+            {tr("Check data")} · {gaps.map((v) => tr(v)).join(", ")}
+          </Text>
         )}
       </>
     );
@@ -917,7 +1009,7 @@ function ConsultantSession() {
         <View key={label} style={s.metric}>
           <Text style={dashboard.detailLabel}>{label}</Text>
           <Text style={dashboard.detailValue}>{value}</Text>
-          <Text style={dashboard.pondMeta}>{date || "No record"}</Text>
+          <Text style={dashboard.pondMeta}>{date || tr("No record")}</Text>
         </View>
       ))}
     </View>
@@ -942,7 +1034,7 @@ function ConsultantSession() {
             </Text>
             <View style={dashboard.pondTitleGroup}>
               <Text style={[dashboard.pondStatus, dashboard.pondStatusActive]}>
-                Day {number(p.cultureDay)}
+                {tr("Day")} {number(p.cultureDay)}
               </Text>
               <Text style={dashboard.pondMeta}>
                 {[!farm && p.companyName, p.blockName]
@@ -959,7 +1051,9 @@ function ConsultantSession() {
         <View style={dashboard.pondActions}>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={`${pinned ? "Unpin" : "Pin"} ${p.name}`}
+            accessibilityLabel={tr(pinned ? "Unpin {name}" : "Pin {name}", {
+              name: p.name,
+            })}
             accessibilityState={{ selected: pinned }}
             disabled={model.busy}
             onPress={() =>
@@ -980,7 +1074,7 @@ function ConsultantSession() {
         </View>
         <View style={[dashboard.pondFooter, s.pondActions]}>
           <Check
-            label="Compare"
+            label={tr("Compare")}
             checked={selected.includes(pondKey)}
             disabled={!selected.includes(pondKey) && selections.length >= 2}
             onPress={() => {
@@ -998,7 +1092,7 @@ function ConsultantSession() {
             onPress={open}
             style={s.viewPond}
           >
-            <Text style={dashboard.pondStatus}>View pond</Text>
+            <Text style={dashboard.pondStatus}>{tr("View pond")}</Text>
             <Ionicons
               name="chevron-forward"
               size={16}
@@ -1027,7 +1121,7 @@ function ConsultantSession() {
       const uri = FileSystem.cacheDirectory + "shrimply-consultant-pond.csv";
       await FileSystem.writeAsStringAsync(
         uri,
-        consultantCsv(currentClient.companyName, value),
+        consultantCsv(currentClient.companyName, value, tr),
       );
       try {
         await Sharing.shareAsync(uri, {
@@ -1044,12 +1138,12 @@ function ConsultantSession() {
   return (
     <SafeAreaView style={s.screen} edges={["top", "left", "right"]}>
       <FarmTopBar
-        title={farm ? undefined : farmList ? "My farms" : tab}
+        title={farm ? undefined : farmList ? tr("My farms") : tr(tab)}
         left={
           showBack ? (
             <FarmHeaderButton
               icon="arrow-back"
-              label={farm || tab !== "Farms" ? "All farms" : "Back"}
+              label={farm || tab !== "Farms" ? tr("All farms") : tr("Back")}
               onPress={() => {
                 if (farm || tab !== "Farms") navigate("Farms");
                 else if (router.canGoBack()) router.back();
@@ -1061,7 +1155,7 @@ function ConsultantSession() {
         right={
           <FarmHeaderButton
             icon="refresh-outline"
-            label="Refresh farms"
+            label={tr("Refresh farms")}
             disabled={model.loading || model.busy}
             onPress={() => {
               setCompare(null);
@@ -1082,8 +1176,10 @@ function ConsultantSession() {
             <Text style={dashboard.cycleControlMeta} numberOfLines={1}>
               {[
                 farm.farmType,
-                block?.name ||
-                  (farm.scope.allPonds ? "All ponds" : "Selected ponds"),
+                (block && !block.key ? tr("Unassigned") : block?.name) ||
+                  (farm.scope.allPonds
+                    ? tr("All ponds")
+                    : tr("Selected ponds")),
               ]
                 .filter(Boolean)
                 .join(" · ")}
@@ -1107,12 +1203,12 @@ function ConsultantSession() {
       >
         {!!(model.error || extraError) && (
           <Text accessibilityRole="alert" style={s.error}>
-            {model.error || extraError}
+            {tr(model.error || extraError)}
           </Text>
         )}
         {farmList && canManage && (
           <Button
-            title="Manage access"
+            title={tr("Manage access")}
             onPress={() => {
               navigate("Access");
               void model.openManagement(company!.id);
@@ -1122,20 +1218,25 @@ function ConsultantSession() {
         {connect && (
           <View style={s.card}>
             <View style={s.between}>
-              <Text style={s.h3}>Connect a client</Text>
+              <Text style={s.h3}>{tr("Connect a client")}</Text>
               <FarmHeaderButton
                 icon="close"
-                label="Close"
+                label={tr("Close")}
                 onPress={() => setConnect(false)}
               />
             </View>
             <Text style={s.muted}>
-              Ask the owner to invite your email, or search using the start of
-              the company name with its original capital letters.
+              {tr(
+                "Ask the owner to invite your email, or search using the start of the company name with its original capital letters.",
+              )}
             </Text>
-            <Field label="Company name" value={query} onChange={setQuery} />
+            <Field
+              label={tr("Company name")}
+              value={query}
+              onChange={setQuery}
+            />
             <Button
-              title="Find company"
+              title={tr("Find company")}
               disabled={compareBusy}
               onPress={async () => {
                 setCompareBusy(true);
@@ -1161,7 +1262,7 @@ function ConsultantSession() {
               <View key={c.id}>
                 <Text style={s.h3}>{c.name}</Text>
                 <Button
-                  title="Request access"
+                  title={tr("Request access")}
                   disabled={model.busy}
                   onPress={() =>
                     void model
@@ -1181,19 +1282,22 @@ function ConsultantSession() {
             <Text style={s.h3}>{i.companyName}</Text>
             <Text style={s.body}>
               {i.status === "requested"
-                ? "Waiting for approval"
+                ? tr("Waiting for approval")
                 : i.allPonds
-                  ? "Invitation: all current and future ponds"
-                  : `Invitation: ${i.pondIds.length} selected pond records`}
+                  ? tr("Invitation: all current and future ponds")
+                  : tr("Invitation for {count} pond records", {
+                      count: i.pondIds.length,
+                    })}
             </Text>
             <Text style={s.muted}>
-              Finance {i.permissions.viewFinance ? "on" : "off"} · Exports{" "}
-              {i.permissions.exportReports ? "on" : "off"} · Orson{" "}
-              {i.permissions.useOrson ? "on" : "off"}
+              {tr("Finance")} {i.permissions.viewFinance ? tr("on") : tr("off")}{" "}
+              · {tr("Exports")}{" "}
+              {i.permissions.exportReports ? tr("on") : tr("off")} · {"Orson"}{" "}
+              {i.permissions.useOrson ? tr("on") : tr("off")}
             </Text>
             {i.status === "invited" && (
               <Button
-                title="Accept invitation"
+                title={tr("Accept invitation")}
                 primary
                 disabled={model.busy}
                 onPress={() =>
@@ -1202,7 +1306,11 @@ function ConsultantSession() {
               />
             )}
             <Button
-              title={i.status === "requested" ? "Withdraw request" : "Decline"}
+              title={
+                i.status === "requested"
+                  ? tr("Withdraw request")
+                  : tr("Decline")
+              }
               disabled={model.busy}
               onPress={() =>
                 void model.mutate("decline", { invitationId: i.id })
@@ -1216,7 +1324,9 @@ function ConsultantSession() {
           <>
             {clients.some((c) => c.error) && (
               <Text style={s.error}>
-                Some farm data could not be loaded. Refresh to try again.
+                {tr(
+                  "Some farm data could not be loaded. Refresh to try again.",
+                )}
               </Text>
             )}
             <View style={s.controls}>
@@ -1229,7 +1339,7 @@ function ConsultantSession() {
                   >
                     {blocks.length > 1 && (
                       <SwitchChip
-                        label="All ponds"
+                        label={tr("All ponds")}
                         selected={!block}
                         onPress={() => browse.selectBlock()}
                       />
@@ -1238,13 +1348,13 @@ function ConsultantSession() {
                       <SwitchChip
                         key={b.key || "unassigned"}
                         label={
-                          b.name +
+                          (b.key ? b.name : tr("Unassigned")) +
                           " · " +
                           b.ponds.length +
                           (reviewCount(b.ponds)
-                            ? " • Review"
+                            ? " • " + tr("Review")
                             : b.ponds.some(consultantOverdue)
-                              ? " • Overdue"
+                              ? " • " + tr("Overdue")
                               : "")
                         }
                         selected={block === b}
@@ -1255,14 +1365,14 @@ function ConsultantSession() {
                   <View style={s.row}>
                     {block?.key && farm.permissions.useOrson && (
                       <Button
-                        title={browse.recapLabel}
+                        title={tr(browse.recapLabel)}
                         primary
                         disabled={browse.recapDisabled}
                         onPress={() => void browse.openRecap()}
                       />
                     )}
                     {!!browse.recapHint && (
-                      <Text style={s.muted}>{browse.recapHint}</Text>
+                      <Text style={s.muted}>{tr(browse.recapHint)}</Text>
                     )}
                   </View>
                 </View>
@@ -1276,13 +1386,13 @@ function ConsultantSession() {
                   />
                   <TextInput
                     style={s.searchField}
-                    accessibilityLabel="Search workspace"
+                    accessibilityLabel={tr("Search workspace")}
                     placeholder={
                       farmList
-                        ? "Find a farm…"
+                        ? tr("Find a farm…")
                         : tab === "Follow-ups"
-                          ? "Find a farm or pond…"
-                          : "Find a pond…"
+                          ? tr("Find a farm or pond…")
+                          : tr("Find a pond…")
                     }
                     placeholderTextColor={colors.mutedText}
                     value={search}
@@ -1291,7 +1401,7 @@ function ConsultantSession() {
                   {!!search && (
                     <Pressable
                       accessibilityRole="button"
-                      accessibilityLabel="Clear search"
+                      accessibilityLabel={tr("Clear search")}
                       hitSlop={10}
                       onPress={() => setSearch("")}
                     >
@@ -1310,7 +1420,7 @@ function ConsultantSession() {
                   <FarmCompactFilter
                     options={["", ...browse.types].map((value) => ({
                       value,
-                      label: value || "All types",
+                      label: value || tr("All types"),
                     }))}
                     value={browse.farmType}
                     onChange={browse.setFarmType}
@@ -1324,7 +1434,7 @@ function ConsultantSession() {
                     {["", ...browse.types].map((t) => (
                       <SwitchChip
                         key={t}
-                        label={t || "All types"}
+                        label={t || tr("All types")}
                         selected={browse.farmType === t}
                         onPress={() => browse.setFarmType(t)}
                       />
@@ -1337,7 +1447,7 @@ function ConsultantSession() {
                   <FarmCompactFilter
                     options={["All", "Review", "Overdue"].map((value) => ({
                       value,
-                      label: value,
+                      label: tr(value),
                     }))}
                     value={filter}
                     onChange={setFilter}
@@ -1348,11 +1458,13 @@ function ConsultantSession() {
             {selections.length > 0 && (
               <View style={s.card}>
                 <Text style={s.body}>
-                  {selections.length} of 2 comparison ponds selected
+                  {tr("{count} of 2 comparison ponds selected", {
+                    count: selections.length,
+                  })}
                 </Text>
                 <View style={s.row}>
                   <Button
-                    title={compareBusy ? "Loading…" : "Compare ponds"}
+                    title={compareBusy ? tr("Loading…") : tr("Compare ponds")}
                     disabled={selections.length !== 2 || compareBusy}
                     onPress={async () => {
                       setCompareBusy(true);
@@ -1378,7 +1490,7 @@ function ConsultantSession() {
                     }}
                   />
                   <Button
-                    title="Clear"
+                    title={tr("Clear")}
                     onPress={() => {
                       setSelected([]);
                       setCompare(null);
@@ -1404,12 +1516,12 @@ function ConsultantSession() {
                       <View style={dashboard.pondTitleGroup}>
                         <Text style={s.farmName}>{c.companyName}</Text>
                         <Text style={dashboard.pondMeta}>
-                          {c.farmType || "Farm type unavailable"} · {c.active}{" "}
-                          {c.active === 1 ? "pond" : "ponds"}
+                          {c.farmType || tr("Farm type unavailable")} ·{" "}
+                          {c.active} {c.active === 1 ? tr("pond") : tr("ponds")}
                           {c.blocks
                             ? " · " +
                               c.blocks +
-                              (c.blocks === 1 ? " block" : " blocks")
+                              (" " + tr(c.blocks === 1 ? "block" : "blocks"))
                             : ""}
                         </Text>
                       </View>
@@ -1421,22 +1533,24 @@ function ConsultantSession() {
                     </View>
                     <View style={dashboard.pondFooter}>
                       {c.error ? (
-                        <Text style={s.alertCount}>Unavailable</Text>
+                        <Text style={s.alertCount}>{tr("Unavailable")}</Text>
                       ) : (
                         <View style={s.farmAlerts}>
                           {!!c.review && (
                             <Text style={s.alertCount}>
-                              {c.review} to review
+                              {tr("{count} to review", { count: c.review })}
                             </Text>
                           )}
                           {!!c.overdue && (
                             <Text style={dashboard.pondStatus}>
-                              {c.overdue} overdue
+                              {tr("{count} overdue", { count: c.overdue })}
                             </Text>
                           )}
                           {!c.review && !c.overdue && (
                             <Text style={dashboard.pondStatus}>
-                              {c.active ? "No flags" : "No active ponds"}
+                              {c.active
+                                ? tr("No flags")
+                                : tr("No active ponds")}
                             </Text>
                           )}
                         </View>
@@ -1445,7 +1559,9 @@ function ConsultantSession() {
                   </TouchableOpacity>
                 ))}
                 {!farms.length && (
-                  <Text style={s.muted}>No farms match these filters.</Text>
+                  <Text style={s.muted}>
+                    {tr("No farms match these filters.")}
+                  </Text>
                 )}
               </>
             )}
@@ -1456,25 +1572,27 @@ function ConsultantSession() {
                   <View style={dashboard.emptyState}>
                     <Text style={dashboard.emptySubtitle}>
                       {search || filter !== "All"
-                        ? "No ponds match these filters."
+                        ? tr("No ponds match these filters.")
                         : tab === "Watchlist"
-                          ? "Star a pond to keep it here."
+                          ? tr("Star a pond to keep it here.")
                           : tab === "Attention"
-                            ? "No review flags or overdue records on this page."
-                            : "No approved active ponds."}
+                            ? tr(
+                                "No review flags or overdue records on this page.",
+                              )
+                            : tr("No approved active ponds.")}
                     </Text>
                   </View>
                 )}
                 {!!filtered.length && (
                   <Text style={s.muted}>
-                    Flags include pond warnings, lab results, performance and
-                    farm targets. Overdue means oxygen, pH or feed records are
-                    missing or late.
+                    {tr(
+                      "Flags include pond warnings, lab results, performance and farm targets. Overdue means oxygen, pH or feed records are missing or late.",
+                    )}
                   </Text>
                 )}
                 {farm?.scope.allPonds && (
                   <Button
-                    title="Add farm advice"
+                    title={tr("Add farm advice")}
                     onPress={() =>
                       setNote({
                         companyId: farm.companyId,
@@ -1508,23 +1626,27 @@ function ConsultantSession() {
             {model.loading && <ActivityIndicator color="#0F4C75" />}
             {model.workspace && !clients.length && (
               <View style={s.card}>
-                <Text style={s.h2}>Your client workspace starts here</Text>
+                <Text style={s.h2}>
+                  {tr("Your client workspace starts here")}
+                </Text>
                 <Text style={s.body}>
-                  Accept an invitation or tap + on Farms to request access.
+                  {tr(
+                    "Accept an invitation or tap + on Farms to request access.",
+                  )}
                 </Text>
               </View>
             )}
             <View style={s.row}>
               {!farm && model.paged && (
                 <Button
-                  title="First page"
+                  title={tr("First page")}
                   disabled={model.loading}
                   onPress={() => void model.refresh(undefined, true)}
                 />
               )}
               {!farm && model.workspace?.nextCursor && (
                 <Button
-                  title="Next clients"
+                  title={tr("Next clients")}
                   disabled={model.loading}
                   onPress={() =>
                     void model.refresh(model.workspace!.nextCursor!, true)
@@ -1538,7 +1660,7 @@ function ConsultantSession() {
       {farmList && !connect && (
         <TouchableOpacity
           accessibilityRole="button"
-          accessibilityLabel="Connect farm"
+          accessibilityLabel={tr("Connect farm")}
           style={[dashboard.floatingButton, { bottom: addBottom }]}
           onPress={() => {
             setConnect(true);
@@ -1556,7 +1678,7 @@ function ConsultantSession() {
           <FarmTabItem
             key={name}
             focused={tab === name}
-            label={name}
+            label={tr(name)}
             icon={({ color, size }) => (
               <DashboardIcon name={icon} size={size} color={color} />
             )}
@@ -1583,14 +1705,14 @@ function ConsultantSession() {
               <View style={s.between}>
                 <View style={{ flex: 1 }}>
                   <Text accessibilityRole="header" style={s.h3}>
-                    Orson recap
+                    {tr("Orson recap")}
                   </Text>
                   <Text style={s.muted}>
                     {farm.companyName} · {block.name}
                   </Text>
                 </View>
                 <FarmHeaderButton
-                  label="Close recap"
+                  label={tr("Close recap")}
                   icon="close"
                   onPress={browse.closeRecap}
                 />
@@ -1601,21 +1723,25 @@ function ConsultantSession() {
                   accessibilityLiveRegion="polite"
                   style={s.body}
                 >
-                  {browse.recap || "Reviewing this block’s ponds…"}
+                  {browse.recap || tr("Reviewing this block’s ponds…")}
                 </Text>
                 {browse.recapActions.length > 0 && (
                   <View style={s.alertItem}>
                     <Text style={s.h3} accessibilityRole="header">
-                      Next actions
+                      {tr("Next actions")}
                     </Text>
                     {browse.recapActions.map(
                       ({ ponds, action, severity }, index) => (
                         <View key={index} style={s.alertItem}>
                           <Text style={[s.badge, s[severity]]}>
-                            {ponds.join(", ")} · {alertLabel(severity)}
+                            {ponds.join(", ")} · {tr(alertLabel(severity))}
                           </Text>
                           <Text selectable style={s.body}>
-                            {action}
+                            {localizeConsultantAction(
+                              action,
+                              language,
+                              recapAlerts.get(action),
+                            )}
                           </Text>
                         </View>
                       ),
@@ -1641,10 +1767,10 @@ function ConsultantSession() {
           <FarmPageHeader
             title={
               note && noteAllowed
-                ? "Advice"
+                ? tr("Advice")
                 : details.length >= 2
-                  ? "Compare ponds"
-                  : model.detail?.pond.name || "Pond details"
+                  ? tr("Compare ponds")
+                  : model.detail?.pond.name || tr("Pond details")
             }
             subtitle={
               note || details.length >= 2
@@ -1654,7 +1780,7 @@ function ConsultantSession() {
                     .join(" · ")
             }
             onBack={closeSheet}
-            backLabel="Back to dashboard"
+            backLabel={tr("Back to dashboard")}
           />
           <ScrollView
             contentContainerStyle={s.content}
@@ -1662,7 +1788,7 @@ function ConsultantSession() {
           >
             {!!(model.error || extraError) && (
               <Text accessibilityRole="alert" style={s.error}>
-                {model.error || extraError}
+                {tr(model.error || extraError)}
               </Text>
             )}
             {note && noteAllowed ? (
@@ -1675,7 +1801,7 @@ function ConsultantSession() {
               />
             ) : details.length >= 2 ? (
               <View>
-                <Text style={s.h2}>Compare ponds</Text>
+                <Text style={s.h2}>{tr("Compare ponds")}</Text>
                 <View style={s.metrics}>
                   {details.map((d) => (
                     <View
@@ -1690,31 +1816,34 @@ function ConsultantSession() {
                       </Text>
                       <Text style={s.h3}>{d.pond.name}</Text>
                       <Text style={s.body}>
-                        Day {number(d.pond.cultureDay)} · Density{" "}
-                        {number(d.pond.density)}
+                        {tr("Day")} {number(d.pond.cultureDay)} ·{" "}
+                        {tr("Density")} {number(d.pond.density)}
                       </Text>
                       <Text style={s.body}>
-                        Growth {number(d.pond.growth, " g/day")}
+                        {tr("Growth")} {number(d.pond.growth, " g/day")}
                       </Text>
                       <Text style={s.body}>
-                        Est. survival {number(d.pond.survival, "%")}
+                        {tr("Est. survival")} {number(d.pond.survival, "%")}
                       </Text>
-                      <Text style={s.body}>Est. FCR {number(d.pond.fcr)}</Text>
+                      <Text style={s.body}>
+                        {tr("Est. FCR")} {number(d.pond.fcr)}
+                      </Text>
                     </View>
                   ))}
                 </View>
                 <Text style={s.muted}>
-                  Compare sampling dates and culture stage. FCR is feed
-                  conversion ratio.
+                  {tr(
+                    "Compare sampling dates and culture stage. FCR is feed conversion ratio.",
+                  )}
                 </Text>
                 <View style={s.row}>
                   <Button
-                    title="Culture day"
+                    title={tr("Culture day")}
                     primary={alignment === "cultureDay"}
                     onPress={() => setAlignment("cultureDay")}
                   />
                   <Button
-                    title="Calendar date"
+                    title={tr("Calendar date")}
                     primary={alignment === "date"}
                     onPress={() => setAlignment("date")}
                   />
@@ -1723,7 +1852,7 @@ function ConsultantSession() {
                   {(["weight", "oxygen", "feed"] as const).map((v) => (
                     <Button
                       key={v}
-                      title={v}
+                      title={tr(v)}
                       primary={metric === v}
                       onPress={() => setMetric(v)}
                     />
@@ -1748,7 +1877,7 @@ function ConsultantSession() {
                   .map((k) => (
                     <View key={k} style={s.card}>
                       <Text style={s.label}>
-                        {alignment === "date" ? k : `Day ${k}`}
+                        {alignment === "date" ? k : tr("Day") + " " + k}
                       </Text>
                       <View style={s.metrics}>
                         {details.map((d) => {
@@ -1770,7 +1899,9 @@ function ConsultantSession() {
                                       : " mg/L",
                                 )}
                               </Text>
-                              <Text style={s.date}>{h?.date || "Missing"}</Text>
+                              <Text style={s.date}>
+                                {h?.date || tr("Missing")}
+                              </Text>
                             </View>
                           );
                         })}
@@ -1778,7 +1909,9 @@ function ConsultantSession() {
                     </View>
                   ))}
                 <Text style={s.muted}>
-                  Up to 30 aligned rows from each pond’s latest 90 records.
+                  {tr(
+                    "Up to 30 aligned rows from each pond’s latest 90 records.",
+                  )}
                 </Text>
               </View>
             ) : model.detailLoading ? (
@@ -1787,8 +1920,8 @@ function ConsultantSession() {
               model.detail && (
                 <View>
                   <Text style={s.muted}>
-                    Day {number(model.detail.pond.cultureDay)} · Density{" "}
-                    {number(model.detail.pond.density, "/m²")}
+                    {tr("Day")} {number(model.detail.pond.cultureDay)} ·{" "}
+                    {tr("Density")} {number(model.detail.pond.density, "/m²")}
                   </Text>
                   {lenses(true)}
                   {model.labs ? (
@@ -1802,11 +1935,12 @@ function ConsultantSession() {
                       {flags(model.detail.pond, true)}
                       {metrics(model.detail.pond)}
                       <Text style={s.muted}>
-                        Oxygen shows the lower morning/evening reading. pH shows
-                        evening when recorded, otherwise morning.
+                        {tr(
+                          "Oxygen shows the lower morning/evening reading. pH shows evening when recorded, otherwise morning.",
+                        )}
                       </Text>
                       <Button
-                        title="Add advice"
+                        title={tr("Add advice")}
                         primary
                         onPress={() =>
                           setNote({
@@ -1819,60 +1953,68 @@ function ConsultantSession() {
                       />
                       {currentClient?.permissions.exportReports && (
                         <Button
-                          title="Export CSV"
+                          title={tr("Export CSV")}
                           disabled={model.busy}
                           onPress={() => void exportPond()}
                         />
                       )}
-                      <Text style={s.h2}>Recent records</Text>
+                      <Text style={s.h2}>{tr("Recent records")}</Text>
                       {model.detail.history.map((h, i) => (
                         <View key={`${h.date}:${i}`} style={s.card}>
                           <Text style={s.label}>{h.date}</Text>
                           <Text style={s.body}>
-                            Weight {number(h.weight, " g")} · Feed{" "}
-                            {number(h.feed, " kg")}
+                            {tr("Weight")} {number(h.weight, " g")} ·{" "}
+                            {tr("Feed")} {number(h.feed, " kg")}
                           </Text>
                           <Text style={s.body}>
-                            Oxygen {number(h.oxygen, " mg/L")} · pH{" "}
+                            {tr("Oxygen")} {number(h.oxygen, " mg/L")} · {"pH"}{" "}
                             {number(h.ph)}
                           </Text>
                           <Text style={s.body}>
-                            Temperature {number(h.temperature, " °C")} ·
-                            Salinity {number(h.salinity, " ppt")}
+                            {tr("Temperature")} {number(h.temperature, " °C")} ·{" "}
+                            {tr("Salinity")} {number(h.salinity, " ppt")}
                           </Text>
                         </View>
                       ))}
                       {!model.detail.history.length && (
-                        <Text style={s.muted}>No records yet.</Text>
+                        <Text style={s.muted}>{tr("No records yet.")}</Text>
                       )}
                       {model.detail.nextOffset !== null && (
                         <Button
-                          title="Load older records"
+                          title={tr("Load older records")}
                           disabled={model.busy}
                           onPress={() => void model.moreHistory()}
                         />
                       )}
                       {model.detail.finance && (
                         <View>
-                          <Text style={s.h2}>Recorded pond finance</Text>
+                          <Text style={s.h2}>
+                            {tr("Recorded pond finance")}
+                          </Text>
                           <Text style={s.muted}>
-                            Directly assigned entries only. Shared costs
-                            excluded. Currency:{" "}
-                            {model.detail.finance.currency || "Not configured"}.
+                            {tr(
+                              "Directly assigned entries only. Shared costs excluded. Currency:",
+                            )}{" "}
+                            {model.detail.finance.currency ||
+                              tr("Not configured")}
+                            .
                           </Text>
                           {model.detail.finance.entries.map((e, i) => (
                             <Text key={i} style={s.body}>
-                              {e.date} · {e.kind} · {e.description} · {e.amount}
+                              {e.date} · {tr(e.kind)} · {e.description} ·{" "}
+                              {e.amount}
                             </Text>
                           ))}
                           {!model.detail.finance.entries.length && (
                             <Text style={s.muted}>
-                              No directly assigned entries.
+                              {tr("No directly assigned entries.")}
                             </Text>
                           )}
                           {model.detail.finance.truncated && (
                             <Text style={s.muted}>
-                              Showing the first 100 entries of each type.
+                              {tr(
+                                "Showing the first 100 entries of each type.",
+                              )}
                             </Text>
                           )}
                         </View>
@@ -1884,19 +2026,22 @@ function ConsultantSession() {
                       />
                       {currentClient?.permissions.useOrson && (
                         <View>
-                          <Text style={s.h2}>Ask Orson about this pond</Text>
+                          <Text style={s.h2}>
+                            {tr("Ask Orson about this pond")}
+                          </Text>
                           <Text style={s.muted}>
-                            Uses this company’s allowance. Only this pond’s
-                            operational records are included.
+                            {tr(
+                              "Uses this company’s allowance. Only this pond’s operational records are included.",
+                            )}
                           </Text>
                           <Field
-                            label="Question"
+                            label={tr("Question")}
                             value={question}
                             onChange={setQuestion}
                             multiline
                           />
                           <Button
-                            title="Ask Orson"
+                            title={tr("Ask Orson")}
                             disabled={model.busy || !question.trim()}
                             onPress={() => void model.ask(question)}
                           />

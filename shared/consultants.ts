@@ -51,6 +51,8 @@ export type ConsultantHistory = {
 };
 export type ConsultantAlert = {
   code: string;
+  displayValues?: import("./enterpriseBlocks").EnterpriseWarning["displayValues"];
+  value?: number;
   title: string;
   detail: string;
   severity: "critical" | "warning" | "performance";

@@ -6,6 +6,15 @@ const P = require("./consultantPolicy");
 const { readConsultantLabs } = require("./consultantLabs");
 const { blockActions } = require("./shared/consultantReview");
 
+// Only these fixed language names may enter the model's system instructions.
+const replyLanguages = new Map([
+  ["en", "English"],
+  ["id", "Indonesian"],
+  ["vi", "Vietnamese"],
+  ["th", "Thai"],
+  ["zh", "Simplified Chinese"],
+]);
+
 function createConsultantService({ db, now = Date.now, generateInsights }) {
   const grantRef = (companyId, uid) =>
     db.collection("consultantAccess").doc(P.key(companyId, uid));
@@ -698,6 +707,7 @@ function createConsultantService({ db, now = Date.now, generateInsights }) {
         );
       await recheck(ctx);
       const answer = await generateInsights({
+        replyLanguage: replyLanguages.get(data.language),
         uid,
         companyId,
         company: ctx.company,
@@ -797,6 +807,7 @@ function createConsultantService({ db, now = Date.now, generateInsights }) {
         if (!generateInsights)
           throw new HttpsError("unavailable", "Orson is not configured.");
         const answer = await generateInsights({
+          replyLanguage: replyLanguages.get(data.language),
           uid,
           companyId,
           company: ctx.company,

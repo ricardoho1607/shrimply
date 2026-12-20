@@ -12,7 +12,10 @@ import type { useConsultants } from "./useConsultants";
 
 export type FarmTab =
   "Farms" | "Attention" | "Watchlist" | "Follow-ups" | "Access";
-export function useConsultantFarms(model: ReturnType<typeof useConsultants>) {
+export function useConsultantFarms(
+  model: ReturnType<typeof useConsultants>,
+  language = "en",
+) {
   const [tab, setTab] = useState<FarmTab>("Farms");
   const [farmId, setFarmId] = useState("");
   const [blockKey, setBlockKey] = useState<string | null | undefined>();
@@ -106,6 +109,7 @@ export function useConsultantFarms(model: ReturnType<typeof useConsultants>) {
   const scope =
     farm?.permissions.useOrson && block?.key
       ? JSON.stringify([
+          language,
           farm.companyId,
           block.key,
           block.ponds[0].farmDate,
