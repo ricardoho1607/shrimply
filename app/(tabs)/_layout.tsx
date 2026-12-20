@@ -3,16 +3,15 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { BottomTabBar, BottomTabBarHeightCallbackContext, type BottomTabBarProps } from 'expo-router/js-tabs';
 import { Tabs } from 'expo-router';
 import { useContext } from 'react';
-import { Platform, StyleSheet, Text, TouchableOpacity, useWindowDimensions, View } from 'react-native';
+import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { farmSurfaceColors } from '../../constants/Colors';
 import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
 import FarmEdgeGradient, { farmEdgeStyles } from '../components/FarmEdgeGradient';
+import { FarmTabBar, FarmTabItem } from '../components/FarmTabBar';
 import FarmTopBar from '../components/FarmTopBar';
 import DashboardIcon from '../components/icons/DashboardIcon';
-
-const TAB_BAR_GUTTER = 12;
 
 export default function TabsLayout() {
   const { isBuyer } = useAuth();
@@ -164,49 +163,23 @@ function FarmBottomTabBar({
   };
 
   return (
-    <View
-      pointerEvents="box-none"
-      onLayout={(event) => reportHeight?.(event.nativeEvent.layout.height)}
-      style={[
-        styles.farmTabBarWrap,
-        {
-          paddingLeft: Math.max(insets.left, TAB_BAR_GUTTER),
-          paddingRight: Math.max(insets.right, TAB_BAR_GUTTER),
-          paddingBottom: Math.max(insets.bottom, 8),
-        },
-      ]}
-    >
-      <FarmEdgeGradient direction="up" style={styles.farmTabGradient} />
-      <View role="tablist" style={styles.farmTabBar}>
-        {state.routes.map((route) => {
-          const { options } = descriptors[route.key];
-          const focused = route.key === focusedRoute.key;
-          const label = typeof options.tabBarLabel === 'string'
-            ? options.tabBarLabel
-            : options.title ?? route.name;
-          const color = focused ? farmSurfaceColors.text : farmSurfaceColors.secondaryText;
-
-          return (
-            <TouchableOpacity
-              key={route.key}
-              accessibilityRole="tab"
-              aria-selected={focused}
-              accessibilityLabel={options.tabBarAccessibilityLabel ?? label}
-              testID={options.tabBarButtonTestID}
-              onPress={() => pressTab(route.key)}
-              onLongPress={() => emitter.emit({ type: 'tabLongPress', target: route.key })}
-              style={[styles.farmTabItem, focused && styles.selectedFarmTabItem]}
-              activeOpacity={0.82}
-            >
-              {options.tabBarIcon?.({ focused, color, size: 24 })}
-              <Text style={[styles.farmTabLabel, { color }]} numberOfLines={2}>
-                {label}
-              </Text>
-            </TouchableOpacity>
-          );
-        })}
-      </View>
-    </View>
+    <FarmTabBar insets={insets} onHeightChange={reportHeight}>
+      {state.routes.map((route) => {
+        const { options } = descriptors[route.key];
+        return (
+          <FarmTabItem
+            key={route.key}
+            focused={route.key === focusedRoute.key}
+            label={typeof options.tabBarLabel === 'string' ? options.tabBarLabel : options.title ?? route.name}
+            accessibilityLabel={options.tabBarAccessibilityLabel}
+            testID={options.tabBarButtonTestID}
+            icon={options.tabBarIcon}
+            onPress={() => pressTab(route.key)}
+            onLongPress={() => emitter.emit({ type: 'tabLongPress', target: route.key })}
+          />
+        );
+      })}
+    </FarmTabBar>
   );
 }
 
@@ -215,46 +188,4 @@ const styles = StyleSheet.create({
     paddingBottom: 10,
   },
   buyerTabBar: { zIndex: 1 },
-  farmTabBarWrap: {
-    alignItems: 'center',
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
-    zIndex: 1,
-  },
-  farmTabGradient: { top: -12, bottom: 0 },
-  farmTabBar: {
-    width: '100%',
-    maxWidth: 520,
-    flexDirection: 'row',
-    padding: 4,
-    gap: 2,
-    borderRadius: 34,
-    borderWidth: 1,
-    borderColor: farmSurfaceColors.border,
-    backgroundColor: farmSurfaceColors.control,
-  },
-  farmTabItem: {
-    flex: 1,
-    minWidth: 0,
-    minHeight: 52,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 2,
-    paddingVertical: 4,
-    gap: 2,
-    borderRadius: 30,
-  },
-  selectedFarmTabItem: {
-    backgroundColor: farmSurfaceColors.selected,
-  },
-  farmTabLabel: {
-    maxWidth: '100%',
-    fontSize: 11,
-    lineHeight: 14,
-    fontWeight: '700',
-    textAlign: 'center',
-    includeFontPadding: false,
-  },
 });

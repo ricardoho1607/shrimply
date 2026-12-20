@@ -2,21 +2,28 @@ import React, { useState, useRef } from "react";
 import {
   ActivityIndicator,
   AppState,
+  BackHandler,
+  Platform,
   Modal,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
   TextInput,
+  TouchableOpacity,
   View,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import {
+  SafeAreaView,
+  useSafeAreaInsets,
+} from "react-native-safe-area-context";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { getFunctions, httpsCallable } from "firebase/functions";
 import * as FileSystem from "expo-file-system/legacy";
 import * as Sharing from "expo-sharing";
-import { useRouter } from "expo-router";
+import { useRouter, useIsFocused } from "expo-router";
 import app from "../config/firebase";
+import { useSidebar } from "../context/sidebarContext";
 import { useAuth } from "../context/AuthContext";
 import { hasFarmPermission } from "../shared/permissions";
 import { useConsultants, type ConsultantCall } from "../shared/useConsultants";
@@ -46,12 +53,59 @@ import {
 import { consultantCsv } from "../shared/consultantExport";
 import { useConsultantFarms, type FarmTab } from "../shared/useConsultantFarms";
 import { farmSurfaceColors as colors } from "../constants/Colors";
+import { styles as dashboard } from "../features/pond-management/pondManagementStyles";
+import FarmTopBar from "./components/FarmTopBar";
+import FarmCompactFilter from "./components/FarmCompactFilter";
+import {
+  farmEdgeStyles,
+  FARM_HEADER_OVERLAP,
+} from "./components/FarmEdgeGradient";
+import { FarmTabBar, FarmTabItem } from "./components/FarmTabBar";
+import DashboardIcon from "./components/icons/DashboardIcon";
 import FarmPageHeader, {
   FarmHeaderButton,
   farmPageStyles,
 } from "./components/FarmPageHeader";
 import { AppAlert } from "../components/alerts/appAlert";
 
+const consultantTabs = [
+  ["Farms", "company-details"],
+  ["Attention", "attention"],
+  ["Watchlist", "watchlist"],
+  ["Follow-ups", "completed-task"],
+] as const;
+const readings = ["Water", "Growth", "Feeding"] as const;
+function SwitchChip({
+  label,
+  selected,
+  onPress,
+}: {
+  label: string;
+  selected: boolean;
+  onPress: () => void;
+}) {
+  return (
+    <TouchableOpacity
+      accessibilityRole="button"
+      aria-pressed={selected}
+      onPress={onPress}
+      style={[
+        dashboard.cycleSwitcherChip,
+        s.chip,
+        selected && dashboard.cycleSwitcherChipActive,
+      ]}
+    >
+      <Text
+        style={[
+          dashboard.cycleSwitcherText,
+          selected && dashboard.cycleSwitcherTextActive,
+        ]}
+      >
+        {label}
+      </Text>
+    </TouchableOpacity>
+  );
+}
 const call: ConsultantCall = async <T,>(
   action: string,
   data: Record<string, unknown> = {},
@@ -283,7 +337,9 @@ function Notes({
   uid,
   owner,
   edit,
+  standalone = false,
 }: {
+  standalone?: boolean;
   notes: ConsultantNote[];
   uid?: string;
   owner?: boolean;
@@ -291,9 +347,13 @@ function Notes({
 }) {
   return (
     <View>
-      <Text style={s.h2}>Advice & follow-ups</Text>
+      {!standalone && <Text style={s.h2}>Advice & follow-ups</Text>}
       {!notes.length && (
-        <Text style={s.muted}>No advice in this view yet.</Text>
+        <View style={standalone && dashboard.emptyState}>
+          <Text style={standalone ? dashboard.emptySubtitle : s.muted}>
+            No advice in this view yet.
+          </Text>
+        </View>
       )}
       {notes.map((n) => (
         <View style={s.card} key={`${n.companyId}:${n.id}`}>
@@ -666,7 +726,9 @@ export default function ConsultantsScreen() {
   return <ConsultantSession key={user?.uid || "signed-out"} />;
 }
 function ConsultantSession() {
-  const { user, company, loading, emailVerified, signOut } = useAuth();
+  const { user, company, loading, emailVerified } = useAuth();
+  const insets = useSafeAreaInsets();
+  const [tabHeight, setTabHeight] = useState(0);
   const router = useRouter();
   const model = useConsultants(
     !loading && emailVerified ? user?.uid : undefined,
@@ -697,6 +759,9 @@ function ConsultantSession() {
     setConnect(false);
     model.closeManagement();
   };
+  const farmList = tab === "Farms" && !farm;
+  const showBack = !!farm || tab === "Access" || user?.role !== "consultant";
+  const addBottom = Math.max(tabHeight + 12, 30);
   const pondView = !!farm || tab === "Attention" || tab === "Watchlist";
   const [selected, setSelected] = useState<string[]>([]);
   const [compare, setCompare] = useState<{
@@ -711,6 +776,26 @@ function ConsultantSession() {
   const [note, setNote] = useState<Partial<ConsultantNote> | null>(null);
   const [question, setQuestion] = useState("");
   const [connect, setConnect] = useState(false);
+  const focused = useIsFocused();
+  const { sidebarVisible } = useSidebar();
+  const backToFarms = React.useEffectEvent(() => {
+    if (connect) setConnect(false);
+    else navigate("Farms");
+    return true;
+  });
+  React.useEffect(() => {
+    if (
+      Platform.OS !== "android" ||
+      !focused ||
+      sidebarVisible ||
+      (farmList && !connect)
+    )
+      return;
+    const subscription = BackHandler.addEventListener("hardwareBackPress", () =>
+      backToFarms(),
+    );
+    return () => subscription.remove();
+  }, [focused, sidebarVisible, farmList, connect]);
   const [query, setQuery] = useState("");
   const [found, setFound] = useState<{ id: string; name: string }[]>([]);
   const [extraError, setExtraError] = useState("");
@@ -767,40 +852,34 @@ function ConsultantSession() {
             ["Culture day", number(p.cultureDay), p.farmDate],
           ];
   const lenses = (detail = false) => (
-    <View style={s.segment}>
-      {(["Water", "Growth", "Feeding"] as const).map((v) => (
-        <Pressable
-          key={v}
-          accessibilityRole="button"
-          accessibilityState={{
-            selected: (!detail || !model.labs) && lens === v,
-          }}
-          disabled={detail && model.labLoading}
-          onPress={() => {
-            if (detail) model.closeLabs();
-            setLens(v);
-          }}
-          style={[s.choice, (!detail || !model.labs) && lens === v && s.chosen]}
-        >
-          <Text style={s.buttonText}>{v}</Text>
-        </Pressable>
-      ))}
-      {detail && (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityState={{ selected: !!model.labs }}
-          disabled={model.busy}
-          onPress={() => {
-            if (!model.labs) void model.loadLabs();
-          }}
-          style={[s.choice, { flex: 1.3 }, !!model.labs && s.chosen]}
-        >
-          <Text style={s.buttonText}>
-            {model.labLoading && !model.labs ? "Loading…" : "Lab results"}
-          </Text>
-        </Pressable>
-      )}
-    </View>
+    <FarmCompactFilter<typeof lens | "Lab results">
+      value={detail && model.labs ? "Lab results" : lens}
+      options={[
+        ...readings.map((value) => ({
+          value,
+          label: value,
+          disabled: detail && model.labLoading,
+        })),
+        ...(detail
+          ? [
+              {
+                value: "Lab results" as const,
+                label:
+                  model.labLoading && !model.labs ? "Loading…" : "Lab results",
+                disabled: model.busy,
+              },
+            ]
+          : []),
+      ]}
+      onChange={(value) => {
+        if (value === "Lab results") {
+          if (!model.labs) void model.loadLabs();
+        } else {
+          if (detail) model.closeLabs();
+          setLens(value);
+        }
+      }}
+    />
   );
   const flags = (p: ConsultantPond, expanded = false) => {
     const { visible, more } = pondBadges(p);
@@ -833,85 +912,103 @@ function ConsultantSession() {
     );
   };
   const metrics = (p: ConsultantPond) => (
-    <View style={s.metrics}>
+    <View style={s.readings}>
       {readouts(p).map(([label, value, date]) => (
         <View key={label} style={s.metric}>
-          <Text style={s.muted}>{label}</Text>
-          <Text style={s.metricValue}>{value}</Text>
-          <Text style={s.date}>{date || "No record"}</Text>
+          <Text style={dashboard.detailLabel}>{label}</Text>
+          <Text style={dashboard.detailValue}>{value}</Text>
+          <Text style={dashboard.pondMeta}>{date || "No record"}</Text>
         </View>
       ))}
     </View>
   );
-  const pondCard = (p: (typeof ponds)[number]) => (
-    <View style={s.card} key={key(p.companyId, p.id)}>
-      <View style={s.between}>
-        <Pressable
+  const pondCard = (p: (typeof ponds)[number]) => {
+    const pondKey = key(p.companyId, p.id);
+    const pinned = !!model.workspace?.pins.includes(pondKey);
+    const open = () => {
+      setQuestion("");
+      void model.openPond(p.companyId, p.id);
+    };
+    return (
+      <View style={dashboard.pondCard} key={pondKey}>
+        <TouchableOpacity
           accessibilityRole="button"
-          onPress={() => {
-            setQuestion("");
-            void model.openPond(p.companyId, p.id);
-          }}
           disabled={model.busy}
+          onPress={open}
         >
-          <Text style={s.h3}>{p.name}</Text>
-          <Text style={s.muted}>
-            {!farm && p.companyName + " · "}
-            {p.blockName && p.blockName + " · "}Day {number(p.cultureDay)}
-          </Text>
-        </Pressable>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={`Pin ${p.name}`}
-          accessibilityState={{
-            selected: !!model.workspace?.pins.includes(key(p.companyId, p.id)),
-          }}
-          disabled={model.busy}
-          onPress={() =>
-            void model.mutate("pin", {
-              companyId: p.companyId,
-              pondId: p.id,
-              pinned: !model.workspace?.pins.includes(key(p.companyId, p.id)),
-            })
-          }
-          style={{ padding: 12 }}
-        >
-          <Ionicons
-            name={
-              model.workspace?.pins.includes(key(p.companyId, p.id))
-                ? "star"
-                : "star-outline"
+          <View style={[dashboard.pondHeader, dashboard.pondHeaderOneAction]}>
+            <Text style={dashboard.pondName} numberOfLines={1}>
+              {p.name}
+            </Text>
+            <View style={dashboard.pondTitleGroup}>
+              <Text style={[dashboard.pondStatus, dashboard.pondStatusActive]}>
+                Day {number(p.cultureDay)}
+              </Text>
+              <Text style={dashboard.pondMeta}>
+                {[!farm && p.companyName, p.blockName]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </Text>
+            </View>
+          </View>
+          <View style={dashboard.pondDetails}>
+            {flags(p)}
+            {metrics(p)}
+          </View>
+        </TouchableOpacity>
+        <View style={dashboard.pondActions}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`${pinned ? "Unpin" : "Pin"} ${p.name}`}
+            accessibilityState={{ selected: pinned }}
+            disabled={model.busy}
+            onPress={() =>
+              void model.mutate("pin", {
+                companyId: p.companyId,
+                pondId: p.id,
+                pinned: !pinned,
+              })
             }
-            size={22}
-            color="#0F4C75"
+            style={dashboard.pondAction}
+          >
+            <Ionicons
+              name={pinned ? "star" : "star-outline"}
+              size={21}
+              color={colors.text}
+            />
+          </Pressable>
+        </View>
+        <View style={[dashboard.pondFooter, s.pondActions]}>
+          <Check
+            label="Compare"
+            checked={selected.includes(pondKey)}
+            disabled={!selected.includes(pondKey) && selections.length >= 2}
+            onPress={() => {
+              setSelected((prev) =>
+                prev.includes(pondKey)
+                  ? prev.filter((x) => x !== pondKey)
+                  : [...prev, pondKey],
+              );
+              setCompare(null);
+            }}
           />
-        </Pressable>
+          <TouchableOpacity
+            accessibilityRole="button"
+            disabled={model.busy}
+            onPress={open}
+            style={s.viewPond}
+          >
+            <Text style={dashboard.pondStatus}>View pond</Text>
+            <Ionicons
+              name="chevron-forward"
+              size={16}
+              color={colors.secondaryText}
+            />
+          </TouchableOpacity>
+        </View>
       </View>
-      {flags(p)}
-      {metrics(p)}
-      <View style={s.between}>
-        <Check
-          label="Compare"
-          checked={selected.includes(key(p.companyId, p.id))}
-          disabled={
-            !selected.includes(key(p.companyId, p.id)) && selections.length >= 2
-          }
-          onPress={() => {
-            const k = key(p.companyId, p.id);
-            setSelected((prev) =>
-              prev.includes(k) ? prev.filter((x) => x !== k) : [...prev, k],
-            );
-            setCompare(null);
-          }}
-        />
-        <Button
-          title="View pond"
-          disabled={model.busy}
-          onPress={() => void model.openPond(p.companyId, p.id)}
-        />
-      </View>
-    </View>
-  );
+    );
+  };
   const closeSheet = () => {
     setNote(null);
     setCompare(null);
@@ -945,37 +1042,22 @@ function ConsultantSession() {
     }
   };
   return (
-    <SafeAreaView style={s.screen}>
-      <FarmPageHeader
-        title={farm?.companyName || (tab === "Farms" ? "My farms" : tab)}
-        subtitle={
-          farm
-            ? [
-                farm.farmType,
-                farm.scope.allPonds ? "All ponds" : "Selected ponds",
-              ]
-                .filter(Boolean)
-                .join(" · ")
-            : "Consultant workspace"
+    <SafeAreaView style={s.screen} edges={["top", "left", "right"]}>
+      <FarmTopBar
+        title={farm ? undefined : farmList ? "My farms" : tab}
+        left={
+          showBack ? (
+            <FarmHeaderButton
+              icon="arrow-back"
+              label={farm || tab !== "Farms" ? "All farms" : "Back"}
+              onPress={() => {
+                if (farm || tab !== "Farms") navigate("Farms");
+                else if (router.canGoBack()) router.back();
+                else router.replace("/");
+              }}
+            />
+          ) : undefined
         }
-        backIcon={
-          farm || tab !== "Farms" || user?.role !== "consultant"
-            ? "arrow-back"
-            : "settings-outline"
-        }
-        backLabel={
-          farm || tab !== "Farms"
-            ? "All farms"
-            : user?.role === "consultant"
-              ? "Settings"
-              : "Back"
-        }
-        onBack={() => {
-          if (farm || tab !== "Farms") navigate("Farms");
-          else if (user?.role === "consultant") router.push("/settings");
-          else if (router.canGoBack()) router.back();
-          else router.replace("/");
-        }}
         right={
           <FarmHeaderButton
             icon="refresh-outline"
@@ -987,10 +1069,40 @@ function ConsultantSession() {
             }}
           />
         }
-      />
+      >
+        {farm && (
+          <View style={dashboard.cycleControl}>
+            <Text
+              accessibilityRole="header"
+              style={dashboard.cycleControlTitle}
+              numberOfLines={1}
+            >
+              {farm.companyName}
+            </Text>
+            <Text style={dashboard.cycleControlMeta} numberOfLines={1}>
+              {[
+                farm.farmType,
+                block?.name ||
+                  (farm.scope.allPonds ? "All ponds" : "Selected ponds"),
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            </Text>
+          </View>
+        )}
+      </FarmTopBar>
       <ScrollView
         ref={scroll}
-        contentContainerStyle={s.content}
+        style={farmEdgeStyles.underHeaderScroll}
+        contentContainerStyle={[
+          dashboard.scrollContent,
+          {
+            paddingTop: FARM_HEADER_OVERLAP + 12,
+            paddingBottom:
+              farmList && !connect ? addBottom + 70 : tabHeight + 16,
+          },
+        ]}
+        showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
         {!!(model.error || extraError) && (
@@ -998,30 +1110,25 @@ function ConsultantSession() {
             {model.error || extraError}
           </Text>
         )}
-        {tab === "Farms" && !farm && (
-          <View style={s.row}>
-            <Button
-              title="Connect farm"
-              primary
-              onPress={() => setConnect(!connect)}
-            />
-            {canManage && (
-              <Button
-                title="Manage access"
-                onPress={() => {
-                  navigate("Access");
-                  void model.openManagement(company!.id);
-                }}
-              />
-            )}
-            {user?.role === "consultant" && (
-              <Button title="Sign out" onPress={() => void signOut()} />
-            )}
-          </View>
+        {farmList && canManage && (
+          <Button
+            title="Manage access"
+            onPress={() => {
+              navigate("Access");
+              void model.openManagement(company!.id);
+            }}
+          />
         )}
         {connect && (
           <View style={s.card}>
-            <Text style={s.h3}>Connect a client</Text>
+            <View style={s.between}>
+              <Text style={s.h3}>Connect a client</Text>
+              <FarmHeaderButton
+                icon="close"
+                label="Close"
+                onPress={() => setConnect(false)}
+              />
+            </View>
             <Text style={s.muted}>
               Ask the owner to invite your email, or search using the start of
               the company name with its original capital letters.
@@ -1112,21 +1219,25 @@ function ConsultantSession() {
                 Some farm data could not be loaded. Refresh to try again.
               </Text>
             )}
-            {farm && (blocks.length > 1 || block?.key) && (
-              <View style={s.card}>
-                <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-                  <View style={s.row}>
+            <View style={s.controls}>
+              {farm && (blocks.length > 1 || block?.key) && (
+                <View>
+                  <ScrollView
+                    horizontal
+                    showsHorizontalScrollIndicator={false}
+                    contentContainerStyle={s.chips}
+                  >
                     {blocks.length > 1 && (
-                      <Button
-                        title="All ponds"
-                        primary={!block}
+                      <SwitchChip
+                        label="All ponds"
+                        selected={!block}
                         onPress={() => browse.selectBlock()}
                       />
                     )}
                     {blocks.map((b) => (
-                      <Button
+                      <SwitchChip
                         key={b.key || "unassigned"}
-                        title={
+                        label={
                           b.name +
                           " · " +
                           b.ponds.length +
@@ -1136,68 +1247,104 @@ function ConsultantSession() {
                               ? " • Overdue"
                               : "")
                         }
-                        primary={block === b}
+                        selected={block === b}
                         onPress={() => browse.selectBlock(b.key)}
                       />
                     ))}
+                  </ScrollView>
+                  <View style={s.row}>
+                    {block?.key && farm.permissions.useOrson && (
+                      <Button
+                        title={browse.recapLabel}
+                        primary
+                        disabled={browse.recapDisabled}
+                        onPress={() => void browse.openRecap()}
+                      />
+                    )}
+                    {!!browse.recapHint && (
+                      <Text style={s.muted}>{browse.recapHint}</Text>
+                    )}
                   </View>
-                </ScrollView>
-                <View style={s.row}>
-                  {block?.key && farm.permissions.useOrson && (
-                    <Button
-                      title={browse.recapLabel}
-                      primary
-                      disabled={browse.recapDisabled}
-                      onPress={() => void browse.openRecap()}
-                    />
+                </View>
+              )}
+              {!!clients.length && (
+                <View style={s.search}>
+                  <Ionicons
+                    name="search-outline"
+                    size={18}
+                    color={colors.mutedText}
+                  />
+                  <TextInput
+                    style={s.searchField}
+                    accessibilityLabel="Search workspace"
+                    placeholder={
+                      farmList
+                        ? "Find a farm…"
+                        : tab === "Follow-ups"
+                          ? "Find a farm or pond…"
+                          : "Find a pond…"
+                    }
+                    placeholderTextColor={colors.mutedText}
+                    value={search}
+                    onChangeText={setSearch}
+                  />
+                  {!!search && (
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel="Clear search"
+                      hitSlop={10}
+                      onPress={() => setSearch("")}
+                    >
+                      <Ionicons
+                        name="close-circle"
+                        size={20}
+                        color={colors.mutedText}
+                      />
+                    </Pressable>
                   )}
-                  {!!browse.recapHint && (
-                    <Text style={s.muted}>{browse.recapHint}</Text>
-                  )}
                 </View>
-              </View>
-            )}
-            {!!clients.length && (
-              <TextInput
-                style={s.input}
-                accessibilityLabel="Search workspace"
-                placeholder={
-                  tab === "Farms" && !farm ? "Find a farm…" : "Find a pond…"
-                }
-                placeholderTextColor={colors.mutedText}
-                value={search}
-                onChangeText={setSearch}
-              />
-            )}
-            {tab === "Farms" && !farm && browse.types.length > 1 && (
-              <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-                <View style={s.row}>
-                  {["", ...browse.types].map((t) => (
-                    <Button
-                      key={t}
-                      title={t || "All types"}
-                      onPress={() => browse.setFarmType(t)}
-                      primary={browse.farmType === t}
-                    />
-                  ))}
-                </View>
-              </ScrollView>
-            )}
-            {pondView && (
-              <>
-                {lenses()}
-                <View style={s.row}>
-                  {["All", "Review", "Overdue"].map((v) => (
-                    <Button
-                      key={v}
-                      title={v}
-                      primary={filter === v}
-                      onPress={() => setFilter(v)}
-                    />
-                  ))}
-                </View>
-              </>
-            )}
+              )}
+              {farmList &&
+                browse.types.length > 1 &&
+                (browse.types.length <= 2 ? (
+                  <FarmCompactFilter
+                    options={["", ...browse.types].map((value) => ({
+                      value,
+                      label: value || "All types",
+                    }))}
+                    value={browse.farmType}
+                    onChange={browse.setFarmType}
+                  />
+                ) : (
+                  <ScrollView
+                    horizontal
+                    showsHorizontalScrollIndicator={false}
+                    contentContainerStyle={s.chips}
+                  >
+                    {["", ...browse.types].map((t) => (
+                      <SwitchChip
+                        key={t}
+                        label={t || "All types"}
+                        selected={browse.farmType === t}
+                        onPress={() => browse.setFarmType(t)}
+                      />
+                    ))}
+                  </ScrollView>
+                ))}
+              {pondView && (
+                <>
+                  {lenses()}
+                  <FarmCompactFilter
+                    options={["All", "Review", "Overdue"].map((value) => ({
+                      value,
+                      label: value,
+                    }))}
+                    value={filter}
+                    onChange={setFilter}
+                  />
+                </>
+              )}
+            </View>
             {selections.length > 0 && (
               <View style={s.card}>
                 <Text style={s.body}>
@@ -1240,20 +1387,23 @@ function ConsultantSession() {
                 </View>
               </View>
             )}
-            {tab === "Farms" && !farm && !!clients.length && (
+            {farmList && !!clients.length && (
               <>
                 {farms.map((c) => (
-                  <Pressable
+                  <TouchableOpacity
                     key={c.companyId}
                     accessibilityRole="button"
                     disabled={!!c.error}
                     onPress={() => navigate("Farms", c.companyId)}
-                    style={s.card}
+                    style={dashboard.pondCard}
                   >
-                    <View style={s.between}>
-                      <View style={{ flex: 1 }}>
-                        <Text style={s.h3}>{c.companyName}</Text>
-                        <Text style={s.muted}>
+                    <View style={s.farmHeader}>
+                      <View style={s.farmIcon}>
+                        <DashboardIcon name="company-details" size={22} />
+                      </View>
+                      <View style={dashboard.pondTitleGroup}>
+                        <Text style={s.farmName}>{c.companyName}</Text>
+                        <Text style={dashboard.pondMeta}>
                           {c.farmType || "Farm type unavailable"} · {c.active}{" "}
                           {c.active === 1 ? "pond" : "ponds"}
                           {c.blocks
@@ -1265,28 +1415,34 @@ function ConsultantSession() {
                       </View>
                       <Ionicons
                         name="chevron-forward"
-                        size={18}
-                        color={colors.mutedText}
+                        size={16}
+                        color={colors.secondaryText}
                       />
                     </View>
-                    {c.error ? (
-                      <Text style={s.error}>Unavailable</Text>
-                    ) : (
-                      <View style={s.row}>
-                        {!!c.review && (
-                          <Text style={s.badge}>{c.review} to review</Text>
-                        )}
-                        {!!c.overdue && (
-                          <Text style={s.muted}>{c.overdue} overdue</Text>
-                        )}
-                        {!c.review && !c.overdue && (
-                          <Text style={s.muted}>
-                            {c.active ? "No flags" : "No active ponds"}
-                          </Text>
-                        )}
-                      </View>
-                    )}
-                  </Pressable>
+                    <View style={dashboard.pondFooter}>
+                      {c.error ? (
+                        <Text style={s.alertCount}>Unavailable</Text>
+                      ) : (
+                        <View style={s.farmAlerts}>
+                          {!!c.review && (
+                            <Text style={s.alertCount}>
+                              {c.review} to review
+                            </Text>
+                          )}
+                          {!!c.overdue && (
+                            <Text style={dashboard.pondStatus}>
+                              {c.overdue} overdue
+                            </Text>
+                          )}
+                          {!c.review && !c.overdue && (
+                            <Text style={dashboard.pondStatus}>
+                              {c.active ? "No flags" : "No active ponds"}
+                            </Text>
+                          )}
+                        </View>
+                      )}
+                    </View>
+                  </TouchableOpacity>
                 ))}
                 {!farms.length && (
                   <Text style={s.muted}>No farms match these filters.</Text>
@@ -1296,22 +1452,26 @@ function ConsultantSession() {
             {pondView && !!model.workspace && (
               <>
                 {filtered.map(pondCard)}
-                {!filtered.length && (
+                {!filtered.length && !!clients.length && (
+                  <View style={dashboard.emptyState}>
+                    <Text style={dashboard.emptySubtitle}>
+                      {search || filter !== "All"
+                        ? "No ponds match these filters."
+                        : tab === "Watchlist"
+                          ? "Star a pond to keep it here."
+                          : tab === "Attention"
+                            ? "No review flags or overdue records on this page."
+                            : "No approved active ponds."}
+                    </Text>
+                  </View>
+                )}
+                {!!filtered.length && (
                   <Text style={s.muted}>
-                    {search || filter !== "All"
-                      ? "No ponds match these filters."
-                      : tab === "Watchlist"
-                        ? "Star a pond to keep it here."
-                        : tab === "Attention"
-                          ? "No review flags or overdue records on this page."
-                          : "No approved active ponds."}
+                    Flags include pond warnings, lab results, performance and
+                    farm targets. Overdue means oxygen, pH or feed records are
+                    missing or late.
                   </Text>
                 )}
-                <Text style={s.muted}>
-                  Flags include pond warnings, lab results, performance and farm
-                  targets. Overdue means oxygen, pH or feed records are missing
-                  or late.
-                </Text>
                 {farm?.scope.allPonds && (
                   <Button
                     title="Add farm advice"
@@ -1326,8 +1486,9 @@ function ConsultantSession() {
                 )}
               </>
             )}
-            {tab === "Follow-ups" && (
+            {tab === "Follow-ups" && !!clients.length && (
               <Notes
+                standalone
                 notes={clients
                   .flatMap((c) => c.notes)
                   .filter((n) =>
@@ -1349,8 +1510,7 @@ function ConsultantSession() {
               <View style={s.card}>
                 <Text style={s.h2}>Your client workspace starts here</Text>
                 <Text style={s.body}>
-                  Accept an invitation or request company access. Approved ponds
-                  will appear here.
+                  Accept an invitation or tap + on Farms to request access.
                 </Text>
               </View>
             )}
@@ -1375,38 +1535,38 @@ function ConsultantSession() {
           </>
         )}
       </ScrollView>
-      <View style={s.tabs}>
-        {[
-          ["Farms", "business-outline"],
-          ["Attention", "alert-circle-outline"],
-          ["Watchlist", "star-outline"],
-          ["Follow-ups", "checkbox-outline"],
-        ].map(([name, icon]) => (
-          <Pressable
+      {farmList && !connect && (
+        <TouchableOpacity
+          accessibilityRole="button"
+          accessibilityLabel="Connect farm"
+          style={[dashboard.floatingButton, { bottom: addBottom }]}
+          onPress={() => {
+            setConnect(true);
+            scroll.current?.scrollTo({ y: 0, animated: true });
+          }}
+        >
+          <Ionicons name="add" size={28} color={colors.onPrimary} />
+        </TouchableOpacity>
+      )}
+      <FarmTabBar
+        insets={{ ...insets, left: 0, right: 0 }}
+        onHeightChange={setTabHeight}
+      >
+        {consultantTabs.map(([name, icon]) => (
+          <FarmTabItem
             key={name}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: tab === name }}
+            focused={tab === name}
+            label={name}
+            icon={({ color, size }) => (
+              <DashboardIcon name={icon} size={size} color={color} />
+            )}
             onPress={() => {
-              navigate(name as FarmTab);
+              if (name !== tab || farm || connect) navigate(name);
+              else scroll.current?.scrollTo({ y: 0, animated: true });
             }}
-            style={s.tab}
-          >
-            <Ionicons
-              name={icon as React.ComponentProps<typeof Ionicons>["name"]}
-              size={21}
-              color={tab === name ? "#0F4C75" : "#788b98"}
-            />
-            <Text
-              style={[
-                s.date,
-                tab === name && { color: "#0F4C75", fontWeight: "700" },
-              ]}
-            >
-              {name}
-            </Text>
-          </Pressable>
+          />
         ))}
-      </View>
+      </FarmTabBar>
       {browse.recap !== null && farm && block && (
         <Modal
           transparent
@@ -1478,11 +1638,28 @@ function ConsultantSession() {
         onRequestClose={closeSheet}
       >
         <SafeAreaView style={s.screen}>
+          <FarmPageHeader
+            title={
+              note && noteAllowed
+                ? "Advice"
+                : details.length >= 2
+                  ? "Compare ponds"
+                  : model.detail?.pond.name || "Pond details"
+            }
+            subtitle={
+              note || details.length >= 2
+                ? undefined
+                : [currentClient?.companyName, model.detail?.pond.blockName]
+                    .filter(Boolean)
+                    .join(" · ")
+            }
+            onBack={closeSheet}
+            backLabel="Back to dashboard"
+          />
           <ScrollView
             contentContainerStyle={s.content}
             keyboardShouldPersistTaps="handled"
           >
-            <Button title="Back to dashboard" onPress={closeSheet} />
             {!!(model.error || extraError) && (
               <Text accessibilityRole="alert" style={s.error}>
                 {model.error || extraError}
@@ -1609,12 +1786,6 @@ function ConsultantSession() {
             ) : (
               model.detail && (
                 <View>
-                  <Text style={s.eyebrow}>{currentClient?.companyName}</Text>
-                  <Text style={s.title}>
-                    {model.detail.pond.name}
-                    {model.detail.pond.blockName &&
-                      " · " + model.detail.pond.blockName}
-                  </Text>
                   <Text style={s.muted}>
                     Day {number(model.detail.pond.cultureDay)} · Density{" "}
                     {number(model.detail.pond.density, "/m²")}
@@ -1751,22 +1922,61 @@ function ConsultantSession() {
 const s = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   content: { padding: 16, paddingBottom: 35 },
-  title: { ...farmPageStyles.title, textAlign: "left", marginVertical: 6 },
-  segment: {
+  controls: { marginBottom: 10, gap: 8 },
+  search: {
     flexDirection: "row",
-    backgroundColor: colors.control,
-    borderRadius: 14,
-    padding: 3,
-    marginTop: 10,
-  },
-  choice: {
-    flex: 1,
     alignItems: "center",
-    justifyContent: "center",
-    minHeight: 40,
-    borderRadius: 11,
+    gap: 8,
+    paddingHorizontal: 12,
+    backgroundColor: colors.card,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: colors.border,
   },
-  chosen: { backgroundColor: colors.card },
+  searchField: {
+    flex: 1,
+    color: colors.text,
+    fontSize: 14,
+    minHeight: 44,
+    paddingVertical: 8,
+  },
+  chips: { gap: 8, alignItems: "center" },
+  chip: { justifyContent: "center", minHeight: 40 },
+  farmHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    padding: 12,
+  },
+  farmIcon: { backgroundColor: colors.selected, padding: 9, borderRadius: 10 },
+  farmName: { ...dashboard.detailValue, fontWeight: "800" },
+  farmAlerts: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 8,
+    alignItems: "center",
+  },
+  alertCount: {
+    ...dashboard.pondStatus,
+    color: colors.warningText,
+    backgroundColor: colors.warningInset,
+    paddingHorizontal: 7,
+    paddingVertical: 4,
+    borderRadius: 6,
+  },
+  readings: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 10,
+    paddingVertical: 4,
+  },
+  pondActions: { paddingVertical: 0 },
+  viewPond: {
+    flexDirection: "row",
+    gap: 5,
+    alignItems: "center",
+    minHeight: 44,
+  },
   recapOverlay: {
     flex: 1,
     justifyContent: "center",
@@ -1787,12 +1997,6 @@ const s = StyleSheet.create({
     borderTopColor: colors.border,
     paddingTop: 12,
     marginTop: 10,
-  },
-  eyebrow: {
-    color: "#506e82",
-    fontSize: 10,
-    letterSpacing: 1.6,
-    fontWeight: "600",
   },
   h2: {
     fontSize: 17,
@@ -1846,12 +2050,6 @@ const s = StyleSheet.create({
     marginVertical: 10,
   },
   metric: { width: "46%", flexGrow: 1 },
-  metricValue: {
-    color: "#0d2137",
-    fontSize: 17,
-    fontWeight: "600",
-    marginVertical: 2,
-  },
   check: {
     flexDirection: "row",
     alignItems: "center",
@@ -1894,12 +2092,4 @@ const s = StyleSheet.create({
     padding: 12,
     marginVertical: 8,
   },
-  tabs: {
-    flexDirection: "row",
-    backgroundColor: "#fff",
-    borderTopWidth: 1,
-    borderTopColor: "#dce5ec",
-    paddingVertical: 9,
-  },
-  tab: { flex: 1, alignItems: "center", padding: 6, minHeight: 48 },
 });

@@ -3,6 +3,8 @@ import Svg, { Circle, Path, Rect } from 'react-native-svg';
 
 export type DashboardIconName =
   | 'company-details'
+  | 'watchlist'
+  | 'attention'
   | 'home'
   | 'ponds'
   | 'water-quality'
@@ -42,6 +44,10 @@ export default function DashboardIcon({ name, size = 22, color = '#0d2137', stro
     switch (name) {
       case 'company-details':
         return <><Path d="M4 19V9l8-4 8 4v10"/><Path d="M8 19v-5h8v5"/><Path d="M3 20h18"/><Path d="M6.5 10.5c1 .7 2 .7 3 0s2-.7 3 0 2 .7 3 0 2 .7 3 0"/></>;
+      case 'watchlist':
+        return <Path d="m12 3 2.9 5.9 6.5.9-4.7 4.6 1.1 6.5-5.8-3-5.8 3 1.1-6.5-4.7-4.6 6.5-.9Z" />;
+      case 'attention':
+        return <><Circle cx="12" cy="12" r="9"/><Path d="M12 7.5v5M12 16h.01"/></>;
       case 'home':
         return <><Rect x="3" y="3" width="8" height="8" rx="2"/><Rect x="13" y="3" width="8" height="5" rx="2"/><Rect x="13" y="10" width="8" height="11" rx="2"/><Rect x="3" y="13" width="8" height="8" rx="2"/></>;
       case 'ponds':

@@ -7,7 +7,13 @@ import { useSidebar } from '../../context/sidebarContext';
 import FarmEdgeGradient, { farmEdgeStyles } from './FarmEdgeGradient';
 import { SyncStatusIndicator } from './SyncStatusIndicator';
 
-export default function FarmTopBar({ title, children, showSync = true }: { title?: string; children?: ReactNode; showSync?: boolean }) {
+export default function FarmTopBar({ title, children, showSync = true, left, right }: {
+  title?: string;
+  children?: ReactNode;
+  showSync?: boolean;
+  left?: ReactNode;
+  right?: ReactNode;
+}) {
   const { toggleSidebar } = useSidebar();
   const isFocused = useIsFocused();
   const { width } = useWindowDimensions();
@@ -16,7 +22,7 @@ export default function FarmTopBar({ title, children, showSync = true }: { title
   return (
     <View style={styles.row} aria-hidden={!isFocused}>
       <FarmEdgeGradient direction="down" header style={farmEdgeStyles.overHeader} />
-      {isLargeScreen ? <View style={styles.side} /> : (
+      {left ?? (isLargeScreen ? <View style={styles.side} /> : (
         <TouchableOpacity
           onPress={toggleSidebar}
           style={[styles.side, styles.menuButton]}
@@ -25,7 +31,7 @@ export default function FarmTopBar({ title, children, showSync = true }: { title
         >
           <Ionicons name="menu-outline" size={24} color={farmSurfaceColors.text} />
         </TouchableOpacity>
-      )}
+      ))}
       <View style={styles.center}>
         {title ? (
           <View style={styles.titlePill}>
@@ -34,7 +40,7 @@ export default function FarmTopBar({ title, children, showSync = true }: { title
         ) : children}
       </View>
       <View style={styles.side}>
-        {showSync && <SyncStatusIndicator compact animate={isFocused} />}
+        {right ?? (showSync && <SyncStatusIndicator compact animate={isFocused} />)}
       </View>
     </View>
   );

@@ -2,7 +2,7 @@ import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { farmSurfaceColors } from '../../constants/Colors';
 
 export default function FarmCompactFilter<Key extends string>({ options, value, onChange }: {
-  options: readonly { value: Key; label: string }[];
+  options: readonly { value: Key; label: string; disabled?: boolean }[];
   value: Key;
   onChange: (value: Key) => void;
 }) {
@@ -15,6 +15,7 @@ export default function FarmCompactFilter<Key extends string>({ options, value, 
             key={option.value}
             accessibilityRole="button"
             aria-pressed={selected}
+            disabled={option.disabled}
             onPress={() => onChange(option.value)}
             style={[styles.segment, selected && styles.selected]}
           >
