@@ -3,6 +3,7 @@ const { HttpsError } = require("firebase-functions/v2/https");
 const { hasUserPermission } = require("./shared/permissions");
 const { getFarmDateKey } = require("./shared/orsonDomain/farmDate");
 const P = require("./consultantPolicy");
+const { readConsultantLabs } = require("./consultantLabs");
 const { blockActions } = require("./shared/consultantReview");
 
 function createConsultantService({ db, now = Date.now, generateInsights }) {
@@ -635,6 +636,19 @@ function createConsultantService({ db, now = Date.now, generateInsights }) {
         });
       });
       return { ok: true, noteId };
+    }
+    if (action === "labResults") {
+      const pondId = P.id(data.pondId);
+      const ctx = await authorize(uid, companyId, { pondId });
+      const page = await readConsultantLabs(
+        db,
+        ctx,
+        pondId,
+        data.cursor,
+        now(),
+      );
+      await recheck(ctx);
+      return page;
     }
     if (action === "insights" && data.blockKey !== undefined) {
       const ctx = await authorize(uid, companyId, { permission: "useOrson" });

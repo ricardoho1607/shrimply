@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import type { ConsultantLabPage } from "./consultantLabs";
 import type {
   ConsultantWorkspace,
   ConsultantAction,
@@ -33,6 +34,21 @@ export function useConsultants(
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(false);
   const [detailLoading, setDetailLoading] = useState(false);
+  const [labLoading, setLabLoading] = useState(false);
+  const [labHistory, setLabs] = useState<
+    (ConsultantLabPage & { scope: string }) | null
+  >(null);
+  const pond = detail?.uid === uid ? detail?.value.pond : null;
+  const labScope = pond
+    ? JSON.stringify([
+        uid,
+        pond.companyId,
+        pond.id,
+        pond.cycleId,
+        pond.docStart,
+      ])
+    : null;
+  const labs = labHistory && labHistory.scope === labScope ? labHistory : null;
   const [answer, setAnswer] = useState("");
   const session = useRef(uid);
 
@@ -187,6 +203,7 @@ export function useConsultants(
   const openPond = async (companyId: string, pondId: string) => {
     const selected = { companyId, pondId };
     selection.current = selected;
+    setLabs(null);
     setDetail(null);
     setAnswer("");
     setDetailLoading(true);
@@ -221,6 +238,27 @@ export function useConsultants(
         question,
       });
       if (valid(uid) && selection.current === selected) setAnswer(value.answer);
+    });
+  const loadLabs = () =>
+    perform(async () => {
+      const selected = selection.current;
+      if (!selected || !labScope || (labs && !labs.nextCursor)) return;
+      setLabLoading(true);
+      try {
+        const page = await call<ConsultantLabPage>("labResults", {
+          ...selected,
+          ...(labs?.nextCursor ? { cursor: labs.nextCursor } : {}),
+        });
+        if (valid(uid) && selection.current === selected) {
+          setLabs({
+            ...page,
+            scope: labScope,
+            samples: [...(labs?.samples ?? []), ...page.samples],
+          });
+        }
+      } finally {
+        if (valid(uid)) setLabLoading(false);
+      }
     });
   const moreHistory = () =>
     perform(async () => {
@@ -278,11 +316,16 @@ export function useConsultants(
     openManagement,
     mutate,
     ask,
+    labs,
+    labLoading,
+    loadLabs,
+    closeLabs: () => setLabs(null),
     moreHistory,
     exportPond,
     call,
     closeDetail: () => {
       selection.current = null;
+      setLabs(null);
       setDetail(null);
       setAnswer("");
     },

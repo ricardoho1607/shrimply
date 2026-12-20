@@ -254,3 +254,68 @@ test('older cache entries update and timestamped oxygen warnings expire without 
   service = createConsultantService({db,now:()=>clock+3600001});
   assert.deepEqual((await list()).alerts,[]);
 });
+
+test('lab results expose only confirmed measurements and findings for the authorized pond and cycle', async () => {
+  await grant();
+  const company = db.doc('companies/a');
+  const pond = company.collection('ponds').doc('p1');
+  await pond.update({cycleId:'new',pondCycleId:'current'});
+  const row = {pondId:'p1',waterQuality:{nh3:0.012,phLab:8.1,no2:0,phosphate:null,privateField:333},
+    measurementUnits:{nh3:{unit:'mg/L',basis:'NH3'},phLab:{unit:'pH',basis:'pH'},no2:{unit:'mg/L',basis:'N'}},
+    microbiology:{vibrioTotal:12},notes:'hidden'};
+  async function result(id,s={},r={}) {
+    const summary={companyId:'a',pondId:'p1',labReportId:id,pondCycleId:'current',cycleId:'new',
+      sampleDate:'2026-10-27',reportType:'water_quality',status:'warning',findings:[
+        {id:'lab_nh3_elevated',title:'Elevated ammonia',severity:'warning',recommendation:'Verify the sample.',privateInfo:'hidden'}],...s};
+    await pond.collection('labSummaries').doc(id).set(summary);
+    await company.collection('labReports').doc(id).set({companyId:'a',status:'confirmed',sampleDate:summary.sampleDate,
+      reportType:summary.reportType,pondResults:[{pondId:'p2',waterQuality:{nh3:987}},row],sourcePdf:'hidden',labName:'hidden',...r});
+  }
+  await result('valid');
+  await result('future',{sampleDate:'2026-10-28'});
+  await result('old',{cycleId:'old'});
+  await result('past',{sampleDate:'2026-09-30'});
+  await result('other',{pondId:'p2'});
+  await result('draft',{}, {status:'draft'});
+  await result('different',{}, {pondResults:[{pondId:'p2',waterQuality:{nh3:987}}]});
+  await result('mismatch',{}, {sampleDate:'2026-10-25'});
+  await result('deleted');
+  await company.collection('labReports').doc('deleted').delete();
+  const request = {companyId:'a',pondId:'p1'};
+  const page = await call('labResults',request);
+  assert.equal(page.samples.length,1);
+  const sample = page.samples[0];
+  assert.deepEqual(sample.readings.map(r=>r.value),[8.1,0.012,0,12]);
+  assert.equal(sample.readings[1].severity,'warning');
+  assert.equal(sample.readings[2].basis,'N');
+  assert.equal(sample.alerts[0].action,'Verify the sample.');
+  assert.doesNotMatch(JSON.stringify(page),/hidden|987|333|privateField|sourcePdf|labName/);
+  for (const denied of [{companyId:'a',pondId:'p2'},{companyId:'b',pondId:'p1'}]) {
+    await assert.rejects(call('labResults',denied),{code:'permission-denied'});
+  }
+  await assert.rejects(call('labResults',{...request,cursor:{date:'2026-10-01',id:'bad/id'}}),{code:'invalid-argument'});
+  await db.doc('consultantAccess/'+key('a','consultant')).update({status:'revoked'});
+  await assert.rejects(call('labResults',request),{code:'permission-denied'});
+});
+
+test('lab pagination covers same-day samples and preserves older normal plankton results',async()=>{
+  await grant();
+  const batch = db.batch();
+  for(let i=0;i<12;i++) {
+    const sampleDate=i<11 ? '2026-10-24':'2026-10-03';
+    const summary = {sampleDate,pondId:'p1',reportType:'plankton',status:'good'};
+    batch.set(db.doc('companies/a/ponds/p1/labSummaries/r'+i),summary);
+    batch.set(db.doc('companies/a/labReports/r'+i),{companyId:'a',sampleDate,status:'confirmed',reportType:'plankton',
+      pondResults:[{pondId:'p1',plankton:{totalCellPerMl:i,chlorophytaSpecies:'Example',cyanophytaPercent:1}}]});
+  }
+  await batch.commit();
+  const request={companyId:'a',pondId:'p1'};
+  const first=await call('labResults',request);
+  assert.equal(first.samples.length,10);
+  const rest=await call('labResults',{...request,cursor:first.nextCursor});
+  assert.equal(rest.samples.length,2);
+  assert.equal(rest.nextCursor,null);
+  assert.equal(rest.samples[1].sampleDate,'2026-10-03');
+  assert.equal(rest.samples[1].readings[1].value,'Example');
+  assert.equal(new Set([...first.samples,...rest.samples].map(s=>s.readings[0].value)).size,12);
+});

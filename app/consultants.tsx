@@ -37,6 +37,12 @@ import {
   type ConsultantPermissions,
   type ConsultantTargets,
 } from "../shared/consultants";
+import {
+  labComparison,
+  labDate,
+  labStatus,
+  type ConsultantLabPage,
+} from "../shared/consultantLabs";
 import { consultantCsv } from "../shared/consultantExport";
 import { useConsultantFarms, type FarmTab } from "../shared/useConsultantFarms";
 import { farmSurfaceColors as colors } from "../constants/Colors";
@@ -82,6 +88,137 @@ function Button({
     </Pressable>
   );
 }
+function LabSample({
+  samples,
+  index,
+}: {
+  samples: ConsultantLabPage["samples"];
+  index: number;
+}) {
+  const [open, setOpen] = useState(index === 0);
+  const sample = samples[index];
+  const { rows, previous } = labComparison(samples, index);
+  return (
+    <View style={s.card}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ expanded: open }}
+        onPress={() => setOpen(!open)}
+        style={s.between}
+      >
+        <View style={{ flex: 1 }}>
+          <Text style={s.h3}>{sample.type}</Text>
+          <Text style={s.date}>{labDate(sample.sampleDate)}</Text>
+        </View>
+        <Text style={[s.badge, s[sample.status]]}>
+          {labStatus[sample.status]}
+        </Text>
+        <Ionicons
+          name={open ? "chevron-down" : "chevron-forward"}
+          color={colors.text}
+          size={16}
+        />
+      </Pressable>
+      {open && (
+        <View style={{ marginTop: 12 }}>
+          {sample.alerts.map((alert, i) => (
+            <View key={i} style={s.alertItem}>
+              <Text style={[s.badge, s[alert.severity]]}>{alert.title}</Text>
+              {!!alert.action && <Text style={s.body}>{alert.action}</Text>}
+            </View>
+          ))}
+          {rows.length ? (
+            <>
+              <View style={s.labRow}>
+                <Text style={[s.label, s.labName]}>Test</Text>
+                <Text style={[s.label, s.labValue]}>Result</Text>
+                {!!previous && (
+                  <View style={s.labValue}>
+                    <Text style={[s.label, s.right]}>Previous</Text>
+                    <Text style={[s.date, s.right]}>{labDate(previous)}</Text>
+                  </View>
+                )}
+              </View>
+              {rows.map((row) => (
+                <View key={row.key} style={s.labRow}>
+                  <View style={s.labName}>
+                    <Text style={s.body}>{row.label}</Text>
+                    {!!row.unitLabel && (
+                      <Text style={s.date}>{row.unitLabel}</Text>
+                    )}
+                  </View>
+                  <View style={s.labValue}>
+                    <Text
+                      accessibilityLabel={
+                        row.severity
+                          ? row.display + " · " + labStatus[row.severity]
+                          : undefined
+                      }
+                      style={[
+                        s.label,
+                        s.right,
+                        row.severity && s[row.severity],
+                        row.severity && s.labMark,
+                      ]}
+                    >
+                      {row.display}
+                    </Text>
+                  </View>
+                  {!!previous && (
+                    <Text style={[s.body, s.labValue]}>
+                      {row.prior ?? "N/A"}
+                    </Text>
+                  )}
+                </View>
+              ))}
+              {!!previous && rows.some((r) => r.prior === null) && (
+                <Text style={s.muted}>
+                  N/A means there is no matching previous reading in the same
+                  units and basis.
+                </Text>
+              )}
+            </>
+          ) : (
+            <Text style={s.muted}>
+              No measurements recorded for this sample.
+            </Text>
+          )}
+        </View>
+      )}
+    </View>
+  );
+}
+
+function LabResults({
+  page,
+  busy,
+  loadMore,
+}: {
+  page: ConsultantLabPage;
+  busy: boolean;
+  loadMore: () => void;
+}) {
+  if (!page.samples.length && !page.nextCursor)
+    return (
+      <Text style={s.muted}>No confirmed lab results for this cycle.</Text>
+    );
+  return (
+    <View style={{ marginTop: 12 }}>
+      <Text style={s.muted}>Confirmed samples · Current cycle</Text>
+      {page.samples.map((_, index) => (
+        <LabSample key={index} samples={page.samples} index={index} />
+      ))}
+      {!!page.nextCursor && (
+        <Button
+          title={busy ? "Loading…" : "Load older samples"}
+          disabled={busy}
+          onPress={loadMore}
+        />
+      )}
+    </View>
+  );
+}
+
 function Check({
   label,
   checked,
@@ -482,8 +619,8 @@ function Access({
       ))}
       <Text style={s.h2}>Farm review targets</Text>
       <Text style={s.muted}>
-        These optional targets add checks to the standard pond warnings.
-        Leave them blank to use the standard checks alone.
+        These optional targets add checks to the standard pond warnings. Leave
+        them blank to use the standard checks alone.
       </Text>
       {(
         [
@@ -629,19 +766,40 @@ function ConsultantSession() {
             ["Est. FCR", number(p.fcr), p.weight.date],
             ["Culture day", number(p.cultureDay), p.farmDate],
           ];
-  const lenses = (
+  const lenses = (detail = false) => (
     <View style={s.segment}>
       {(["Water", "Growth", "Feeding"] as const).map((v) => (
         <Pressable
           key={v}
           accessibilityRole="button"
-          accessibilityState={{ selected: lens === v }}
-          onPress={() => setLens(v)}
-          style={[s.choice, lens === v && s.chosen]}
+          accessibilityState={{
+            selected: (!detail || !model.labs) && lens === v,
+          }}
+          disabled={detail && model.labLoading}
+          onPress={() => {
+            if (detail) model.closeLabs();
+            setLens(v);
+          }}
+          style={[s.choice, (!detail || !model.labs) && lens === v && s.chosen]}
         >
           <Text style={s.buttonText}>{v}</Text>
         </Pressable>
       ))}
+      {detail && (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ selected: !!model.labs }}
+          disabled={model.busy}
+          onPress={() => {
+            if (!model.labs) void model.loadLabs();
+          }}
+          style={[s.choice, { flex: 1.3 }, !!model.labs && s.chosen]}
+        >
+          <Text style={s.buttonText}>
+            {model.labLoading && !model.labs ? "Loading…" : "Lab results"}
+          </Text>
+        </Pressable>
+      )}
     </View>
   );
   const flags = (p: ConsultantPond, expanded = false) => {
@@ -1027,7 +1185,7 @@ function ConsultantSession() {
             )}
             {pondView && (
               <>
-                {lenses}
+                {lenses()}
                 <View style={s.row}>
                   {["All", "Review", "Overdue"].map((v) => (
                     <Button
@@ -1461,113 +1619,124 @@ function ConsultantSession() {
                     Day {number(model.detail.pond.cultureDay)} · Density{" "}
                     {number(model.detail.pond.density, "/m²")}
                   </Text>
-                  {flags(model.detail.pond, true)}
-                  {lenses}
-                  {metrics(model.detail.pond)}
-                  <Text style={s.muted}>
-                    Oxygen shows the lower morning/evening reading. pH shows
-                    evening when recorded, otherwise morning.
-                  </Text>
-                  <Button
-                    title="Add advice"
-                    primary
-                    onPress={() =>
-                      setNote({
-                        companyId: model.detail!.pond.companyId,
-                        companyName: currentClient?.companyName,
-                        pondId: model.detail!.pond.id,
-                        pondName: model.detail!.pond.name,
-                      })
-                    }
-                  />
-                  {currentClient?.permissions.exportReports && (
-                    <Button
-                      title="Export CSV"
-                      disabled={model.busy}
-                      onPress={() => void exportPond()}
+                  {lenses(true)}
+                  {model.labs ? (
+                    <LabResults
+                      page={model.labs}
+                      busy={model.labLoading}
+                      loadMore={() => void model.loadLabs()}
                     />
-                  )}
-                  <Text style={s.h2}>Recent records</Text>
-                  {model.detail.history.map((h, i) => (
-                    <View key={`${h.date}:${i}`} style={s.card}>
-                      <Text style={s.label}>{h.date}</Text>
-                      <Text style={s.body}>
-                        Weight {number(h.weight, " g")} · Feed{" "}
-                        {number(h.feed, " kg")}
-                      </Text>
-                      <Text style={s.body}>
-                        Oxygen {number(h.oxygen, " mg/L")} · pH {number(h.ph)}
-                      </Text>
-                      <Text style={s.body}>
-                        Temperature {number(h.temperature, " °C")} · Salinity{" "}
-                        {number(h.salinity, " ppt")}
-                      </Text>
-                    </View>
-                  ))}
-                  {!model.detail.history.length && (
-                    <Text style={s.muted}>No records yet.</Text>
-                  )}
-                  {model.detail.nextOffset !== null && (
-                    <Button
-                      title="Load older records"
-                      disabled={model.busy}
-                      onPress={() => void model.moreHistory()}
-                    />
-                  )}
-                  {model.detail.finance && (
-                    <View>
-                      <Text style={s.h2}>Recorded pond finance</Text>
+                  ) : (
+                    <>
+                      {flags(model.detail.pond, true)}
+                      {metrics(model.detail.pond)}
                       <Text style={s.muted}>
-                        Directly assigned entries only. Shared costs excluded.
-                        Currency:{" "}
-                        {model.detail.finance.currency || "Not configured"}.
+                        Oxygen shows the lower morning/evening reading. pH shows
+                        evening when recorded, otherwise morning.
                       </Text>
-                      {model.detail.finance.entries.map((e, i) => (
-                        <Text key={i} style={s.body}>
-                          {e.date} · {e.kind} · {e.description} · {e.amount}
-                        </Text>
-                      ))}
-                      {!model.detail.finance.entries.length && (
-                        <Text style={s.muted}>
-                          No directly assigned entries.
-                        </Text>
-                      )}
-                      {model.detail.finance.truncated && (
-                        <Text style={s.muted}>
-                          Showing the first 100 entries of each type.
-                        </Text>
-                      )}
-                    </View>
-                  )}
-                  <Notes
-                    notes={model.detail.notes}
-                    uid={user?.uid}
-                    edit={setNote}
-                  />
-                  {currentClient?.permissions.useOrson && (
-                    <View>
-                      <Text style={s.h2}>Ask Orson about this pond</Text>
-                      <Text style={s.muted}>
-                        Uses this company’s allowance. Only this pond’s
-                        operational records are included.
-                      </Text>
-                      <Field
-                        label="Question"
-                        value={question}
-                        onChange={setQuestion}
-                        multiline
-                      />
                       <Button
-                        title="Ask Orson"
-                        disabled={model.busy || !question.trim()}
-                        onPress={() => void model.ask(question)}
+                        title="Add advice"
+                        primary
+                        onPress={() =>
+                          setNote({
+                            companyId: model.detail!.pond.companyId,
+                            companyName: currentClient?.companyName,
+                            pondId: model.detail!.pond.id,
+                            pondName: model.detail!.pond.name,
+                          })
+                        }
                       />
-                      {!!model.answer && (
-                        <Text selectable style={s.card}>
-                          {model.answer}
-                        </Text>
+                      {currentClient?.permissions.exportReports && (
+                        <Button
+                          title="Export CSV"
+                          disabled={model.busy}
+                          onPress={() => void exportPond()}
+                        />
                       )}
-                    </View>
+                      <Text style={s.h2}>Recent records</Text>
+                      {model.detail.history.map((h, i) => (
+                        <View key={`${h.date}:${i}`} style={s.card}>
+                          <Text style={s.label}>{h.date}</Text>
+                          <Text style={s.body}>
+                            Weight {number(h.weight, " g")} · Feed{" "}
+                            {number(h.feed, " kg")}
+                          </Text>
+                          <Text style={s.body}>
+                            Oxygen {number(h.oxygen, " mg/L")} · pH{" "}
+                            {number(h.ph)}
+                          </Text>
+                          <Text style={s.body}>
+                            Temperature {number(h.temperature, " °C")} ·
+                            Salinity {number(h.salinity, " ppt")}
+                          </Text>
+                        </View>
+                      ))}
+                      {!model.detail.history.length && (
+                        <Text style={s.muted}>No records yet.</Text>
+                      )}
+                      {model.detail.nextOffset !== null && (
+                        <Button
+                          title="Load older records"
+                          disabled={model.busy}
+                          onPress={() => void model.moreHistory()}
+                        />
+                      )}
+                      {model.detail.finance && (
+                        <View>
+                          <Text style={s.h2}>Recorded pond finance</Text>
+                          <Text style={s.muted}>
+                            Directly assigned entries only. Shared costs
+                            excluded. Currency:{" "}
+                            {model.detail.finance.currency || "Not configured"}.
+                          </Text>
+                          {model.detail.finance.entries.map((e, i) => (
+                            <Text key={i} style={s.body}>
+                              {e.date} · {e.kind} · {e.description} · {e.amount}
+                            </Text>
+                          ))}
+                          {!model.detail.finance.entries.length && (
+                            <Text style={s.muted}>
+                              No directly assigned entries.
+                            </Text>
+                          )}
+                          {model.detail.finance.truncated && (
+                            <Text style={s.muted}>
+                              Showing the first 100 entries of each type.
+                            </Text>
+                          )}
+                        </View>
+                      )}
+                      <Notes
+                        notes={model.detail.notes}
+                        uid={user?.uid}
+                        edit={setNote}
+                      />
+                      {currentClient?.permissions.useOrson && (
+                        <View>
+                          <Text style={s.h2}>Ask Orson about this pond</Text>
+                          <Text style={s.muted}>
+                            Uses this company’s allowance. Only this pond’s
+                            operational records are included.
+                          </Text>
+                          <Field
+                            label="Question"
+                            value={question}
+                            onChange={setQuestion}
+                            multiline
+                          />
+                          <Button
+                            title="Ask Orson"
+                            disabled={model.busy || !question.trim()}
+                            onPress={() => void model.ask(question)}
+                          />
+                          {!!model.answer && (
+                            <Text selectable style={s.card}>
+                              {model.answer}
+                            </Text>
+                          )}
+                        </View>
+                      )}
+                    </>
                   )}
                 </View>
               )
@@ -1689,6 +1858,21 @@ const s = StyleSheet.create({
     gap: 9,
     paddingVertical: 10,
   },
+  labRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    paddingVertical: 8,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+  },
+  labName: { flex: 1.5 },
+  labValue: { flex: 1, textAlign: "right", alignItems: "flex-end" },
+  right: { textAlign: "right" },
+  labMark: { padding: 4, borderRadius: 5 },
+  good: { color: "#196444", backgroundColor: "#e5f5ef" },
+  unknown: { color: "#526b7d", backgroundColor: "#edf2f6" },
+  watch: { color: "#375978", backgroundColor: "#edf5fa" },
   alertItem: { marginVertical: 8, gap: 3 },
   critical: { color: "#991b1b", backgroundColor: "#fee2e2" },
   warning: { color: colors.warningText, backgroundColor: colors.warningInset },

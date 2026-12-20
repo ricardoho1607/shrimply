@@ -45,6 +45,7 @@ import {
 import { consultantCsv } from "../../../../../shared/consultantExport";
 import { AccessPanel, NoteEditor, Notes } from "./panels";
 import styles from "./workspace.module.css";
+import { LabResults } from "./LabResults";
 
 const call: ConsultantCall = async <T,>(
   action: string,
@@ -234,13 +235,32 @@ function ConsultantSession() {
             ["Est. FCR", number(p.fcr), p.weight.date],
             ["Culture day", number(p.cultureDay), p.farmDate],
           ];
-  const lenses = (
+  const lenses = (detail = false) => (
     <div className={styles.segment} role="group" aria-label="Pond readings">
       {(["Water", "Growth", "Feeding"] as const).map((v) => (
-        <button key={v} aria-pressed={lens === v} onClick={() => setLens(v)}>
+        <button
+          key={v}
+          aria-pressed={(!detail || !model.labs) && lens === v}
+          disabled={detail && model.labLoading}
+          onClick={() => {
+            if (detail) model.closeLabs();
+            setLens(v);
+          }}
+        >
           {v}
         </button>
       ))}
+      {detail && (
+        <button
+          aria-pressed={!!model.labs}
+          disabled={model.busy}
+          onClick={() => {
+            if (!model.labs) void model.loadLabs();
+          }}
+        >
+          {model.labLoading && !model.labs ? "Loading…" : "Lab results"}
+        </button>
+      )}
     </div>
   );
   const flags = (p: ConsultantPond, expanded = false) => {
@@ -688,7 +708,7 @@ function ConsultantSession() {
                     <option value="Review">Needs review</option>
                     <option value="Overdue">Overdue</option>
                   </select>
-                  {lenses}
+                  {lenses()}
                 </>
               )}
             </div>
@@ -1022,139 +1042,151 @@ function ConsultantSession() {
                     {model.error}
                   </p>
                 )}
-                {flags(model.detail.pond, true)}
                 <p>
                   Culture day {number(model.detail.pond.cultureDay)} · Density{" "}
                   {number(model.detail.pond.density, "/m²")}
                 </p>
-                {lenses}
-                <div className={styles.readings}>
-                  {readings(model.detail.pond).map(([label, value, date]) => (
-                    <div key={label}>
-                      <small>{label}</small>
-                      <strong>{value}</strong>
-                      <small>{date || "Missing"}</small>
+                {lenses(true)}
+                {model.labs ? (
+                  <LabResults
+                    page={model.labs}
+                    busy={model.labLoading}
+                    loadMore={() => void model.loadLabs()}
+                  />
+                ) : (
+                  <>
+                    {flags(model.detail.pond, true)}
+                    <div className={styles.readings}>
+                      {readings(model.detail.pond).map(
+                        ([label, value, date]) => (
+                          <div key={label}>
+                            <small>{label}</small>
+                            <strong>{value}</strong>
+                            <small>{date || "Missing"}</small>
+                          </div>
+                        ),
+                      )}
                     </div>
-                  ))}
-                </div>
-                <p className={styles.subtle}>
-                  Oxygen shows the lower reading. pH and temperature use the
-                  evening reading when available.
-                </p>
-                <div className={styles.actions}>
-                  <button
-                    className={styles.primary}
-                    onClick={() =>
-                      setNote({
-                        companyId: model.detail!.pond.companyId,
-                        companyName: currentClient?.companyName,
-                        pondId: model.detail!.pond.id,
-                        pondName: model.detail!.pond.name,
-                      })
-                    }
-                  >
-                    Add advice
-                  </button>
-                  {currentClient?.permissions.exportReports && (
-                    <button
-                      disabled={model.busy}
-                      onClick={() => void download()}
-                    >
-                      <Download size={16} /> Export CSV
-                    </button>
-                  )}
-                </div>
-                <h3>Recent records</h3>
-                <div className={styles.tableScroll}>
-                  <table>
-                    <thead>
-                      <tr>
-                        <th>Date</th>
-                        <th>Weight (g)</th>
-                        <th>Feed (kg)</th>
-                        <th>O₂ (mg/L)</th>
-                        <th>pH</th>
-                        <th>Temp (°C)</th>
-                        <th>Salinity (ppt)</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {model.detail.history.map((h, i) => (
-                        <tr key={`${h.date}:${i}`}>
-                          <td>{h.date}</td>
-                          <td>{number(h.weight)}</td>
-                          <td>{number(h.feed)}</td>
-                          <td>{number(h.oxygen)}</td>
-                          <td>{number(h.ph)}</td>
-                          <td>{number(h.temperature)}</td>
-                          <td>{number(h.salinity)}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-                {!model.detail.history.length && <p>No records yet.</p>}
-                {model.detail.nextOffset !== null && (
-                  <button
-                    disabled={model.busy}
-                    onClick={() => void model.moreHistory()}
-                  >
-                    Load older records
-                  </button>
-                )}
-                {model.detail.finance && (
-                  <section>
-                    <h3>Recorded pond finance</h3>
                     <p className={styles.subtle}>
-                      Entries directly assigned to this pond. Shared company
-                      costs are excluded. Currency:{" "}
-                      {model.detail.finance.currency || "Not configured"}.
+                      Oxygen shows the lower reading. pH and temperature use the
+                      evening reading when available.
                     </p>
-                    {model.detail.finance.entries.map((e, i) => (
-                      <p key={i}>
-                        {e.date} · {e.kind} · {e.description} · {e.amount}
-                      </p>
-                    ))}
-                    {!model.detail.finance.entries.length && (
-                      <p>No directly assigned entries.</p>
+                    <div className={styles.actions}>
+                      <button
+                        className={styles.primary}
+                        onClick={() =>
+                          setNote({
+                            companyId: model.detail!.pond.companyId,
+                            companyName: currentClient?.companyName,
+                            pondId: model.detail!.pond.id,
+                            pondName: model.detail!.pond.name,
+                          })
+                        }
+                      >
+                        Add advice
+                      </button>
+                      {currentClient?.permissions.exportReports && (
+                        <button
+                          disabled={model.busy}
+                          onClick={() => void download()}
+                        >
+                          <Download size={16} /> Export CSV
+                        </button>
+                      )}
+                    </div>
+                    <h3>Recent records</h3>
+                    <div className={styles.tableScroll}>
+                      <table>
+                        <thead>
+                          <tr>
+                            <th>Date</th>
+                            <th>Weight (g)</th>
+                            <th>Feed (kg)</th>
+                            <th>O₂ (mg/L)</th>
+                            <th>pH</th>
+                            <th>Temp (°C)</th>
+                            <th>Salinity (ppt)</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {model.detail.history.map((h, i) => (
+                            <tr key={`${h.date}:${i}`}>
+                              <td>{h.date}</td>
+                              <td>{number(h.weight)}</td>
+                              <td>{number(h.feed)}</td>
+                              <td>{number(h.oxygen)}</td>
+                              <td>{number(h.ph)}</td>
+                              <td>{number(h.temperature)}</td>
+                              <td>{number(h.salinity)}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                    {!model.detail.history.length && <p>No records yet.</p>}
+                    {model.detail.nextOffset !== null && (
+                      <button
+                        disabled={model.busy}
+                        onClick={() => void model.moreHistory()}
+                      >
+                        Load older records
+                      </button>
                     )}
-                    {model.detail.finance.truncated && (
-                      <p>Showing the first 100 entries of each type.</p>
+                    {model.detail.finance && (
+                      <section>
+                        <h3>Recorded pond finance</h3>
+                        <p className={styles.subtle}>
+                          Entries directly assigned to this pond. Shared company
+                          costs are excluded. Currency:{" "}
+                          {model.detail.finance.currency || "Not configured"}.
+                        </p>
+                        {model.detail.finance.entries.map((e, i) => (
+                          <p key={i}>
+                            {e.date} · {e.kind} · {e.description} · {e.amount}
+                          </p>
+                        ))}
+                        {!model.detail.finance.entries.length && (
+                          <p>No directly assigned entries.</p>
+                        )}
+                        {model.detail.finance.truncated && (
+                          <p>Showing the first 100 entries of each type.</p>
+                        )}
+                      </section>
                     )}
-                  </section>
-                )}
-                <Notes
-                  notes={model.detail.notes}
-                  uid={user?.uid}
-                  onEdit={setNote}
-                />
-                {currentClient?.permissions.useOrson && (
-                  <section>
-                    <h3>Ask Orson about this pond</h3>
-                    <p className={styles.subtle}>
-                      Uses this company’s Orson allowance. Only this pond’s
-                      operational records are included.
-                    </p>
-                    <form
-                      onSubmit={(e) => {
-                        e.preventDefault();
-                        void model.ask(question);
-                      }}
-                    >
-                      <textarea
-                        required
-                        aria-label="Question for Orson"
-                        value={question}
-                        maxLength={2000}
-                        onChange={(e) => setQuestion(e.target.value)}
-                        placeholder="What changed in the latest records?"
-                      />
-                      <button disabled={model.busy}>Ask Orson</button>
-                    </form>
-                    {model.answer && (
-                      <p className={styles.answer}>{model.answer}</p>
+                    <Notes
+                      notes={model.detail.notes}
+                      uid={user?.uid}
+                      onEdit={setNote}
+                    />
+                    {currentClient?.permissions.useOrson && (
+                      <section>
+                        <h3>Ask Orson about this pond</h3>
+                        <p className={styles.subtle}>
+                          Uses this company’s Orson allowance. Only this pond’s
+                          operational records are included.
+                        </p>
+                        <form
+                          onSubmit={(e) => {
+                            e.preventDefault();
+                            void model.ask(question);
+                          }}
+                        >
+                          <textarea
+                            required
+                            aria-label="Question for Orson"
+                            value={question}
+                            maxLength={2000}
+                            onChange={(e) => setQuestion(e.target.value)}
+                            placeholder="What changed in the latest records?"
+                          />
+                          <button disabled={model.busy}>Ask Orson</button>
+                        </form>
+                        {model.answer && (
+                          <p className={styles.answer}>{model.answer}</p>
+                        )}
+                      </section>
                     )}
-                  </section>
+                  </>
                 )}
               </>
             )

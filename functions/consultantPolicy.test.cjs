@@ -137,3 +137,23 @@ test('block actions include every affected pond beyond the model sample and sepa
   assert.equal(actions.at(-1).severity,'records');
   assert.match(actions.at(-1).action,/pH, feed/);
 });
+
+test('lab comparisons use the preceding date of the same type and preserve units, precision and zero',()=>{
+  const {labComparison,labUnit,labValue,labDate}=require('../shared/consultantLabs.ts');
+  const reading={key:'nh3',unit:'mg/L',basis:'NH3',value:0.006};
+  const first={type:'Water quality',sampleDate:'2026-10-27',readings:[reading]};
+  const previous={...first,sampleDate:'2026-10-20',readings:[{...reading,value:0}]};
+  const samples=[first,first,{...first,type:'Plankton',sampleDate:'2026-10-26'},previous];
+  const comparison=labComparison(samples,0);
+  assert.equal(comparison.previous,'2026-10-20');
+  assert.equal(comparison.rows[0].prior,'0');
+  assert.equal(labUnit(reading),'mg/L as NH3');
+  assert.equal(labValue(reading.value),'0.006');
+  assert.equal(labValue(24,'%'),'24%');
+  assert.equal(labUnit({unit:'%',basis:''}),'');
+  assert.equal(labDate(previous.sampleDate),'20 Oct 2026');
+  for(const changed of [{basis:'N'},{unit:'µg/L'},{key:'nh4'}]) {
+    assert.equal(labComparison([first,{...previous,readings:[{...reading,...changed}]}],0).rows[0].prior,null);
+  }
+  assert.equal(labComparison([first],0).previous,undefined);
+});

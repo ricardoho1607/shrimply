@@ -702,3 +702,129 @@
     min-height: 42px;
   }
 }
+
+.detail .segment {
+  max-width: 100%;
+}
+.detail .segment button {
+  white-space: nowrap;
+}
+.labs {
+  margin-top: 18px;
+}
+.sample {
+  margin: 10px 0;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.sample summary {
+  display: grid;
+  grid-template-columns: 1fr auto 16px;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  cursor: pointer;
+  color: var(--navy);
+  list-style: none;
+  font-size: 14px;
+}
+.sample summary::-webkit-details-marker {
+  display: none;
+}
+.sample summary:focus-visible {
+  outline: 2px solid #399bc2;
+  outline-offset: -3px;
+}
+.sample summary:hover {
+  background: #f5f8fa;
+}
+.sample[open] summary svg {
+  transform: rotate(90deg);
+}
+.results {
+  padding: 0 14px 12px;
+  overflow-wrap: anywhere;
+}
+.results table {
+  table-layout: fixed;
+  margin-top: 6px;
+  font-variant-numeric: tabular-nums;
+}
+.results th,
+.results td {
+  text-align: right;
+  white-space: normal;
+  padding: 9px 6px;
+  font-size: 13px;
+  letter-spacing: normal;
+}
+.results th:first-child {
+  width: 43%;
+  text-align: left;
+}
+.results tbody th {
+  background: transparent;
+  color: var(--ink);
+  font-weight: 500;
+}
+.results tbody tr:last-child > * {
+  border: 0;
+}
+.results td {
+  color: #526b7d;
+}
+.results td strong:not(.warning) {
+  color: var(--navy);
+}
+.results .warning {
+  font-size: 13px;
+}
+.labFinding {
+  padding: 10px 12px;
+  border-radius: 8px;
+  margin-bottom: 8px;
+  background: #fff7e8;
+  color: #684511;
+}
+.labFinding[data-level="critical"] {
+  color: #8a2929;
+  background: #fff1f1;
+}
+.labFinding[data-level="watch"] {
+  color: #375978;
+  background: #edf5fa;
+}
+.warning[data-level="watch"],
+.warning[data-level="unknown"] {
+  background: #edf5fa;
+  color: #375978;
+}
+.warning[data-level="good"] {
+  background: #e5f5ef;
+  color: #196444;
+}
+@media (max-width: 480px) {
+  .detail {
+    padding: 16px;
+  }
+  .detail .segment {
+    width: 100%;
+    gap: 0;
+  }
+  .detail .segment button {
+    padding: 6px 4px;
+    font-size: 12px;
+  }
+  .results {
+    padding: 0 9px 8px;
+  }
+  .results th,
+  .results td {
+    font-size: 12px;
+    padding: 8px 3px;
+  }
+  .results small {
+    font-size: 11px;
+  }
+}

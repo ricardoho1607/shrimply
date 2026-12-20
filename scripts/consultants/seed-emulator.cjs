@@ -9,6 +9,41 @@ const { key } = require("../../functions/consultantPolicy");
 const {
   createConsultantService,
 } = require("../../functions/consultantService");
+async function seedLabHistory(db, today) {
+  const company = db.doc("companies/blue");
+  const pond = company.collection("ponds").doc("p2");
+  const batch = db.batch();
+  for (const days of [0, 2, 7, 9]) {
+    const sampleDate = new Date(Date.parse(today)-days*86400000).toISOString().slice(0,10);
+    const latest = days === 0;
+    const plankton = days === 0 || days === 7;
+    const reportType = plankton ? "plankton" : "water_quality";
+    const labReportId = latest ? "demo-plankton" : "demo-lab-"+days;
+    const row = plankton ? {
+      plankton: {
+        totalCellPerMl: latest ? 54000 : 48000,
+        cyanophytaPercent: latest ? 24 : 8,
+        chlorophytaPercent: latest ? 52 : 60,
+        diatomPercent: latest ? 24 : 32,
+      }
+    } : {
+      measurementUnits:require("../../functions/shared/labMeasurementContract").createManualLabUnits(),
+      waterQuality:{phLab:8.1,salinityLab:21,nh3:days===2 ? 0.006 : 0.004,no2:0.12,alkalinityTotal:128},
+    };
+    const findings = latest ? [{
+      id:"lab_cyanophyta_high",severity:"warning",title:"Blue-green algae is high",
+      recommendation:"Compare water colour and transparency with the last sample. Recheck morning oxygen."
+    }] : [];
+    const fields = {companyId:"blue",reportType,sampleDate};
+    batch.set(company.collection("labReports").doc(labReportId),{
+      ...fields,status:"confirmed",pondResults:[{pondId:"p2",...row}]
+    });
+    batch.set(pond.collection("labSummaries").doc(labReportId),{
+      ...fields,pondId:"p2",pondCycleId:"p2",labReportId,findings,status:latest ? "warning":"good"
+    });
+  }
+  await batch.commit();
+}
 async function main() {
   if (
     process.env.FIRESTORE_EMULATOR_HOST !== "127.0.0.1:8187" ||
@@ -109,7 +144,7 @@ async function main() {
           }),
           ...(id === "blue" && i === 2 ? {latestLabStatus:{
             reportType:"plankton", sampleDate:today, status:"warning", labReportId:"demo-plankton",
-            mainIssue:"The lab flagged a change in plankton balance.",
+            mainIssue:"Blue-green algae is high",
             recommendations:["Compare water colour and transparency with the last sample. Recheck morning oxygen."]
           }} : {}),
           pondName: `Pond ${i}`,
@@ -141,6 +176,7 @@ async function main() {
         updatedAt: Date.now(),
       });
   }
+  await seedLabHistory(db,today);
   const service = createConsultantService({ db });
   await service.handle({
     auth: {
