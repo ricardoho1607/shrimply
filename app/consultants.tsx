@@ -11,6 +11,7 @@ import {
   Text,
   TextInput,
   TouchableOpacity,
+  useWindowDimensions,
   View,
 } from "react-native";
 import {
@@ -60,6 +61,7 @@ import {
 import { consultantCsv } from "../shared/consultantExport";
 import { useConsultantFarms, type FarmTab } from "../shared/useConsultantFarms";
 import { farmSurfaceColors as colors } from "../constants/Colors";
+import { DetailItem } from "../features/pond-management/DetailItem";
 import { styles as dashboard } from "../features/pond-management/pondManagementStyles";
 import FarmTopBar from "./components/FarmTopBar";
 import FarmCompactFilter from "./components/FarmCompactFilter";
@@ -307,11 +309,13 @@ function LabResults({
 }
 
 function Check({
+  compact = false,
   label,
   checked,
   onPress,
   disabled,
 }: {
+  compact?: boolean;
   label: string;
   checked: boolean;
   onPress: () => void;
@@ -323,14 +327,14 @@ function Check({
       accessibilityState={{ checked, disabled: !!disabled }}
       disabled={disabled}
       onPress={onPress}
-      style={s.check}
+      style={compact ? s.compareCheck : s.check}
     >
       <Ionicons
         name={checked ? "checkbox" : "square-outline"}
-        size={23}
+        size={compact ? 18 : 23}
         color="#0F4C75"
       />
-      <Text style={s.body}>{label}</Text>
+      <Text style={compact ? dashboard.pondStatus : s.body}>{label}</Text>
     </Pressable>
   );
 }
@@ -789,6 +793,7 @@ function ConsultantSession() {
   const { tr, language } = useConsultantText();
   const { user, company, loading, emailVerified } = useAuth();
   const insets = useSafeAreaInsets();
+  const { width, fontScale } = useWindowDimensions();
   const [tabHeight, setTabHeight] = useState(0);
   const router = useRouter();
   const number = (value: number | null, unit = "") =>
@@ -892,7 +897,7 @@ function ConsultantSession() {
       model.management?.companyId === note.companyId);
   const canManage =
     !!company?.id && hasFarmPermission(user, "manageTeam", company?.ownerId);
-  const readouts = (p: ConsultantPond) =>
+  const readouts = (p: ConsultantPond): [string, string, string | null][] =>
     lens === "Water"
       ? [
           [tr("Oxygen"), number(p.oxygen.value, " mg/L"), p.oxygen.date],
@@ -959,43 +964,58 @@ function ConsultantSession() {
     ),
   );
   const flags = (p: ConsultantPond, expanded = false) => {
-    const { visible, more } = pondBadges(p);
+    const overdue = overdueReadings(p);
     const gaps = recordGaps(p);
-    return (
-      <>
-        {(expanded ? consultantAlerts(p) : visible).map((alert, i) => (
-          <View key={alert.code + i} style={expanded ? s.alertItem : undefined}>
-            <Text style={[s.badge, s[alert.severity]]}>
-              {expanded && tr(alertLabel(alert.severity)) + " · "}
+    if (!expanded) {
+      const { visible, more } = pondBadges(p);
+      return (
+        <View style={s.cardFlags}>
+          {visible.map((alert, i) => (
+            <Text key={alert.code + i} style={[s.cardFlag, s[alert.severity]]}>
               {tr(alert.title)}
             </Text>
-            {expanded && (
-              <>
-                {!!alert.date && <Text style={s.muted}>{alert.date}</Text>}
-                {!!alert.detail && (
-                  <Text style={s.body}>
-                    {localizeConsultantAlert(alert, language)}
-                  </Text>
-                )}
-                <Text style={s.body}>
-                  {localizeConsultantAction(alert.action, language, alert)}
-                </Text>
-              </>
+          ))}
+          {more > 0 && (
+            <Text style={dashboard.pondStatus}>
+              {tr("+{count} more", { count: more })}
+            </Text>
+          )}
+          {!!overdue.length && (
+            <Text style={s.alertCount}>{tr("Overdue")}</Text>
+          )}
+          {!!gaps.length && (
+            <Text style={[s.cardFlag, s.records]}>{tr("Check data")}</Text>
+          )}
+          {!visible.length && !overdue.length && !gaps.length && (
+            <Text style={dashboard.pondMeta}>{tr("No flags")}</Text>
+          )}
+        </View>
+      );
+    }
+    return (
+      <>
+        {consultantAlerts(p).map((alert, i) => (
+          <View key={alert.code + i} style={s.alertItem}>
+            <Text style={[s.badge, s[alert.severity]]}>
+              {tr(alertLabel(alert.severity))} · {tr(alert.title)}
+            </Text>
+            {!!alert.date && <Text style={s.muted}>{alert.date}</Text>}
+            {!!alert.detail && (
+              <Text style={s.body}>
+                {localizeConsultantAlert(alert, language)}
+              </Text>
             )}
+            <Text style={s.body}>
+              {localizeConsultantAction(alert.action, language, alert)}
+            </Text>
           </View>
         ))}
-        {!expanded && more > 0 && (
-          <Text style={s.muted}>{tr("+{count} more", { count: more })}</Text>
-        )}
-        {consultantOverdue(p) && (
+        {!!overdue.length && (
           <Text style={s.muted}>
-            {tr("Overdue")} ·{" "}
-            {overdueReadings(p)
-              .map((v) => tr(v))
-              .join(", ")}
+            {tr("Overdue")} · {overdue.map((v) => tr(v)).join(", ")}
           </Text>
         )}
-        {gaps.length > 0 && (
+        {!!gaps.length && (
           <Text style={s.muted}>
             {tr("Check data")} · {gaps.map((v) => tr(v)).join(", ")}
           </Text>
@@ -1017,6 +1037,18 @@ function ConsultantSession() {
   const pondCard = (p: (typeof ponds)[number]) => {
     const pondKey = key(p.companyId, p.id);
     const pinned = !!model.workspace?.pins.includes(pondKey);
+    const items = readouts(p);
+    const date = items[0][2];
+    const sharedDate =
+      date && items.every((item) => item[2] === date) ? date : null;
+    const location = [!farm && p.companyName, p.blockName]
+      .filter(Boolean)
+      .join(" · ");
+    // Keep four values side by side when there is room for the labels and units.
+    const rows =
+      (width - 64) / fontScale >= 320
+        ? [items]
+        : [items.slice(0, 2), items.slice(2)];
     const open = () => {
       setQuestion("");
       void model.openPond(p.companyId, p.id);
@@ -1035,17 +1067,31 @@ function ConsultantSession() {
             <View style={dashboard.pondTitleGroup}>
               <Text style={[dashboard.pondStatus, dashboard.pondStatusActive]}>
                 {tr("Day")} {number(p.cultureDay)}
+                {!!location && " · " + location}
               </Text>
-              <Text style={dashboard.pondMeta}>
-                {[!farm && p.companyName, p.blockName]
-                  .filter(Boolean)
-                  .join(" · ")}
-              </Text>
+              {!!sharedDate && (
+                <Text style={dashboard.pondMeta}>
+                  {labDate(sharedDate, language)}
+                </Text>
+              )}
             </View>
           </View>
           <View style={dashboard.pondDetails}>
-            {flags(p)}
-            {metrics(p)}
+            {rows.map((row) => (
+              <View
+                key={row[0][0]}
+                style={[dashboard.detailRow, s.cardReadings]}
+              >
+                {row.map(([label, value, date]) => (
+                  <DetailItem
+                    key={label}
+                    label={label}
+                    value={value}
+                    meta={sharedDate ? undefined : date || tr("No record")}
+                  />
+                ))}
+              </View>
+            ))}
           </View>
         </TouchableOpacity>
         <View style={dashboard.pondActions}>
@@ -1074,6 +1120,7 @@ function ConsultantSession() {
         </View>
         <View style={[dashboard.pondFooter, s.pondActions]}>
           <Check
+            compact
             label={tr("Compare")}
             checked={selected.includes(pondKey)}
             disabled={!selected.includes(pondKey) && selections.length >= 2}
@@ -1090,9 +1137,10 @@ function ConsultantSession() {
             accessibilityRole="button"
             disabled={model.busy}
             onPress={open}
+            accessibilityHint={tr("View pond")}
             style={s.viewPond}
           >
-            <Text style={dashboard.pondStatus}>{tr("View pond")}</Text>
+            {flags(p)}
             <Ionicons
               name="chevron-forward"
               size={16}
@@ -2116,7 +2164,31 @@ const s = StyleSheet.create({
     paddingVertical: 4,
   },
   pondActions: { paddingVertical: 0 },
+  cardReadings: { gap: 8, alignItems: "flex-end" },
+  cardFlags: {
+    flex: 1,
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    justifyContent: "flex-end",
+    gap: 4,
+  },
+  cardFlag: {
+    ...dashboard.pondStatus,
+    flexShrink: 1,
+    paddingHorizontal: 7,
+    paddingVertical: 4,
+    borderRadius: 6,
+  },
+  compareCheck: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    minHeight: 44,
+  },
   viewPond: {
+    flex: 1,
+    paddingVertical: 5,
     flexDirection: "row",
     gap: 5,
     alignItems: "center",
