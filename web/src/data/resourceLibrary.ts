@@ -1,5 +1,6 @@
 import { article as vannameiStockingDensity } from "./en_articles/vannamei-stocking-density";
 import { article as vannameiGrowthChart } from "./en_articles/vannamei-growth-chart";
+import { article as vannameiSampling } from "./en_articles/cara-sampling-udang-vaname";
 import { ehpImage, ehpSources } from "./ehpResource";
 import { whiteSpotImage, whiteSpotSources } from "./whiteSpotResource";
 import { article as feedTrayObservations } from "./en_articles/feed-tray-observations";
@@ -1100,6 +1101,7 @@ export const resourceArticles: ResourceArticle[] = [
     sources: [sources.faoRecords, sources.faoFeedRecords, sources.faoVannamei],
   },
   { ...vannameiGrowthChart, author: { ...defaultResourceAuthor, type: "Organization" }, reviewer: defaultTechnicalReviewer },
+  { ...vannameiSampling, author: { ...defaultResourceAuthor, name: "Tim Operasional Teknis Shrimply", type: "Organization" } },
   {
     slug: "slow-shrimp-growth-adg-troubleshooting",
     section: "Growth and Sampling",

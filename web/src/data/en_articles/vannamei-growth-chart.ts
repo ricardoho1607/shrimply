@@ -76,7 +76,7 @@ export const article: ResourceArticle = {
         "Keep the shrimp wet, weigh them quickly and return them gently right away.",
       ],
       ordered: true,
-      afterTable: "Use the sample weight to adjust the [daily feeding rate](/resources/vannamei-feeding-rate) in your pond.",
+      afterTable: "[How do you sample vannamei shrimp correctly?](/resources/cara-sampling-udang-vaname) Use the sample weight to adjust the [daily feeding rate](/resources/vannamei-feeding-rate) in your pond.",
     },
     {
       heading: "How do you calculate shrimp ABW, ADG and SR?",

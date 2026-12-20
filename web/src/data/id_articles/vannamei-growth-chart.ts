@@ -80,7 +80,7 @@ export const article: ResourceArticle = {
         "Jaga udang tetap basah, timbang sebentar saja, dan segera lepaskan kembali dengan pelan.",
       ],
       ordered: true,
-      afterTable: "Pakai bobot hasil sampling untuk menyesuaikan [dosis pakan harian](/id/resources/vannamei-feeding-rate) di kolam mu.",
+      afterTable: "[Bagaimana cara sampling udang vaname yang benar?](/id/resources/cara-sampling-udang-vaname) Pakai bobot hasil sampling untuk menyesuaikan [dosis pakan harian](/id/resources/vannamei-feeding-rate) di kolam mu.",
     },
     {
       heading: "Bagaimana rumus ABW, ADG, dan SR udang?",

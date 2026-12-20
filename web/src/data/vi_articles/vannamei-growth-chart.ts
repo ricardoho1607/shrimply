@@ -79,7 +79,7 @@ export const article: ResourceArticle = {
         "Giữ tôm ướt, cân nhanh và nhẹ nhàng thả ngay về ao.",
       ],
       ordered: true,
-      afterTable: "Dùng trọng lượng mẫu để chỉnh [lượng thức ăn mỗi ngày](/vi/resources/vannamei-feeding-rate) cho ao của bạn.",
+      afterTable: "[Lấy mẫu tôm thẻ chân trắng thế nào cho đúng?](/vi/resources/cara-sampling-udang-vaname) Dùng trọng lượng mẫu để chỉnh [lượng thức ăn mỗi ngày](/vi/resources/vannamei-feeding-rate) cho ao của bạn.",
     },
     {
       heading: "Tính ABW, ADG và SR của tôm như thế nào?",

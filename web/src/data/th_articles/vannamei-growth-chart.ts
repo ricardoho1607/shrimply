@@ -80,7 +80,7 @@ export const article: ResourceArticle = {
         "ให้ตัวกุ้งเปียกน้ำตลอด ชั่งให้เร็ว แล้วค่อย ๆ ปล่อยกลับบ่อทันที",
       ],
       ordered: true,
-      afterTable: "ใช้น้ำหนักจากการสุ่มช่วยปรับ [ปริมาณอาหารต่อวัน](/th/resources/vannamei-feeding-rate) ในบ่อคุณ",
+      afterTable: "[สุ่มตัวอย่างกุ้งขาวแวนนาไมอย่างไรให้ถูกวิธี?](/th/resources/cara-sampling-udang-vaname) ใช้น้ำหนักจากการสุ่มช่วยปรับ [ปริมาณอาหารต่อวัน](/th/resources/vannamei-feeding-rate) ในบ่อคุณ",
     },
     {
       heading: "คำนวณ ABW, ADG และ SR ของกุ้งอย่างไร?",

@@ -83,6 +83,7 @@ export const article: Omit<ResourceArticle, "author" | "reviewer"> = {
       heading: "How do you calculate shrimp pond biomass?",
       body: [
         "Biomass is the estimated number of live shrimp multiplied by their average body weight (ABW) from your latest sample.",
+        "[How do you sample vannamei shrimp correctly?](/resources/cara-sampling-udang-vaname)",
         "Estimate live shrimp by multiplying the stocked count by the survival rate (SR) and dividing by 100, then subtract shrimp taken in partial harvests if they are still in the estimate. See [how to calculate shrimp survival rate after a partial harvest](/resources/vannamei-stocking-density#survival-rate). Multiply the remaining count by ABW in grams and divide by 1,000 to get biomass in kg.",
         "Daily feed (kg) = biomass (kg) × feeding rate ÷ 100. At 14 g, 1,000 kg × 3.3% = 33 kg of feed per day.",
         "At 12.0 g ABW the calculator interpolates 3.47% between two chart points. At 3,500 kg of biomass, 3,500 kg × 3.47% ≈ 121.5 kg per day, or about 30.4 kg per meal across 4 meals.",

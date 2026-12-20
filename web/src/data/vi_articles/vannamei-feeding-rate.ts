@@ -88,6 +88,7 @@ export const article: ResourceArticle = {
       heading: "Tính sinh khối tôm trong ao như thế nào?",
       body: [
         "Sinh khối bằng số tôm sống ước tính nhân với trọng lượng trung bình (ABW) từ lần lấy mẫu gần nhất.",
+        "[Lấy mẫu tôm thẻ chân trắng thế nào cho đúng?](/vi/resources/cara-sampling-udang-vaname)",
         "Lấy số tôm thả nhân với tỷ lệ sống (SR) rồi chia 100. Trừ số tôm đã thu tỉa nếu số đó còn nằm trong ước tính. Lấy số tôm còn lại nhân với ABW tính bằng gam rồi chia 1.000 để ra sinh khối theo kg.",
         "Lượng ăn mỗi ngày (kg) = sinh khối (kg) × tỷ lệ cho ăn ÷ 100. Với tôm 14 g, 1.000 kg × 3,3% = 33 kg mỗi ngày.",
         "Ở ABW 12,0 g, công cụ tính lấy tỷ lệ giữa hai điểm trong bảng là 3,47%. Với sinh khối 3.500 kg, 3.500 kg × 3,47% ≈ 121,5 kg mỗi ngày, tức khoảng 30,4 kg mỗi cữ nếu chia 4 cữ.",

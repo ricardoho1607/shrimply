@@ -27,6 +27,7 @@ import { article as vannameiStockingDensity } from "./th_articles/vannamei-stock
 import { article as shrimpCyclePlanning } from "./th_articles/shrimp-cycle-planning";
 import { article as shrimpFarmRecordKeeping } from "./th_articles/shrimp-farm-record-keeping";
 import { article as vannameiGrowthChart } from "./th_articles/vannamei-growth-chart";
+import { article as vannameiSampling } from "./th_articles/cara-sampling-udang-vaname";
 import { article as vannameiMolting } from "./th_articles/udang-vaname-moulting";
 import { article as slowShrimpGrowthAdgTroubleshooting } from "./th_articles/slow-shrimp-growth-adg-troubleshooting";
 import { article as fcrShrimpFarming } from "./th_articles/fcr-shrimp-farming";
@@ -67,6 +68,7 @@ export const resourceArticlesTH: ResourceArticle[] = [
   shrimpCyclePlanning,
   shrimpFarmRecordKeeping,
   vannameiGrowthChart,
+  vannameiSampling,
   vannameiMolting,
   slowShrimpGrowthAdgTroubleshooting,
   fcrShrimpFarming,

@@ -88,6 +88,7 @@ export const article: ResourceArticle = {
       heading: "Bagaimana cara menghitung biomassa tambak udang?",
       body: [
         "Biomassa sama dengan perkiraan jumlah udang hidup dikali berat rata-rata (ABW) dari sampling terakhir.",
+        "[Bagaimana cara sampling udang vaname yang benar?](/id/resources/cara-sampling-udang-vaname)",
         "Perkirakan jumlah udang hidup dari jumlah tebar dikali tingkat kelangsungan hidup (SR) dibagi 100, lalu kurangi jumlah ekor yang sudah dipanen parsial jika belum dikurangi dalam estimasi. Kalikan jumlah yang tersisa dengan ABW dalam gram, lalu bagi 1.000 untuk dapat biomassa dalam kg.",
         "Pakan harian (kg) = biomassa (kg) × persentase pakan ÷ 100. Untuk udang 14 g, 1.000 kg × 3,3% = 33 kg pakan per hari.",
         "Untuk ABW 12,0 g, kalkulator mengambil angka di antara dua titik tabel, yaitu 3,47%. Pada biomassa 3.500 kg, 3.500 kg × 3,47% ≈ 121,5 kg per hari, atau sekitar 30,4 kg tiap pemberian bila dibagi 4 kali.",
