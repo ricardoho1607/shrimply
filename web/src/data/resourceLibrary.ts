@@ -12,6 +12,7 @@ import { article as emsAhpnd } from "./en_articles/ems-ahpnd-vibrio-udang-vaname
 import { article as tdsd } from "./en_articles/penyakit-tdsd-udang-vaname";
 import { article as myo } from "./en_articles/penyakit-myo-imnv-udang-vaname";
 import { article as aeration } from "./en_articles/kincir-air-aerasi-tambak-udang-vaname";
+import { article as planktonDrop } from "./en_articles/plankton-drop-tambak-udang-vaname";
 import { article as partialHarvest } from "./en_articles/panen-parsial-udang-vaname";
 import { article as vannameiBrackishWater } from "./en_articles/udang-vaname-air-payau-salinitas-rendah";
 import { article as bioflocRoundTank } from "./en_articles/bioflok-udang-vaname-tambak-bundar";
@@ -380,6 +381,7 @@ export const resourceArticles: ResourceArticle[] = [
         body: [
           "Pond DO is lowest just before dawn, so your most important reading is before sunrise.",
           "Check DO and pH before dawn and in the afternoon at the same spots and depths. Photosynthesis can give you a high afternoon DO reading that then falls all night. Check temperature, salinity and other parameters at least weekly and when your shrimp behave differently. Test TAN and nitrite at least twice a week in intensive grow-out, and more often if either rises.",
+          "If dark green water suddenly clears and pre-dawn DO falls, see this guide. [How do you handle a plankton crash in a shrimp pond?](/resources/plankton-drop-tambak-udang-vaname)",
           "To check the water before the grow-out cycle starts, follow the guide [How do you prepare a vannamei shrimp pond before stocking?](/resources/persiapan-tambak-udang-vaname)",
           "Before stocking, check the water and [choose healthy vannamei postlarvae](/resources/cara-memilih-benur-vaname). If this is your first cycle, use the [beginner grow-out guide](/resources/cara-budidaya-udang-vaname-pemula).",
         ],
@@ -681,6 +683,7 @@ export const resourceArticles: ResourceArticle[] = [
         body: [
           "Check whether the cloudiness comes from stirred-up mud, dead plankton, or excess feed, then use siphoning, partial water exchange, or feed reduction as the cause calls for.",
           "Record colour, clarity, and any changes each day so you can [read your water quality trend](/resources/water-quality-trends) alongside DO, pH, and feed. Match your response to the signs you find.",
+          "[How do you handle a plankton crash in a shrimp pond?](/resources/plankton-drop-tambak-udang-vaname)",
         ],
         items: [
           "Stirred-up mud. Check for rain, an eroded bank, or aerator flow hitting the bottom. Redirect the current while keeping aeration running and siphon any waste you can remove safely.",
@@ -2699,6 +2702,7 @@ export const resourceArticles: ResourceArticle[] = [
   { ...emsAhpnd, author: { ...defaultResourceAuthor, type: "Organization" } },
   { ...tdsd, author: { ...defaultResourceAuthor, type: "Organization" } },
   { ...myo, author: { ...defaultResourceAuthor, type: "Organization" } },
+  { ...planktonDrop, author: { ...defaultResourceAuthor, name: "Tim Operasional Teknis Shrimply", type: "Organization" } },
   { ...aeration, author: { ...defaultResourceAuthor, type: "Organization" } },
   { ...partialHarvest, author: { ...defaultResourceAuthor, name: "Tim Operasional Teknis Shrimply", type: "Organization" } },
   { ...vannameiBrackishWater, author: { ...defaultResourceAuthor, type: "Organization" } },

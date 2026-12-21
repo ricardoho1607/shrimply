@@ -73,6 +73,7 @@ export const article: ResourceArticle = {
       body: [
         "Air keruh harus dicek penyebabnya, lumpur teraduk, plankton mati, atau pakan berlebih, lalu ditangani dengan sipon, ganti air sebagian, dan pengurangan pakan.",
         "Catat warna, kecerahan, dan perubahan kolam mu tiap hari supaya kamu bisa [membaca tren kualitas air](/id/resources/water-quality-trends) bersama data DO, pH, dan pakan. Cocokkan tindakan dengan tanda yang kamu temukan.",
+        "[Bagaimana cara mengatasi plankton drop di tambak udang?](/id/resources/plankton-drop-tambak-udang-vaname)",
       ],
       items: [
         "Lumpur teraduk. Cek kondisi setelah hujan, tanggul yang terkikis, dan arus kincir yang mengenai dasar. Atur arah arus tanpa mengurangi aerasi dan sipon endapan yang bisa dibuang dengan aman.",

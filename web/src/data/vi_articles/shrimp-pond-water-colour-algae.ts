@@ -73,6 +73,7 @@ export const article: ResourceArticle = {
       body: [
         "Kiểm tra xem nước đục do bùn bị khuấy, tảo chết hay thức ăn dư, rồi chọn xi phông, thay một phần nước hoặc giảm thức ăn tùy nguyên nhân.",
         "Ghi màu nước, độ trong và các thay đổi mỗi ngày để [đọc xu hướng chất lượng nước](/vi/resources/water-quality-trends) cùng với DO, pH và lượng thức ăn. Chọn cách xử lý theo dấu hiệu bạn quan sát được.",
+        "[Xử lý thế nào khi tảo tàn trong ao nuôi tôm?](/vi/resources/plankton-drop-tambak-udang-vaname)",
       ],
       items: [
         "Bùn bị khuấy. Kiểm tra sau mưa, tìm bờ bị xói hoặc dòng quạt chạm đáy. Chỉnh hướng dòng chảy, giữ sục khí và xi phông cặn nếu có thể làm an toàn.",

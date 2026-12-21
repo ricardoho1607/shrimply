@@ -97,6 +97,7 @@ export const article: ResourceArticle = {
       body: [
         "DO paling rendah tepat sebelum subuh, jadi pengukuran terpenting dilakukan sebelum matahari terbit.",
         "Cek DO dan pH sebelum subuh dan sore di titik dan kedalaman yang sama. DO sore bisa tinggi karena fotosintesis, lalu terus turun sepanjang malam. Cek suhu, salinitas, dan parameter lain minimal seminggu sekali dan saat perilaku udang berubah. Cek TAN dan nitrit minimal dua kali seminggu pada pembesaran intensif, lebih sering kalau trennya naik.",
+        "Kalau DO subuh ikut turun saat air yang pekat mendadak jernih, baca panduan ini. [Bagaimana cara mengatasi plankton drop di tambak udang?](/id/resources/plankton-drop-tambak-udang-vaname)",
         "Untuk cek air sebelum siklus pembesaran dimulai, ikuti panduan [Bagaimana cara persiapan tambak udang vaname sebelum tebar?](/id/resources/persiapan-tambak-udang-vaname)",
         "Sebelum tebar, pertahankan kualitas air kolam dan [pilih benur vaname yang sehat](/id/resources/cara-memilih-benur-vaname). Kalau ini siklus pertama kamu, pakai juga [panduan budidaya untuk pemula](/id/resources/cara-budidaya-udang-vaname-pemula).",
       ],

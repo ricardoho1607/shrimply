@@ -4,6 +4,7 @@ import { article as emsAhpnd } from "./vi_articles/ems-ahpnd-vibrio-udang-vaname
 import { article as tdsd } from "./vi_articles/penyakit-tdsd-udang-vaname";
 import { article as myo } from "./vi_articles/penyakit-myo-imnv-udang-vaname";
 import { article as aeration } from "./vi_articles/kincir-air-aerasi-tambak-udang-vaname";
+import { article as planktonDrop } from "./vi_articles/plankton-drop-tambak-udang-vaname";
 import { article as partialHarvest } from "./vi_articles/panen-parsial-udang-vaname";
 import { article as vannameiBrackishWater } from "./vi_articles/udang-vaname-air-payau-salinitas-rendah";
 import { article as bioflocRoundTank } from "./vi_articles/bioflok-udang-vaname-tambak-bundar";
@@ -83,6 +84,7 @@ export const resourceArticlesVI: ResourceArticle[] = [
   tdsd,
   myo,
   aeration,
+  planktonDrop,
   partialHarvest,
   shrimpMortalityTracking,
   whiteFecesDiseaseShrimp,

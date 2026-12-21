@@ -97,6 +97,7 @@ export const article: ResourceArticle = {
       body: [
         "DO thấp nhất ngay trước bình minh, nên lần đo quan trọng nhất là trước khi mặt trời mọc.",
         "Đo DO và pH trước bình minh và vào buổi chiều ở cùng điểm và độ sâu. Quang hợp có thể làm DO buổi chiều cao rồi DO giảm suốt đêm. Kiểm tra nhiệt độ, độ mặn và chỉ số khác ít nhất mỗi tuần một lần và khi tôm đổi tập tính. Trong ao nuôi thâm canh, đo TAN và nitrit ít nhất hai lần mỗi tuần, tăng số lần nếu chỉ số đi lên.",
+        "Nếu DO trước bình minh giảm khi nước đậm màu bỗng trong, xem hướng dẫn này. [Xử lý thế nào khi tảo tàn trong ao nuôi tôm?](/vi/resources/plankton-drop-tambak-udang-vaname)",
         "Để kiểm tra nước trước khi bắt đầu vụ nuôi, hãy làm theo hướng dẫn [Chuẩn bị ao nuôi tôm thẻ chân trắng trước khi thả giống thế nào?](/vi/resources/persiapan-tambak-udang-vaname)",
         "Trước khi thả, kiểm tra nước ao và [chọn tôm giống khỏe](/vi/resources/cara-memilih-benur-vaname). Nếu nuôi vụ đầu, xem [hướng dẫn cho người mới](/vi/resources/cara-budidaya-udang-vaname-pemula).",
       ],
