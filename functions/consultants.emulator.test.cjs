@@ -331,3 +331,76 @@ test('lab pagination covers same-day samples and preserves older normal plankton
   assert.equal(rest.samples[1].readings[1].value,'Example');
   assert.equal(new Set([...first.samples,...rest.samples].map(s=>s.readings[0].value)).size,12);
 });
+
+test('sampling PDF enforces live export and pond access even for mixed selections', async () => {
+  const input = { companyId: 'a', pondIds: ['p1'] };
+  const report = data => call('samplingReport', { ...input, ...data });
+  await grant();
+  await assert.rejects(report(), {code:'permission-denied'});
+  await grant('a','consultant',limited,{exportReports:true});
+  await assert.rejects(report({pondIds:['p1','p2']}), {code:'permission-denied'});
+  await assert.rejects(report({companyId:'b'}), {code:'permission-denied'});
+  await assert.rejects(report({from:'2026-10-27',to:'2026-10-26'}), {code:'invalid-argument'});
+  await assert.rejects(report({to:'2026-10-28'}), {code:'invalid-argument'});
+  await assert.rejects(report({pondIds:[]}), {code:'invalid-argument'});
+  const output = await report();
+  assert.equal(output.ponds[0].samplingHistory[0].mbw,10);
+  assert.doesNotMatch(JSON.stringify(output),/private-supplier|seedCost|privateNote|hidden/);
+  await grant('a','consultant',all,{exportReports:true});
+  assert.equal((await report({pondIds:['p2','p1']})).ponds.length,2);
+  await grant();
+  await assert.rejects(report({checkOnly:true}),{code:'permission-denied'});
+});
+
+test('sampling PDF ranges include both endpoints and preserve prior feed and partial harvests', async () => {
+  await grant('a','consultant',limited,{exportReports:true});
+  await db.doc('companies/a/ponds/p1').update({cycleId:'new',samplings:[
+    {date:'2026-10-14',mbw:5,feedData:{totalDailyFeed:'12'}},
+    {date:'2026-10-15',mbw:55,cycleId:'old'},
+    {date:'2026-10-15',mbw:6,feedData:{totalDailyFeed:'4'}},
+    {date:'2026-10-16',mbw:7},
+    {date:'2026-10-17',mbw:8},
+    {date:'2026-10-28',mbw:99}
+  ]});
+  const query = {companyId:'a',pondIds:['p1'],from:'2026-10-15',to:'2026-10-16'};
+  const rows = async data => (await call('samplingReport',data)).ponds[0].samplingHistory;
+  const before = await rows(query);
+  assert.deepEqual(before.map(r=>r.mbw),[6,7]);
+  assert.equal(before[0].feedCumulative,16);
+  await db.doc('companies/a/harvestRecords/h1').set({date:'2026-10-16',ponds:[{pondId:'p1',biomass:10,size:150}]});
+  const after = await rows(query);
+  assert.equal(after[0].biomass,before[0].biomass);
+  assert.ok(after[1].biomass < before[1].biomass);
+  assert.deepEqual((await rows({...query,to:undefined})).map(r=>r.mbw),[6,7,8]);
+  await db.doc('companies/a/ponds/p1').update({cycleStatus:'closed'});
+  await assert.rejects(rows(query),{code:'failed-precondition'});
+});
+
+test('sampling dates expose only approved current-cycle weight dates and agree with the download', async () => {
+  const input = { companyId: 'a', pondIds: ['p1'] };
+  const list = extra => call('samplingDates', { ...input, ...extra });
+  await grant();
+  await assert.rejects(list(), {code:'permission-denied'});
+  await grant('a','consultant',limited,{exportReports:true});
+  await assert.rejects(list({pondIds:['p1','p2']}), {code:'permission-denied'});
+  await assert.rejects(list({companyId:'b'}), {code:'permission-denied'});
+  await db.doc('companies/a/ponds/p1').update({cycleId:'new',samplings:[
+    {date:'2026-10-01',mbw:1,source:'midcycle_onboarding'},
+    {date:'2026-10-02',mbw:2,isBaselineEstimate:true},
+    {date:'2026-10-03',mbw:3,cycleId:'old'},
+    {date:'2026-10-04',feed:10,doMorning:5},
+    {date:'2026-10-05',mbw:0},
+    {date:'2026-10-10',abw:4},
+    {date:'2026-10-12',mbw:5,privateNote:'hidden'},
+    {date:'2026-10-12',mbw:6},
+    {date:'2026-10-26T19:00:00Z',mbw:8},
+    {date:'2026-10-28',mbw:9}
+  ]});
+  assert.deepEqual(await list(),{dates:[{pondId:'p1',days:['2026-10-27','2026-10-12','2026-10-10']}]});
+  const report = await call('samplingReport',{...input,from:'2026-10-12',to:'2026-10-12'});
+  assert.deepEqual(report.ponds[0].samplingHistory.map(r=>r.mbw),[5,6]);
+  await db.doc('companies/a/ponds/p1').update({samplings:[{date:'2026-10-10',feed:5}]});
+  assert.deepEqual(await list(),{dates:[{pondId:'p1',days:[]}]});
+  await grant();
+  await assert.rejects(call('samplingReport',input),{code:'permission-denied'});
+});

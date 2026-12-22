@@ -20,8 +20,6 @@ export function useConsultantFarms(
   const [farmId, setFarmId] = useState("");
   const [blockKey, setBlockKey] = useState<string | null | undefined>();
   const [search, setSearch] = useState("");
-  const [farmType, setFarmType] = useState("");
-  const [filter, setFilter] = useState("All");
   const [lens, setLens] = useState<"Water" | "Growth" | "Feeding">("Water");
   const [recap, setRecap] = useState<{
     scope: string;
@@ -41,9 +39,6 @@ export function useConsultantFarms(
     blocks.find((b) => b.key === blockKey) ??
     (blocks.length === 1 ? blocks[0] : undefined);
   const searchTerm = search.trim().toLowerCase();
-  const types = [
-    ...new Set(clients.map((c) => c.farmType).filter((t): t is string => !!t)),
-  ].sort();
   const farms = clients
     .map((c) => {
       const list = c.ponds.filter((p) => p.active);
@@ -55,13 +50,7 @@ export function useConsultantFarms(
         blocks: consultantBlocks(list).filter((b) => b.key).length,
       };
     })
-    .filter(
-      (c) =>
-        (!farmType || farmType === c.farmType) &&
-        [c.companyName, c.farmType].some((t) =>
-          t?.toLowerCase().includes(searchTerm),
-        ),
-    )
+    .filter((c) => c.companyName.toLowerCase().includes(searchTerm))
     .sort(
       (a, b) =>
         b.review - a.review ||
@@ -85,17 +74,12 @@ export function useConsultantFarms(
         (tab !== "Watchlist" ||
           model.workspace?.pins.includes(
             consultantPondKey(p.companyId, p.id),
-          )) &&
-        (filter === "All" ||
-          (filter === "Review"
-            ? consultantIssues(p).length
-            : consultantOverdue(p))),
+          )),
     )
     .sort(attentionOrder);
   const selectBlock = (key?: string | null) => {
     setBlockKey(key);
     setSearch("");
-    setFilter("All");
     if (key === undefined || key !== block?.key) setRecap(null);
   };
   const navigate = (next: FarmTab, id = "") => {
@@ -103,7 +87,6 @@ export function useConsultantFarms(
     setFarmId(id);
     selectBlock();
     setLens("Water");
-    setFarmType("");
   };
   // Invalidate the answer on refreshed evidence, membership or permission changes.
   const scope =
@@ -145,13 +128,8 @@ export function useConsultantFarms(
     block,
     visible,
     selectBlock,
-    types,
-    farmType,
-    setFarmType,
     search,
     setSearch,
-    filter,
-    setFilter,
     lens,
     setLens,
     openRecap,

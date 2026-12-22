@@ -204,9 +204,65 @@ export const alertLabel = (severity: ConsultantAction["severity"]) =>
   })[severity];
 
 export function pondBadges(pond: ConsultantPond) {
-  const alerts = consultantAlerts(pond);
+  // Link the threshold and trend only for the same oxygen observation.
+  // Keep the original alerts for translations, actions, and Orson evidence.
+  const source = consultantAlerts(pond);
+  const low = source.find(
+    (a) => a.code === "low_do" && a.title === "Low oxygen",
+  );
+  const trend =
+    low?.date &&
+    source.find((a) => a.code === "do_decline" && a.date === low.date);
+  const alerts = source.flatMap((alert) => {
+    if (low && trend && (alert === low || alert === trend)) {
+      // The source is severity-sorted. Keep the highest severity and its position.
+      const first = source.indexOf(low) < source.indexOf(trend) ? low : trend;
+      return alert === first
+        ? [
+            {
+              ...alert,
+              title: "Low and falling oxygen",
+              findings: [low, trend],
+            },
+          ]
+        : [];
+    }
+    return [{ ...alert, findings: [alert] }];
+  });
   const lab = alerts.find((a) => a.code === "lab_report_risk");
   const visible = alerts.slice(0, 2);
   if (lab && !visible.includes(lab)) visible[1] = lab;
-  return { visible, more: alerts.length - visible.length };
+  return { all: alerts, visible, more: alerts.length - visible.length };
 }
+
+export type ConsultantSamplingReport = {
+  farmName: string;
+  companyName: string;
+  technician: string;
+  preparedByConsultant: true;
+  reportDate: string;
+  reportPeriod: string;
+  block: string;
+  ponds: {
+    pondNumber: string;
+    supplier: string;
+    stockingDate: string;
+    area: number;
+    initialStock: number;
+    density: number;
+    samplingHistory: {
+      samplingNumber: number;
+      samplingDate: string;
+      doc: number;
+      mbw: number;
+      adg: number;
+      size: number;
+      sr: number;
+      biomass: number;
+      feedCumulative: number;
+      fcr: number;
+      mortality: number;
+      mortalityPercentage: number;
+    }[];
+  }[];
+};

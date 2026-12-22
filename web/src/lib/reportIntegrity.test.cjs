@@ -222,3 +222,17 @@ test('cycle PDF distinguishes recorded losses and break-even margins from missin
     assert.match(html, new RegExp(`<label>Gross margin</label><b>[^<]+</b><span class="signal [^"]+">${status}</span>`));
   }
 });
+
+test('sampling reports distinguish the consultant from the farm technician', () => {
+  const { generateSamplingReportHTML } = load(root + '/web/src/lib/generated/mobileSamplingReport.ts');
+  const report = {
+    farmName: 'Farm', companyName: 'Company', technician: 'Name', reportPeriod: 'October',
+    reportDate: '2026-10-22', block: 'Block', ponds: [{ pondNumber: 'A1', stockingDate: '2026-10-01',
+      supplier: '-', initialStock: 10000, density: 50, area: 200, samplingHistory: [] }],
+  };
+  assert.match(generateSamplingReportHTML(report, assets, 'en'), /Technician:<\/strong> Name/);
+  const consultant = { ...report, preparedByConsultant: true };
+  assert.match(generateSamplingReportHTML(consultant, assets, 'en'), /Consultant:<\/strong> Name/);
+  assert.doesNotMatch(generateSamplingReportHTML(consultant, assets, 'en'), /No confirmed lab analysis/);
+  assert.match(generateSamplingReportHTML(consultant, assets, 'id'), /Konsultan:<\/strong> Name/);
+});

@@ -400,6 +400,7 @@ const PDF_PHRASES: PdfPhrase[] = [
   { en: 'Farm:', id: 'Tambak:', th: 'ฟาร์ม:', vi: 'Trang trại:', zh: '养殖场：' },
   { en: 'Pond:', id: 'Kolam:', th: 'บ่อ:', vi: 'Ao:', zh: '池塘：' },
   { en: 'Company:', id: 'Perusahaan:', th: 'บริษัท:', vi: 'Công ty:', zh: '公司：' },
+  { en: 'Consultant:', id: 'Konsultan:', th: 'ที่ปรึกษา:', vi: 'Chuyên gia tư vấn:', zh: '顾问：' },
   { en: 'Technician:', id: 'Teknisi:', th: 'ช่างเทคนิค:', vi: 'Kỹ thuật viên:', zh: '技术员：' },
   { en: 'Report Period:', id: 'Periode Laporan:', th: 'รอบระยะเวลารายงาน:', vi: 'Kỳ báo cáo:', zh: '报告期间：' },
   { en: 'Generated:', id: 'Dibuat:', th: 'สร้างเมื่อ:', vi: 'Ngày tạo:', zh: '生成时间：' },

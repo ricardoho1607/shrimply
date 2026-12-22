@@ -66,6 +66,7 @@ interface SamplingReportData {
   farmName: string;
   block: string;
   technician: string;
+  preparedByConsultant?: boolean;
   reportDate: string;
   reportPeriod: string;
   companyName: string;
@@ -300,7 +301,7 @@ const generateSamplingReportHTML = (
       <div class="header-main">
         <div class="title">${title}</div>
         <div class="farm-info"><strong>Farm:</strong> ${escapeXml(farmName)} - ${escapeXml(block)}</div>
-        <div class="farm-info"><strong>Technician:</strong> ${escapeXml(technician)}</div>
+        <div class="farm-info"><strong>${data.preparedByConsultant ? 'Consultant:' : 'Technician:'}</strong> ${escapeXml(technician)}</div>
         <div class="farm-info"><strong>Company:</strong> ${escapeXml(companyName)}</div>
         <div class="subtitle">Report Period: ${escapeXml(reportPeriod)} | Generated: ${formatDate(reportDate)}</div>
       </div>
@@ -641,7 +642,7 @@ const generateSamplingReportHTML = (
           <div class="data-quality">
             <strong>Assumptions and Data Quality:</strong> Biomass, survival, and FCR are calculated from the sampling and feed records available at export time. If feed history is incomplete, FCR can appear unrealistically low. Use this report as an operational snapshot and reconcile it against feeding logs, inventory deductions, and harvest records before final cycle decisions.
           </div>
-          ${labPages.length ? '<div class="data-quality">Confirmed lab analyses continue on the following pages.</div>' : renderLabSection([])}
+          ${labPages.length ? '<div class="data-quality">Confirmed lab analyses continue on the following pages.</div>' : data.preparedByConsultant ? '' : renderLabSection([])}
           ${renderFooter(pondPages.length + 1, totalPages)}
         </div>
       </div>
@@ -651,7 +652,7 @@ const generateSamplingReportHTML = (
   `, language);
 };
 
-export const exportSamplingReportPDF = async (data: SamplingReportData, language: PdfLanguage = 'en') => {
+export const exportSamplingReportPDF = async (data: SamplingReportData, language: PdfLanguage = 'en', output: 'share' | 'temporary' = 'share') => {
   try {
     const brandAssets = await loadSamplingReportBrandAssets();
     const html = generateSamplingReportHTML(data, brandAssets, language, Platform.OS === 'ios');
@@ -670,9 +671,12 @@ export const exportSamplingReportPDF = async (data: SamplingReportData, language
       base64: false,
     });
     
+    if (output === 'temporary') return uri;
     // Create Custom Filename
-    const cleanDate = new Date().toLocaleDateString('en-US', { month: 'short', year: 'numeric' }).replace(' ', '');
-    const pondNames = data.ponds.map(p => p.pondNumber).join('_').substring(0, 20);
+    const cleanDate = data.preparedByConsultant && /^\d{4}-\d{2}-\d{2}$/.test(data.reportPeriod)
+      ? data.reportPeriod
+      : new Date().toLocaleDateString('en-US', { month: 'short', year: 'numeric' }).replace(' ', '');
+    const pondNames = data.ponds.map(p => p.pondNumber).join('_').replace(/[\\/]/g, '_').substring(0, 20);
     const safeFarmName = data.farmName.replace(/[^a-zA-Z0-9]/g, '');
     const filename = `SamplingReport_${safeFarmName}_${pondNames}_${cleanDate}.pdf`;
     

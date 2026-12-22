@@ -1,7 +1,6 @@
 import React, { useState, useRef } from "react";
 import {
   ActivityIndicator,
-  AppState,
   BackHandler,
   Platform,
   Modal,
@@ -19,11 +18,7 @@ import {
   useSafeAreaInsets,
 } from "react-native-safe-area-context";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { getFunctions, httpsCallable } from "firebase/functions";
-import * as FileSystem from "expo-file-system/legacy";
-import * as Sharing from "expo-sharing";
 import { useRouter, useIsFocused } from "expo-router";
-import app from "../config/firebase";
 import { useLanguage } from "../context/LanguageContext";
 import {
   consultantText,
@@ -34,7 +29,7 @@ import {
 import { useSidebar } from "../context/sidebarContext";
 import { useAuth } from "../context/AuthContext";
 import { hasFarmPermission } from "../shared/permissions";
-import { useConsultants, type ConsultantCall } from "../shared/useConsultants";
+import { useMobileConsultants } from "../features/consultants/useMobileConsultants";
 import {
   consultantAlerts,
   alertLabel,
@@ -58,7 +53,9 @@ import {
   labStatus,
   type ConsultantLabPage,
 } from "../shared/consultantLabs";
-import { consultantCsv } from "../shared/consultantExport";
+import { useConsultantSampling } from "../shared/useConsultantSampling";
+import { SamplingForm } from "../features/consultants/SamplingForm";
+import { exportSamplingReportPDF } from "./services/samplingReportExportService";
 import { useConsultantFarms, type FarmTab } from "../shared/useConsultantFarms";
 import { farmSurfaceColors as colors } from "../constants/Colors";
 import { DetailItem } from "../features/pond-management/DetailItem";
@@ -124,19 +121,7 @@ function SwitchChip({
     </TouchableOpacity>
   );
 }
-const call: ConsultantCall = async <T,>(
-  action: string,
-  data: Record<string, unknown> = {},
-) =>
-  (
-    await httpsCallable<Record<string, unknown>, T>(
-      getFunctions(app),
-      action === "insights" ? "consultantInsights" : "consultantWorkspace",
-      { timeout: 180000 },
-    )({ action, ...data })
-  ).data;
-const isActive = () => AppState.currentState === "active";
-type Model = ReturnType<typeof useConsultants>;
+type Model = ReturnType<typeof useMobileConsultants>;
 function Button({
   title,
   onPress,
@@ -791,7 +776,7 @@ export default function ConsultantsScreen() {
 }
 function ConsultantSession() {
   const { tr, language } = useConsultantText();
-  const { user, company, loading, emailVerified } = useAuth();
+  const { user, company } = useAuth();
   const insets = useSafeAreaInsets();
   const { width, fontScale } = useWindowDimensions();
   const [tabHeight, setTabHeight] = useState(0);
@@ -800,12 +785,8 @@ function ConsultantSession() {
     value == null || !Number.isFinite(value)
       ? tr("Missing")
       : consultantNumber(value, unit === " g/day" ? " " + tr("g/day") : unit);
-  const model = useConsultants(
-    !loading && emailVerified ? user?.uid : undefined,
-    call,
-    isActive,
-    language,
-  );
+  const model = useMobileConsultants();
+  const { call } = model;
   const browse = useConsultantFarms(model, language);
   const {
     tab,
@@ -819,10 +800,15 @@ function ConsultantSession() {
     setSearch,
     lens,
     setLens,
-    filter,
-    setFilter,
     visible: filtered,
   } = browse;
+  const sampling = useConsultantSampling(
+    model,
+    farm,
+    language,
+    user?.name,
+    (report) => exportSamplingReportPDF(report, language),
+  );
   const scroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const navigate = (next: FarmTab, id = "") => {
     scroll.current?.scrollTo({ y: 0, animated: false });
@@ -846,6 +832,7 @@ function ConsultantSession() {
   const [metric, setMetric] = useState<"weight" | "oxygen" | "feed">("weight");
   const [note, setNote] = useState<Partial<ConsultantNote> | null>(null);
   const [question, setQuestion] = useState("");
+  const [asking, setAsking] = useState(false);
   const [connect, setConnect] = useState(false);
   const focused = useIsFocused();
   const { sidebarVisible } = useSidebar();
@@ -994,19 +981,28 @@ function ConsultantSession() {
     }
     return (
       <>
-        {consultantAlerts(p).map((alert, i) => (
+        {pondBadges(p).all.map((alert, i) => (
           <View key={alert.code + i} style={s.alertItem}>
             <Text style={[s.badge, s[alert.severity]]}>
               {tr(alertLabel(alert.severity))} · {tr(alert.title)}
             </Text>
             {!!alert.date && <Text style={s.muted}>{alert.date}</Text>}
-            {!!alert.detail && (
+            {alert.findings.some((a) => a.detail) && (
               <Text style={s.body}>
-                {localizeConsultantAlert(alert, language)}
+                {alert.findings
+                  .filter((a) => a.detail)
+                  .map((a) => localizeConsultantAlert(a, language))
+                  .join(" ")}
               </Text>
             )}
             <Text style={s.body}>
-              {localizeConsultantAction(alert.action, language, alert)}
+              {[
+                ...new Set(
+                  alert.findings.map((a) =>
+                    localizeConsultantAction(a.action, language, a),
+                  ),
+                ),
+              ].join(" ")}
             </Text>
           </View>
         ))}
@@ -1051,6 +1047,7 @@ function ConsultantSession() {
         : [items.slice(0, 2), items.slice(2)];
     const open = () => {
       setQuestion("");
+      setAsking(false);
       void model.openPond(p.companyId, p.id);
     };
     return (
@@ -1156,33 +1153,6 @@ function ConsultantSession() {
     setCompare(null);
     model.closeDetail();
   };
-  const exportPond = async () => {
-    if (!model.detail || !currentClient) return;
-    const value = await model.exportPond(
-      currentClient.companyId,
-      model.detail.pond.id,
-    );
-    if (!value) return;
-    try {
-      if (!(await Sharing.isAvailableAsync()))
-        throw new Error("File sharing is unavailable on this device.");
-      const uri = FileSystem.cacheDirectory + "shrimply-consultant-pond.csv";
-      await FileSystem.writeAsStringAsync(
-        uri,
-        consultantCsv(currentClient.companyName, value, tr),
-      );
-      try {
-        await Sharing.shareAsync(uri, {
-          mimeType: "text/csv",
-          UTI: "public.comma-separated-values-text",
-        });
-      } finally {
-        await FileSystem.deleteAsync(uri, { idempotent: true });
-      }
-    } catch (e) {
-      setExtraError(e instanceof Error ? e.message : "Could not export.");
-    }
-  };
   return (
     <SafeAreaView style={s.screen} edges={["top", "left", "right"]}>
       <FarmTopBar
@@ -1222,15 +1192,8 @@ function ConsultantSession() {
               {farm.companyName}
             </Text>
             <Text style={dashboard.cycleControlMeta} numberOfLines={1}>
-              {[
-                farm.farmType,
-                (block && !block.key ? tr("Unassigned") : block?.name) ||
-                  (farm.scope.allPonds
-                    ? tr("All ponds")
-                    : tr("Selected ponds")),
-              ]
-                .filter(Boolean)
-                .join(" · ")}
+              {(block && !block.key ? tr("Unassigned") : block?.name) ||
+                (farm.scope.allPonds ? tr("All ponds") : tr("Selected ponds"))}
             </Text>
           </View>
         )}
@@ -1378,6 +1341,23 @@ function ConsultantSession() {
               </Text>
             )}
             <View style={s.controls}>
+              {user?.role !== "consultant" &&
+                farm?.permissions.exportReports &&
+                !!sampling.ponds.length && (
+                  <Pressable
+                    style={[s.button, { flexDirection: "row", gap: 8 }]}
+                    accessibilityRole="button"
+                    disabled={model.busy}
+                    onPress={sampling.open}
+                  >
+                    <Ionicons
+                      name="download-outline"
+                      size={18}
+                      color="#0F4C75"
+                    />
+                    <Text style={s.buttonText}>{tr("Sampling PDF")}</Text>
+                  </Pressable>
+                )}
               {farm && (blocks.length > 1 || block?.key) && (
                 <View>
                   <ScrollView
@@ -1462,46 +1442,7 @@ function ConsultantSession() {
                   )}
                 </View>
               )}
-              {farmList &&
-                browse.types.length > 1 &&
-                (browse.types.length <= 2 ? (
-                  <FarmCompactFilter
-                    options={["", ...browse.types].map((value) => ({
-                      value,
-                      label: value || tr("All types"),
-                    }))}
-                    value={browse.farmType}
-                    onChange={browse.setFarmType}
-                  />
-                ) : (
-                  <ScrollView
-                    horizontal
-                    showsHorizontalScrollIndicator={false}
-                    contentContainerStyle={s.chips}
-                  >
-                    {["", ...browse.types].map((t) => (
-                      <SwitchChip
-                        key={t}
-                        label={t || tr("All types")}
-                        selected={browse.farmType === t}
-                        onPress={() => browse.setFarmType(t)}
-                      />
-                    ))}
-                  </ScrollView>
-                ))}
-              {pondView && (
-                <>
-                  {lenses()}
-                  <FarmCompactFilter
-                    options={["All", "Review", "Overdue"].map((value) => ({
-                      value,
-                      label: tr(value),
-                    }))}
-                    value={filter}
-                    onChange={setFilter}
-                  />
-                </>
-              )}
+              {pondView && lenses()}
             </View>
             {selections.length > 0 && (
               <View style={s.card}>
@@ -1564,7 +1505,6 @@ function ConsultantSession() {
                       <View style={dashboard.pondTitleGroup}>
                         <Text style={s.farmName}>{c.companyName}</Text>
                         <Text style={dashboard.pondMeta}>
-                          {c.farmType || tr("Farm type unavailable")} ·{" "}
                           {c.active} {c.active === 1 ? tr("pond") : tr("ponds")}
                           {c.blocks
                             ? " · " +
@@ -1572,6 +1512,29 @@ function ConsultantSession() {
                               (" " + tr(c.blocks === 1 ? "block" : "blocks"))
                             : ""}
                         </Text>
+                        {c.error ? (
+                          <Text style={s.alertCount}>{tr("Unavailable")}</Text>
+                        ) : (
+                          <View style={s.farmAlerts}>
+                            {!!c.review && (
+                              <Text style={s.alertCount}>
+                                {tr("{count} to review", { count: c.review })}
+                              </Text>
+                            )}
+                            {!!c.overdue && (
+                              <Text style={s.overdueCount}>
+                                {tr("{count} overdue", { count: c.overdue })}
+                              </Text>
+                            )}
+                            {!c.review && !c.overdue && (
+                              <Text style={dashboard.pondStatus}>
+                                {c.active
+                                  ? tr("No flags")
+                                  : tr("No active ponds")}
+                              </Text>
+                            )}
+                          </View>
+                        )}
                       </View>
                       <Ionicons
                         name="chevron-forward"
@@ -1579,36 +1542,11 @@ function ConsultantSession() {
                         color={colors.secondaryText}
                       />
                     </View>
-                    <View style={dashboard.pondFooter}>
-                      {c.error ? (
-                        <Text style={s.alertCount}>{tr("Unavailable")}</Text>
-                      ) : (
-                        <View style={s.farmAlerts}>
-                          {!!c.review && (
-                            <Text style={s.alertCount}>
-                              {tr("{count} to review", { count: c.review })}
-                            </Text>
-                          )}
-                          {!!c.overdue && (
-                            <Text style={dashboard.pondStatus}>
-                              {tr("{count} overdue", { count: c.overdue })}
-                            </Text>
-                          )}
-                          {!c.review && !c.overdue && (
-                            <Text style={dashboard.pondStatus}>
-                              {c.active
-                                ? tr("No flags")
-                                : tr("No active ponds")}
-                            </Text>
-                          )}
-                        </View>
-                      )}
-                    </View>
                   </TouchableOpacity>
                 ))}
                 {!farms.length && (
                   <Text style={s.muted}>
-                    {tr("No farms match these filters.")}
+                    {tr("No farms match your search.")}
                   </Text>
                 )}
               </>
@@ -1619,8 +1557,8 @@ function ConsultantSession() {
                 {!filtered.length && !!clients.length && (
                   <View style={dashboard.emptyState}>
                     <Text style={dashboard.emptySubtitle}>
-                      {search || filter !== "All"
-                        ? tr("No ponds match these filters.")
+                      {search
+                        ? tr("No ponds match your search.")
                         : tab === "Watchlist"
                           ? tr("Star a pond to keep it here.")
                           : tab === "Attention"
@@ -1737,6 +1675,45 @@ function ConsultantSession() {
           />
         ))}
       </FarmTabBar>
+      {sampling.visible && farm && (
+        <Modal
+          transparent
+          animationType="fade"
+          onRequestClose={() => {
+            if (!model.busy) sampling.close();
+          }}
+        >
+          <View style={s.recapOverlay}>
+            <View
+              style={[s.recap, { maxHeight: "88%" }]}
+              accessibilityViewIsModal
+            >
+              <View style={s.between}>
+                <View style={{ flex: 1 }}>
+                  <Text accessibilityRole="header" style={s.h3}>
+                    {tr("Sampling report")}
+                  </Text>
+                  <Text style={s.muted}>{farm.companyName}</Text>
+                </View>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={tr("Close")}
+                  disabled={model.busy}
+                  onPress={sampling.close}
+                  hitSlop={12}
+                >
+                  <Ionicons name="close" size={24} color="#0d2137" />
+                </Pressable>
+              </View>
+              <SamplingForm
+                sampling={sampling}
+                busy={model.busy}
+                error={model.error}
+              />
+            </View>
+          </View>
+        </Modal>
+      )}
       {browse.recap !== null && farm && block && (
         <Modal
           transparent
@@ -1987,27 +1964,56 @@ function ConsultantSession() {
                           "Oxygen shows the lower morning/evening reading. pH shows evening when recorded, otherwise morning.",
                         )}
                       </Text>
-                      <Button
-                        title={tr("Add advice")}
-                        primary
-                        onPress={() =>
-                          setNote({
-                            companyId: model.detail!.pond.companyId,
-                            companyName: currentClient?.companyName,
-                            pondId: model.detail!.pond.id,
-                            pondName: model.detail!.pond.name,
-                          })
-                        }
-                      />
-                      {currentClient?.permissions.exportReports && (
-                        <Button
-                          title={tr("Export CSV")}
-                          disabled={model.busy}
-                          onPress={() => void exportPond()}
-                        />
-                      )}
+                      {currentClient?.permissions.useOrson &&
+                        (asking ? (
+                          <View style={s.card}>
+                            <View style={s.between}>
+                              <Text style={s.h3}>{tr("Ask Orson")}</Text>
+                              <Pressable
+                                accessibilityRole="button"
+                                accessibilityLabel={tr("Close")}
+                                hitSlop={12}
+                                onPress={() => setAsking(false)}
+                              >
+                                <Ionicons
+                                  name="chevron-up"
+                                  size={22}
+                                  color={colors.text}
+                                />
+                              </Pressable>
+                            </View>
+                            <Text style={s.muted}>
+                              {tr(
+                                "Uses this company’s allowance. Only this pond’s operational records are included.",
+                              )}
+                            </Text>
+                            <Field
+                              label={tr("Question")}
+                              value={question}
+                              onChange={setQuestion}
+                              multiline
+                            />
+                            <Button
+                              title={tr("Send question")}
+                              primary
+                              disabled={model.busy || !question.trim()}
+                              onPress={() => void model.ask(question.trim())}
+                            />
+                            {!!model.answer && (
+                              <Text selectable style={s.body}>
+                                {model.answer}
+                              </Text>
+                            )}
+                          </View>
+                        ) : (
+                          <Button
+                            title={tr("Ask Orson")}
+                            primary
+                            onPress={() => setAsking(true)}
+                          />
+                        ))}
                       <Text style={s.h2}>{tr("Recent records")}</Text>
-                      {model.detail.history.map((h, i) => (
+                      {model.visibleHistory.map((h, i) => (
                         <View key={`${h.date}:${i}`} style={s.card}>
                           <Text style={s.label}>{h.date}</Text>
                           <Text style={s.body}>
@@ -2027,9 +2033,9 @@ function ConsultantSession() {
                       {!model.detail.history.length && (
                         <Text style={s.muted}>{tr("No records yet.")}</Text>
                       )}
-                      {model.detail.nextOffset !== null && (
+                      {model.hasMoreHistory && (
                         <Button
-                          title={tr("Load older records")}
+                          title={tr("Show more")}
                           disabled={model.busy}
                           onPress={() => void model.moreHistory()}
                         />
@@ -2063,39 +2069,6 @@ function ConsultantSession() {
                               {tr(
                                 "Showing the first 100 entries of each type.",
                               )}
-                            </Text>
-                          )}
-                        </View>
-                      )}
-                      <Notes
-                        notes={model.detail.notes}
-                        uid={user?.uid}
-                        edit={setNote}
-                      />
-                      {currentClient?.permissions.useOrson && (
-                        <View>
-                          <Text style={s.h2}>
-                            {tr("Ask Orson about this pond")}
-                          </Text>
-                          <Text style={s.muted}>
-                            {tr(
-                              "Uses this company’s allowance. Only this pond’s operational records are included.",
-                            )}
-                          </Text>
-                          <Field
-                            label={tr("Question")}
-                            value={question}
-                            onChange={setQuestion}
-                            multiline
-                          />
-                          <Button
-                            title={tr("Ask Orson")}
-                            disabled={model.busy || !question.trim()}
-                            onPress={() => void model.ask(question)}
-                          />
-                          {!!model.answer && (
-                            <Text selectable style={s.card}>
-                              {model.answer}
                             </Text>
                           )}
                         </View>
@@ -2144,10 +2117,18 @@ const s = StyleSheet.create({
   farmIcon: { backgroundColor: colors.selected, padding: 9, borderRadius: 10 },
   farmName: { ...dashboard.detailValue, fontWeight: "800" },
   farmAlerts: {
+    marginTop: 4,
     flexDirection: "row",
     flexWrap: "wrap",
     gap: 8,
     alignItems: "center",
+  },
+  overdueCount: {
+    ...dashboard.pondStatus,
+    backgroundColor: colors.selected,
+    paddingHorizontal: 7,
+    paddingVertical: 4,
+    borderRadius: 6,
   },
   alertCount: {
     ...dashboard.pondStatus,

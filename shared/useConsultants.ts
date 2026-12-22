@@ -1,12 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ConsultantLabPage } from "./consultantLabs";
 import type {
+  ConsultantSamplingReport,
   ConsultantWorkspace,
   ConsultantAction,
   ConsultantDetail,
   ConsultantManagement,
   ConsultantNote,
 } from "./consultants";
+
+const INITIAL_READINGS = 5;
+const ADDITIONAL_READINGS = 10;
 
 export type ConsultantCall = <T>(
   action: string,
@@ -34,6 +38,7 @@ export function useConsultants(
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [historyLimit, setHistoryLimit] = useState(INITIAL_READINGS);
   const [detailLoading, setDetailLoading] = useState(false);
   const [labLoading, setLabLoading] = useState(false);
   const [labHistory, setLabs] = useState<
@@ -207,6 +212,7 @@ export function useConsultants(
     setLabs(null);
     setDetail(null);
     setAnswer("");
+    setHistoryLimit(INITIAL_READINGS);
     setDetailLoading(true);
     await perform(async () => {
       const value = await call<ConsultantDetail>("detail", selected);
@@ -262,39 +268,74 @@ export function useConsultants(
         if (valid(uid)) setLabLoading(false);
       }
     });
-  const moreHistory = () =>
-    perform(async () => {
-      const selected = selection.current;
-      const current = detail?.value;
-      if (!selected || !current || current.nextOffset === null) return;
-      const value = await call<ConsultantDetail>("detail", {
+  const currentDetail = detail && detail.uid === uid ? detail.value : null;
+  const visibleHistory = currentDetail?.history.slice(0, historyLimit) ?? [];
+  const hasMoreHistory =
+    !!currentDetail &&
+    (visibleHistory.length < currentDetail.history.length ||
+      currentDetail.nextOffset !== null);
+  const moreHistory = async () => {
+    const selected = selection.current;
+    if (!selected || !currentDetail || !hasMoreHistory) return;
+    const limit = visibleHistory.length + ADDITIONAL_READINGS;
+    const offset = currentDetail.nextOffset;
+    // A ten-reading step can straddle the server's 90-record pages.
+    if (limit <= currentDetail.history.length || offset === null) {
+      setHistoryLimit(limit);
+      return;
+    }
+    await perform(async () => {
+      const page = await call<ConsultantDetail>("detail", {
         ...selected,
-        offset: current.nextOffset,
+        offset,
       });
-      if (valid(uid) && selection.current === selected)
-        setDetail({
-          uid: uid!,
-          companyId: selected.companyId,
-          value: { ...value, history: [...current.history, ...value.history] },
-        });
+      if (!valid(uid) || selection.current !== selected) return;
+      setDetail({
+        uid: uid!,
+        companyId: selected.companyId,
+        value: {
+          ...page,
+          history: [...currentDetail.history, ...page.history],
+        },
+      });
+      setHistoryLimit(limit);
     });
-  const exportPond = (companyId: string, pondId: string) =>
+  };
+  const exportSampling = (
+    companyId: string,
+    pondIds: string[],
+    from: string,
+    to: string,
+    save: (ponds: ConsultantSamplingReport["ponds"]) => Promise<void>,
+  ) =>
     perform(async () => {
-      let result = await call<ConsultantDetail>("export", {
-        companyId,
-        pondId,
-      });
-      while (result.nextOffset !== null) {
-        const page = await call<ConsultantDetail>("export", {
-          companyId,
-          pondId,
-          offset: result.nextOffset,
-        });
-        result = { ...page, history: [...result.history, ...page.history] };
+      const ponds: ConsultantSamplingReport["ponds"] = [];
+      const batchSize = 20;
+      for (let i = 0; i < pondIds.length; i += batchSize) {
+        if (!valid(uid)) return false;
+        const page = await call<Pick<ConsultantSamplingReport, "ponds">>(
+          "samplingReport",
+          {
+            companyId,
+            pondIds: pondIds.slice(i, i + batchSize),
+            from,
+            to,
+          },
+        );
+        ponds.push(...page.ponds);
       }
-      // Recheck access after all pages and before handing a file to the platform.
-      await call("export", { companyId, pondId });
-      return result;
+      if (pondIds.length > batchSize) {
+        await call("samplingReport", {
+          companyId,
+          pondIds,
+          from,
+          to,
+          checkOnly: true,
+        });
+      }
+      if (!valid(uid)) return false;
+      await save(ponds);
+      return true;
     });
   return {
     blockRecap: (companyId: string, blockKey: string) =>
@@ -307,7 +348,9 @@ export function useConsultants(
       ),
     paged,
     workspace: workspace && workspace.uid === uid ? workspace.value : null,
-    detail: detail && detail.uid === uid ? detail.value : null,
+    detail: currentDetail,
+    visibleHistory,
+    hasMoreHistory,
     management: management && management.uid === uid ? management.value : null,
     error,
     busy,
@@ -324,7 +367,8 @@ export function useConsultants(
     loadLabs,
     closeLabs: () => setLabs(null),
     moreHistory,
-    exportPond,
+    clearError: () => setError(""),
+    exportSampling,
     call,
     closeDetail: () => {
       selection.current = null;

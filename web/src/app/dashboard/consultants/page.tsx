@@ -21,6 +21,8 @@ import {
   type FarmTab,
 } from "../../../../../shared/useConsultantFarms";
 import { app } from "@/lib/firebase";
+import { useConsultantSampling } from "../../../../../shared/useConsultantSampling";
+import { useLanguage } from "@/contexts/LanguageContext";
 import { useAuth } from "@/contexts/AuthContext";
 import { useFarmPermissions } from "@/hooks/useFarmPermissions";
 import {
@@ -29,7 +31,6 @@ import {
 } from "../../../../../shared/useConsultants";
 import {
   consultantIssues,
-  consultantAlerts,
   alertLabel,
   pondBadges,
   recordGaps,
@@ -42,7 +43,6 @@ import {
   type ConsultantDetail,
   type ConsultantNote,
 } from "../../../../../shared/consultants";
-import { consultantCsv } from "../../../../../shared/consultantExport";
 import { AccessPanel, NoteEditor, Notes } from "./panels";
 import styles from "./workspace.module.css";
 import { LabResults } from "./LabResults";
@@ -84,12 +84,37 @@ function ConsultantSession() {
     setSearch,
     lens,
     setLens,
-    filter,
-    setFilter,
     clients,
     ponds: all,
     visible,
   } = browse;
+  const { currentLanguage } = useLanguage();
+  const sampling = useConsultantSampling(
+    model,
+    farm,
+    currentLanguage,
+    user?.name,
+    async (report) => {
+      const [
+        { downloadMobilePdf, loadMobilePdfBrandAssets },
+        { generateSamplingReportHTML },
+      ] = await Promise.all([
+        import("@/lib/mobilePdfExport"),
+        import("@/lib/generated/mobileSamplingReport"),
+      ]);
+      const html = generateSamplingReportHTML(
+        report,
+        await loadMobilePdfBrandAssets("landscape"),
+        currentLanguage,
+      );
+      await downloadMobilePdf({
+        html,
+        filename: "Sampling_Report.pdf",
+        orientation: "landscape",
+        preserveTemplateScale: true,
+      });
+    },
+  );
   const attentionCount = all.filter(
     (p) => consultantIssues(p).length || consultantOverdue(p),
   ).length;
@@ -113,6 +138,7 @@ function ConsultantSession() {
   >("weight");
   const [note, setNote] = useState<Partial<ConsultantNote> | null>(null);
   const [question, setQuestion] = useState("");
+  const [asking, setAsking] = useState(false);
   const workspace = model.workspace;
   const selectedPonds = all.filter((p) =>
     selected.includes(key(p.companyId, p.id)),
@@ -192,24 +218,6 @@ function ConsultantSession() {
       setCompareBusy(false);
     }
   };
-  const download = async () => {
-    if (!model.detail || !currentClient) return;
-    const exported = await model.exportPond(
-      currentClient.companyId,
-      model.detail.pond.id,
-    );
-    if (!exported) return;
-    const url = URL.createObjectURL(
-      new Blob([consultantCsv(currentClient.companyName, exported)], {
-        type: "text/csv;charset=utf-8",
-      }),
-    );
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = "shrimply-consultant-pond.csv";
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-  };
   const readings = (p: ConsultantPond) =>
     lens === "Water"
       ? [
@@ -264,11 +272,11 @@ function ConsultantSession() {
     </div>
   );
   const flags = (p: ConsultantPond, expanded = false) => {
-    const { visible, more } = pondBadges(p);
+    const { all, visible, more } = pondBadges(p);
     const gaps = recordGaps(p);
     return (
       <div className={expanded ? styles.alertList : styles.badges}>
-        {(expanded ? consultantAlerts(p) : visible).map((alert, i) => (
+        {(expanded ? all : visible).map((alert, i) => (
           <div
             key={alert.code + i}
             className={expanded ? styles.alert : undefined}
@@ -280,8 +288,17 @@ function ConsultantSession() {
             {expanded && (
               <>
                 {alert.date && <small> {alert.date}</small>}
-                {alert.detail && <div>{alert.detail}</div>}
-                <div>{alert.action}</div>
+                {alert.findings.some((a) => a.detail) && (
+                  <div>
+                    {alert.findings
+                      .map((a) => a.detail)
+                      .filter(Boolean)
+                      .join(" ")}
+                  </div>
+                )}
+                <div>
+                  {[...new Set(alert.findings.map((a) => a.action))].join(" ")}
+                </div>
               </>
             )}
           </div>
@@ -322,6 +339,7 @@ function ConsultantSession() {
         onClick={() => {
           setNote(null);
           setQuestion("");
+          setAsking(false);
           void model.openPond(p.companyId, p.id);
         }}
       >
@@ -546,10 +564,18 @@ function ConsultantSession() {
               <div>
                 <h1>{farm.companyName}</h1>
                 <small>
-                  {farm.farmType || "Farm type unavailable"} ·{" "}
                   {farm.scope.allPonds ? "All ponds" : "Selected ponds"}
                 </small>
               </div>
+              {farm.permissions.exportReports && !!sampling.ponds.length && (
+                <button
+                  aria-haspopup="dialog"
+                  disabled={model.busy}
+                  onClick={sampling.open}
+                >
+                  <Download size={16} /> {sampling.tr("Sampling PDF")}
+                </button>
+              )}
               {farm.scope.allPonds && (
                 <button
                   onClick={() =>
@@ -564,6 +590,107 @@ function ConsultantSession() {
                 </button>
               )}
             </div>
+          )}
+          {sampling.visible && farm && (
+            <AccessibleDialog
+              title={sampling.tr("Sampling report")}
+              onClose={() => {
+                if (!model.busy) sampling.close();
+              }}
+              dismissOnBackdrop={!model.busy}
+              className={styles.recap}
+              style={{
+                margin: "auto",
+                width: "min(474px, calc(100vw - 28px))",
+                height: "fit-content",
+                maxHeight: "90dvh",
+              }}
+            >
+              <div className={styles.recapHeader}>
+                <div>
+                  <h2>{sampling.tr("Sampling report")}</h2>
+                  <small>{farm.companyName}</small>
+                </div>
+                <button
+                  aria-label={sampling.tr("Close")}
+                  className={styles.iconButton}
+                  disabled={model.busy}
+                  onClick={sampling.close}
+                >
+                  <X size={19} />
+                </button>
+              </div>
+              <div className={styles.reportDates}>
+                <label>
+                  {sampling.tr("Start date")}
+                  <input
+                    type="date"
+                    value={sampling.from}
+                    max={sampling.to || sampling.today}
+                    disabled={model.busy}
+                    onChange={(e) => sampling.setFrom(e.target.value)}
+                  />
+                </label>
+                <label>
+                  {sampling.tr("End date")}
+                  <input
+                    type="date"
+                    value={sampling.to}
+                    min={sampling.from}
+                    max={sampling.today}
+                    disabled={model.busy}
+                    onChange={(e) => sampling.setTo(e.target.value)}
+                  />
+                </label>
+              </div>
+              <div className={styles.recapHeader}>
+                <strong>
+                  {sampling.tr("{count} of {total} ponds", {
+                    count: sampling.count,
+                    total: sampling.ponds.length,
+                  })}
+                </strong>
+                <button onClick={sampling.toggleAll} disabled={model.busy}>
+                  {sampling.tr(sampling.all ? "Clear all" : "Select all")}
+                </button>
+              </div>
+              <div className={styles.reportPonds}>
+                {sampling.ponds.map((p) => (
+                  <label key={p.id} className={styles.check}>
+                    <input
+                      type="checkbox"
+                      checked={sampling.selected.has(p.id)}
+                      disabled={model.busy}
+                      onChange={() => sampling.toggle(p.id)}
+                    />
+                    <strong>{p.name}</strong>
+                    <small>{p.blockName}</small>
+                  </label>
+                ))}
+              </div>
+              <p className={styles.subtle}>
+                {sampling.tr(
+                  "Only ponds with weight samples in this period are included.",
+                )}
+              </p>
+              {(sampling.invalid || model.error) && (
+                <p role="alert" className={styles.error}>
+                  {sampling.tr(
+                    sampling.invalid
+                      ? "Check the ponds and sampling dates."
+                      : model.error,
+                  )}
+                </p>
+              )}
+              <button
+                className={styles.primary}
+                onClick={() => void sampling.submit()}
+                disabled={model.busy || !sampling.count || sampling.invalid}
+              >
+                <Download size={16} />
+                {sampling.tr(model.busy ? "Preparing PDF…" : "Generate PDF")}
+              </button>
+            </AccessibleDialog>
           )}
           {farm && (blocks.length > 1 || block?.key) && (
             <div className={styles.blockBar}>
@@ -683,34 +810,7 @@ function ConsultantSession() {
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
               />
-              {tab === "Farms" && !farm && browse.types.length > 1 && (
-                <select
-                  aria-label="Farm type"
-                  value={browse.farmType}
-                  onChange={(e) => browse.setFarmType(e.target.value)}
-                >
-                  <option value="">All farm types</option>
-                  {browse.types.map((type) => (
-                    <option key={type}>{type}</option>
-                  ))}
-                </select>
-              )}
-              {pondView && (
-                <>
-                  <select
-                    aria-label="Pond filter"
-                    value={filter}
-                    onChange={(e) => setFilter(e.target.value)}
-                  >
-                    <option value="All">
-                      {tab === "Attention" ? "All flags" : "Active ponds"}
-                    </option>
-                    <option value="Review">Needs review</option>
-                    <option value="Overdue">Overdue</option>
-                  </select>
-                  {lenses()}
-                </>
-              )}
+              {pondView && lenses()}
             </div>
           )}
           {selectedPonds.length > 0 && (
@@ -877,50 +977,44 @@ function ConsultantSession() {
                     </span>
                     <span className={styles.farmName}>
                       <strong>{c.companyName}</strong>
-                      <small>
-                        {c.farmType || "Farm type unavailable"}
-                        {!c.scope.allPonds && " · Selected ponds"}
-                      </small>
+                      {c.error ? (
+                        <small>Unavailable</small>
+                      ) : (
+                        <>
+                          <small>
+                            {c.active} {c.active === 1 ? "pond" : "ponds"}
+                            {c.blocks > 0 &&
+                              ` · ${c.blocks} ${c.blocks === 1 ? "block" : "blocks"}`}
+                            {!c.scope.allPonds && " · Selected ponds"}
+                          </small>
+                          <span className={styles.signals}>
+                            {!!c.review && (
+                              <span className={styles.warning}>
+                                <CircleAlert size={14} />
+                                {c.review} to review
+                              </span>
+                            )}
+                            {!!c.overdue && (
+                              <span className={styles.mutedBadge}>
+                                <Clock3 size={14} />
+                                {c.overdue} overdue
+                              </span>
+                            )}
+                            {!c.review && !c.overdue && (
+                              <small>
+                                {c.active ? "No flags" : "No active ponds"}
+                              </small>
+                            )}
+                          </span>
+                        </>
+                      )}
                     </span>
-                    {c.error ? (
-                      <span>Unavailable</span>
-                    ) : (
-                      <>
-                        <span className={styles.capacity}>
-                          {c.active} {c.active === 1 ? "pond" : "ponds"}
-                          {c.blocks > 0 && (
-                            <small>
-                              {c.blocks} {c.blocks === 1 ? "block" : "blocks"}
-                            </small>
-                          )}
-                        </span>
-                        <span className={styles.signals}>
-                          {!!c.review && (
-                            <span className={styles.warning}>
-                              <CircleAlert size={14} />
-                              {c.review} to review
-                            </span>
-                          )}
-                          {!!c.overdue && (
-                            <span className={styles.mutedBadge}>
-                              <Clock3 size={14} />
-                              {c.overdue} overdue
-                            </span>
-                          )}
-                          {!c.review && !c.overdue && (
-                            <small>
-                              {c.active ? "No flags" : "No active ponds"}
-                            </small>
-                          )}
-                        </span>
-                      </>
-                    )}
                     <ChevronRight size={18} />
                   </button>
                 ))}
               </section>
               {!farms.length && (
-                <p className={styles.empty}>No farms match these filters.</p>
+                <p className={styles.empty}>No farms match your search.</p>
               )}
             </>
           )}
@@ -929,8 +1023,8 @@ function ConsultantSession() {
               {visible.map(pondRow)}
               {!visible.length && (
                 <p className={styles.empty}>
-                  {search || filter !== "All"
-                    ? "No ponds match these filters."
+                  {search
+                    ? "No ponds match your search."
                     : tab === "Watchlist"
                       ? "Star a pond to keep it here."
                       : tab === "Attention"
@@ -1071,29 +1165,47 @@ function ConsultantSession() {
                       Oxygen shows the lower reading. pH and temperature use the
                       evening reading when available.
                     </p>
-                    <div className={styles.actions}>
-                      <button
-                        className={styles.primary}
-                        onClick={() =>
-                          setNote({
-                            companyId: model.detail!.pond.companyId,
-                            companyName: currentClient?.companyName,
-                            pondId: model.detail!.pond.id,
-                            pondName: model.detail!.pond.name,
-                          })
-                        }
-                      >
-                        Add advice
-                      </button>
-                      {currentClient?.permissions.exportReports && (
+                    {currentClient?.permissions.useOrson && (
+                      <section>
                         <button
-                          disabled={model.busy}
-                          onClick={() => void download()}
+                          className={styles.primary}
+                          aria-expanded={asking}
+                          onClick={() => setAsking(!asking)}
                         >
-                          <Download size={16} /> Export CSV
+                          Ask Orson
                         </button>
-                      )}
-                    </div>
+                        {asking && (
+                          <>
+                            <p className={styles.subtle}>
+                              Uses this company’s Orson allowance. Only this
+                              pond’s operational records are included.
+                            </p>
+                            <form
+                              onSubmit={(e) => {
+                                e.preventDefault();
+                                if (question.trim() && !model.busy)
+                                  void model.ask(question.trim());
+                              }}
+                            >
+                              <textarea
+                                required
+                                aria-label="Question for Orson"
+                                value={question}
+                                maxLength={2000}
+                                onChange={(e) => setQuestion(e.target.value)}
+                                placeholder="What changed in the latest records?"
+                              />
+                              <button disabled={model.busy || !question.trim()}>
+                                Send question
+                              </button>
+                            </form>
+                            {model.answer && (
+                              <p className={styles.answer}>{model.answer}</p>
+                            )}
+                          </>
+                        )}
+                      </section>
+                    )}
                     <h3>Recent records</h3>
                     <div className={styles.tableScroll}>
                       <table>
@@ -1109,7 +1221,7 @@ function ConsultantSession() {
                           </tr>
                         </thead>
                         <tbody>
-                          {model.detail.history.map((h, i) => (
+                          {model.visibleHistory.map((h, i) => (
                             <tr key={`${h.date}:${i}`}>
                               <td>{h.date}</td>
                               <td>{number(h.weight)}</td>
@@ -1124,12 +1236,12 @@ function ConsultantSession() {
                       </table>
                     </div>
                     {!model.detail.history.length && <p>No records yet.</p>}
-                    {model.detail.nextOffset !== null && (
+                    {model.hasMoreHistory && (
                       <button
                         disabled={model.busy}
                         onClick={() => void model.moreHistory()}
                       >
-                        Load older records
+                        Show more
                       </button>
                     )}
                     {model.detail.finance && (
@@ -1150,39 +1262,6 @@ function ConsultantSession() {
                         )}
                         {model.detail.finance.truncated && (
                           <p>Showing the first 100 entries of each type.</p>
-                        )}
-                      </section>
-                    )}
-                    <Notes
-                      notes={model.detail.notes}
-                      uid={user?.uid}
-                      onEdit={setNote}
-                    />
-                    {currentClient?.permissions.useOrson && (
-                      <section>
-                        <h3>Ask Orson about this pond</h3>
-                        <p className={styles.subtle}>
-                          Uses this company’s Orson allowance. Only this pond’s
-                          operational records are included.
-                        </p>
-                        <form
-                          onSubmit={(e) => {
-                            e.preventDefault();
-                            void model.ask(question);
-                          }}
-                        >
-                          <textarea
-                            required
-                            aria-label="Question for Orson"
-                            value={question}
-                            maxLength={2000}
-                            onChange={(e) => setQuestion(e.target.value)}
-                            placeholder="What changed in the latest records?"
-                          />
-                          <button disabled={model.busy}>Ask Orson</button>
-                        </form>
-                        {model.answer && (
-                          <p className={styles.answer}>{model.answer}</p>
                         )}
                       </section>
                     )}

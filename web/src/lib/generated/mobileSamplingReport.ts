@@ -57,6 +57,7 @@ export interface SamplingReportData {
   farmName: string;
   block: string;
   technician: string;
+  preparedByConsultant?: boolean;
   reportDate: string;
   reportPeriod: string;
   companyName: string;
@@ -268,7 +269,7 @@ export const generateSamplingReportHTML = (
       <div class="header-main">
         <div class="title">${title}</div>
         <div class="farm-info"><strong>Farm:</strong> ${escapeXml(farmName)} - ${escapeXml(block)}</div>
-        <div class="farm-info"><strong>Technician:</strong> ${escapeXml(technician)}</div>
+        <div class="farm-info"><strong>${data.preparedByConsultant ? 'Consultant:' : 'Technician:'}</strong> ${escapeXml(technician)}</div>
         <div class="farm-info"><strong>Company:</strong> ${escapeXml(companyName)}</div>
         <div class="subtitle">Report Period: ${escapeXml(reportPeriod)} | Generated: ${formatDate(reportDate)}</div>
       </div>
@@ -609,7 +610,7 @@ export const generateSamplingReportHTML = (
           <div class="data-quality">
             <strong>Assumptions and Data Quality:</strong> Biomass, survival, and FCR are calculated from the sampling and feed records available at export time. If feed history is incomplete, FCR can appear unrealistically low. Use this report as an operational snapshot and reconcile it against feeding logs, inventory deductions, and harvest records before final cycle decisions.
           </div>
-          ${labPages.length ? '<div class="data-quality">Confirmed lab analyses continue on the following pages.</div>' : renderLabSection([])}
+          ${labPages.length ? '<div class="data-quality">Confirmed lab analyses continue on the following pages.</div>' : data.preparedByConsultant ? '' : renderLabSection([])}
           ${renderFooter(pondPages.length + 1, totalPages)}
         </div>
       </div>

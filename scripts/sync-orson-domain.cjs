@@ -53,6 +53,7 @@ function compile(name) {
   "feedInventoryUsage",
   "financeSync",
   "harvestCalculations",
+  "reportSnapshots",
   "physicalPondIdentity",
   "enterpriseCycles",
   "pondAssignments",

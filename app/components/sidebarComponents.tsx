@@ -98,7 +98,7 @@ const drawerSections = {
   zh: { management: '管理', services: '应用服务', business: '业务' },
 };
 
-function DrawerHeader({ closeLabel, onClose }: { closeLabel: string; onClose: () => void }) {
+function DrawerHeader() {
   return (
     <View style={styles.drawerHeading}>
       <Image
@@ -108,9 +108,6 @@ function DrawerHeader({ closeLabel, onClose }: { closeLabel: string; onClose: ()
         accessible
         accessibilityLabel="Shrimply"
       />
-      <TouchableOpacity accessibilityRole="button" accessibilityLabel={closeLabel} style={styles.drawerClose} onPress={onClose}>
-        <Ionicons name="close-outline" size={21} color="#425a6c" />
-      </TouchableOpacity>
     </View>
   );
 }
@@ -189,13 +186,15 @@ export const RegularSidebar: React.FC = () => {
   const navigateAndClose = useDrawerNavigation();
   const { user, company } = useAuth();
   const { t, currentLanguage } = useLanguage();
-  const { sidebarVisible, setSidebarVisible, expandedSubmenu, toggleSubmenu } = useSidebar();
+  const { sidebarVisible, expandedSubmenu, toggleSubmenu } = useSidebar();
   const { unreadCount } = usePondAlerts(sidebarVisible);
+  const pathname = usePathname();
   const reportsExpanded = expandedSubmenu === 'reports';
   const inventoryExpanded = expandedSubmenu === 'inventory';
 
   const hasFinanceAccess = hasFarmPermission(user, 'viewFinance', company?.ownerId);
-  const canViewReports = hasFarmPermission(user, 'viewReports', company?.ownerId);
+  const consultant = user?.role === 'consultant';
+  const canViewReports = !consultant && hasFarmPermission(user, 'viewReports', company?.ownerId);
   const canUseOrson = hasFarmPermission(user, 'useOrson', company?.ownerId);
 
   const sections = drawerSections[currentLanguage];
@@ -217,14 +216,14 @@ export const RegularSidebar: React.FC = () => {
           }
         }}
       >
-        <DrawerHeader closeLabel={t.actions.cancel} onClose={() => setSidebarVisible(false)} />
+        <DrawerHeader />
         <Text style={[styles.drawerSection, styles.drawerFirstSection]}>{sections.services}</Text>
         {ADAPTIVE_SOPS_ENABLED && <DrawerMenuItem icon="document-text-outline" text={sopCopy(currentLanguage).sops} onPress={() => navigateAndClose('/sops')} />}
         {ADAPTIVE_SOPS_ENABLED && <DrawerMenuItem icon="checkmark-circle-outline" text={sopCopy(currentLanguage).todo} onPress={() => navigateAndClose('/todo')} />}
         {canUseOrson && <DrawerMenuItem icon="orson-ai" text={t.sidebar.aiAssistant} onPress={() => navigateAndClose('/AIChat')} />}
         {canUseOrson && hasFinanceAccess && <DrawerMenuItem icon="harvest-projections" text={t.financialReports?.harvestProjection || 'Harvest Projections'} onPress={() => navigateAndClose('/harvest-projection')} />}
         <DrawerMenuItem icon="notifications" badge={unreadCount} text={t.sidebar.notifications} onPress={() => navigateAndClose('/notifications')} />
-        <DrawerMenuItem icon="consultants" text={consultantText('Consultant workspace', currentLanguage)} onPress={() => navigateAndClose('/consultants')} />
+        {!consultant && <DrawerMenuItem icon="consultants" text={consultantText('Consultant workspace', currentLanguage)} onPress={() => navigateAndClose('/consultants')} />}
         <ToolsMenu drawer onOpenCalculator={() => navigateAndClose('/feed-calculator')} />
 
         <Text style={styles.drawerSection}>{sections.business}</Text>
@@ -242,12 +241,18 @@ export const RegularSidebar: React.FC = () => {
             )}
           </>
         )}
-        <DrawerMenuItem icon="inventory" text={t.sidebar.inventory} onPress={() => toggleSubmenu('inventory')} expanded={inventoryExpanded} />
-        {inventoryExpanded && (
-          <View style={styles.drawerSubmenu}>
-            {user?.role !== 'mechanic' && <DrawerMenuItem icon="feeds-additives" text={t.sidebar.feedsAdditives} onPress={() => navigateAndClose('/inventory/feedAdditives')} />}
-            <DrawerMenuItem icon="assets" text={t.sidebar.assets} onPress={() => navigateAndClose('/inventory/assetInventory')} />
-          </View>
+        {consultant ? (
+          <DrawerMenuItem icon="reports" text={t.sidebar.reports} active={pathname === '/consultant-reports'} onPress={() => navigateAndClose('/consultant-reports')} />
+        ) : (
+          <>
+            <DrawerMenuItem icon="inventory" text={t.sidebar.inventory} onPress={() => toggleSubmenu('inventory')} expanded={inventoryExpanded} />
+            {inventoryExpanded && (
+              <View style={styles.drawerSubmenu}>
+                {user?.role !== 'mechanic' && <DrawerMenuItem icon="feeds-additives" text={t.sidebar.feedsAdditives} onPress={() => navigateAndClose('/inventory/feedAdditives')} />}
+                <DrawerMenuItem icon="assets" text={t.sidebar.assets} onPress={() => navigateAndClose('/inventory/assetInventory')} />
+              </View>
+            )}
+          </>
         )}
       </ScrollView>
 
@@ -267,12 +272,11 @@ export const BuyerSidebar: React.FC = () => {
   const insets = useSafeAreaInsets();
   const { user, company } = useAuth();
   const { t, currentLanguage } = useLanguage();
-  const { setSidebarVisible } = useSidebar();
 
   return (
     <View style={[styles.sidebar, { paddingTop: insets.top }]}>
       <ScrollView style={styles.scrollContent} contentContainerStyle={styles.drawerContent} showsVerticalScrollIndicator={false}>
-        <DrawerHeader closeLabel={t.actions.cancel} onClose={() => setSidebarVisible(false)} />
+        <DrawerHeader />
         <Text style={[styles.drawerSection, styles.drawerFirstSection]}>{drawerSections[currentLanguage].management}</Text>
         <DrawerMenuItem icon="business" text="Suppliers" onPress={() => navigateAndClose('/indexbuyer')} active={pathname === '/indexbuyer'} />
         <Text style={styles.drawerSection}>{drawerSections[currentLanguage].services}</Text>
@@ -297,7 +301,8 @@ export const StaticSidebar: React.FC = () => {
   const { expandedSubmenu, toggleSubmenu } = useSidebar();
   const reportsExpanded = expandedSubmenu === 'reports';
   const hasFinanceAccess = hasFarmPermission(user, 'viewFinance', company?.ownerId);
-  const canViewReports = hasFarmPermission(user, 'viewReports', company?.ownerId);
+  const consultant = user?.role === 'consultant';
+  const canViewReports = !consultant && hasFarmPermission(user, 'viewReports', company?.ownerId);
   const canUseOrson = hasFarmPermission(user, 'useOrson', company?.ownerId);
 
   const navigateTo = (route: string) => router.push(route as any);
@@ -362,6 +367,7 @@ export const StaticSidebar: React.FC = () => {
               <MenuButton icon="finance" text={t.sidebar.finance} onPress={() => navigateTo('/finance')} color="#27AE60" />
             </>
           )}
+          {consultant && <MenuButton icon="reports" text={t.sidebar.reports} onPress={() => navigateTo('/consultant-reports')} />}
           {canViewReports && (
             <>
               {renderStaticReportsMenuButton()}
@@ -376,7 +382,7 @@ export const StaticSidebar: React.FC = () => {
             </>
           )}
           <View style={styles.separator} />
-          <MenuButton icon="consultants" text={consultantText('Consultant workspace', currentLanguage)} onPress={() => navigateTo('/consultants')} />
+          {!consultant && <MenuButton icon="consultants" text={consultantText('Consultant workspace', currentLanguage)} onPress={() => navigateTo('/consultants')} />}
           <MenuButton icon="settings" text={t.nav.settings} onPress={() => navigateTo('/settings')} color="#0d2137" />
           <MenuButton icon="logout" text={t.sidebar.signOut} onPress={handleSignOut} color="#ff3b30" />
         </View>
@@ -524,9 +530,8 @@ const styles = StyleSheet.create({
   },
   sidebar: { flex: 1, backgroundColor: farmSurfaceColors.card },
   drawerContent: { paddingHorizontal: 10, paddingBottom: 8 },
-  drawerHeading: { minHeight: 44, marginTop: 6, paddingLeft: 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  drawerHeading: { marginTop: 6, paddingLeft: 8 },
   drawerLogo: { width: 100, height: 56 },
-  drawerClose: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   drawerSection: { color: '#526777', fontSize: 10, fontWeight: '800', letterSpacing: 0.8, textTransform: 'uppercase', marginLeft: 8, marginTop: 13, marginBottom: 4 },
   drawerFirstSection: { marginTop: 8 },
   drawerItem: {

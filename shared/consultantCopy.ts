@@ -58,8 +58,8 @@ blocks|blok|khu|บล็อก|个分区
 Unavailable|Tidak tersedia|Không khả dụng|ไม่พร้อมใช้งาน|不可用
 No flags|Tanpa peringatan|Không cảnh báo|ไม่มีการแจ้งเตือน|无预警
 No active ponds|Tidak ada kolam aktif|Không có ao đang nuôi|ไม่มีบ่อที่กำลังเลี้ยง|暂无在养池塘
-No farms match these filters.|Tidak ada tambak yang sesuai dengan filter.|Không có trang trại phù hợp với bộ lọc.|ไม่มีฟาร์มตรงกับตัวกรอง|没有符合筛选条件的养殖场。
-No ponds match these filters.|Tidak ada kolam yang sesuai dengan filter.|Không có ao phù hợp với bộ lọc.|ไม่มีบ่อตรงกับตัวกรอง|没有符合筛选条件的池塘。
+No farms match your search.|Tidak ada tambak yang sesuai dengan pencarian Anda.|Không có trang trại phù hợp với tìm kiếm của bạn.|ไม่มีฟาร์มตรงกับการค้นหา|没有符合搜索条件的养殖场。
+No ponds match your search.|Tidak ada kolam yang sesuai dengan pencarian Anda.|Không có ao phù hợp với tìm kiếm của bạn.|ไม่มีบ่อตรงกับการค้นหา|没有符合搜索条件的池塘。
 Star a pond to keep it here.|Beri bintang pada kolam agar muncul di sini.|Đánh dấu sao cho ao để lưu ở đây.|แตะดาวที่บ่อเพื่อเก็บไว้ที่นี่|给池塘加星标后即可在此查看。
 No review flags or overdue records on this page.|Tidak ada peringatan atau catatan terlambat di halaman ini.|Trang này không có cảnh báo hay hồ sơ quá hạn.|หน้านี้ไม่มีรายการที่ต้องตรวจสอบหรือบันทึกที่เกินกำหนด|本页没有待查看的预警或逾期记录。
 No approved active ponds.|Tidak ada kolam aktif yang disetujui.|Không có ao đang nuôi được cấp quyền.|ไม่มีบ่อที่กำลังเลี้ยงซึ่งได้รับอนุญาต|暂无获准访问的在养池塘。
@@ -100,7 +100,7 @@ Up to 30 aligned rows from each pond’s latest 90 records.|Hingga 30 baris yang
 Oxygen shows the lower morning/evening reading. pH shows evening when recorded, otherwise morning.|Oksigen memakai nilai pagi atau sore yang lebih rendah. pH memakai nilai sore bila ada, jika tidak nilai pagi.|Oxy hiển thị số đo thấp hơn giữa sáng và chiều. pH dùng số đo chiều nếu có, nếu không dùng buổi sáng.|ออกซิเจนแสดงค่าต่ำกว่าระหว่างเช้าและเย็น ส่วน pH ใช้ค่าเย็นหากมี มิฉะนั้นใช้ค่าเช้า|溶氧显示早晚读数中的较低值。pH 优先显示晚间读数，未记录时显示早晨读数。
 Recent records|Catatan terbaru|Bản ghi gần đây|บันทึกล่าสุด|近期记录
 No records yet.|Belum ada catatan.|Chưa có bản ghi.|ยังไม่มีบันทึก|暂无记录。
-Load older records|Muat catatan lama|Tải bản ghi cũ hơn|โหลดบันทึกเก่า|加载更早记录
+Show more|Tampilkan lebih banyak|Xem thêm|แสดงเพิ่มเติม|显示更多
 Advice|Saran|Tư vấn|คำแนะนำ|建议
 Advice & follow-ups|Saran dan tindak lanjut|Tư vấn và theo sát|คำแนะนำและการติดตามผล|建议与跟进
 Add advice|Tambah saran|Thêm tư vấn|เพิ่มคำแนะนำ|添加建议
@@ -168,6 +168,7 @@ Uses one farm chat|Memakai 1 kuota obrolan tambak|Dùng 1 lượt trò chuyện 
 Ask Orson about this pond|Tanya Orson tentang kolam ini|Hỏi Orson về ao này|ถาม Orson เกี่ยวกับบ่อนี้|向 Orson 询问此池塘
 Uses this company’s allowance. Only this pond’s operational records are included.|Memakai kuota perusahaan ini. Hanya catatan operasional kolam ini yang disertakan.|Dùng hạn mức của công ty này. Chỉ bao gồm hồ sơ hoạt động của ao này.|ใช้โควตาบริษัทนี้และเฉพาะบันทึกการดำเนินงานของบ่อนี้|使用该公司的配额，仅包含此池塘的运营记录。
 Question|Pertanyaan|Câu hỏi|คำถาม|问题
+Send question|Kirim pertanyaan|Gửi câu hỏi|ส่งคำถาม|发送问题
 Ask Orson|Tanya Orson|Hỏi Orson|ถาม Orson|询问 Orson
 Recorded pond finance|Catatan keuangan kolam|Tài chính ao đã ghi|การเงินบ่อที่บันทึกไว้|池塘财务记录
 Directly assigned entries only. Shared costs excluded. Currency:|Hanya transaksi langsung, tanpa biaya bersama. Mata uang|Chỉ các khoản trực tiếp, không tính chi phí chung. Tiền tệ|เฉพาะรายการโดยตรง ไม่รวมค่าใช้จ่ายร่วม สกุลเงิน|仅含直接归属该池塘的账目，不含共同成本。币种
@@ -176,6 +177,30 @@ No directly assigned entries.|Tidak ada transaksi langsung.|Không có khoản t
 Showing the first 100 entries of each type.|Menampilkan 100 transaksi pertama tiap jenis.|Hiển thị 100 khoản đầu tiên mỗi loại.|แสดง 100 รายการแรกของแต่ละประเภท|显示各类型的前 100 条记录。
 expenses|Pengeluaran|Chi phí|ค่าใช้จ่าย|支出
 revenues|Pendapatan|Doanh thu|รายรับ|收入
+Sampling|Sampling bobot|Lấy mẫu|การสุ่มตัวอย่าง|采样
+Weight and growth by sampling date|Bobot dan pertumbuhan per tanggal sampling|Trọng lượng và tăng trưởng theo ngày lấy mẫu|น้ำหนักและการเติบโตตามวันที่สุ่มตัวอย่าง|按采样日期查看体重和生长情况
+Choose a farm|Pilih tambak|Chọn trang trại|เลือกฟาร์ม|选择养殖场
+Saved {format} for {date}|{format} tanggal {date} tersimpan|Đã lưu {format} ngày {date}|บันทึก {format} วันที่ {date} แล้ว|已保存 {date} 的 {format}
+Download as|Unduh sebagai|Tải xuống dưới dạng|ดาวน์โหลดเป็น|下载格式
+Download {format} for {date}|Unduh {format} untuk {date}|Tải {format} ngày {date}|ดาวน์โหลด {format} วันที่ {date}|下载 {date} 的 {format}
+No weight samples recorded in active ponds.|Belum ada sampling bobot di kolam aktif.|Chưa có mẫu cân ở các ao đang nuôi.|ยังไม่มีข้อมูลน้ำหนักในบ่อที่กำลังเลี้ยง|当前养殖池塘暂无体重采样记录。
+Could not load sampling dates. Tap refresh to retry.|Tanggal sampling gagal dimuat. Ketuk muat ulang untuk mencoba lagi.|Không tải được ngày lấy mẫu. Nhấn làm mới để thử lại.|โหลดวันที่สุ่มตัวอย่างไม่ได้ แตะรีเฟรชเพื่อลองอีกครั้ง|无法加载采样日期。请点击刷新重试。
+Ask the owner to allow exports.|Minta pemilik mengizinkan ekspor.|Yêu cầu chủ trại cho phép xuất dữ liệu.|ขอให้เจ้าของฟาร์มอนุญาตให้ส่งออกข้อมูล|请联系场主开通导出权限。
+Cumulative feed (kg)|Pakan kumulatif (kg)|Thức ăn tích lũy (kg)|อาหารสะสม (กก.)|累计投喂量 (kg)
+ADG (g/day)|ADG (g/hari)|ADG (g/ngày)|ADG (กรัม/วัน)|日增重 (克/天)
+Sampling PDF|PDF sampling|PDF lấy mẫu|PDF การสุ่มตัวอย่าง|采样 PDF
+Sampling report|Laporan sampling|Báo cáo lấy mẫu|รายงานการสุ่มตัวอย่าง|采样报告
+Generate PDF|Buat PDF|Tạo PDF|สร้าง PDF|生成 PDF
+Preparing PDF…|Menyiapkan PDF…|Đang tạo PDF…|กำลังสร้าง PDF…|正在生成 PDF…
+Start date|Tanggal mulai|Ngày bắt đầu|วันที่เริ่มต้น|开始日期
+End date|Tanggal akhir|Ngày kết thúc|วันที่สิ้นสุด|结束日期
+Cycle start|Awal siklus|Đầu vụ|เริ่มรอบเลี้ยง|养殖周期开始
+Select all|Pilih semua|Chọn tất cả|เลือกทั้งหมด|全选
+Clear all|Hapus pilihan|Bỏ chọn tất cả|ล้างทั้งหมด|取消全选
+{count} of {total} ponds|{count} dari {total} kolam|{count} trong số {total} ao|{count} จาก {total} บ่อ|已选 {count} 个池塘，共 {total} 个
+Only ponds with weight samples in this period are included.|Hanya kolam dengan data sampling bobot pada periode ini yang disertakan.|Chỉ gồm các ao có mẫu cân trong thời gian này.|รวมเฉพาะบ่อที่มีตัวอย่างน้ำหนักในช่วงนี้|仅包含此期间有体重采样记录的池塘。
+No weight samples for these dates.|Tidak ada data sampling bobot pada periode ini.|Không có mẫu cân trong thời gian này.|ไม่มีตัวอย่างน้ำหนักในช่วงนี้|所选日期内无体重采样记录。
+Check the ponds and sampling dates.|Periksa kolam dan tanggal sampling.|Kiểm tra ao và ngày lấy mẫu.|ตรวจสอบบ่อและวันที่สุ่มตัวอย่าง|请检查池塘和采样日期。
 Export CSV|Ekspor CSV|Xuất CSV|ส่งออก CSV|导出 CSV
 Record date|Tanggal catatan|Ngày ghi|วันที่บันทึก|记录日期
 Weight (g)|Bobot (g)|Trọng lượng (g)|น้ำหนัก (g)|体重 (g)
@@ -353,6 +378,7 @@ Alkalinity|Alkalinitas|Độ kiềm|อัลคาไลนิตี้|碱度
 Feed leftover + low DO|Sisa pakan dan DO rendah|Thức ăn dư và DO thấp|อาหารเหลือและ DO ต่ำ|残饵多且溶氧低
 Feed pressure + poor water quality|Beban pakan dan kualitas air buruk|Áp lực cho ăn và chất lượng nước kém|ภาระอาหารและคุณภาพน้ำไม่ดี|投喂压力大且水质差
 Check feed trays, oxygen and shrimp behaviour.|Periksa anco, oksigen dan perilaku udang.|Kiểm tra sàng ăn, oxy và hành vi của tôm.|ตรวจยออาหาร ออกซิเจน และพฤติกรรมกุ้ง|检查料台、溶氧和虾的行为。
+Low and falling oxygen|Oksigen rendah dan terus menurun|Oxy thấp và đang giảm|ออกซิเจนต่ำและกำลังลดลง|溶氧偏低且持续下降
 Low oxygen|Oksigen rendah|Oxy thấp|ออกซิเจนต่ำ|溶氧偏低
 Salinity change|Perubahan salinitas|Biến động độ mặn|ความเค็มเปลี่ยนแปลง|盐度变化
 Low alkalinity|Alkalinitas rendah|Độ kiềm thấp|ความเป็นด่างต่ำ|碱度偏低
