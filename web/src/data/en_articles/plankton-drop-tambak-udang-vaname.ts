@@ -35,6 +35,7 @@ export const article: ResourceArticle = {
       body: [
         "Over roughly 1-3 days, the water may turn cloudy, yellow, brown or black, or it may suddenly clear.",
         "A strong smell, very low morning DO, falling pH or shrimp at the surface call for immediate DO and pH checks. Test ammonia and nitrite too. Colour alone cannot confirm a crash.",
+        "If your shrimp still swim slowly along the bank in the morning, check other possible causes in this guide. [Why do vannamei shrimp rise to the surface and swim along pond edges in the morning?](/resources/udang-vaname-naik-ke-permukaan)",
         "If the Secchi disc disappears at a depth below 30 cm in dark green water, you may have a dense bloom before a crash. This reading alone does not mean the plankton has died. Check [water colour and clarity](/resources/shrimp-pond-water-colour-algae) because suspended mud can also hide the disc.",
       ],
     },

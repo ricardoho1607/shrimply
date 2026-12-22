@@ -5,6 +5,7 @@ import { article as tdsd } from "./th_articles/penyakit-tdsd-udang-vaname";
 import { article as myo } from "./th_articles/penyakit-myo-imnv-udang-vaname";
 import { article as aeration } from "./th_articles/kincir-air-aerasi-tambak-udang-vaname";
 import { article as planktonDrop } from "./th_articles/plankton-drop-tambak-udang-vaname";
+import { article as shrimpSurfacing } from "./th_articles/udang-vaname-naik-ke-permukaan";
 import { article as partialHarvest } from "./th_articles/panen-parsial-udang-vaname";
 import { article as vannameiBrackishWater } from "./th_articles/udang-vaname-air-payau-salinitas-rendah";
 import { article as bioflocRoundTank } from "./th_articles/bioflok-udang-vaname-tambak-bundar";
@@ -85,6 +86,7 @@ export const resourceArticlesTH: ResourceArticle[] = [
   myo,
   aeration,
   planktonDrop,
+  shrimpSurfacing,
   partialHarvest,
   shrimpMortalityTracking,
   whiteFecesDiseaseShrimp,

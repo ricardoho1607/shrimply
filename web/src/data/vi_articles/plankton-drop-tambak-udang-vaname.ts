@@ -37,6 +37,7 @@ export const article: ResourceArticle = {
       body: [
         "Trong khoảng 1-3 ngày, nước có thể chuyển đục, vàng, nâu hoặc đen, cũng có khi đột ngột trong lại.",
         "Nếu nước có mùi hôi nồng, DO buổi sáng rất thấp, pH giảm hoặc tôm nổi đầu, hãy đo ngay DO và pH. Kiểm tra cả amoniac và nitrit. Chỉ nhìn màu nước thì chưa thể kết luận tảo đã tàn.",
+        "Nếu tôm vẫn bơi chậm ven bờ vào buổi sáng, xem các nguyên nhân khác trong hướng dẫn này. [Vì sao tôm thẻ chân trắng nổi lên mặt nước và bơi ven bờ ao vào buổi sáng?](/vi/resources/udang-vaname-naik-ke-permukaan)",
         "Nếu nước xanh đậm và đĩa Secchi mất hút ở độ sâu dưới 30 cm, hãy cảnh giác với hiện tượng tảo nở hoa quá dày trước khi tàn. Chỉ số này chưa chứng tỏ tảo đã chết. Kiểm tra [màu nước và độ trong](/vi/resources/shrimp-pond-water-colour-algae) vì bùn lơ lửng cũng có thể che khuất đĩa.",
       ],
     },

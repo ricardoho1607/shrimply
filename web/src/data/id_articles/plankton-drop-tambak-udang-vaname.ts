@@ -37,6 +37,7 @@ export const article: ResourceArticle = {
       body: [
         "Dalam sekitar 1-3 hari, air bisa berubah jadi keruh, kuning, coklat atau hitam, atau justru mendadak jernih.",
         "Kalau baunya menyengat, DO pagi sangat rendah, pH turun atau udang mu naik ke permukaan, segera ukur DO dan pH. Cek juga amonia dan nitrit. Warna saja belum cukup untuk memastikan penyebabnya.",
+        "Kalau udang mu masih berenang lambat di tepi pada pagi hari, cek penyebab lainnya dalam panduan ini. [Kenapa udang vaname naik ke permukaan dan berenang di tepi tambak pagi hari?](/id/resources/udang-vaname-naik-ke-permukaan)",
         "Saat air hijau pekat, kalau cakram Secchi sudah hilang dari pandangan di bawah 30 cm, waspadai blooming, yaitu pertumbuhan plankton yang terlalu padat sebelum drop. Itu belum berarti plankton mati. Cek [warna dan kecerahan air](/id/resources/shrimp-pond-water-colour-algae) karena lumpur juga bisa menutupi cakram.",
       ],
     },
