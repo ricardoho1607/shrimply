@@ -52,7 +52,13 @@ exports.saveReferralInvite = onCall(async request => {
   const db = admin.firestore();
   const uid = await signedIn(request, db);
   if (request.data?.recipient !== uid) throw new HttpsError('permission-denied', 'Sign in again to save the invitation.');
-  return saveInvite(db, uid, request.data?.code);
+  // Only the signup session may establish an unpaid referral. Existing
+  // accounts can still save a discount for their first company checkout.
+  const created = Date.parse(request._guardedAccess.identity.metadata?.creationTime);
+  const signedInAt = request.auth.token?.auth_time * 1000;
+  // Auth reports sign-in in whole seconds. Allow for token issuance skew.
+  const signup = request.data?.signup === true && Math.abs(signedInAt - created) <= 5000;
+  return saveInvite(db, uid, request.data?.code, signup);
 });
 
 exports.getReferralDashboard = onCall(async request => {

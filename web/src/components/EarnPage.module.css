@@ -1,0 +1,88 @@
+.page :global(.btn-primary), .page :global(.btn-outline) {
+  border: 1px solid transparent;
+  transition: background .2s;
+}
+.page strong { color: var(--ink); }
+.kicker {
+  color: var(--action);
+  font-size: 12px;
+  font-weight: 750;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  margin-bottom: 16px;
+}
+.steps, .levels, .questions {
+  width: min(88%, 1220px);
+  margin: auto;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5%;
+  list-style: none;
+}
+.steps {
+  border-top: 1px solid #cddde4;
+  padding: 38px 0 clamp(56px, 6vw, 88px);
+}
+.steps span { font: italic 34px/1 var(--display); color: var(--action); }
+.steps h2, .levels h3, .questions summary { font: 650 20px/1.35 var(--sans); letter-spacing: -.035em; }
+.steps h2 { margin: 14px 0 10px; }
+.steps p, .example p { font: 450 16px/1.7 var(--sans); color: var(--muted); }
+.example {
+  background: #fdfaf3;
+  padding: clamp(54px, 6vw, 90px) 0;
+  border-block: 1px solid #d2e1e9;
+  text-align: center;
+}
+.example > p { margin: 18px auto 24px; width: min(92%, 36em); text-wrap: balance; }
+.options { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+.options button {
+  border-radius: 28px;
+  border: 1px solid #c2d6e2;
+  color: var(--ink);
+  background: #fff;
+  font: 650 15px/1.4 var(--sans);
+  padding: 11px 18px;
+  min-height: 44px;
+}
+.options button:hover { border-color: var(--action); }
+.options button[aria-pressed=true] { background: var(--ink); border-color: var(--ink); color: white; }
+.levels { margin-top: 24px; }
+.portrait {
+  margin: 0 auto 12px;
+  width: min(80%, 232px);
+  aspect-ratio: 1;
+  background: url('/assets/referral-farmers.webp') 0 50% / 300% auto no-repeat;
+  mask-image: radial-gradient(closest-side, black 82%, transparent);
+}
+.levels li:nth-child(2) .portrait { background-position-x: 50%; }
+.levels li:nth-child(3) .portrait { background-position-x: 100%; }
+.levels strong {
+  color: var(--action);
+  display: block;
+  font: 500 clamp(32px, 3.3vw, 50px)/1.1 var(--display);
+  letter-spacing: -.04em;
+  margin: 8px 0 14px;
+}
+.levels p { max-width: 22em; margin: auto; text-wrap: pretty; }
+.questions { grid-template-columns: 2fr 3fr; align-items: start; padding: clamp(60px, 7vw, 110px) 0; }
+.questions summary { cursor: pointer; font-size: 18px; padding-right: 6px; }
+.questions summary::marker { color: var(--action); }
+@media (max-width: 800px) {
+  .steps, .levels, .questions { width: calc(100% - 40px); grid-template-columns: 1fr; gap: 30px; }
+  .steps li { position: relative; padding-left: 52px; }
+  .steps h2 { margin: 0 0 6px; }
+  .steps span { position: absolute; left: 0; top: 0; font-size: 29px; }
+  .levels li { display: grid; grid-template-columns: min(30%, 150px) 1fr; gap: 14px; text-align: left; align-items: start; }
+  .levels p { margin: 0; max-width: none; }
+  .levels strong { margin: 4px 0 8px; }
+  .levels h3 { font-size: 17px; }
+  .portrait { width: 100%; }
+  .steps p, .example p { font-size: 15px; }
+  .example > h2 { margin: 0 20px; }
+  .options button { font-size: 13px; padding: 10px 11px; }
+  .levels { margin-top: 36px; }
+}
+@media (max-width: 390px) {
+  .page :global(.product-actions) > a { font-size: 13px; padding-inline: 11px; gap: 6px; }
+  .options button { font-size: 12px; padding-inline: 8px; }
+}

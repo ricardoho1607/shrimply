@@ -5,6 +5,7 @@ import styles from './FooterTools.module.css';
 
 const productLinks = [
   { href: '/pricing', label: 'Pricing & Subscriptions (EN)' },
+  { href: '/earn', label: 'Earn with Shrimply (EN)' },
   { href: '/vi/shrimp-farm-management-software', label: 'Phần mềm quản lý trang trại tôm' },
   { href: '/vi/vannamei-shrimp-farming-app', label: 'Ứng dụng nuôi tôm thẻ chân trắng' },
 ];

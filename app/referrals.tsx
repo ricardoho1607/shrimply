@@ -110,6 +110,13 @@ function PersonalReferrals() {
               </View>
             ))}
           </View>
+          <View style={[farmPageStyles.card, styles.card]}>
+            <Text accessibilityRole="header" style={styles.heading}>{copy.levels}</Text>
+            <Text style={[styles.badge, styles.direct]}>{copy.direct}</Text>
+            <Text style={[styles.badge, styles.second]}>{copy.second}</Text>
+            <Text style={[styles.badge, styles.third]}>{copy.third}</Text>
+            <Text style={styles.label}>{copy.qualify}</Text>
+          </View>
           <Text style={styles.note}>{copy.rules.replace('{{amount}}', rupiah(data.minimum))}</Text>
           <TouchableOpacity accessibilityRole="link" style={[farmPageStyles.primaryButton, styles.line]}
             onPress={() => { void Linking.openURL(WEB_REFERRALS_URL).catch(() => setError(copy.webError)); }}>
@@ -148,6 +155,10 @@ const styles = StyleSheet.create({
   grow: { flex: 1 },
   value: { fontSize: 14, fontWeight: '600', color: colors.text },
   webLabel: { flexShrink: 1, textAlign: 'center' },
+  badge: { alignSelf: 'flex-start', fontSize: 13, fontWeight: '700', lineHeight: 19, paddingVertical: 5, paddingHorizontal: 10, borderRadius: 6, overflow: 'hidden' },
+  direct: { backgroundColor: '#d7eafa', color: '#114e7c' },
+  second: { backgroundColor: '#d2f3e7', color: '#0d624b' },
+  third: { backgroundColor: '#ece4fc', color: '#593496' },
   note: { fontSize: 13, lineHeight: 19, textAlign: 'center', color: colors.mutedText, paddingHorizontal: 12 },
   error: { color: colors.danger, fontSize: 14, lineHeight: 20 },
 });

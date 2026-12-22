@@ -35,6 +35,9 @@
 .row { display: grid; gap: 6px; border-bottom: 1px solid #e1eaf1; padding: 15px 0; }
 .row .line { gap: 8px; }
 .badge { border-radius: 6px; background: #e7f2fb; color: #115784; padding: 4px 9px; font-size: 12px; font-weight: 700; }
+.badge[data-tier="1"] { background: #d7eafa; color: #114e7c; }
+.badge[data-tier="2"] { background: #d2f3e7; color: #0d624b; }
+.badge[data-tier="3"] { background: #ece4fc; color: #593496; }
 .empty { padding: 22px 0; }
 @media (max-width: 700px) {
   .admin { padding: 10px; }

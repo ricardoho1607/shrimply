@@ -10,6 +10,7 @@ const navItems = [
   { href: '/', label: 'Home' },
   { href: '/how-it-works', label: 'How It Works' },
   { href: '/pricing', label: 'Pricing' },
+  { href: '/earn', label: 'Earn' },
   { href: '/resources', label: 'Resources' },
   { href: '/about', label: 'About' },
   { href: '/download', label: 'Download App' },

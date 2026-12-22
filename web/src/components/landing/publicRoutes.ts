@@ -22,7 +22,7 @@ export function authEntryPath(path: '/auth' | '/auth/join', language?: string | 
 const PUBLIC_PAGES = new Set([
   '/', '/about', '/how-it-works', '/orson', '/download', '/tools',
   '/shrimp-farm-management-software', '/vannamei-shrimp-farming-app',
-  '/pricing',
+  '/pricing', '/earn',
 ]);
 const ENGLISH_ONLY_FEATURES = new Map([
   ['/shrimp-feed-management-software', '/features/feed-inventory'],
@@ -47,7 +47,7 @@ export function publicThemeRoute(pathname: string | null) {
   if (locale !== 'en') segments.shift();
   const path = `/${segments.join('/')}`;
   const isPublic = pathname === '/privacy' || (PUBLIC_PAGES.has(path) && (
-    (path !== '/tools' && path !== '/pricing') || locale === 'en' || locale === 'id'
+    !['/tools', '/pricing', '/earn'].includes(path) || locale === 'en' || locale === 'id'
   ))
     || (locale === 'en' && isEnglishOnlyFeaturePage(path))
     || (segments.length === 2 && segments[0] === 'features' && FEATURES.has(segments[1]))

@@ -14,6 +14,7 @@ type Summary = {
 };
 type RecordBase = { id: string; code: string; createdAt: number; uid?: string };
 type Earning = RecordBase & {
+  tier?: 1 | 2 | 3; orderId?: string;
   alias: string; companyName?: string; companyId?: string; amount: number; commission: number;
   planId: string; interval: string; availableAt: number; refunded: number; first: boolean;
   adjustment?: string; review?: boolean; discount?: number; sameTeam?: boolean; ownerId?: string;
@@ -41,6 +42,15 @@ function message(error: unknown) {
   return getUserErrorMessage(error, 'Could not update referrals. Refresh and try again.');
 }
 
+function CommissionBadge({ tier = 1 }: Pick<Earning, 'tier'>) {
+  const labels = {
+    1: 'Direct · 25%',
+    2: 'Second level · 10%',
+    3: 'Third level · 10% of direct commission',
+  };
+  return <span className={styles.badge} data-tier={tier}>{labels[tier]}</span>;
+}
+
 function ShareCode({ code }: { code: string }) {
   const [notice, setNotice] = useState('');
   const link = 'https://www.shrimplytech.com/auth/join?ref=' + code;
@@ -65,7 +75,13 @@ function ShareCode({ code }: { code: string }) {
       <button className={styles.primary} onClick={() => void share('share')}><Share2 size={15} /> Share</button>
       <small role="status">{notice}</small>
     </div>
-    <p>Earn <strong>25% of every subscription payment</strong>, including renewals. Share your link with an owner for <strong>20% off their first 4 paid months</strong>. Technicians can refer their own farm. Owners cannot refer themselves.</p>
+    <p>Share your link with an owner for <strong>20% off their first 4 paid months</strong>. Technicians can refer their own farm. Owners cannot refer themselves.</p>
+    <div className={styles.line}>
+      <CommissionBadge tier={1} />
+      <CommissionBadge tier={2} />
+      <CommissionBadge tier={3} />
+    </div>
+    <p>Earn 25% when an owner pays with your code. Anyone who signs up through your link and verifies their email can refer others without subscribing. You earn 10% when their referral pays, then 10% of the direct commission one level further. Renewals count too.</p>
   </section>;
 }
 
@@ -211,7 +227,7 @@ export default function ReferralPanel({ founder = false }: { founder?: boolean }
         {!founder && summary.code && <ShareCode code={summary.code} />}
         {founder && summary.uid && <a href={'/admin?view=user&user=' + encodeURIComponent(summary.uid)}>View referrer account</a>}
         <div className={styles.metrics}>
-          <div>Companies<strong>{summary.companies}</strong></div>
+          <div>Direct referrals<strong>{summary.companies}</strong></div>
           <div>Earned<strong>{money(summary.earned)}</strong></div>
           {summary.held !== undefined && <div>On hold<strong>{money(summary.held)}</strong></div>}
           {summary.available !== undefined && <div className={styles.available}>Available<strong>{money(available)}</strong></div>}
@@ -236,7 +252,8 @@ export default function ReferralPanel({ founder = false }: { founder?: boolean }
                 {founder && <button className={styles.link} onClick={() => navigate('earnings', row.code)}>{row.code}</button>}
                 {'commission' in row ? <strong>{row.companyName || 'Company ' + row.alias}</strong>
                   : 'status' in row ? <strong>{row.bank} · •••• {row.last4}</strong>
-                    : <strong>{row.companies} companies</strong>}
+                    : <strong>{row.companies} direct referrals</strong>}
+                {'commission' in row && <CommissionBadge tier={row.tier} />}
                 <small>{date(row.createdAt)}</small>
               </div>
               {'commission' in row ? <strong>{money(row.commission)}</strong> :
@@ -252,7 +269,7 @@ export default function ReferralPanel({ founder = false }: { founder?: boolean }
               {founder && row.sameTeam && <strong>Same-team technician</strong>}
               {founder && row.ownerId && <a href={'/admin?view=user&user=' + encodeURIComponent(row.ownerId)}>View paying owner</a>}
               {!!row.refunded && <small>Reversed payment amount {money(row.refunded)}</small>}
-              {founder && <small>Order {row.id} · Company {row.companyId}</small>}
+              {founder && <small>Order {row.orderId || row.id} · Company {row.companyId}</small>}
             </> : 'status' in row ? <>
               {founder && row.hasTeamEarnings && <p>This referrer has earned from their own team. Check the owner and technician accounts before approval.</p>}
               <small>Request {row.id}{row.approvedAt && ' · Approved ' + date(row.approvedAt)}{row.closedAt && ' · Closed ' + date(row.closedAt)}</small>

@@ -49,7 +49,7 @@ export default function BillingOrderReview({ companyName, selection, busy, onCan
         <input id="referral-code" value={referralCode} maxLength={10} disabled={busy} placeholder="Enter a code" autoComplete="off"
           onChange={event => onReferralChange(event.target.value.trim().toUpperCase())}
           aria-describedby="referral-help" style={{ font: 'inherit', color: 'inherit', width: '100%', maxWidth: 280, boxSizing: 'border-box', border: '1px solid #97aeba', borderRadius: 9, padding: '10px 12px' }} />
-        <small id="referral-help" style={{ lineHeight: 1.5, color: '#526979' }}>Get 20% off your first 4 paid months. We verify the code before checkout. The referrer earns 25% of each payment, including renewals.</small>
+        <small id="referral-help" style={{ lineHeight: 1.5, color: '#526979' }}>Get 20% off your first 4 paid months. We verify the code before checkout. Your direct referrer earns 25% of each payment, including renewals. Shrimply may also pay two earlier referrers at no extra cost to you.</small>
       </div>
     )}
     <p style={{ background: '#e7f1f8', padding: 16, borderRadius: 10, fontSize: 14, lineHeight: 1.7, margin: '22px 0 16px' }}>This payment is only for your company’s Shrimply subscription. It is not a marketplace purchase, escrow payment or seller payout. Access activates after Midtrans payment confirmation is verified.</p>

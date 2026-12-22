@@ -131,3 +131,20 @@ test('the feature stage stays pinned on phones and short screens', () => {
   });
   assert.deepEqual([...new Set(positions)], ['sticky']);
 });
+
+test('referral pages use localized downloads and follow pricing in each homepage menu', () => {
+  const paths = { en: '/earn', id: '/id/earn' };
+  for (const [locale, route] of Object.entries(paths)) {
+    assert.deepEqual(publicLanguageOptions(route), { locale, paths });
+    const pdf = locale === 'id' ? 'komisi-shrimply' : 'earn-with-shrimply';
+    const file = fs.readFileSync(path.join(__dirname, '../../../public/pdf', pdf + '.pdf'));
+    assert.equal(file.toString('ascii', 0, 5), '%PDF-');
+    assert.ok(fs.existsSync(path.join(__dirname, '../../../public/assets', 'earn-' + locale + '.jpg')));
+  }
+  for (const suffix of ['', 'ID', 'TH', 'VI']) {
+    const navbar = fs.readFileSync(path.join(__dirname, '..', 'Navbar' + suffix + '.tsx'), 'utf8');
+    const prefix = suffix === 'ID' ? '/id' : '';
+    const links = [...navbar.split('export default')[0].matchAll(/href: '([^']+)'/g)].map(match => match[1]);
+    assert.equal(links[links.indexOf(prefix + '/pricing') + 1], prefix + '/earn');
+  }
+});

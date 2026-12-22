@@ -10,6 +10,7 @@ const navItems = [
   { href: '/id', label: 'Beranda' },
   { href: '/id/how-it-works', label: 'Cara Kerja' },
   { href: '/id/pricing', label: 'Harga' },
+  { href: '/id/earn', label: 'Komisi' },
   { href: '/id/resources', label: 'Panduan' },
   { href: '/id/about', label: 'Tentang' },
   { href: '/id/download', label: 'Unduh Aplikasi' },

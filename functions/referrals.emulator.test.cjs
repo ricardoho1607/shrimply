@@ -346,3 +346,218 @@ test('a disabled partner cannot earn on renewals. Existing subscribers keep thei
   assert.equal((await offer()).discountMonths, 2);
   assert.equal((await dashboard('founder', { founder: true })).summary.earned, 30000);
 });
+
+async function referredOrder(owner, referrer, companyId = 'farm-' + owner) {
+  await db.doc('companies/' + companyId).set({ ownerId: owner, teamMembers: [owner] });
+  await db.doc('users/' + owner).set({ companyId, role: 'owner' });
+  const referralCode = (await dashboard(referrer)).summary.code;
+  return (await billing.createMidtransPlanPayment.run({
+    auth: auth(owner), data: { companyId, planId: 'plus', interval: 'monthly', referralCode },
+  })).orderId;
+}
+
+async function orderCommissions(id) {
+  const rows = await db.collection('referralEarnings').where('orderId', '==', id).get();
+  return rows.docs.map(doc => doc.data()).sort((a, b) => a.tier - b.tier)
+    .map(row => [row.tier, row.uid, row.commission]);
+}
+
+async function signupInvite(recipient, inviter, { verified = true, laterLogin = false } = {}) {
+  const invitation = (await dashboard(inviter)).summary.code;
+  const created = Math.floor(Date.now() / 1000) - 600;
+  identities.set(recipient, { emailVerified: verified, metadata: { creationTime: new Date(created * 1000).toUTCString() } });
+  return referrals.saveReferralInvite.run({
+    auth: { uid: recipient, token: { auth_time: created + (laterLogin ? 600 : 0) } },
+    data: { recipient, code: invitation, signup: true },
+  });
+}
+
+test('a verified technician and consultant qualify without subscribing, only after a referred payment', async () => {
+  await db.doc('users/partner').set({ role: 'technician', companyId: 'farm' });
+  await db.doc('companies/farm').update({ teamMembers: ['owner', 'partner'] });
+  await db.doc('users/second').set({ role: 'consultant' });
+  await signupInvite('second', 'third');
+  await signupInvite('partner', 'second', { verified: false });
+  assert.equal((await db.collection('referralEarnings').get()).size, 0);
+  await assert.rejects(checkout(code), { code: 'failed-precondition' });
+  identities.set('partner', { emailVerified: true });
+  const id = await checkout(code, 'monthly');
+  await notify(id, 'pending');
+  assert.deepEqual(await orderCommissions(id), []);
+  await notify(id);
+  await notify(id);
+  assert.deepEqual(await orderCommissions(id), [[1, 'partner', 30000], [2, 'second', 12000], [3, 'third', 3000]]);
+  assert.equal((await dashboard('second')).summary.companies, 0);
+  await notify(id, 'refund');
+  for (const uid of ['partner', 'second', 'third']) assert.equal((await dashboard(uid)).summary.earned, 0);
+  identities.set('second', { emailVerified: false });
+  const renewal = await checkout(undefined, 'monthly');
+  await notify(renewal);
+  assert.deepEqual(await orderCommissions(renewal), [[1, 'partner', 30000]]);
+  identities.set('second', { emailVerified: true });
+  const next = await checkout(undefined, 'monthly');
+  await notify(next);
+  assert.deepEqual(await orderCommissions(next), [[1, 'partner', 30000], [2, 'second', 12000], [3, 'third', 3000]]);
+  assert.deepEqual(await orderCommissions(renewal), [[1, 'partner', 30000]]);
+});
+
+test('a free consultant earns direct commission and the verified inviter earns 10% on a renewal', async () => {
+  await db.doc('users/partner').set({ role: 'consultant' });
+  await signupInvite('partner', 'second');
+  await signupInvite('partner', 'other');
+  await notify(await checkout(code));
+  const next = await checkout(undefined, 'monthly');
+  await notify(next);
+  assert.deepEqual(await orderCommissions(next), [[1, 'partner', 37500], [2, 'second', 15000]]);
+  assert.equal((await dashboard('other')).summary.earned, 0);
+  assert.equal((await dashboard('second')).summary.earned, 55000);
+});
+
+test('an existing account cannot claim a signup by sending the signup flag on a later login', async () => {
+  await signupInvite('partner', 'second', { laterLogin: true });
+  const order = await checkout(code);
+  await notify(order);
+  assert.deepEqual(await orderCommissions(order), [[1, 'partner', 100000]]);
+  assert.equal((await db.doc('referralInvites/partner').get()).data().signup, false);
+});
+
+test('an explicit paid referrer wins over a different signup code without changing older earnings', async () => {
+  await signupInvite('partner', 'second');
+  const first = await checkout(code);
+  await notify(first);
+  await notify(await referredOrder('partner', 'other'));
+  const next = await checkout(undefined, 'monthly');
+  await notify(next);
+  assert.deepEqual(await orderCommissions(first), [[1, 'partner', 100000], [2, 'second', 40000]]);
+  assert.deepEqual(await orderCommissions(next), [[1, 'partner', 37500], [2, 'other', 15000]]);
+});
+
+test('a saved checkout suggestion needs a paid link, including older direct payments, without retroactive credits', async () => {
+  const invitation = (await dashboard('second')).summary.code;
+  await run('saveReferralInvite', 'partner', { recipient: 'partner', code: invitation });
+  const pending = await referredOrder('partner', 'second');
+  await notify(pending, 'pending');
+  const first = await checkout(code);
+  await notify(first);
+  assert.deepEqual(await orderCommissions(first), [[1, 'partner', 100000]]);
+  await notify(pending);
+  await db.doc('referralEarnings/' + pending).update({
+    tier: admin.firestore.FieldValue.delete(), orderId: admin.firestore.FieldValue.delete(),
+  });
+  await notify(first);
+  const next = await checkout(undefined, 'monthly');
+  await notify(next);
+  assert.deepEqual(await orderCommissions(next), [[1, 'partner', 37500], [2, 'second', 15000]]);
+  assert.equal((await dashboard('second')).summary.earned, 45000);
+  await notify(pending, 'refund');
+  const later = await checkout();
+  await notify(later);
+  assert.deepEqual(await orderCommissions(later), [[1, 'partner', 125000]]);
+  assert.equal((await dashboard('second')).summary.earned, 15000);
+});
+
+test('three tiers only, paid after discounts and on renewals with no extra company counts or identity leaks', async () => {
+  await notify(await referredOrder('third', 'fourth'));
+  await notify(await referredOrder('second', 'third'));
+  await notify(await referredOrder('partner', 'second'));
+  const first = await checkout(code);
+  await notify(first);
+  await notify(first);
+  assert.deepEqual(await orderCommissions(first), [[1, 'partner', 100000], [2, 'second', 40000], [3, 'third', 10000]]);
+  const next = await checkout(undefined, 'monthly');
+  await notify(next);
+  await notify(next);
+  assert.equal(charges.get(next), 150000);
+  const rows = await orderCommissions(next);
+  assert.deepEqual(rows, [[1, 'partner', 37500], [2, 'second', 15000], [3, 'third', 3750]]);
+  assert.equal(charges.get(next) - rows.reduce((sum, row) => sum + row[2], 0), 93750);
+  for (const [tier, uid] of rows) {
+    const personal = await dashboard(uid);
+    assert.equal(personal.summary.companies, 1);
+    assert.equal(personal.summary.held, personal.summary.earned);
+    const row = personal.rows.find(item => item.orderId === next);
+    assert.equal(row.tier, tier);
+    assert.equal(row.code, personal.summary.code);
+    for (const field of ['ownerId', 'companyId', 'companyName', 'uid']) assert.equal(row[field], undefined);
+  }
+  const founder = await dashboard('founder', { founder: true });
+  assert.equal(founder.summary.companies, 4);
+  assert.equal(founder.rows.filter(row => row.orderId === next && row.companyName === 'Private Farm').length, 3);
+});
+
+test('refunds recalculate all three balances once, even after a referrer becomes ineligible', async () => {
+  await notify(await referredOrder('second', 'third'));
+  await notify(await referredOrder('partner', 'second'));
+  const users = ['partner', 'second', 'third'];
+  const totals = async () => Promise.all(users.map(async uid => (await db.doc('referralAccounts/' + uid).get()).data().earned));
+  const before = await totals();
+  const delta = async () => (await totals()).map((earned, i) => earned - before[i]);
+  const id = await checkout(code, 'monthly');
+  await notify(id);
+  assert.deepEqual(await delta(), [30000, 12000, 3000]);
+  identities.set('second', { disabled: true });
+  await notify(id, 'partial_refund');
+  assert.deepEqual(await delta(), [0, 0, 0]);
+  for (const refund_amount of [10001, 10001, 5000]) await notify(id, 'partial_refund', { refund_amount });
+  assert.deepEqual(await delta(), [27499, 10999, 2749]);
+  await notify(id, 'chargeback');
+  await notify(id, 'chargeback');
+  assert.deepEqual(await delta(), [0, 0, 0]);
+  const next = await checkout();
+  await notify(next);
+  assert.deepEqual(await orderCommissions(next), [[1, 'partner', 106250]]);
+});
+
+test('no commissions loop back to a payer or repeat a recipient or verified mailbox', async () => {
+  await notify(await referredOrder('second', 'partner'));
+  await notify(await referredOrder('partner', 'second'));
+  const id = await checkout(code);
+  await notify(id);
+  assert.deepEqual(await orderCommissions(id), [[1, 'partner', 100000], [2, 'second', 40000]]);
+  identities.set('partner', { email: 'some.farm@gmail.com' });
+  identities.set('second', { email: 'somefarm+alias@googlemail.com' });
+  const next = await checkout();
+  await notify(next);
+  assert.deepEqual(await orderCommissions(next), [[1, 'partner', 125000]]);
+  identities.clear();
+  const loop = await referredOrder('second', 'partner', 'farm-loop');
+  await notify(loop);
+  assert.deepEqual(await orderCommissions(loop), [[1, 'partner', 30000]]);
+});
+
+test('third-level earnings clear independently and a later chargeback offsets a completed payout', async () => {
+  await notify(await referredOrder('second', 'third'));
+  await notify(await referredOrder('partner', 'second'));
+  const order = await checkout(code, 'annual', 'pro');
+  await notify(order);
+  const row = (await dashboard('third')).rows.find(entry => entry.orderId === order);
+  assert.equal(row.tier, 3);
+  assert.equal(row.commission, 105000);
+  const payout = () => run('requestReferralPayout', 'third', { ...bank, amount: 105000 });
+  await assert.rejects(payout(), { code: 'failed-precondition' });
+  await clearHold(row.id);
+  assert.equal((await dashboard('third')).summary.available, 105000);
+  const { id } = await payout();
+  await manage(id, 'approve');
+  await manage(id, 'paid', 'third-level-transfer');
+  assert.equal((await dashboard('third')).summary.paid, 105000);
+  await notify(order, 'chargeback');
+  assert.equal((await dashboard('third')).summary.available, -105000);
+});
+
+test('one owner cannot stack referrers from multiple companies, and a paid renewal restores eligibility', async () => {
+  const first = await referredOrder('partner', 'original');
+  await notify(first);
+  await notify(await referredOrder('partner', 'other', 'farm-other'));
+  const id = await checkout(code);
+  await notify(id);
+  assert.deepEqual(await orderCommissions(id), [[1, 'partner', 100000], [2, 'original', 40000]]);
+  await notify(first, 'refund');
+  const renewal = await billing.createMidtransPlanPayment.run({
+    auth: auth('partner'), data: { companyId: 'farm-partner', planId: 'plus', interval: 'monthly' },
+  });
+  await notify(renewal.orderId);
+  const next = await checkout();
+  await notify(next);
+  assert.deepEqual(await orderCommissions(next), [[1, 'partner', 125000], [2, 'original', 50000]]);
+});

@@ -32,7 +32,21 @@ The owner and referrer must have separate verified email accounts. Gmail and Goo
 
 A referred company gets 20% off its first four paid months, counted across Plus and Pro and plan changes. Each order discounts only the remaining eligible portion of its prepaid term, rounded to the nearest rupiah. Plus costs Rp120,000 for each eligible monthly payment, Rp400,000 for a full eligible four-month cycle or Rp1,400,000 for a first annual payment. Renewals use the remaining months automatically. The server computes and checks the amount. Refunds do not refill the discount. If an overlapping payment would exceed the limit or a first discounted referral becomes ineligible before settlement, the order is marked `requiresRefundReview` with `activationSkipped: referral-conflict`. Review and refund manually. The conflicting order grants no access or commission. A disabled referrer earns no new commissions. An already linked company's remaining discount continues.
 
-Each eligible Midtrans activation earns 25% of the amount actually paid after discounts in whole rupiah, rounded down. Renewals, plan changes and later returns to a paid plan use the same company link. The order ID identifies one earning. Refunds and chargebacks reduce the commission. A partial reversal without a usable cumulative amount puts the earning under review with zero available commission until a verified update supplies the amount. A refund after payout offsets future commissions.
+Each eligible Midtrans payment can earn up to three commissions. For example, A refers B, B refers C and C refers D. Each owner has paid using the previous person's code. When D pays Rp150,000 after any discounts, Shrimply keeps Rp93,750 before fees, taxes and costs.
+
+| Badge | Recipient | Calculation | Commission |
+| --- | --- | --- | ---: |
+| Direct | C | 25% of D's payment | Rp37,500 |
+| Second level | B | 10% of D's payment | Rp15,000 |
+| Third level | A | 10% of C's direct commission, paid by Shrimply | Rp3,750 |
+
+Round each commission down to whole rupiah. Signing up never pays a commission. An invitation opened before signup and saved in the original Firebase signup session establishes an upstream link once the account has a verified email. This works for technicians and consultants without a paid plan. The server checks the signed authentication time against the Auth account creation time, allowing five seconds of timestamp skew. This compares identity timestamps, not the time spent verifying email. Older invitations without signup evidence and later sign-ins remain checkout suggestions only.
+
+The earliest confirmed direct referral for a paying owner takes precedence over the signup link, even if they own several companies. A fully reversed or disputed first payment needs another valid payment on the same link to qualify. It cannot fall back to a different inviter. The chain stops at a missing, ineligible or repeated recipient, including a repeated mailbox. A payer cannot earn on their own payment.
+
+Renewals, plan changes and later returns to a paid plan use the same company link. Each payment checks the eligible chain at settlement. Existing direct referrals count for future payments. Past payments keep their original recipients. Only direct referrals count toward the number of companies. The direct earning uses the order ID. Indirect earnings append `-tier2` or `-tier3` to that ID. Older entries without a tier are direct.
+
+Refunds and chargebacks recalculate the commissions for the original recipients from the remaining payment. A partial reversal without a usable cumulative amount puts the earning under review with zero available commission until a verified update supplies the amount. A refund after payout offsets future commissions.
 
 Each payment clears after 30 days. From Rp100,000, a user with a verified email can request the full available balance with bank name, account holder and account number. Only one request can be open. Company names are hidden from referrers.
 

@@ -8,6 +8,7 @@ import type { PublicLanguagePaths } from './landing/publicRoutes';
 
 const navItems = [
   { href: '/pricing', label: 'Pricing (EN)' },
+  { href: '/earn', label: 'Earn (EN)' },
   { href: '/vi', label: 'Trang chủ' },
   { href: '/vi/resources', label: 'Cẩm nang' },
   { href: '/vi/how-it-works', label: 'Cách hoạt động' },

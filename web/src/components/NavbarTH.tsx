@@ -10,6 +10,7 @@ const navItems = [
   { href: '/th', label: 'หน้าหลัก' },
   { href: '/th/how-it-works', label: 'วิธีใช้งาน' },
   { href: '/pricing', label: 'Pricing (EN)' },
+  { href: '/earn', label: 'Earn (EN)' },
   { href: '/th/resources', label: 'คู่มือ' },
   { href: '/th/about', label: 'เกี่ยวกับ' },
   { href: '/th/download', label: 'ดาวน์โหลดแอป' },

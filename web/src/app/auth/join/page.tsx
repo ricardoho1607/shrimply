@@ -137,7 +137,7 @@ export default function JoinPage() {
             <h2 id="signup-heading">{t.auth.joinShrimply}</h2>
             <p>{t.auth.signupIntro}</p>
             {referral && /^[A-F0-9]{10}$/.test(referral) && <p style={{ background: '#e1f3eb', color: '#105a46', padding: 12, borderRadius: 12 }}>
-              Referral {referral} · Sign up or sign in here for 20% off your company’s first 4 paid months. We’ll check eligibility at checkout.
+              Referral {referral} · Sign up or sign in here for 20% off your company’s first 4 paid months. We’ll check eligibility at checkout. If you sign up and verify your email, your inviter may also earn when someone you refer pays.
             </p>}
           </div>
 

@@ -113,3 +113,65 @@ test('a first referral shows the full price, discount and amount due. Annual ren
   assert.doesNotMatch(renewal, /Referral code/);
   assert.doesNotMatch(renderToStaticMarkup(React.createElement(Review, props)), /Referral code/);
 });
+
+test('commission history labels older direct payments and distinguishes both indirect rates', () => {
+  const data = {
+    summary: { code: 'A123BC45EF', companies: 1, earned: 56250, held: 56250, paid: 0, reserved: 0 },
+    rows: [undefined, 2, 3].map((tier, i) => ({
+      id: 'item-' + i, tier, alias: 'ABC' + i, planId: 'plus', interval: 'monthly', amount: 150000,
+      createdAt: 1, availableAt: 100, commission: [37500, 15000, 3750][i],
+    })),
+    minimum: 100000, now: 5,
+  };
+  let stateIndex = 0;
+  const Panel = component('ReferralPanel.tsx', {
+    react: { ...React, useEffect: () => {}, useState: initial => [stateIndex++ === 3 ? data : initial, () => {}] },
+    '@/lib/firebase': { app: {} }, 'firebase/functions': {},
+  });
+  const html = renderToStaticMarkup(React.createElement(Panel));
+  const rows = html.match(/<article[\s\S]*?<\/article>/g);
+  assert.equal(rows.length, 3);
+  assert.match(rows[0], /Direct · 25%.*Rp37\.500/);
+  assert.match(rows[1], /Second level · 10%.*Rp15\.000/);
+  assert.match(rows[2], /Third level · 10% of direct commission.*Rp3\.750/);
+  assert.match(html, /Direct referrals/);
+});
+
+test('a signup referral survives a retry and a signed-in visit only offers a checkout discount', async () => {
+  const { loadModule } = require('../../../scripts/test-module.cjs');
+  const auth = { currentUser: null };
+  const saved = new Map();
+  const calls = [];
+  const open = () => loadModule('web/src/lib/referralInvite.ts', {
+    './firebase': { auth, app: {} },
+    'firebase/functions': {
+      getFunctions() {},
+      httpsCallable: () => async data => {
+        calls.push({ ...data });
+        if (calls.length === 1) throw new Error('offline');
+      },
+    },
+  }, { localStorage: {
+    getItem: key => saved.get(key), setItem: (key, value) => saved.set(key, value), removeItem: key => saved.delete(key),
+  } });
+  const invite = open();
+  const code = '012345ABCD';
+  invite.rememberInvite(code);
+  auth.currentUser = { uid: 'tech' };
+  invite.rememberInvite(code);
+  await assert.rejects(invite.syncInvite(), /offline/);
+  auth.currentUser = { uid: 'other' };
+  await open().syncInvite();
+  assert.equal(calls.length, 1);
+  auth.currentUser = { uid: 'tech' };
+  const retry = open();
+  retry.rememberInvite(code);
+  await retry.syncInvite();
+  assert.deepEqual(calls, Array(2).fill({ recipient: 'tech', code, signup: true }));
+  assert.equal(saved.size, 0);
+  auth.currentUser = { uid: 'existing' };
+  invite.rememberInvite(code);
+  await invite.syncInvite();
+  assert.deepEqual(calls[2], { recipient: 'existing', code, signup: false });
+  assert.equal(saved.size, 0);
+});

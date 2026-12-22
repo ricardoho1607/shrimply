@@ -3,6 +3,7 @@
 const crypto = require('node:crypto');
 const { HttpsError } = require('firebase-functions/v2/https');
 const admin = require('../firebaseAdmin');
+const { commission } = require('./referralCommission');
 const { BILLING_INTERVALS } = require('./companyPlans');
 const { enforceFixedWindowLimits } = require('../abuseProtection');
 
@@ -19,20 +20,23 @@ function mailbox(email) {
   return match ? match[1].split('+')[0].replace(/\./g, '') + '@gmail.com' : address;
 }
 
-async function eligibleReferrer(db, uid, company, tx) {
+async function eligibleReferrer(db, uid, company, tx, recipients) {
   if (uid === company.ownerId) return false;
   const member = await read(db.collection('users').doc(uid), tx);
   if (member?.founderAccessSuspended) return false;
   if (company.teamMembers?.includes(uid) && (member?.companyId !== company.id || member.role !== 'technician')) return false;
   // Recheck at settlement too. A referrer may be disabled after checkout.
-  return eligibleIdentities(company.ownerId, uid, true);
+  return eligibleIdentities(company.ownerId, uid, true, recipients);
 }
 
-async function eligibleIdentities(ownerId, uid, requireVerifiedOwner) {
+async function eligibleIdentities(ownerId, uid, requireVerifiedOwner, recipients) {
   try {
     const [owner, partner] = await Promise.all([ownerId, uid].map(id => admin.auth().getUser(id)));
     if (partner.disabled || !partner.emailVerified || (requireVerifiedOwner && !owner.emailVerified)) return false;
-    return !!partner.email && !!owner.email && mailbox(owner.email) !== mailbox(partner.email);
+    const email = mailbox(partner.email);
+    if (!email || !owner.email || mailbox(owner.email) === email || recipients?.has(email)) return false;
+    recipients?.add(email);
+    return true;
   } catch (error) {
     if (error.code === 'auth/user-not-found') return false;
     throw error;
@@ -49,7 +53,50 @@ async function canRefer(db, companyId, tx) {
   const last = db.collection('billingOrders').doc(current.latestOrderId);
   return (await (tx ? tx.get(last) : last.get())).data()?.environment === 'sandbox';
 }
-const commission = amount => Math.floor(amount / 4);
+
+const earningRef = (db, orderId, tier) => db.collection('referralEarnings')
+  .doc(tier === 1 ? orderId : orderId + '-tier' + tier);
+
+// A confirmed company referral takes precedence over the signup code.
+// Older direct earnings have no tier field. Never follow indirect earnings.
+async function upstreamReferrer(db, tx, ownerId) {
+  const entries = db.collection('referralEarnings').where('ownerId', '==', ownerId);
+  const first = await tx.get(entries.where('first', '==', true));
+  const parent = first.docs.map(doc => doc.data())
+    .filter(row => (row.tier ?? 1) === 1)
+    .sort((a, b) => a.createdAt - b.createdAt)[0];
+  if (!parent) {
+    // paymentRecipients already checked this user's verified email. The
+    // next loop checks the inviter, including mailbox and team restrictions.
+    const invite = await read(inviteRef(db, ownerId), tx);
+    return invite?.signup === true ? invite : null;
+  }
+  // A fully reversed first payment cannot qualify a chain on its own.
+  if (parent.review || parent.refunded >= parent.amount) {
+    const payments = await tx.get(entries.where('companyId', '==', parent.companyId).where('uid', '==', parent.uid));
+    if (!payments.docs.some(doc => {
+      const row = doc.data();
+      return (row.tier ?? 1) === 1 && !row.review && row.refunded < row.amount;
+    })) return null;
+  }
+  return parent;
+}
+
+async function paymentRecipients(db, tx, order, company, referral) {
+  const recipients = [];
+  const emails = new Set();
+  const seen = new Set([order.ownerId, company.ownerId]);
+  const farm = { ...company, id: order.companyId };
+  let candidate = referral;
+  for (let tier = 1; tier <= 3 && candidate; tier++) {
+    const { uid, code } = candidate;
+    if (seen.has(uid) || !await eligibleReferrer(db, uid, farm, tx, emails)) break;
+    seen.add(uid);
+    recipients.push({ uid, code, tier });
+    if (tier < 3) candidate = await upstreamReferrer(db, tx, uid);
+  }
+  return recipients;
+}
 
 async function ensureAccount(db, uid) {
   const account = accountRef(db, uid);
@@ -73,8 +120,8 @@ function normalizeCode(value) {
   return code;
 }
 
-// A link is a suggestion for this account. Only a paid order links a company.
-async function saveInvite(db, uid, value) {
+// An invitation never credits money or commits a company to a referrer.
+async function saveInvite(db, uid, value, signup = false) {
   const code = normalizeCode(value);
   const ref = inviteRef(db, uid);
   return db.runTransaction(async tx => {
@@ -88,7 +135,7 @@ async function saveInvite(db, uid, value) {
     if (partner?.founderAccessSuspended || !await eligibleIdentities(uid, entry.uid, false)) {
       throw new HttpsError('invalid-argument', 'Invalid referral invitation.');
     }
-    tx.create(ref, { code, uid: entry.uid, createdAt: Date.now() });
+    tx.create(ref, { code, uid: entry.uid, signup, createdAt: Date.now() });
     return { code };
   });
 }
@@ -129,24 +176,28 @@ async function checkoutReferral(db, company, value, interval, price) {
 async function applyReferralPayment({ db, tx, order, company, body, activating }) {
   if (order.environment !== 'production') return;
   const orderId = body.order_id;
-  const earningRef = db.collection('referralEarnings').doc(orderId);
   if (!activating) {
     if (!order.activatedAt || !['refund', 'partial_refund', 'chargeback', 'partial_chargeback', 'cancel', 'deny'].includes(body.transaction_status)) return;
-    const entry = (await tx.get(earningRef)).data();
-    if (!entry) return;
-    const partial = body.transaction_status.startsWith('partial_');
-    const refunded = partial ? Number(body.refund_amount) : entry.amount;
-    // Midtrans reports cumulative refunds. Duplicate or older callbacks cannot
-    // restore earnings. A missing partial amount needs review before payout.
-    const review = partial && (!Number.isSafeInteger(refunded) || refunded <= 0 || refunded > entry.amount);
-    if (!review && refunded <= entry.refunded && !entry.review) return;
-    const nextRefund = review ? entry.refunded : Math.max(entry.refunded, refunded);
-    const net = review ? 0 : commission(entry.amount - nextRefund);
-    tx.update(earningRef, {
-      refunded: nextRefund, commission: net, review,
-      adjustment: body.transaction_status, adjustedAt: Date.now(),
-    });
-    tx.update(accountRef(db, entry.uid), { earned: admin.firestore.FieldValue.increment(net - entry.commission) });
+    // Reverse exactly the original recipients, even if their eligibility has
+    // changed. Read all three rows before writing any balance adjustments.
+    const rows = await tx.getAll(...[1, 2, 3].map(tier => earningRef(db, orderId, tier)));
+    for (const row of rows) {
+      if (!row.exists) continue;
+      const entry = row.data();
+      const partial = body.transaction_status.startsWith('partial_');
+      const refunded = partial ? Number(body.refund_amount) : entry.amount;
+      // Midtrans reports cumulative refunds. Duplicate or older callbacks cannot
+      // restore earnings. A missing partial amount needs review before payout.
+      const review = partial && (!Number.isSafeInteger(refunded) || refunded <= 0 || refunded > entry.amount);
+      if (!review && refunded <= entry.refunded && !entry.review) continue;
+      const nextRefund = review ? entry.refunded : Math.max(entry.refunded, refunded);
+      const net = review ? 0 : commission(entry.amount - nextRefund, entry.tier);
+      tx.update(row.ref, {
+        refunded: nextRefund, commission: net, review,
+        adjustment: body.transaction_status, adjustedAt: Date.now(),
+      });
+      tx.update(accountRef(db, entry.uid), { earned: admin.firestore.FieldValue.increment(net - entry.commission) });
+    }
     return;
   }
 
@@ -156,7 +207,8 @@ async function applyReferralPayment({ db, tx, order, company, body, activating }
   const referral = existing || order.referral;
   if (!referral) return;
   const { uid, code } = referral;
-  const eligible = uid !== order.ownerId && await eligibleReferrer(db, uid, { ...company, id: order.companyId }, tx);
+  const recipients = await paymentRecipients(db, tx, order, company, referral);
+  const eligible = recipients.length > 0;
   const first = !existing && await canRefer(db, order.companyId, tx);
   const remaining = existing ? existing.remainingMonths || 0 : 4;
   const used = order.discountMonths || 0;
@@ -174,21 +226,22 @@ async function applyReferralPayment({ db, tx, order, company, body, activating }
   } else if (used) {
     tx.update(link, { remainingMonths: remaining - used });
   }
-  if (!eligible) return;
-  const earned = commission(order.amount);
-  const sameTeam = company.teamMembers?.includes(uid) === true;
-  tx.create(earningRef, {
-    uid, code, alias, createdAt, companyId: order.companyId,
-    companyName: String(company.companyName || company.name || order.companyId).slice(0, 140),
-    planId: order.planId, interval: order.interval, amount: order.amount,
-    discount: order.discount || 0, sameTeam, ownerId: order.ownerId,
-    commission: earned, refunded: 0, first: !existing,
-  });
-  tx.update(accountRef(db, uid), {
-    earned: admin.firestore.FieldValue.increment(earned),
-    companies: admin.firestore.FieldValue.increment(existing ? 0 : 1),
-    ...(sameTeam ? { hasTeamEarnings: true } : {}),
-  });
+  for (const recipient of recipients) {
+    const earned = commission(order.amount, recipient.tier);
+    const sameTeam = company.teamMembers?.includes(recipient.uid) === true;
+    tx.create(earningRef(db, orderId, recipient.tier), {
+      ...recipient, orderId, alias, createdAt, companyId: order.companyId,
+      companyName: String(company.companyName || company.name || order.companyId).slice(0, 140),
+      planId: order.planId, interval: order.interval, amount: order.amount,
+      discount: order.discount || 0, sameTeam, ownerId: order.ownerId,
+      commission: earned, refunded: 0, first: !existing,
+    });
+    tx.update(accountRef(db, recipient.uid), {
+      earned: admin.firestore.FieldValue.increment(earned),
+      ...(!existing && recipient.tier === 1 ? { companies: admin.firestore.FieldValue.increment(1) } : {}),
+      ...(sameTeam ? { hasTeamEarnings: true } : {}),
+    });
+  }
 }
 
 module.exports = { accountRef, ensureAccount, saveInvite, referralOffer, checkoutReferral, applyReferralPayment };

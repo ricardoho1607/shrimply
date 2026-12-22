@@ -35,5 +35,10 @@ test('each supported language provides a share message with one code and the sam
     assert.match(referrals.invitation, /www\.shrimplytech\.com/);
     assert.match(referrals.rules, /\{\{amount\}\}/);
     assert.match(referrals.rules, /30/);
+    assert.match(referrals.direct, /25%/);
+    assert.match(referrals.second, /10%/);
+    assert.match(referrals.third, /10%/);
+    assert.notEqual(referrals.second, referrals.third);
+    assert.ok(referrals.qualify && referrals.levels);
   }
 });

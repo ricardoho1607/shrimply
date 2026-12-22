@@ -6,6 +6,7 @@ import styles from './FooterTools.module.css';
 
 const productLinks = [
   { href: '/pricing', label: 'Pricing & Subscriptions' },
+  { href: '/earn', label: 'Earn with Shrimply' },
   { href: '/pricing#support', label: 'Payment Support' },
   { href: '/shrimp-farm-management-software', label: 'Farm Software' },
   { href: '/vannamei-shrimp-farming-app', label: 'Vannamei App' },
