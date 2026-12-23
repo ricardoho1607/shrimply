@@ -20,7 +20,19 @@ const {
 } = require("../shared/orsonDomain/sop/lifecycle");
 const { canWaitForTask } = require("./usagePolicy");
 const PAGE_SIZE = 100;
+const PROJECT_CONCURRENCY = 8;
 const ACTIVE_STATUSES = ["open", "scheduled", "submitted", "needs_review"];
+async function runBounded(items, concurrency, worker) {
+  let cursor = 0;
+  await Promise.all(
+    Array.from({ length: Math.min(concurrency, items.length) }, async () => {
+      while (cursor < items.length) {
+        const index = cursor++;
+        await worker(items[index], index);
+      }
+    }),
+  );
+}
 const documentId = () => require("firebase-admin/firestore").FieldPath.documentId();
 const recordingOnly = (task) => task.purpose === "routine" && task.step?.check.field !== "manual" && task.step?.check.operator === "present" && task.step?.severity !== "critical";
 const terminal = (task) => ["waived", "cancelled"].includes(task.status);
@@ -1219,16 +1231,19 @@ function createSopRuntime(db) {
       if (cursor) query = query.startAfter(cursor);
       return query.limit(PAGE_SIZE).get();
     };
+    const memberIds = [...new Set([company.ownerId, ...(company.teamMembers || [])])].filter(Boolean);
+    const memberRefs = memberIds.map((uid) => db.doc(`users/${uid}`));
+    const loadMemberDocs = () => {
+      if (!memberRefs.length) return Promise.resolve([]);
+      if (typeof db.getAll === "function") return db.getAll(...memberRefs);
+      return Promise.all(memberRefs.map((memberRef) => memberRef.get()));
+    };
     const [physical, blocks, tasks, issues, users, productionPonds, cycles] = await Promise.all([
       ref.collection("physicalPonds").get(),
       ref.collection("blocks").get(),
       pageQuery("tasks", ACTIVE_STATUSES, state.taskCursor),
       pageQuery("sopIssues", ["open", "action_required", "closure_review"], state.issueCursor),
-      Promise.all(
-        [company.ownerId, ...(company.teamMembers || [])].map((uid) =>
-          db.doc(`users/${uid}`).get(),
-        ),
-      ),
+      loadMemberDocs(),
       ref.collection("ponds").get(),
       ref.collection("cycles").get(),
     ]);
@@ -1414,44 +1429,49 @@ function createSopRuntime(db) {
         .where("pondId", "==", documentId)
         .get();
       const records = new Set((data?.samplings || []).map((r) => r.id));
-      for (const observation of observations.docs)
-        if (
+      const toDelete = observations.docs.filter(
+        (observation) =>
           !records.has(observation.data().recordId) &&
-          !observation.data().deleted
-        )
-          await observation.ref.update({
-            deleted: true,
-            deletionReason: "Parent water record removed",
-          });
+          !observation.data().deleted,
+      );
+      await runBounded(toDelete, PROJECT_CONCURRENCY, (observation) =>
+        observation.ref.update({
+          deleted: true,
+          deletionReason: "Parent water record removed",
+        }),
+      );
     }
+    const currentRows = rows(current);
+    const currentById = new Map(currentRows.map((old) => [old.id, old]));
     const nextIds = new Set(entries.map((e) => e.id));
+    const pendingEvents = [];
     for (const e of entries) {
       let event = "";
       if (e.field.startsWith("water.")) event = "measurement";
       if (e.field === "harvest.biomass") event = "harvest";
       if (e.field === "treatment.quantity") event = "treatment";
-      if (
-        event &&
-        rows(current).find((old) => old.id === e.id)?.revision !== e.revision
-      ) {
-        const eventRef = ref.collection("sopEvents").doc(hash([e.id, event]));
-        await db.runTransaction(async (tx) => {
-          const previous = await tx.get(eventRef);
-          if ((previous.data()?.sourceEventAt || 0) <= receivedAt)
-            tx.set(eventRef, {
-              evidenceId: e.id,
-              sourceEventAt: receivedAt,
-              event,
-              targetId: e.targetId,
-              cycleId: e.cycleId,
-              at: e.observedAt ?? receivedAt,
-              timestampMeaning:
-                e.observedAt === null ? "recorded-event" : "observed-event",
-              sourceRevision: e.revision,
-            });
-        });
+      if (event && currentById.get(e.id)?.revision !== e.revision) {
+        pendingEvents.push({ e, event });
       }
     }
+    await runBounded(pendingEvents, PROJECT_CONCURRENCY, async ({ e, event }) => {
+      const eventRef = ref.collection("sopEvents").doc(hash([e.id, event]));
+      await db.runTransaction(async (tx) => {
+        const previous = await tx.get(eventRef);
+        if ((previous.data()?.sourceEventAt || 0) <= receivedAt)
+          tx.set(eventRef, {
+            evidenceId: e.id,
+            sourceEventAt: receivedAt,
+            event,
+            targetId: e.targetId,
+            cycleId: e.cycleId,
+            at: e.observedAt ?? receivedAt,
+            timestampMeaning:
+              e.observedAt === null ? "recorded-event" : "observed-event",
+            sourceRevision: e.revision,
+          });
+      });
+    });
     if (
       kind === "ponds" &&
       data?.cycleStartedAt &&
@@ -1475,7 +1495,7 @@ function createSopRuntime(db) {
     }
     const changed = [
       ...entries,
-      ...rows(current)
+      ...currentRows
         .filter((e) => !nextIds.has(e.id) && !e.deleted)
         .map((e) => ({
           ...e,
@@ -1484,7 +1504,7 @@ function createSopRuntime(db) {
           receivedAt,
         })),
     ];
-    for (const e of changed)
+    await runBounded(changed, PROJECT_CONCURRENCY, async (e) => {
       await db.runTransaction(async (tx) => {
         const liveRef = ref.collection("sopEvidence").doc(e.id),
           live = await tx.get(liveRef);
@@ -1503,23 +1523,30 @@ function createSopRuntime(db) {
           tx.create(revisionRef, { ...e, sourceEventAt: receivedAt });
         tx.set(liveRef, { ...e, sourceEventAt: receivedAt });
       });
-    for (const old of rows(current)) {
-      if (!changed.some((entry) => entry.id === old.id && entry.revision !== old.revision)) continue;
+    });
+    const changedById = new Map(changed.map((entry) => [entry.id, entry]));
+    const reevaluationTargets = currentRows.filter((old) => {
+      const updated = changedById.get(old.id);
+      return updated && updated.revision !== old.revision;
+    });
+    await runBounded(reevaluationTargets, PROJECT_CONCURRENCY, async (old) => {
       const job = ref.collection("sopReevaluationJobs").doc(hash([old.id, old.revision]));
       await db.runTransaction(async (tx) => {
         const existing = await tx.get(job);
         if (!existing.exists) tx.create(job, { status: "pending", evidenceKey: `${old.id}:${old.revision}`, cursor: "" });
       });
-    }
+    });
     await reconcileSourceChanges(companyId);
     const ads = await ref
       .collection("sopAdoptions")
       .where("status", "==", "active")
       .get();
-    for (const ad of ads.docs) await ad.ref.update({
-      nextDueAt: Date.now(),
-      wakeRevision: require("firebase-admin/firestore").FieldValue.increment(1),
-    });
+    await runBounded(ads.docs, PROJECT_CONCURRENCY, (ad) =>
+      ad.ref.update({
+        nextDueAt: Date.now(),
+        wakeRevision: require("firebase-admin/firestore").FieldValue.increment(1),
+      }),
+    );
   }
   async function reconcileSourceChanges(companyId) {
     const ref = base(companyId);

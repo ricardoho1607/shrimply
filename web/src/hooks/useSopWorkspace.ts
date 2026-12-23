@@ -5,9 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { collection, onSnapshot, query, where, orderBy, limit } from "firebase/firestore";
 import { getFunctions } from "firebase/functions";
 import { callSopFunction } from "../../../shared/sop/callable";
-import { ref, uploadBytes, getBlob, getDownloadURL } from "firebase/storage";
 import { db } from '@/lib/firebase';
-import { storage } from '@/lib/firebaseStorage';
 import { useAuth } from "@/contexts/AuthContext";
 import {
   emptySopWorkspace,
@@ -389,6 +387,10 @@ export function useSopWorkspace(): SopClient {
       );
     const contentType = file.type || "text/plain",
       path = `companies/${companyId}/sopAttachments/${uid}/${crypto.randomUUID()}`;
+    const [{ storage }, { ref, uploadBytes }] = await Promise.all([
+      import('@/lib/firebaseStorage'),
+      import("firebase/storage"),
+    ]);
     await uploadBytes(ref(storage, path), file, {
       contentType,
       customMetadata: { companyId, taskId },
@@ -433,6 +435,10 @@ export function useSopWorkspace(): SopClient {
     attachment: SopAttachment,
     download = false,
   ) => {
+    const [{ storage }, { ref, getBlob, getDownloadURL }] = await Promise.all([
+      import('@/lib/firebaseStorage'),
+      import("firebase/storage"),
+    ]);
     if (download) {
       // A direct source link does not require browser byte-download CORS.
       // Firebase authorizes metadata access before returning the existing URL.

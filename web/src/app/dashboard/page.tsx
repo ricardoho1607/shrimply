@@ -192,7 +192,7 @@ function SummaryCard({ label, value, trend, trendType, loading, icon: Icon }: {
 }
 
 type PondMetricsCalculator = typeof calculateMetrics;
-function PondCard({ pond, calculateMetrics, timeZone }: { pond: Pond; calculateMetrics: PondMetricsCalculator; timeZone?: string }) {
+const PondCard = React.memo(function PondCard({ pond, calculateMetrics, timeZone }: { pond: Pond; calculateMetrics: PondMetricsCalculator; timeZone?: string }) {
   const copy = useDashboardCopy();
   const { t, currentLanguage } = useLanguage();
   const operationalToday = useFarmDateKey(timeZone, FARM_OPERATIONAL_DAY_ROLLOVER_HOUR);
@@ -263,7 +263,7 @@ function PondCard({ pond, calculateMetrics, timeZone }: { pond: Pond; calculateM
       />
     </Link>
   );
-}
+});
 
 /* --- Buyer Components ----------------------------------------- */
 

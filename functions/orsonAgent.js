@@ -22,10 +22,13 @@ const key = defineSecret("GEMINI_API_KEY");
 const service = () => createOperationService(admin.firestore());
 const args = (request) => ({ ...request.data, uid: request.auth?.uid });
 async function rate(request, limit = 30) {
-  await authorizeAgent(
+  const userSnap = request._guardedAccess?.uid === request.auth?.uid ? request._guardedAccess.userSnap : undefined;
+  const auth = await authorizeAgent(
     admin.firestore(),
     request.auth?.uid,
     request.data?.companyId,
+    null,
+    { userSnap },
   );
   await enforceFixedWindowLimits({
     db: admin.firestore(),
@@ -40,6 +43,7 @@ async function rate(request, limit = 30) {
       },
     ],
   });
+  return auth;
 }
 exports.executeOrsonAction = onCall(
   { timeoutSeconds: 120 },
@@ -60,14 +64,8 @@ exports.getOrsonOperation = onCall(async (request) => {
   return service().get(args(request));
 });
 exports.getOrsonAgentCatalog = onCall(async (request) => {
-  await rate(request);
-  return createAgentCatalog(
-    await authorizeAgent(
-      admin.firestore(),
-      request.auth.uid,
-      request.data.companyId,
-    ),
-  );
+  const auth = await rate(request);
+  return createAgentCatalog(auth);
 });
 const MIME = [
   "image/jpeg",
@@ -79,12 +77,7 @@ const MIME = [
 exports.extractFarmDocument = onCall(
   { timeoutSeconds: 150, memory: "512MiB", secrets: [key] },
   async (request, response) => {
-    await rate(request, 6);
-    const auth = await authorizeAgent(
-      admin.firestore(),
-      request.auth.uid,
-      request.data.companyId,
-    );
+    const auth = await rate(request, 6);
     const uploadId = request.data.uploadId;
     if (!validId(uploadId)) fail("Invalid upload.");
     const requestId = randomUUID();

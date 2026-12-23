@@ -6,7 +6,13 @@
       "node_modules",
       ".git",
       ".env*",
-      ".secret.local"
+      ".secret.local",
+      "**/*.test.js",
+      "**/*.test.cjs",
+      "**/*.emulator.test.*",
+      "**/*.d.ts",
+      "**/fixtures/**",
+      "ARCHITECTURE_AUDIT.md"
     ]
   },
   "firestore": {

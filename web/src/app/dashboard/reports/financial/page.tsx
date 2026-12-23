@@ -22,7 +22,6 @@ import {
   useCompanyCycles,
   useCompanyFeeds,
   useCompanyPonds,
-  useCompanyHarvestRecords,
   useFinanceRecords,
 } from '@/hooks/useDashboardData';
 import type { CashFlowData } from '@/lib/generated/mobileCashFlowReport';
@@ -116,12 +115,16 @@ export default function FinancialReportsPage() {
   const [exportLoading, setExportLoading] = useState(false);
   const [openingInventory, setOpeningInventory] = useState(0);
   const [closingInventory, setClosingInventory] = useState(0);
-  const { expenses: rawExpenses, revenues: rawRevenues, loading: financeLoading } = useFinanceRecords<Expense, Revenue>(true);
-  const { data: cycles, loading: cyclesLoading } = useCompanyCycles<FinanceCycle>();
-  const { data: feeds, loading: feedsLoading } = useCompanyFeeds<InventoryItem>();
-  const { data: additives, loading: additivesLoading } = useCompanyAdditives<InventoryItem>();
-  const { data: ponds, loading: pondsLoading } = useCompanyPonds<CogsPond>();
-  const { data: harvests, loading: harvestsLoading } = useCompanyHarvestRecords<CogsHarvest>();
+  const { expenses: rawExpenses, revenues: rawRevenues, loading: financeLoading } = useFinanceRecords<Expense, Revenue>(true, { enabled: canViewFinance });
+  const { data: cycles, loading: cyclesLoading } = useCompanyCycles<FinanceCycle>('asc', canViewFinance);
+  const { data: feeds, loading: feedsLoading } = useCompanyFeeds<InventoryItem>(canViewFinance);
+  const { data: additives, loading: additivesLoading } = useCompanyAdditives<InventoryItem>(canViewFinance);
+  const {
+    data: ponds,
+    loading: pondsLoading,
+    harvestRecords: harvests,
+    harvestsLoading,
+  } = useCompanyPonds<CogsPond, CogsHarvest>('desc', { enabled: canViewFinance });
   const invalidMoneyCount = [...rawExpenses, ...rawRevenues].filter(row => monetaryValue(row.amount) === null).length;
   const expenses = useMemo(() => rawExpenses.map(row => ({ ...row, amount: monetaryValue(row.amount) ?? Number.NaN })), [rawExpenses]);
   const revenues = useMemo(() => rawRevenues.map(row => ({ ...row, amount: monetaryValue(row.amount) ?? Number.NaN })), [rawRevenues]);

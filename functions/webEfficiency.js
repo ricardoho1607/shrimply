@@ -81,15 +81,30 @@ function buildOverview(pond, timeZone, now = new Date(), source) {
   };
 }
 
-exports.getWebPondOverview = onCall({ region: 'us-central1', timeoutSeconds: 120 }, async request => {
+const OVERWATCH_ONLY_POND_FIELDS = new Set(['latestPlanktonOverwatch', 'updatedAt']);
+function onlyOverwatchPondFieldsChanged(before, after) {
+  if (!before || !after) return false;
+  const keys = new Set([...Object.keys(before), ...Object.keys(after)]);
+  for (const key of keys) {
+    if (OVERWATCH_ONLY_POND_FIELDS.has(key)) continue;
+    if (!isDeepStrictEqual(before[key], after[key])) return false;
+  }
+  return true;
+}
+
+async function pondOverview(request) {
   const companyId = request.data?.companyId;
-  const company = await assertCompanyMemberForCallable(db(), request.auth?.uid, companyId, 'viewFarm');
+  const userSnap = request._guardedAccess?.uid === request.auth?.uid ? request._guardedAccess.userSnap : undefined;
+  const company = await assertCompanyMemberForCallable(db(), request.auth?.uid, companyId, 'viewFarm', { userSnap });
   return clean({ ponds: await loadPonds(companyId, true, company.timeZone, request.auth.uid) });
-});
+}
+exports.getWebPondOverview = onCall({ region: 'us-central1', timeoutSeconds: 120, memory: '512MiB' }, pondOverview);
+exports.getWebPondOverviewSingapore = onCall({ region: 'asia-southeast1', timeoutSeconds: 120, memory: '512MiB' }, pondOverview);
 
 async function financeView(request) {
   const companyId = request.data?.companyId;
-  await assertCompanyMemberForCallable(db(), request.auth?.uid, companyId, 'viewFinance');
+  const userSnap = request._guardedAccess?.uid === request.auth?.uid ? request._guardedAccess.userSnap : undefined;
+  await assertCompanyMemberForCallable(db(), request.auth?.uid, companyId, 'viewFinance', { userSnap });
   const data = request.data || {}, scope = typeof data.scope === 'string' ? data.scope : 'all';
   if (scope.length > 160 || scope.includes('/')) throw new HttpsError('invalid-argument', 'Invalid cycle.');
   const type = data.type === 'income' ? 'income' : 'expense';
@@ -103,7 +118,10 @@ async function financeView(request) {
       throw new HttpsError('invalid-argument', 'Invalid changed transaction.');
     await store.sync(companyId, type, id);
   }
-  const { entries } = await store.read(companyId);
+  const [{ entries }, ponds] = await Promise.all([
+    store.read(companyId),
+    data.includePonds ? loadPonds(companyId) : Promise.resolve(undefined),
+  ]);
   const page = data.type === 'overview' ? { selected: [], nextCursor: null }
     : selectEntries(entries, { scope, type, search, cursor: typeof data.cursor === 'string' ? data.cursor : null });
   const recent = selectEntries(entries, { scope, pageSize: 5 }).selected;
@@ -114,7 +132,7 @@ async function financeView(request) {
   return clean({ summary: summarizeEntries(entries, scope), records,
     pageIds: page.selected.map(entry => keyFor(entry.type, entry.id)), recentIds: recent.map(entry => keyFor(entry.type, entry.id)),
     nextCursor: page.nextCursor, resetRequired: page.resetRequired || false,
-    ...(data.includePonds ? { ponds: await loadPonds(companyId) } : {}),
+    ...(data.includePonds ? { ponds } : {}),
   });
 }
 exports.getWebFinanceView = onCall({ region: 'us-central1', timeoutSeconds: 540, memory: '512MiB' }, financeView);
@@ -128,6 +146,7 @@ for (const [collection, type] of [['expenses', 'expense'], ['revenues', 'income'
 }
 exports.onWebPondChange = onDocumentWritten({ document: 'companies/{companyId}/ponds/{pondId}', region: 'us-central1', retry: true }, async event => {
   const before = event.data?.before.data(), after = event.data?.after.data();
+  if (onlyOverwatchPondFieldsChanged(before, after)) return;
   if (before?.cycleId !== after?.cycleId || before?.pondCycleId !== after?.pondCycleId) await index().invalidate(event.params.companyId);
   await notify(event.params.companyId, 'pond', before, after);
 });

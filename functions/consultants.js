@@ -1,4 +1,5 @@
 "use strict";
+const { isDeepStrictEqual } = require("node:util");
 const { onCall } = require("./shared/guardedCallable");
 const { HttpsError } = require("firebase-functions/v2/https");
 const { onDocumentWritten } = require("firebase-functions/v2/firestore");
@@ -33,6 +34,7 @@ const service = ({
         companyId,
         "chat",
         company.timeZone,
+        { company },
       );
       const generated = await generateGeminiModelResponse({
         apiKey,
@@ -110,7 +112,23 @@ exports.createConsultantInsights = (dependencies) =>
       });
     },
   );
+const OVERWATCH_ONLY_POND_FIELDS = new Set(["latestPlanktonOverwatch", "updatedAt"]);
+function onlyOverwatchPondFieldsChanged(before, after) {
+  if (!before || !after) return false;
+  const keys = new Set([...Object.keys(before), ...Object.keys(after)]);
+  for (const key of keys) {
+    if (OVERWATCH_ONLY_POND_FIELDS.has(key)) continue;
+    if (!isDeepStrictEqual(before[key], after[key])) return false;
+  }
+  return true;
+}
+
 exports.refreshConsultantPond = onDocumentWritten(
   { document: "companies/{companyId}/ponds/{pondId}", retry: true },
-  (event) => service().refreshPond(event.params.companyId, event.params.pondId),
+  (event) => {
+    const before = event.data?.before.data();
+    const after = event.data?.after.data();
+    if (onlyOverwatchPondFieldsChanged(before, after)) return null;
+    return service().refreshPond(event.params.companyId, event.params.pondId);
+  },
 );

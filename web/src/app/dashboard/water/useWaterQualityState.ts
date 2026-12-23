@@ -4,7 +4,7 @@ import { useDashboardCopy } from '@/hooks/useDashboardCopy';
 import { useCompanyBlocks, useCompanyId, useCompanyLabPdfUsage, useCompanyLabReports, useCompanyPonds } from '@/hooks/useDashboardData';
 import { useFarmDateKey } from '@/hooks/useFarmDateKey';
 import { useFarmPermissions } from '@/hooks/useFarmPermissions';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   filterEnterpriseRecordsForUser,
   isEnterpriseOwner,
@@ -37,29 +37,39 @@ export function useWaterQualityState() {
   const openedTask = useRef('');
   const [sopTimes, setSopTimes] = useState<Record<string, string>>({});
 
-  const [activeView, setActiveView] = useState<WaterPageView>('daily');
+  const [activeView, setActiveViewState] = useState<WaterPageView>('daily');
+  const [hasOpenedLabReports, setHasOpenedLabReports] = useState(false);
+  const setActiveView = useCallback((view: WaterPageView | ((previous: WaterPageView) => WaterPageView)) => {
+    setActiveViewState((previous) => {
+      const next = typeof view === 'function' ? view(previous) : view;
+      if (next === 'lab') setHasOpenedLabReports(true);
+      return next;
+    });
+  }, []);
 
   const { save, busy: savePending } = useSaveOperation();
 
-  const { data: companyPonds, loading, companyId } = useCompanyPonds<Pond>();
+  const { data: companyPonds, loading, companyId } = useCompanyPonds<Pond>('desc', { includeHarvests: false });
 
   const ponds = useMemo(() => companyPonds.filter(pond => pond.cycleStatus !== 'ended'), [companyPonds]);
 
   const [downloadingLabReportId, setDownloadingLabReportId] = useState<string | null>(null);
-
-  const { data: labReports } = useCompanyLabReports<LabReport>();
-
-  const { data: labPdfUsageData } = useCompanyLabPdfUsage();
-
-  const labPdfUsage = labPdfUsageData as LabPdfUsage;
-
-  const [labUsageNowMs, setLabUsageNowMs] = useState(() => Date.now());
 
   const [isModalOpen, setModalOpen] = useState(false);
 
   const [isLabModalOpen, setLabModalOpen] = useState(false);
 
   const [isLabActionModalOpen, setLabActionModalOpen] = useState(false);
+
+  const labDataEnabled = hasOpenedLabReports || isLabModalOpen || isLabActionModalOpen;
+
+  const { data: labReports } = useCompanyLabReports<LabReport>(hasOpenedLabReports);
+
+  const { data: labPdfUsageData } = useCompanyLabPdfUsage(labDataEnabled);
+
+  const labPdfUsage = labPdfUsageData as LabPdfUsage;
+
+  const [labUsageNowMs, setLabUsageNowMs] = useState(() => Date.now());
 
   const [labSubmitting, setLabSubmitting] = useState(false);
 
@@ -172,9 +182,10 @@ export function useWaterQualityState() {
   }, [companyId, user?.uid, loading, blocksLoading, accessiblePonds, canEditWater, company?.timeZone]);
 
   useEffect(() => {
+    if (!labDataEnabled) return;
     const interval = window.setInterval(() => setLabUsageNowMs(Date.now()), 60 * 1000);
     return () => window.clearInterval(interval);
-  }, []);
+  }, [labDataEnabled]);
   return {
     sopTask, setSopTask, sopTaskError, setSopTaskError,
     sopTimes, setSopTimes,

@@ -31,11 +31,9 @@ import {
   AlertTriangle
 } from 'lucide-react';
 import { doc, serverTimestamp, runTransaction } from 'firebase/firestore';
-import { getDownloadURL, ref as storageRef } from 'firebase/storage';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { db } from '@/lib/firebase';
-import { storage } from '@/lib/firebaseStorage';
 import { syncPublicCompanyProfile } from '@/lib/publicCompanyProfile';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useDashboardCopy } from '@/hooks/useDashboardCopy';
@@ -237,6 +235,10 @@ function SettingsForm({ initialTab }: { initialTab: string }) {
     if (!save.acquire()) return;
     setUploadingPhoto(true);
     try {
+      const [{ storage }, { getDownloadURL, ref: storageRef }] = await Promise.all([
+        import('@/lib/firebaseStorage'),
+        import('firebase/storage'),
+      ]);
       const extension = file.name.split('.').pop()?.toLowerCase() || 'jpg';
       const photoRef = storageRef(storage, `users/${user.uid}/profile/avatar-${Date.now()}.${extension}`);
       await uploadSaveFile(photoRef, file, { contentType: file.type });

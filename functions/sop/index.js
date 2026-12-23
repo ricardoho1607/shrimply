@@ -1,4 +1,5 @@
 "use strict";
+const { isDeepStrictEqual } = require("node:util");
 const admin = require("../firebaseAdmin");
 const { onCall } = require("../shared/guardedCallable");
 const { onSchedule } = require("firebase-functions/v2/scheduler");
@@ -25,6 +26,7 @@ exports.getSopWorkspace = onCall({ timeoutSeconds: 120 }, async (request) => {
   ...(await service().snapshot(request.auth?.uid, request.data?.companyId, {
     compact: request.data?.compact === true, statusOnly: request.data?.statusOnly === true,
     liveTasks: request.data?.liveTasks === true, notificationsAfter: request.data?.notificationsAfter,
+    request,
   })),
   canModerate:
     request.auth?.token?.platformOwner === true ||
@@ -74,7 +76,7 @@ async function command(request) {
       request.auth.token?.platformOwner === true ||
       request.auth.token?.platformRole === "owner",
   };
-  return service().command(request.auth.uid, data);
+  return service().command(request.auth.uid, data, { request });
 }
 exports.sopCommand = onCall({ timeoutSeconds: 120 }, command);
 exports.deleteSop = onCall(
@@ -92,6 +94,17 @@ exports.runSopScheduler = onSchedule(
   },
   async () => runtime().scheduler(),
 );
+const OVERWATCH_ONLY_POND_FIELDS = new Set(["latestPlanktonOverwatch", "updatedAt"]);
+function onlyOverwatchPondFieldsChanged(before, after) {
+  if (!before || !after) return false;
+  const keys = new Set([...Object.keys(before), ...Object.keys(after)]);
+  for (const key of keys) {
+    if (OVERWATCH_ONLY_POND_FIELDS.has(key)) continue;
+    if (!isDeepStrictEqual(before[key], after[key])) return false;
+  }
+  return true;
+}
+
 for (const kind of [
   "ponds",
   "waterObservations",
@@ -111,6 +124,17 @@ for (const kind of [
       },
       async (event) => {
         if (!event.data) return;
+        if (
+          kind === "ponds" &&
+          event.data.before.exists &&
+          event.data.after.exists &&
+          onlyOverwatchPondFieldsChanged(
+            event.data.before.data(),
+            event.data.after.data(),
+          )
+        ) {
+          return;
+        }
         const data = event.data.after.exists
           ? {
               ...event.data.after.data(),

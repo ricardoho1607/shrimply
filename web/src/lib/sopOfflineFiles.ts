@@ -1,5 +1,3 @@
-import { ref, uploadBytes, getMetadata } from "firebase/storage";
-import { storage } from '@/lib/firebaseStorage';
 import type { SopAttachment } from "../../../shared/sop/contracts";
 function database(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
@@ -36,11 +34,17 @@ export async function resolveSopFiles(
   attachments: SopAttachment[],
 ): Promise<SopAttachment[]> {
   const result: SopAttachment[] = [];
+  let storageDeps: Promise<[typeof import('@/lib/firebaseStorage'), typeof import('firebase/storage')]> | null = null;
+  const loadStorageDeps = () => (storageDeps ??= Promise.all([
+    import('@/lib/firebaseStorage'),
+    import('firebase/storage'),
+  ]));
   for (const attachment of attachments) {
     if (!attachment.path.startsWith("sop-local:")) {
       result.push(attachment);
       continue;
     }
+    const [{ storage }, { ref, uploadBytes, getMetadata }] = await loadStorageDeps();
     const id = attachment.path.slice(10),
       db = await database();
     const cached = await new Promise<

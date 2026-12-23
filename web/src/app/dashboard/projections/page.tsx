@@ -19,14 +19,18 @@ import {
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { 
-  collection, 
-  query, 
-  orderBy, 
-  onSnapshot, 
   doc, 
+  onSnapshot, 
   serverTimestamp,
-  } from 'firebase/firestore';
+} from 'firebase/firestore';
 import { db } from '@/lib/firebase';
+import {
+  useCompanyAdditives,
+  useCompanyCycles,
+  useCompanyFeeds,
+  useCompanyPonds,
+  useFinanceRecords,
+} from '@/hooks/useDashboardData';
 import { useGemini } from '@/hooks/useGemini';
 import { useCurrency } from '@/contexts/CurrencyContext';
 import { useLanguage } from '@/contexts/LanguageContext';
@@ -103,17 +107,12 @@ function ProjectionWorkspace() {
   const formatNullableCurrency = (value: number | null | undefined, options?: { showSymbol?: boolean; showCode?: boolean }) =>
     value === null || value === undefined ? '-' : formatCurrency(value, options);
   
-  const [ponds, setPonds] = useState<Pond[]>([]);
   const { save, busy: savePending } = useSaveOperation();
   const [selectedPondId, setSelectedPondId] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
   const { user, company } = useAuth();
   const operationalToday = useFarmDateKey(company?.timeZone, FARM_OPERATIONAL_DAY_ROLLOVER_HOUR);
-  const [cycles, setCycles] = useState<FarmCycle[]>([]);
-  const [feeds, setFeeds] = useState<InventoryItemWithUsage[]>([]);
-  const [additives, setAdditives] = useState<InventoryItemWithUsage[]>([]);
-  const [expenses, setExpenses] = useState<ExpenseCostLike[]>([]);
-  const [financeDataWarning, setFinanceDataWarning] = useState<string | null>(null);
+  const { data: ponds, loading } = useCompanyPonds<Pond>('desc', { includeHarvests: false });
+  const { data: cycles } = useCompanyCycles<FarmCycle>('asc');
   const [calibrationState, setCalibrationState] = useState<{
     companyId: string;
     profile: OrsonCalibrationProfile;
@@ -153,71 +152,6 @@ function ProjectionWorkspace() {
     };
   }, [company?.id, company?.harvestProjectionMarketPrices]);
 
-  useEffect(() => {
-    if (!company?.id) return;
-    const q = query(collection(db, 'companies', company.id, 'ponds'), orderBy('createdAt', 'desc'));
-    const unsub = onSnapshot(q, (snapshot) => {
-      const pondData = snapshot.docs
-        .map(d => ({ id: d.id, ...d.data() } as Pond));
-      setPonds(pondData);
-      setLoading(false);
-    }, (error) => {
-      console.error("Error fetching ponds in projections:", error);
-      setLoading(false);
-    });
-    return () => unsub();
-  }, [company?.id]);
-
-  useEffect(() => {
-    if (!company?.id) return;
-    const companyId = company.id;
-    const unsubFeeds = onSnapshot(collection(db, 'companies', companyId, 'feeds'), (snapshot) => {
-      setFeeds(snapshot.docs.map((item) => ({ id: item.id, ...item.data() } as InventoryItemWithUsage)));
-    }, (error) => console.error('Error fetching feed costs in projections:', error));
-    const unsubAdditives = onSnapshot(collection(db, 'companies', companyId, 'additives'), (snapshot) => {
-      setAdditives(snapshot.docs.map((item) => ({ id: item.id, ...item.data() } as InventoryItemWithUsage)));
-    }, (error) => console.error('Error fetching additive costs in projections:', error));
-    const unsubExpenses = onSnapshot(collection(db, 'companies', companyId, 'expenses'), (snapshot) => {
-      setExpenses(snapshot.docs.map((item) => ({ id: item.id, ...item.data() } as ExpenseCostLike)));
-      setFinanceDataWarning(null);
-    }, (error) => {
-      console.error('Error fetching expenses in projections:', error);
-      setFinanceDataWarning('General expenses could not be loaded. Review the result before using it.');
-    });
-    return () => {
-      unsubFeeds();
-      unsubAdditives();
-      unsubExpenses();
-    };
-  }, [company?.id]);
-
-  useEffect(() => {
-    if (!company?.id) return;
-    const companyId = company.id;
-    return onSnapshot(
-      doc(db, 'companies', companyId, 'orsonCalibration', 'current'),
-      (snapshot) => setCalibrationState({
-        companyId,
-        profile: normalizeOrsonCalibration(snapshot.exists() ? snapshot.data() : null),
-      }),
-      (error) => {
-        console.warn('Orson calibration listener failed; using safe defaults.', error);
-        setCalibrationState({ companyId, profile: createDefaultOrsonCalibration() });
-      },
-    );
-  }, [company?.id]);
-
-  useEffect(() => {
-    if (!company?.id) return;
-    const q = query(collection(db, 'companies', company.id, 'cycles'), orderBy('createdAt', 'asc'));
-    const unsub = onSnapshot(q, (snapshot) => {
-      setCycles(snapshot.docs.map((item) => ({ id: item.id, ...item.data() } as FarmCycle)));
-    }, (error) => {
-      console.error("Error fetching cycles in projections:", error);
-    });
-    return () => unsub();
-  }, [company?.id]);
-
   const activePonds = useMemo(() => filterActiveCyclePonds(ponds, cycles), [ponds, cycles]);
   const selectedPond = useMemo(() => {
     return activePonds.find(p => p.id === selectedPondId) || activePonds[0] || null;
@@ -233,6 +167,33 @@ function ProjectionWorkspace() {
   const priceLadder = useMemo<PriceTier[]>(() => HARVEST_MARKET_SIZE_TIERS
     .map((sizeCountPerKg) => ({ sizeCountPerKg, pricePerKg: Number(savedMarketPrices[sizeCountPerKg]) }))
     .filter((tier) => Number.isFinite(tier.pricePerKg) && tier.pricePerKg > 0), [savedMarketPrices]);
+
+  const needsCostData = Boolean(selectedPond) && priceLadder.length > 0;
+  const { data: feeds } = useCompanyFeeds<InventoryItemWithUsage>(needsCostData);
+  const { data: additives } = useCompanyAdditives<InventoryItemWithUsage>(needsCostData);
+  const { expenses, error: expensesError } = useFinanceRecords<ExpenseCostLike, { id: string }>(
+    true,
+    { enabled: needsCostData, includeExpenses: true, includeRevenues: false },
+  );
+  const financeDataWarning = expensesError
+    ? 'General expenses could not be loaded. Review the result before using it.'
+    : null;
+
+  useEffect(() => {
+    if (!company?.id || !selectedPond) return;
+    const companyId = company.id;
+    return onSnapshot(
+      doc(db, 'companies', companyId, 'orsonCalibration', 'current'),
+      (snapshot) => setCalibrationState({
+        companyId,
+        profile: normalizeOrsonCalibration(snapshot.exists() ? snapshot.data() : null),
+      }),
+      (error) => {
+        console.warn('Orson calibration listener failed; using safe defaults.', error);
+        setCalibrationState({ companyId, profile: createDefaultOrsonCalibration() });
+      },
+    );
+  }, [company?.id, selectedPond]);
 
   const financialComparison = useMemo(() => {
     if (!selectedPond || priceLadder.length === 0) return null;

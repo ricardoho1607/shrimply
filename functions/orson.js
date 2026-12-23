@@ -1,3 +1,4 @@
+const { isDeepStrictEqual } = require('node:util');
 const { isExplicitFarmAction, isExplicitFarmCorrection } = require('./shared/orsonDomain/orsonAgentContract');
 const { randomUUID: orsonRequestId } = require('node:crypto');
 const { createAgentTools, farmActionToolReply, AGENT_INSTRUCTION, DELETE_AGENT_INSTRUCTION, EDIT_AGENT_INSTRUCTION, INVENTORY_CATEGORY_INSTRUCTION } = require('./orsonAgentTools');
@@ -33,7 +34,7 @@ const {
   resolveOrsonAiFunction,
 } = require("./orsonRequestPolicy");
 const { assertCompanyMemberForCallable } = require("./shared/companyAccess");
-const { resolveEntitlements } = require("./shared/companyEntitlements");
+const { LEGACY_GRACE_END_MS, resolveEntitlements } = require("./shared/companyEntitlements");
 const { farmDateKey, shiftDateKey } = require("./farmDate");
 const { differenceInFarmCalendarDays, normalizeFarmDateKey } = require('./shared/orsonDomain/farmDate');
 const { evaluateMeasurementFreshness, comparePondRiskReports, compareRiskFindings, selectDailyFeedEntries } = require('./shared/orsonDomain/orsonEvidence');
@@ -261,7 +262,7 @@ exports.getOrsonMortalityContext = onCall({ timeoutSeconds: 30 }, async (request
   }
 
   const db = admin.firestore();
-  const company = await assertCompanyMemberForCallable(db, uid, companyId, "useOrson");
+  const company = await assertCompanyMemberForCallable(db, uid, companyId, "useOrson", { request });
   await enforceFixedWindowLimits({
     db,
     admin,
@@ -376,10 +377,24 @@ const normalizeOrsonProductDocuments = (documents, userMessage = "") => {
     .map(({ matches_question: _matchesQuestion, ...product }) => product);
 };
 
+const ORSON_PRODUCT_CONTEXT_FIELDS = [
+  "additiveName", "feedName", "itemName", "brand", "category", "inventoryKind",
+  "unit", "totalStock", "productLabel", "ingredients", "labelSourceUrl",
+  "treatmentMixRecipe", "usageHistory", "id",
+];
+
 const loadOrsonProductContext = async (db, companyId, userMessage) => {
   try {
     const companyRef = db.collection("companies").doc(companyId);
-    const snapshots = await Promise.all([companyRef.collection("additives").get(), companyRef.collection("feeds").get()]);
+    const selectFields = (collectionRef) => (
+      typeof collectionRef.select === "function"
+        ? collectionRef.select(...ORSON_PRODUCT_CONTEXT_FIELDS)
+        : collectionRef
+    );
+    const snapshots = await Promise.all([
+      selectFields(companyRef.collection("additives")).get(),
+      selectFields(companyRef.collection("feeds")).get(),
+    ]);
     const documents = snapshots.flatMap((snapshot) => snapshot.docs);
     return {
       products: normalizeOrsonProductDocuments(documents, userMessage),
@@ -581,7 +596,7 @@ const buildNewFarmEntrySystemInstruction = ({ companyCurrency = "unspecified", f
   INVENTORY_CATEGORY_INSTRUCTION,
 ].filter(Boolean).join("\n");
 
-const reserveServerOrsonRequest = async (db, companyId, aiFunction, timeZone) => {
+const reserveServerOrsonRequest = async (db, companyId, aiFunction, timeZone, options = {}) => {
   const dateKey = farmDateKey(timeZone);
   const monthKey = dateKey.slice(0, 7);
   const weekKey = orsonWeekKey(dateKey);
@@ -592,12 +607,14 @@ const reserveServerOrsonRequest = async (db, companyId, aiFunction, timeZone) =>
   const entitlementsRef = companyRef.collection("entitlements").doc("current");
 
   return db.runTransaction(async (transaction) => {
+    const nowMs = Date.now();
+    const needsLegacyCreateTime = nowMs < LEGACY_GRACE_END_MS;
     const [usageSnap, monthlySnap, weeklySnap, entitlementsSnap, companySnap, grantSnap, overrideSnap] = await Promise.all([
       transaction.get(usageRef),
       transaction.get(monthlyRef),
       transaction.get(weeklyRef),
       transaction.get(entitlementsRef),
-      transaction.get(companyRef),
+      needsLegacyCreateTime ? transaction.get(companyRef) : Promise.resolve(null),
       transaction.get(companyRef.collection('subscriptionGrants').doc('current')),
       transaction.get(companyRef.collection('accessOverrides').doc('current')),
     ]);
@@ -605,8 +622,8 @@ const reserveServerOrsonRequest = async (db, companyId, aiFunction, timeZone) =>
     const functions = usage.functions && typeof usage.functions === "object" ? usage.functions : {};
     const entitlements = resolveEntitlements(
       entitlementsSnap.exists ? entitlementsSnap.data() : null,
-      companySnap.exists ? companySnap.data() : {},
-      Date.now(), grantSnap.data(), overrideSnap.data(), companySnap.createTime,
+      companySnap?.exists ? companySnap.data() : (options.company || {}),
+      nowMs, grantSnap.data(), overrideSnap.data(), companySnap?.createTime || null,
     );
     const dailyLimits = {
       chat: entitlements.orson.dailyChat,
@@ -762,7 +779,7 @@ const isPureNewFarmEntry = (text) => {
   return hasNewEntryIntent;
 };
 
-exports.generateOrsonResponse = onCall({ timeoutSeconds: 150, minInstances: 0, secrets: [geminiApiKeySecret, openaiApiKeySecret] }, async (request, callableResponse) => {
+exports.generateOrsonResponse = onCall({ timeoutSeconds: 150, memory: "512MiB", minInstances: 0, secrets: [geminiApiKeySecret, openaiApiKeySecret] }, async (request, callableResponse) => {
   const requestStartedAt = Date.now();
   const uid = request.auth?.uid;
   const companyId = typeof request.data?.companyId === "string" ? request.data.companyId.trim() : "";
@@ -860,7 +877,7 @@ exports.generateOrsonResponse = onCall({ timeoutSeconds: 150, minInstances: 0, s
   // This server-only transaction is the authoritative quota. Legacy aiUsage
   // counters may still be written by older clients during rollout, but cannot
   // bypass or reset this counter.
-  await reserveServerOrsonRequest(db, companyId, aiFunction, company.timeZone);
+  await reserveServerOrsonRequest(db, companyId, aiFunction, company.timeZone, { company });
   const quotaMs = Date.now() - requestStartedAt - authorizationMs;
 
   try {
@@ -908,7 +925,7 @@ exports.generateOrsonResponse = onCall({ timeoutSeconds: 150, minInstances: 0, s
     const timeoutMs = baseSettings.timeoutMs;
     const setupStartedAt = Date.now();
     const userSnap = requestCache.get(`users:${uid}`) ? await requestCache.get(`users:${uid}`) : await db.collection("users").doc(uid).get();
-    const appData = createOrsonAppDataReader({ db, company, user: userSnap.data(), uid, companyId });
+    const appData = createOrsonAppDataReader({ db, company, user: userSnap.data(), uid, companyId, cache: requestCache });
     const agent = request.data?.agentVersion === 1 ? createAgentTools({
       db,
       auth: () => authorizeAgent(db, uid, companyId, null, { cache: requestCache }),
@@ -1064,12 +1081,12 @@ exports.generateOrsonResponse = onCall({ timeoutSeconds: 150, minInstances: 0, s
       }
     }
     const tailStartedAt = Date.now();
+    await sendActivity(agentOperations.length ? "draft_ready" : "answer", agentOperations.length ? "awaiting_confirmation" : "completed");
     try {
       await recordOrsonModelCost(db, companyId, company.timeZone, generated, usedWebLookup, activeModelInfo);
     } catch (costError) {
       console.warn("orson_cost_record_failed", { requestId: activityRequestId });
     }
-    await sendActivity(agentOperations.length ? "draft_ready" : "answer", agentOperations.length ? "awaiting_confirmation" : "completed");
     const tailMs = Date.now() - tailStartedAt;
     const handlerTailMs = tailMs;
     const finalTotalMs = Date.now() - requestStartedAt;
@@ -2255,9 +2272,18 @@ const analyzeLabPondResult = (result, sampleDate) => {
 
 const shouldCreateProactiveNotification = async (db, companyId, type, dedupeKey, lookbackMs = DAY_MS) => {
   const sinceMs = Date.now() - lookbackMs;
-  const snapshot = await db.collection("notifications")
-    .where("companyId", "==", companyId)
-    .get();
+  const sinceTimestamp = admin.firestore.Timestamp.fromMillis(sinceMs);
+  let query = db.collection("notifications").where("companyId", "==", companyId);
+  if (typeof query.where === "function") {
+    query = query.where("timestamp", ">=", sinceTimestamp);
+  }
+  if (typeof query.orderBy === "function") {
+    query = query.orderBy("timestamp", "desc");
+  }
+  if (typeof query.limit === "function") {
+    query = query.limit(100);
+  }
+  const snapshot = await query.get();
   return !snapshot.docs.some((doc) => {
     const notification = doc.data() || {};
     const notificationDate = toDate(notification.timestamp);
@@ -2555,7 +2581,7 @@ exports.extractLabReportFromPdf = onCall({ timeoutSeconds: 120, memory: "1GiB", 
 
   const db = admin.firestore();
   try {
-    await assertCompanyMemberForCallable(db, uid, companyId, "manageLabReports");
+    await assertCompanyMemberForCallable(db, uid, companyId, "manageLabReports", { request });
   } catch (error) {
     if (error instanceof HttpsError) throw error;
     console.error("Lab report extraction permission check failed", {
@@ -2635,8 +2661,9 @@ exports.extractLabReportFromPdf = onCall({ timeoutSeconds: 120, memory: "1GiB", 
   }, { merge: true });
 
   try {
+    const pondsCollection = db.collection("companies").doc(companyId).collection("ponds");
     const [pondsSnap, [pdfBuffer]] = await Promise.all([
-      db.collection("companies").doc(companyId).collection("ponds").get(),
+      (typeof pondsCollection.select === "function" ? pondsCollection.select("pondName", "name") : pondsCollection).get(),
       admin.storage().bucket().file(report.sourcePdfPath).download(),
     ]);
     const pondOptions = pondsSnap.docs.map((docSnap) => {
@@ -3201,9 +3228,15 @@ const getCompanyInventoryForecasts = async (companyDoc) => {
 const getNearbyActiveDiseaseReports = async (db, companyId, companyLocation) => {
   if (!isValidLocation(companyLocation)) return [];
   const sinceMs = Date.now() - (14 * DAY_MS);
-  const snapshot = await db.collection("diseaseReports")
-    .where("status", "==", "active")
-    .get();
+  const sinceTimestamp = admin.firestore.Timestamp.fromMillis(sinceMs);
+  let query = db.collection("diseaseReports").where("status", "==", "active");
+  if (typeof query.where === "function") {
+    query = query.where("reportDate", ">=", sinceTimestamp);
+  }
+  if (typeof query.orderBy === "function") {
+    query = query.orderBy("reportDate", "desc");
+  }
+  const snapshot = await query.get();
 
   const nearby = [];
   snapshot.docs.forEach((doc) => {
@@ -3252,7 +3285,10 @@ exports.notifyNearbyFarmsOnDiseaseReport = onDocumentCreated("diseaseReports/{re
 
   const db = admin.firestore();
   const radiusKm = toNumber(report.notificationRadius) || 50;
-  const companiesSnapshot = await db.collection("companies").get();
+  const companiesCollection = db.collection("companies");
+  const companiesSnapshot = await (typeof companiesCollection.select === "function"
+    ? companiesCollection.select("primaryLocation")
+    : companiesCollection).get();
   let batch = db.batch();
   let batchWrites = 0;
   let notificationsCreated = 0;
@@ -3364,6 +3400,23 @@ const getPlanktonOverwatchOperationalHash = (pond = {}) => hashString(stableStri
   })),
 }));
 
+const OVERWATCH_ONLY_POND_FIELDS = new Set(["latestPlanktonOverwatch", "updatedAt"]);
+const onlyOverwatchPondFieldsChanged = (before, after) => {
+  if (!before || !after) return false;
+  const keys = new Set([...Object.keys(before), ...Object.keys(after)]);
+  for (const key of keys) {
+    if (OVERWATCH_ONLY_POND_FIELDS.has(key)) continue;
+    if (!isDeepStrictEqual(before[key], after[key])) return false;
+  }
+  return true;
+};
+
+const stripOverwatchMetadata = (snapshot) => {
+  if (!snapshot || typeof snapshot !== "object") return null;
+  const { evaluatedAt: _evaluatedAt, companyId: _companyId, ...rest } = snapshot;
+  return rest;
+};
+
 const processOperationalPlanktonOverwatch = async ({ db, companyId, pondId, pond, sourceHash }) => {
   if (pond.cycleStatus === "ended") return null;
   const pondRef = db.collection("companies").doc(companyId).collection("ponds").doc(pondId);
@@ -3378,6 +3431,9 @@ const processOperationalPlanktonOverwatch = async ({ db, companyId, pondId, pond
     const evaluated = buildStoredOverwatch({
       result, pond: current, pondId, sourceType: "pond_record", sourceId: sourceHash, sourceDate,
     });
+    if (stableStringify(stripOverwatchMetadata(current.latestPlanktonOverwatch)) === stableStringify(stripOverwatchMetadata(evaluated))) {
+      return null;
+    }
     const storedSnapshot = {
       ...evaluated,
       companyId,
@@ -3405,6 +3461,7 @@ const processOperationalPlanktonOverwatch = async ({ db, companyId, pondId, pond
 exports.orsonProactiveConsultant = onDocumentUpdated("companies/{companyId}/ponds/{pondId}", async (event) => {
   const beforeData = event.data.before.data() || {};
   const afterData = event.data.after.data() || {};
+  if (onlyOverwatchPondFieldsChanged(beforeData, afterData)) return null;
   const { companyId, pondId } = event.params;
 
   const beforeSamplings = Array.isArray(beforeData.samplings) ? beforeData.samplings : [];
@@ -3501,11 +3558,29 @@ if (process.env.NODE_ENV === "test") {
   };
 }
 
+const REVISION_ONLY_COMPANY_FIELDS = new Set([
+  "webDataRevision",
+  "webPondRevision",
+  "webFinanceRevision",
+  "webPondChoicesRevision",
+  "updatedAt",
+]);
+const onlyRevisionCompanyFieldsChanged = (before, after) => {
+  if (!before || !after) return false;
+  const keys = new Set([...Object.keys(before), ...Object.keys(after)]);
+  for (const key of keys) {
+    if (REVISION_ONLY_COMPANY_FIELDS.has(key)) continue;
+    if (!isDeepStrictEqual(before[key], after[key])) return false;
+  }
+  return true;
+};
+
 // Update private schedule state only when a farm is created or changes time zone.
 exports.onOrsonDailyScheduleCompanyChange = onDocumentWritten({
   document: 'companies/{companyId}', region: 'us-central1', retry: true,
 }, async event => {
   const before = event.data?.before.data(), eventAfter = event.data?.after.data();
+  if (onlyRevisionCompanyFieldsChanged(before, eventAfter)) return;
   if (before && eventAfter && before.timeZone === eventAfter.timeZone && before.timezone === eventAfter.timezone) return;
   const current = await admin.firestore().doc(`companies/${event.params.companyId}`).get();
   const after = current.exists ? current.data() : null;

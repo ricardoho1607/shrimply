@@ -12,7 +12,7 @@ import {
   X
 } from 'lucide-react';
 import { useLanguage } from '@/contexts/LanguageContext';
-import { useCompanyId, useCompanyPonds, useCompanyCycles, useCompanyBlocks, useCompanyHarvestRecords } from '@/hooks/useDashboardData';
+import { useCompanyId, useCompanyPonds, useCompanyCycles, useCompanyBlocks } from '@/hooks/useDashboardData';
 import { filterEnterpriseRecordsForUser, type FarmBlock } from '../../../../../../shared/enterpriseBlocks';
 import { reportCalculationOptions, buildPondReportSnapshot, type ReportHarvest } from '../../../../../../shared/reportSnapshots';
 import { filterSamplingReportPonds } from './samplingReportScope';
@@ -314,19 +314,24 @@ export default function ShrimpReportsPage() {
 function ShrimpReportsContent() {
   const copy = useDashboardCopy();
   const { currentLanguage } = useLanguage();
-  const { data: ponds, loading } = useCompanyPonds<Pond>();
+  const hasPermission = useFarmPermissions();
+  const canViewReports = hasPermission('viewReports');
+  const canExportReports = hasPermission('exportReports');
+  const {
+    data: ponds,
+    loading,
+    harvestRecords: harvests,
+    harvestsLoading,
+    harvestsError,
+  } = useCompanyPonds<Pond, ReportHarvest & { id: string }>('desc', { enabled: canViewReports });
   const [exportLoading, setExportLoading] = useState(false);
   const { user, company } = useCompanyId();
-  const { data: cycles } = useCompanyCycles<FarmCycle>();
-  const { data: farmBlocks } = useCompanyBlocks<FarmBlock>('asc');
-  const { data: harvests, loading: harvestsLoading, error: harvestsError } = useCompanyHarvestRecords<ReportHarvest & { id: string }>();
+  const { data: cycles } = useCompanyCycles<FarmCycle>('asc', canViewReports);
+  const { data: farmBlocks } = useCompanyBlocks<FarmBlock>('asc', canViewReports);
   const [cycleScope, setCycleScope] = useState('active');
   const [selectedPondIds, setSelectedPondIds] = useState<string[] | null>(null);
   const [draftPondIds, setDraftPondIds] = useState<string[]>([]);
   const [isPondSelectorOpen, setIsPondSelectorOpen] = useState(false);
-  const hasPermission = useFarmPermissions();
-  const canViewReports = hasPermission('viewReports');
-  const canExportReports = hasPermission('exportReports');
 
   const accessiblePonds = useMemo(() => filterEnterpriseRecordsForUser(ponds, { businessSize: company?.businessSize, role: user?.role, userId: user?.uid, blocks: farmBlocks }), [ponds, company?.businessSize, user?.role, user?.uid, farmBlocks]);
   const scopedPonds = useMemo(() => filterSamplingReportPonds(accessiblePonds, cycles, cycleScope), [accessiblePonds, cycles, cycleScope]);

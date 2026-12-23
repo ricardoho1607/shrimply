@@ -78,12 +78,14 @@ const resolveEntitlements = (data, company, nowMs = Date.now(), grant = null, ov
 
 const getCompanyEntitlements = async (db, companyId, company, nowMs = Date.now()) => {
   const ref = db.collection('companies').doc(companyId).collection('entitlements').doc(ENTITLEMENTS_DOCUMENT_ID);
+  const needsLegacyCreateTime = nowMs < LEGACY_GRACE_END_MS;
   const [snapshot, grant, override, companySnapshot] = await Promise.all([
-    ref.get(), db.collection('companies').doc(companyId).collection('subscriptionGrants').doc('current').get(),
+    ref.get(),
+    db.collection('companies').doc(companyId).collection('subscriptionGrants').doc('current').get(),
     db.collection('companies').doc(companyId).collection('accessOverrides').doc('current').get(),
-    db.collection('companies').doc(companyId).get(),
+    needsLegacyCreateTime ? db.collection('companies').doc(companyId).get() : Promise.resolve(null),
   ]);
-  return { ref, entitlements: resolveEntitlements(snapshot.exists ? snapshot.data() : null, company, nowMs, grant.data(), override.data(), companySnapshot.createTime) };
+  return { ref, entitlements: resolveEntitlements(snapshot.exists ? snapshot.data() : null, company, nowMs, grant.data(), override.data(), companySnapshot?.createTime || null) };
 };
 
 module.exports = {

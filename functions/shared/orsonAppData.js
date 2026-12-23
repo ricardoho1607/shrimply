@@ -440,7 +440,7 @@ const buildPondTimeline = (pondId, pond, args, timeZone) => {
     } }),
   };
 };
-const createOrsonAppDataReader = ({ db, company, user, uid, companyId }) => {
+const createOrsonAppDataReader = ({ db, company, user, uid, companyId, cache }) => {
   const allowed = permission => hasUserPermission({ company: { ...company, id: companyId }, user, uid, permission });
   const canViewFinance = allowed('viewFinance');
   const enterpriseScoped = company.businessSize === 'enterprise' && user?.role === 'technician' && company.ownerId !== uid;
@@ -554,6 +554,7 @@ const createOrsonAppDataReader = ({ db, company, user, uid, companyId }) => {
         timeZone: company.timeZone,
         decisionBudget,
         verifyScope,
+        cache,
       });
     }
     if (name !== recordTool.name || !args || !Object.hasOwn(DATASETS, args.dataset) || !allowed(DATASETS[args.dataset])) throw new Error('Not permitted');

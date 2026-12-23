@@ -228,7 +228,7 @@ module.exports = ({ admin, assertCompanyMemberForCallable }) => {
     }, async (request) => {
       const db = getDb();
       const companyId = typeof request.data?.companyId === "string" ? request.data.companyId.trim() : "";
-      await assertCompanyMemberForCallable(db, request.auth?.uid, companyId, "viewFarm");
+      await assertCompanyMemberForCallable(db, request.auth?.uid, companyId, "viewFarm", { request });
       const summaryRef = db.doc(`companies/${companyId}/${SUMMARY_DOCUMENT_PATH}`);
       const nowMs = Date.now();
       const shouldRefresh = await db.runTransaction(async (transaction) => {
@@ -272,14 +272,19 @@ module.exports = ({ admin, assertCompanyMemberForCallable }) => {
       const db = getDb();
       const companies = await db.collection("companies").get();
       const failures = [];
-      for (const company of companies.docs) {
-        try {
-          await refreshCompanyOperationalSummary(db, company.id);
-        } catch (error) {
-          console.error(`Operational summary refresh failed for ${company.id}:`, error);
-          failures.push(company.id);
+      const concurrency = 8;
+      let cursor = 0;
+      await Promise.all(Array.from({ length: Math.min(concurrency, companies.docs.length) }, async () => {
+        while (cursor < companies.docs.length) {
+          const company = companies.docs[cursor++];
+          try {
+            await refreshCompanyOperationalSummary(db, company.id);
+          } catch (error) {
+            console.error(`Operational summary refresh failed for ${company.id}:`, error);
+            failures.push(company.id);
+          }
         }
-      }
+      }));
       if (failures.length > 0) throw new Error(`Operational summary refresh failed for ${failures.length} companies`);
     }),
     onFeedOperationalChange: onDocumentWritten("companies/{companyId}/feeds/{itemId}", handleInventoryWrite("feed")),

@@ -116,7 +116,8 @@ function DashboardLayoutShell({ children }: { children: React.ReactNode }) {
   const [todayLabel, setTodayLabel] = useState('');
   const [expandedGroups, setExpandedGroups] = useState<string[]>([]);
   const [companyMenuOpen, setCompanyMenuOpen] = useState(false);
-  const [companyPlan, setCompanyPlan] = useState<{ companyId: string; name: string } | null>(null);
+  const [companyPlan, setCompanyPlan] = useState<{ companyId: string; name?: string; unavailable?: boolean } | null>(null);
+  const companyPlanCacheRef = useRef<Map<string, { name: string }>>(new Map());
   const requestedPlanCompanyRef = useRef<string | null>(null);
   const companyMenuRef = useRef<HTMLDivElement>(null);
   const companyMenuTriggerRef = useRef<HTMLButtonElement>(null);
@@ -239,24 +240,31 @@ function DashboardLayoutShell({ children }: { children: React.ReactNode }) {
   }, [companyMenuOpen]);
 
   useEffect(() => {
-    if (!company?.id) return;
+    if (!companyMenuOpen || !company?.id) return;
     const companyId = company.id;
-    if (!companyMenuOpen && requestedPlanCompanyRef.current === companyId) return;
+    const cached = companyPlanCacheRef.current.get(companyId);
+    if (cached) {
+      queueMicrotask(() => setCompanyPlan({ companyId, name: cached.name }));
+      return;
+    }
+    if (requestedPlanCompanyRef.current === companyId) return;
+    requestedPlanCompanyRef.current = companyId;
     let cancelled = false;
     const getSummary = httpsCallable<{ companyId: string }, { entitlements: { planName: string } }>(getFunctions(app), 'getCompanyBillingSummary');
     void getSummary({ companyId }).then((result) => {
+      const name = result.data.entitlements.planName;
+      companyPlanCacheRef.current.set(companyId, { name });
       if (!cancelled) {
-        requestedPlanCompanyRef.current = companyId;
-        setCompanyPlan({ companyId, name: result.data.entitlements.planName });
+        setCompanyPlan({ companyId, name });
       }
     }).catch(() => {
+      if (requestedPlanCompanyRef.current === companyId) requestedPlanCompanyRef.current = null;
       if (!cancelled) {
-        requestedPlanCompanyRef.current = companyId;
-        setCompanyPlan((current) => current?.companyId === companyId ? current : { companyId, name: copy('Plan unavailable') });
+        setCompanyPlan((current) => current?.companyId === companyId ? current : { companyId, unavailable: true });
       }
     });
     return () => { cancelled = true; };
-  }, [companyMenuOpen, company?.id, copy]);
+  }, [companyMenuOpen, company?.id]);
 
   useEffect(() => {
     const frame = window.requestAnimationFrame(() => {
@@ -935,7 +943,7 @@ function DashboardLayoutShell({ children }: { children: React.ReactNode }) {
               <div id="company-menu" className="company-menu">
                 {!consultant && <Link href="/dashboard/company" onClick={() => setCompanyMenuOpen(false)} style={{ display: 'block', borderBottom: '1px solid var(--border)', marginBottom: '6px' }}>
                   <strong style={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{accountName}</strong>
-                  <span style={{ display: 'block', color: 'var(--text-muted)', marginTop: '3px' }}>{(companyPlan && companyPlan.companyId === company?.id && companyPlan.name) || copy('Loading...')}</span>
+                  <span style={{ display: 'block', color: 'var(--text-muted)', marginTop: '3px' }}>{(companyPlan && companyPlan.companyId === company?.id ? (companyPlan.unavailable ? copy('Plan unavailable') : companyPlan.name) : null) || copy('Loading...')}</span>
                 </Link>}
                 <Link href="/dashboard/settings" onClick={() => setCompanyMenuOpen(false)}>
                   <DashboardIcon name="settings" size={20} /> {getString(t.nav.settings, 'Settings')}

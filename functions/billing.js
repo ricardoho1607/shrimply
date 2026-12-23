@@ -19,7 +19,7 @@ const {
   normalizePlanId,
   publicPlanCatalog,
 } = require('./shared/companyPlans');
-const { resolveEntitlements, timestampMillis, hasLifetimeGrant } = require('./shared/companyEntitlements');
+const { LEGACY_GRACE_END_MS, resolveEntitlements, timestampMillis, hasLifetimeGrant } = require('./shared/companyEntitlements');
 
 const { checkoutReferral, applyReferralPayment, referralOffer } = require('./shared/referralLedger');
 
@@ -125,14 +125,17 @@ const serializeEntitlements = (entitlements) => ({
 const ensureEntitlements = async (db, companyId, company, applyOverride = true) => {
   const ref = db.collection('companies').doc(companyId).collection('entitlements').doc('current');
   return db.runTransaction(async (transaction) => {
+    const nowMs = Date.now();
+    const needsLegacyCreateTime = nowMs < LEGACY_GRACE_END_MS;
     const [snapshot, grant, override, companySnapshot] = await Promise.all([
-      transaction.get(ref), transaction.get(db.collection('companies').doc(companyId).collection('subscriptionGrants').doc('current')),
+      transaction.get(ref),
+      transaction.get(db.collection('companies').doc(companyId).collection('subscriptionGrants').doc('current')),
       transaction.get(db.collection('companies').doc(companyId).collection('accessOverrides').doc('current')),
-      transaction.get(db.collection('companies').doc(companyId)),
+      needsLegacyCreateTime ? transaction.get(db.collection('companies').doc(companyId)) : Promise.resolve(null),
     ]);
-    if (snapshot.exists || hasLifetimeGrant(grant.data())) return { ref, entitlements: resolveEntitlements(snapshot.data(), company, Date.now(), grant.data(), applyOverride ? override.data() : null) };
+    if (snapshot.exists || hasLifetimeGrant(grant.data())) return { ref, entitlements: resolveEntitlements(snapshot.data(), company, nowMs, grant.data(), applyOverride ? override.data() : null) };
 
-    const entitlements = resolveEntitlements(null, company, Date.now(), null, null, companySnapshot.createTime);
+    const entitlements = resolveEntitlements(null, company, nowMs, null, null, companySnapshot?.createTime || null);
     const payload = {
       ...entitlements,
       ...(Number.isFinite(entitlements.graceUntilMs)
@@ -144,7 +147,7 @@ const ensureEntitlements = async (db, companyId, company, applyOverride = true) 
     };
     delete payload.graceUntilMs;
     transaction.create(ref, payload);
-    return { ref, entitlements: resolveEntitlements(payload, company, Date.now(), grant.data(), applyOverride ? override.data() : null) };
+    return { ref, entitlements: resolveEntitlements(payload, company, nowMs, grant.data(), applyOverride ? override.data() : null) };
   });
 };
 
@@ -156,9 +159,10 @@ const assertCompanyOwner = async (request) => {
     throw new HttpsError('invalid-argument', 'A valid company is required.');
   }
   const db = admin.firestore();
+  const guardedUserSnap = request._guardedAccess?.uid === uid ? request._guardedAccess.userSnap : null;
   const [companySnap, userSnap] = await Promise.all([
     db.collection('companies').doc(companyId).get(),
-    db.collection('users').doc(uid).get(),
+    guardedUserSnap ? Promise.resolve(guardedUserSnap) : db.collection('users').doc(uid).get(),
   ]);
   if (!companySnap.exists) throw new HttpsError('not-found', 'Company not found.');
   const company = { ...companySnap.data(), id: companySnap.id };
@@ -209,20 +213,23 @@ exports.getCompanyBillingSummary = onCall(async (request) => {
   const uid = request.auth?.uid;
   const companyId = typeof request.data?.companyId === 'string' ? request.data.companyId.trim() : '';
   const db = admin.firestore();
-  const company = await assertCompanyMemberForCallable(db, uid, companyId, 'viewFarm');
-  const [{ entitlements }, pondCountSnapshot] = await Promise.all([
+  const company = await assertCompanyMemberForCallable(db, uid, companyId, 'viewFarm', { request });
+  const monthKey = companyMonthKey(company.timeZone);
+  const canManageBilling = company.ownerId === uid;
+  const [{ entitlements }, pondCountSnapshot, monthSnapshot, paymentsSnapshot, referral] = await Promise.all([
     ensureEntitlements(db, companyId, company),
     db.collection('companies').doc(companyId).collection('physicalPonds').count().get(),
+    db.collection('companies').doc(companyId).collection('orsonUsageMonthly').doc(monthKey).get(),
+    canManageBilling
+      ? db.collection('companies').doc(companyId).collection('billingPayments').orderBy('createdAt', 'desc').limit(10).get()
+      : Promise.resolve(null),
+    canManageBilling
+      ? referralOffer(db, { ...company, id: companyId })
+      : Promise.resolve({ canUseReferral: false, discountMonths: 0 }),
   ]);
-  const monthKey = companyMonthKey(company.timeZone);
-  const monthSnapshot = await db.collection('companies').doc(companyId).collection('orsonUsageMonthly').doc(monthKey).get();
   const monthlyUsage = monthSnapshot.exists && Number.isFinite(monthSnapshot.data()?.total)
     ? monthSnapshot.data().total
     : 0;
-  const canManageBilling = company.ownerId === uid;
-  const paymentsSnapshot = canManageBilling
-    ? await db.collection('companies').doc(companyId).collection('billingPayments').orderBy('createdAt', 'desc').limit(10).get()
-    : null;
 
   return {
     companyName: company.companyName || company.name || companyId,
@@ -235,7 +242,7 @@ exports.getCompanyBillingSummary = onCall(async (request) => {
     intervals: Object.values(BILLING_INTERVALS),
     canManageBilling,
     ...(canManageBilling && entitlements.planId !== 'lifetime'
-      ? await referralOffer(db, { ...company, id: companyId })
+      ? referral
       : { canUseReferral: false, discountMonths: 0 }),
     payments: paymentsSnapshot ? paymentsSnapshot.docs.map(snapshot => {
       const payment = snapshot.data();
@@ -259,7 +266,7 @@ exports.createCompanyPhysicalPond = onCall(async (request) => {
   }
 
   const db = admin.firestore();
-  const company = await assertCompanyMemberForCallable(db, uid, companyId, 'managePonds');
+  const company = await assertCompanyMemberForCallable(db, uid, companyId, 'managePonds', { request });
   const companyRef = db.collection('companies').doc(companyId);
   const pondRef = requestedPondId
     ? companyRef.collection('physicalPonds').doc(requestedPondId)
@@ -269,6 +276,8 @@ exports.createCompanyPhysicalPond = onCall(async (request) => {
   const existingCount = (await companyRef.collection('physicalPonds').count().get()).data().count;
 
   const created = await db.runTransaction(async (transaction) => {
+    const nowMs = Date.now();
+    const needsLegacyCreateTime = nowMs < LEGACY_GRACE_END_MS;
     const [pondSnapshot, usageSnapshot, entitlementsSnapshot, grantSnapshot, userSnapshot, overrideSnapshot, companySnapshot] = await Promise.all([
       transaction.get(pondRef),
       transaction.get(usageRef),
@@ -276,7 +285,7 @@ exports.createCompanyPhysicalPond = onCall(async (request) => {
       transaction.get(companyRef.collection('subscriptionGrants').doc('current')),
       transaction.get(db.collection('users').doc(uid)),
       transaction.get(companyRef.collection('accessOverrides').doc('current')),
-      transaction.get(companyRef),
+      needsLegacyCreateTime ? transaction.get(companyRef) : Promise.resolve(null),
     ]);
     if (company.businessSize === 'enterprise' && company.ownerId !== uid
       && !['co-owner', 'manager', 'admin', 'mechanic', 'buyer'].includes(userSnapshot.data()?.role)) {
@@ -294,7 +303,7 @@ exports.createCompanyPhysicalPond = onCall(async (request) => {
       if (sameRequest) return false;
       throw new HttpsError('already-exists', 'This pond already exists.');
     }
-    const entitlements = resolveEntitlements(entitlementsSnapshot.exists ? entitlementsSnapshot.data() : null, company, Date.now(), grantSnapshot.data(), overrideSnapshot.data(), companySnapshot.createTime);
+    const entitlements = resolveEntitlements(entitlementsSnapshot.exists ? entitlementsSnapshot.data() : null, company, nowMs, grantSnapshot.data(), overrideSnapshot.data(), companySnapshot?.createTime || null);
     const storedCount = usageSnapshot.exists && Number.isFinite(usageSnapshot.data()?.physicalPondCount)
       ? Math.max(usageSnapshot.data().physicalPondCount, existingCount)
       : existingCount;

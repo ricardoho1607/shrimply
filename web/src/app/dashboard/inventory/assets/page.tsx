@@ -9,7 +9,6 @@ import { createRecordOnce } from '@/lib/saveData';
 import { prepareSaveData as removeUndefinedFields } from '@/lib/saveData';
 import { uploadSaveFile } from '@/lib/saveData';
 import React, { useState, useMemo } from 'react';
-import QRCode from 'qrcode';
 import { 
   Plus, 
   Search, 
@@ -34,8 +33,6 @@ import {
   Timestamp,
 } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
-import { storage } from '@/lib/firebaseStorage';
-import { getDownloadURL, ref as storageRef } from 'firebase/storage';
 import { useCompanyId, useCompanyAssets, useCompanyCycles } from '@/hooks/useDashboardData';
 import { getFarmDateKey } from '../../../../../../shared/farmDate';
 import { storedDate } from '@/lib/storedDate';
@@ -210,7 +207,9 @@ function AssetInventoryContent() {
     setPhotoFiles([]);
     setQrDataUrl('');
     if (type === 'qr' && asset) {
-      void QRCode.toDataURL(`ASSET:${asset.id}`, { width: 360, margin: 2 }).then(setQrDataUrl);
+      void import('qrcode').then(({ default: QRCode }) =>
+        QRCode.toDataURL(`ASSET:${asset.id}`, { width: 360, margin: 2 }),
+      ).then(setQrDataUrl);
     }
     if (asset) {
       setSelectedAsset(asset);
@@ -245,12 +244,19 @@ function AssetInventoryContent() {
     setModalOpen(true);
   };
 
-  const uploadPhotos = async (assetId: string, folder: string) => Promise.all(photoFiles.map(async (file, index) => {
-    const extension = file.name.split('.').pop()?.toLowerCase() || 'jpg';
-    const fileRef = storageRef(storage, `companies/${companyId}/assets/${assetId}/${folder}/${Date.now()}-${index}.${extension}`);
-    await uploadSaveFile(fileRef, file, { contentType: file.type, customMetadata: { companyId: companyId || '', assetId } });
-    return getDownloadURL(fileRef);
-  }));
+  const uploadPhotos = async (assetId: string, folder: string) => {
+    if (photoFiles.length === 0) return [];
+    const [{ storage }, { getDownloadURL, ref: storageRef }] = await Promise.all([
+      import('@/lib/firebaseStorage'),
+      import('firebase/storage'),
+    ]);
+    return Promise.all(photoFiles.map(async (file, index) => {
+      const extension = file.name.split('.').pop()?.toLowerCase() || 'jpg';
+      const fileRef = storageRef(storage, `companies/${companyId}/assets/${assetId}/${folder}/${Date.now()}-${index}.${extension}`);
+      await uploadSaveFile(fileRef, file, { contentType: file.type, customMetadata: { companyId: companyId || '', assetId } });
+      return getDownloadURL(fileRef);
+    }));
+  };
 
   const openScannedAsset = (rawValue: string) => {
     const assetId = rawValue.trim().replace(/^ASSET:/i, '');

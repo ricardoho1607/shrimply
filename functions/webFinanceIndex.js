@@ -68,6 +68,8 @@ function createFinanceIndex(db, FieldValue) {
 
   // One atomic bootstrap. The normal write path changes only one compact shard.
   async function ensure(companyId) {
+    const existing = await root(companyId).get();
+    if (existing.data()?.version === VERSION && existing.data()?.ready) return existing.data();
     return db.runTransaction(async transaction => {
       const header = await transaction.get(root(companyId));
       if (header.data()?.version === VERSION && header.data()?.ready) return header.data();

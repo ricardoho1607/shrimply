@@ -60,7 +60,7 @@ exports.assistSop = onCall(
   async (request) => {
     const { companyId, mode } = request.data || {},
       uid = request.auth?.uid,
-      a = await access(admin.firestore(), uid, companyId);
+      a = await access(admin.firestore(), uid, companyId, { request });
     await enforceFixedWindowLimits({
       db: admin.firestore(),
       admin,
@@ -79,6 +79,7 @@ exports.assistSop = onCall(
       uid,
       companyId,
       "useOrson",
+      { cache: a.cache, userSnap: a.userSnap },
     );
     const db = admin.firestore(),
       ref = db.collection("companies").doc(companyId);
@@ -203,6 +204,7 @@ async function evaluateWrittenEvidence(
     uid,
     companyId,
     "useOrson",
+    { cache: a.cache, userSnap: a.userSnap },
   );
   const ref = db.collection("companies").doc(companyId),
     taskRef = ref.collection("tasks").doc(taskId),
@@ -354,12 +356,13 @@ exports.assessSopSubmission = onDocumentCreated(
     if (task?.step?.check.operator !== "narrative" || !submission.notes?.trim())
       return;
     try {
-      await access(db, submission.actorId, event.params.companyId);
+      const a = await access(db, submission.actorId, event.params.companyId);
       await require("../shared/companyAccess").assertCompanyMemberForCallable(
         db,
         submission.actorId,
         event.params.companyId,
         "useOrson",
+        { cache: a.cache, userSnap: a.userSnap },
       );
     } catch {
       return;

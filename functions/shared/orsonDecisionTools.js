@@ -2299,7 +2299,12 @@ const executeDecisionTool = async (name, args = {}, context = {}) => {
   let evidence = { asOf: new Date().toISOString(), sourceDigest: null, consistency: 'source_verification_unavailable' };
   try {
     if (context.uid && context.user) {
-      const [companySnap, userSnap] = await Promise.all([session.db.collection('companies').doc(context.companyId).get(), session.db.collection('users').doc(context.uid).get()]);
+      const cachedCompany = context.cache?.get(`companies:${context.companyId}`);
+      const cachedUser = context.cache?.get(`users:${context.uid}`);
+      const [companySnap, userSnap] = await Promise.all([
+        cachedCompany || session.db.collection('companies').doc(context.companyId).get(),
+        cachedUser || session.db.collection('users').doc(context.uid).get(),
+      ]);
       const currentCompany = { id: context.companyId, ...companySnap.data() };
       const currentUser = userSnap.data();
       if (!companySnap.exists || !userSnap.exists || currentUser.founderAccessSuspended || currentUser.role !== context.user.role ||

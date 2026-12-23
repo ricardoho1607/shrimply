@@ -172,10 +172,23 @@ async function syncPondInbox(db, { companyId, pondId }, now = new Date()) {
   });
 }
 
+const OVERWATCH_ONLY_POND_FIELDS = new Set(['latestPlanktonOverwatch', 'updatedAt']);
+const onlyOverwatchPondFieldsChanged = (before, after) => {
+  if (!before || !after) return false;
+  const keys = new Set([...Object.keys(before), ...Object.keys(after)]);
+  for (const key of keys) {
+    if (OVERWATCH_ONLY_POND_FIELDS.has(key)) continue;
+    if (!isDeepStrictEqual(before[key], after[key])) return false;
+  }
+  return true;
+};
+
 const onPondInboxChange = onDocumentWritten({
   document: 'companies/{companyId}/ponds/{pondId}', region: 'us-central1', retry: true,
 }, event => {
-  if (!changedPondInputs(event.data?.before.data(), event.data?.after.data())) return null;
+  const before = event.data?.before.data(), after = event.data?.after.data();
+  if (onlyOverwatchPondFieldsChanged(before, after)) return null;
+  if (!changedPondInputs(before, after)) return null;
   return syncPondInbox(admin.firestore(), event.params);
 });
 

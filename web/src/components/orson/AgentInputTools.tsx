@@ -3,9 +3,7 @@ import { getUserErrorMessage } from '@/lib/userError';
 
 import { useEffect, useRef, useState } from "react";
 import { getFunctions, httpsCallable } from "firebase/functions";
-import { ref, uploadBytes, deleteObject } from "firebase/storage";
 import { app, auth } from '@/lib/firebase';
-import { storage } from '@/lib/firebaseStorage';
 import {
   consumeOrsonCallableStream,
   type OrsonTextStreamChunk,
@@ -87,12 +85,19 @@ export default function AgentInputTools({
     agent.setInputBusy(true);
     setError("");
     abort.current = new AbortController();
-    const uploadId = crypto.randomUUID(),
+    const uploadId = crypto.randomUUID();
+    let fileRef: import("firebase/storage").StorageReference | null = null;
+    let deleteUploadedObject: typeof import("firebase/storage").deleteObject | null = null;
+    try {
+      const [{ storage }, { ref, uploadBytes, deleteObject }] = await Promise.all([
+        import('@/lib/firebaseStorage'),
+        import("firebase/storage"),
+      ]);
+      deleteUploadedObject = deleteObject;
       fileRef = ref(
         storage,
         `companies/${companyId}/orsonTemp/${uid}/${uploadId}`,
       );
-    try {
       await uploadBytes(fileRef, file, { contentType: mime });
       const callable = httpsCallable<
         { companyId: string; uploadId: string },
@@ -117,7 +122,7 @@ export default function AgentInputTools({
       if (!abort.current.signal.aborted)
         setError(getUserErrorMessage(e, "Document upload failed."));
     } finally {
-      await deleteObject(fileRef).catch(() => {});
+      if (fileRef && deleteUploadedObject) await deleteUploadedObject(fileRef).catch(() => {});
       setUploading(false);
       agent.setInputBusy(false);
       agent.clearActivity();

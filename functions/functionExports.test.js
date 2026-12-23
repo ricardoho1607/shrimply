@@ -40,6 +40,7 @@ const EXPECTED_FUNCTION_EXPORTS = [
   "getSopWorkspace",
   "getWebFinanceView",
   "getWebPondOverview",
+  "getWebPondOverviewSingapore",
   "hardDeleteCompany",
   "initializeCompanyPlan",
   "listCompanyInvites",

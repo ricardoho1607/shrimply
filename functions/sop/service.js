@@ -111,24 +111,39 @@ function checkDefinition(value, draft = false) {
     fail("invalid-argument", "SOP is too large.");
   return JSON.parse(JSON.stringify(value));
 }
-async function access(db, uid, companyId) {
+async function access(db, uid, companyId, options = {}) {
+  const guardedUserSnap =
+    options?.userSnap ??
+    (options?.request?._guardedAccess?.uid === uid
+      ? options.request._guardedAccess.userSnap
+      : undefined);
+  const accessCache = options?.cache || new Map();
+  if (guardedUserSnap && !accessCache.has(`users:${uid}`)) {
+    accessCache.set(`users:${uid}`, Promise.resolve(guardedUserSnap));
+  }
   const company = await assertCompanyMemberForCallable(
     db,
     uid,
     companyId,
     "viewFarm",
+    { cache: accessCache, userSnap: guardedUserSnap },
   );
-  const user = (await db.doc(`users/${uid}`).get()).data() || {};
+  const userSnap = accessCache.has(`users:${uid}`)
+    ? await accessCache.get(`users:${uid}`)
+    : await db.doc(`users/${uid}`).get();
+  const user = userSnap.data() || {};
   return {
     company,
     user,
+    userSnap,
+    cache: accessCache,
     manage: sopCanManage(user.role, uid, company.ownerId),
   };
 }
 function createSopService(db, storage) {
   const base = (companyId) => db.collection("companies").doc(companyId);
   async function snapshot(uid, companyId, options = {}) {
-    const a = await access(db, uid, companyId),
+    const a = await access(db, uid, companyId, options),
       ref = base(companyId);
     const scoped = (name) =>
       a.manage
@@ -141,12 +156,6 @@ function createSopService(db, storage) {
     const empty = { docs: [], size: 0 };
     const activeStatuses = ["open", "scheduled", "submitted", "needs_review"];
     const taskLimit = compact ? 25 : 250;
-    const activeTasks = compact && !statusOnly && !liveTasks
-      ? await scoped("tasks").where("status", "in", activeStatuses).orderBy("dueAt", "asc").limit(100).get()
-      : empty;
-    const criticalTasks = compact && !statusOnly && !liveTasks
-      ? await scoped("tasks").where("status", "in", activeStatuses).where("step.severity", "==", "critical").orderBy("dueAt", "asc").limit(100).get()
-      : empty;
     const notificationLimit = compact && !statusOnly ? 25 : 100;
     const taskQuery = compact
       ? scoped("tasks").where("status", "in", ["completed", "waived", "cancelled"])
@@ -154,72 +163,18 @@ function createSopService(db, storage) {
     const notificationQuery = ref.collection("sopNotifications").where("recipientId", "==", uid);
     const notificationSince = Number.isFinite(options.notificationsAfter)
       ? Math.max(refreshedAt - 30 * 60000, Math.min(refreshedAt, options.notificationsAfter)) : 0;
-    const sets = await Promise.all([
-      statusOnly ? empty : ref.collection("sops").limit(200).get(),
-      statusOnly ? empty : ref.collection("sopAdoptions").limit(200).get(),
-      statusOnly ? empty : taskQuery.orderBy("dueAt", "desc").limit(taskLimit).get(),
-      (statusOnly ? scoped("sopIssues").where("updatedAt", ">=", notificationSince).orderBy("updatedAt", "desc") : scoped("sopIssues").orderBy("openedAt", "desc")).limit(200).get(),
-      statusOnly && a.manage ? empty : ref.collection("blocks").get(),
-      statusOnly && a.manage ? empty : ref.collection("physicalPonds").get(),
-      statusOnly && a.manage ? empty : ref.collection("ponds").get(),
-      statusOnly ? empty : db
-        .collection("communitySops")
-        .where("status", "==", "published")
-        .limit(100)
-        .get(),
-      (statusOnly ? notificationQuery.where("createdAt", ">=", notificationSince) : notificationQuery)
-        .orderBy("createdAt", "desc")
-        .limit(notificationLimit)
-        .get(),
-      statusOnly && a.manage ? empty : ref.collection("cycles").get(),
-    ]);
-    const sourceSets = statusOnly ? [empty, empty, empty] : await Promise.all([
-      ref.collection("feeds").get(),
-      ref.collection("additives").get(),
-      db.collection("assets").where("companyId", "==", companyId).get(),
-    ]);
-    const sources = sourceSets.flatMap((s, i) =>
-      (i === 2 &&
-      !require("../shared/permissions").hasUserPermission({
-        company: { ...a.company, id: companyId },
-        user: a.user,
-        uid,
-        permission: "viewAssets",
-      })
-        ? []
-        : rows(s)
-      ).map((item) => ({
-        id: item.id,
-        label:
-          item.feedName ||
-          item.additiveName ||
-          item.assetName ||
-          item.name ||
-          item.id,
-        source: ["feeds", "additives", "assets"][i],
-        unit: item.unit || "",
-      })),
-    );
-    const members = statusOnly ? [] : await Promise.all(
-      [...new Set([a.company.ownerId, ...(a.company.teamMembers || [])])]
-        .filter(Boolean)
-        .map((uid) => db.doc(`users/${uid}`).get()),
-    );
-    const isScoped = a.user.role === "technician" && !a.manage;
-    const assignmentScope = { businessSize: a.company.businessSize, role: a.user.role, userId: uid,
-      companyOwnerId: a.company.ownerId, blocks: rows(sets[4]), cycles: rows(sets[9]) };
-    const blocks = rows(sets[4]).filter((b) => !isScoped || b.assignedTechnicianId === uid);
-    const blockIds = new Set(blocks.map((b) => b.id));
-    const ponds = filterPondRecordsForUser(rows(sets[6]), assignmentScope);
-    const pondIds = new Set(ponds.map((p) => p.id));
-    const physicalPonds = filterPondRecordsForUser(rows(sets[5]), assignmentScope, { ponds: rows(sets[6]) });
-    const physicalIds = new Set(physicalPonds.map((p) => p.id));
-    const targetAllowed = (target) => !isScoped || target?.scope === 'company' || (
-      a.company.businessSize === 'enterprise' ? blockIds.has(target?.blockId)
-        : target?.scope === 'pond' && (target.pondId ? pondIds.has(target.pondId) : physicalIds.has(target.physicalPondId || target.id))
-    );
-    let summary;
-    if (a.manage) {
+    const selectFields = (q, ...fields) => (typeof q.select === "function" ? q.select(...fields) : q);
+    const memberIds = statusOnly
+      ? []
+      : [...new Set([a.company.ownerId, ...(a.company.teamMembers || [])])].filter(Boolean);
+    const memberRefs = memberIds.map((memberId) => db.doc(`users/${memberId}`));
+    const loadMembers = () => {
+      if (!memberRefs.length) return Promise.resolve([]);
+      if (typeof db.getAll === "function") return db.getAll(...memberRefs);
+      return Promise.all(memberRefs.map((memberRef) => memberRef.get()));
+    };
+    const loadSummary = async () => {
+      if (!a.manage) return null;
       const {
         localInstant,
         farmDate,
@@ -258,7 +213,7 @@ function createSopService(db, storage) {
         routine.where("status", "==", "cancelled"),
       ];
       const totals = await Promise.all(specs.map((q) => q.count().get()));
-      summary = {
+      return {
         recorded: totals[0].data().count,
         total: totals[1].data().count - totals[7].data().count,
         pass: totals[2].data().count,
@@ -268,7 +223,80 @@ function createSopService(db, storage) {
         issues: totals[6].data().count,
         period: date,
       };
-    }
+    };
+
+    const [activeTasks, criticalTasks, sets, sourceSets, members, summary] = await Promise.all([
+      compact && !statusOnly && !liveTasks
+        ? scoped("tasks").where("status", "in", activeStatuses).orderBy("dueAt", "asc").limit(100).get()
+        : Promise.resolve(empty),
+      compact && !statusOnly && !liveTasks
+        ? scoped("tasks").where("status", "in", activeStatuses).where("step.severity", "==", "critical").orderBy("dueAt", "asc").limit(100).get()
+        : Promise.resolve(empty),
+      Promise.all([
+        statusOnly ? empty : ref.collection("sops").limit(200).get(),
+        statusOnly ? empty : ref.collection("sopAdoptions").limit(200).get(),
+        statusOnly ? empty : taskQuery.orderBy("dueAt", "desc").limit(taskLimit).get(),
+        (statusOnly ? scoped("sopIssues").where("updatedAt", ">=", notificationSince).orderBy("updatedAt", "desc") : scoped("sopIssues").orderBy("openedAt", "desc")).limit(200).get(),
+        statusOnly && a.manage ? empty : ref.collection("blocks").get(),
+        statusOnly && a.manage ? empty : ref.collection("physicalPonds").get(),
+        statusOnly && a.manage ? empty : ref.collection("ponds").get(),
+        statusOnly ? empty : db
+          .collection("communitySops")
+          .where("status", "==", "published")
+          .limit(100)
+          .get(),
+        (statusOnly ? notificationQuery.where("createdAt", ">=", notificationSince) : notificationQuery)
+          .orderBy("createdAt", "desc")
+          .limit(notificationLimit)
+          .get(),
+        statusOnly && a.manage ? empty : ref.collection("cycles").get(),
+      ]),
+      statusOnly
+        ? Promise.resolve([empty, empty, empty])
+        : Promise.all([
+            selectFields(ref.collection("feeds"), "feedName", "unit").get(),
+            selectFields(ref.collection("additives"), "additiveName", "unit").get(),
+            selectFields(db.collection("assets").where("companyId", "==", companyId), "assetName", "name", "unit").get(),
+          ]),
+      loadMembers(),
+      loadSummary(),
+    ]);
+
+    const sources = sourceSets.flatMap((s, i) =>
+      (i === 2 &&
+      !require("../shared/permissions").hasUserPermission({
+        company: { ...a.company, id: companyId },
+        user: a.user,
+        uid,
+        permission: "viewAssets",
+      })
+        ? []
+        : rows(s)
+      ).map((item) => ({
+        id: item.id,
+        label:
+          item.feedName ||
+          item.additiveName ||
+          item.assetName ||
+          item.name ||
+          item.id,
+        source: ["feeds", "additives", "assets"][i],
+        unit: item.unit || "",
+      })),
+    );
+    const isScoped = a.user.role === "technician" && !a.manage;
+    const assignmentScope = { businessSize: a.company.businessSize, role: a.user.role, userId: uid,
+      companyOwnerId: a.company.ownerId, blocks: rows(sets[4]), cycles: rows(sets[9]) };
+    const blocks = rows(sets[4]).filter((b) => !isScoped || b.assignedTechnicianId === uid);
+    const blockIds = new Set(blocks.map((b) => b.id));
+    const ponds = filterPondRecordsForUser(rows(sets[6]), assignmentScope);
+    const pondIds = new Set(ponds.map((p) => p.id));
+    const physicalPonds = filterPondRecordsForUser(rows(sets[5]), assignmentScope, { ponds: rows(sets[6]) });
+    const physicalIds = new Set(physicalPonds.map((p) => p.id));
+    const targetAllowed = (target) => !isScoped || target?.scope === 'company' || (
+      a.company.businessSize === 'enterprise' ? blockIds.has(target?.blockId)
+        : target?.scope === 'pond' && (target.pondId ? pondIds.has(target.pondId) : physicalIds.has(target.physicalPondId || target.id))
+    );
     const result = {
       compact,
       refreshedAt,
@@ -539,10 +567,10 @@ function createSopService(db, storage) {
       managerId,
     };
   }
-  async function command(uid, input) {
+  async function command(uid, input, options = {}) {
     const companyId = id(input.companyId),
       operationId = id(input.operationId),
-      a = await access(db, uid, companyId),
+      a = await access(db, uid, companyId, options),
       ref = base(companyId),
       now = Date.now();
     // Read-only feature negotiation on the same endpoint that will save the

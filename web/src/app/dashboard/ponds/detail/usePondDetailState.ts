@@ -1,17 +1,13 @@
 "use client";
 import { useAuth } from '@/contexts/AuthContext';
 import { useLanguage } from '@/contexts/LanguageContext';
-import { useCompanyBlocks, useCompanyHarvestRecords } from '@/hooks/useDashboardData';
+import { useCompanyBlocks, useCompanyCycles, useCompanyHarvestRecords } from '@/hooks/useDashboardData';
 import { useFarmDateKey } from '@/hooks/useFarmDateKey';
 import { useFarmPermissions } from '@/hooks/useFarmPermissions';
-import { auth, db } from '@/lib/firebase';
-import { onAuthStateChanged } from 'firebase/auth';
+import { db } from '@/lib/firebase';
 import {
-  collection,
   doc,
   onSnapshot,
-  orderBy,
-  query
 } from 'firebase/firestore';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -30,7 +26,7 @@ import { FarmCycle, MortalityFormState, Pond } from './PondDetailModel';
 export function usePondDetailState() {
   const { save, busy: savePending } = useSaveOperation();
 
-  const { company } = useAuth();
+  const { user, company, loading: authLoading, companyLoading } = useAuth();
 
   const { t } = useLanguage();
 
@@ -44,21 +40,22 @@ export function usePondDetailState() {
 
   const router = useRouter();
 
-  const harvests = useCompanyHarvestRecords<HarvestRecordForReadiness>();
+  const companyId = user?.uid && user.companyId && company?.id === user.companyId
+    ? user.companyId
+    : null;
+  const userRole = user?.role;
+  const pondKey = companyId && id ? `${companyId}:${id}` : null;
 
-  const [pond, setPond] = useState<Pond | null>(null);
-
-  const [loading, setLoading] = useState(true);
-
-  const [companyId, setCompanyId] = useState<string | null>(null);
-
-  const [userRole, setUserRole] = useState<string | undefined>();
+  const [pondState, setPondState] = useState<{ key: string | null; pond: Pond | null }>({
+    key: null,
+    pond: null,
+  });
 
   const today = useFarmDateKey(company?.timeZone);
 
   const operationalToday = useFarmDateKey(company?.timeZone, FARM_OPERATIONAL_DAY_ROLLOVER_HOUR);
 
-  const [cycles, setCycles] = useState<FarmCycle[]>([]);
+  const { data: cycles } = useCompanyCycles<FarmCycle>('asc', Boolean(companyId && id));
 
   const [isSamplingModalOpen, setSamplingModalOpen] = useState(requestedAction === 'sampling');
 
@@ -121,11 +118,11 @@ export function usePondDetailState() {
     notes: '',
   });
 
-  const { data: farmBlocks, loading: blocksLoading } = useCompanyBlocks<FarmBlock>('asc');
+  const { data: farmBlocks, loading: blocksLoading } = useCompanyBlocks<FarmBlock>('asc', Boolean(companyId && id));
 
   const assignedBlockIds = useMemo(
-    () => getAssignedEnterpriseBlockIds(farmBlocks, auth.currentUser?.uid),
-    [farmBlocks],
+    () => getAssignedEnterpriseBlockIds(farmBlocks, user?.uid),
+    [farmBlocks, user?.uid],
   );
 
   useEffect(() => {
@@ -140,74 +137,33 @@ export function usePondDetailState() {
   }, [isRecordMenuOpen]);
 
   useEffect(() => {
-    let unsubUser: (() => void) | null = null;
-    let unsubPond: (() => void) | null = null;
-    let unsubCycles: (() => void) | null = null;
-    let currentCompanyId: string | null = null;
-
-    const cleanCompanyListeners = () => {
-      if (unsubPond) unsubPond();
-      if (unsubCycles) unsubCycles();
-      unsubPond = null;
-      unsubCycles = null;
-    };
-
-    const unsubAuth = onAuthStateChanged(auth, (firebaseUser) => {
-      if (unsubUser) unsubUser();
-      cleanCompanyListeners();
-      unsubUser = null;
-      currentCompanyId = null;
-
-      if (firebaseUser) {
-        unsubUser = onSnapshot(doc(db, 'users', firebaseUser.uid), (uDoc) => {
-          const userData = uDoc.data();
-          const cid = userData?.companyId;
-          setUserRole(userData?.role);
-          setCompanyId(cid);
-          if (cid && cid !== currentCompanyId) {
-            cleanCompanyListeners();
-            currentCompanyId = cid;
-            // Listen to Pond
-            unsubPond = onSnapshot(doc(db, 'companies', cid, 'ponds', id as string), (snapshot) => {
-              if (snapshot.exists()) {
-                setPond({ id: snapshot.id, ...snapshot.data() } as Pond);
-              } else {
-                setPond(null);
-              }
-              setLoading(false);
-            });
-
-            const qCycles = query(collection(db, 'companies', cid, 'cycles'), orderBy('createdAt', 'asc'));
-            unsubCycles = onSnapshot(qCycles, (snapshot) => {
-              setCycles(snapshot.docs.map((d) => ({ id: d.id, ...d.data() } as FarmCycle)));
-            });
-          } else if (!cid) {
-            cleanCompanyListeners();
-            currentCompanyId = null;
-            setPond(null);
-            setCycles([]);
-            setLoading(false);
-          }
-        });
-      } else {
-        setPond(null);
-        setCycles([]);
-        setCompanyId(null);
-        setUserRole(undefined);
-        setLoading(false);
-      }
+    if (!companyId || !id || !pondKey) return;
+    let active = true;
+    const unsubPond = onSnapshot(doc(db, 'companies', companyId, 'ponds', id), (snapshot) => {
+      if (!active) return;
+      setPondState({
+        key: pondKey,
+        pond: snapshot.exists() ? ({ id: snapshot.id, ...snapshot.data() } as Pond) : null,
+      });
+    }, () => {
+      if (!active) return;
+      setPondState({ key: pondKey, pond: null });
     });
     return () => {
-      unsubAuth();
-      if (unsubUser) unsubUser();
-      cleanCompanyListeners();
+      active = false;
+      unsubPond();
     };
-  }, [id]);
+  }, [companyId, id, pondKey]);
+
+  const pond = pondKey && pondState.key === pondKey ? pondState.pond : null;
+  const loading = authLoading || companyLoading || (Boolean(pondKey) && pondState.key !== pondKey);
 
   const isEnterpriseTechnician = company?.businessSize === 'enterprise' && userRole === 'technician';
 
   const hasPondAccess = !isEnterpriseTechnician
     || (typeof pond?.blockId === 'string' && assignedBlockIds.has(pond.blockId));
+
+  const harvests = useCompanyHarvestRecords<HarvestRecordForReadiness>('desc', Boolean(companyId && id && pond && hasPondAccess));
 
   const hasPermission = useFarmPermissions();
 

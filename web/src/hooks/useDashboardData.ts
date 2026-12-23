@@ -7,6 +7,7 @@ import {
   collection,
   type DocumentData,
   doc,
+  getCountFromServer,
   getDocs,
   limit as limitQuery,
   onSnapshot,
@@ -96,14 +97,28 @@ function useCompanySubcollection<T>(
   return { ...state, data, ...dashboardContext };
 }
 
-export function useCompanyPonds<T>(sort: 'asc' | 'desc' = 'desc', enabled = true) {
+export function useCompanyPonds<T, THarvest = HarvestRecordForReadiness>(
+  sort: 'asc' | 'desc' = 'desc',
+  enabledOrOptions: boolean | { enabled?: boolean; includeHarvests?: boolean } = true,
+) {
+  const enabled = typeof enabledOrOptions === 'boolean' ? enabledOrOptions : (enabledOrOptions.enabled ?? true);
+  const includeHarvests = typeof enabledOrOptions === 'boolean' ? true : (enabledOrOptions.includeHarvests ?? true);
   const constraints = useMemo(() => [orderBy('createdAt', sort)], [sort]);
   const state = useCompanySubcollection<T>('ponds', constraints, enabled);
-  const harvests = useCompanyHarvestRecords<HarvestRecordForReadiness>('desc', enabled);
-  const data = useMemo(() => state.data.map(pond => !harvests.loading && !harvests.error
-    ? withFinalHarvestDates(pond as T & PondCycleIdentity, harvests.data)
-    : pond), [state.data, harvests.data, harvests.loading, harvests.error]);
-  return { ...state, data };
+  const harvests = useCompanyHarvestRecords<HarvestRecordForReadiness>('desc', enabled && includeHarvests);
+  const data = useMemo(() => {
+    if (!includeHarvests) return state.data;
+    return state.data.map(pond => !harvests.loading && !harvests.error
+      ? withFinalHarvestDates(pond as T & PondCycleIdentity, harvests.data)
+      : pond);
+  }, [state.data, includeHarvests, harvests.data, harvests.loading, harvests.error]);
+  return {
+    ...state,
+    data,
+    harvestRecords: harvests.data as unknown as THarvest[],
+    harvestsLoading: harvests.loading,
+    harvestsError: harvests.error,
+  };
 }
 
 export function useCompanyPhysicalPonds<T>(sort: 'asc' | 'desc' = 'asc') {
@@ -121,12 +136,12 @@ export function useCompanyCycles<T>(sort: 'asc' | 'desc' = 'asc', enabled = true
   return useCompanySubcollection<T>('cycles', constraints, enabled);
 }
 
-export function useCompanyFeeds<T>() {
-  return useCompanySubcollection<T>('feeds');
+export function useCompanyFeeds<T>(enabled = true) {
+  return useCompanySubcollection<T>('feeds', EMPTY_CONSTRAINTS, enabled);
 }
 
-export function useCompanyAdditives<T>() {
-  return useCompanySubcollection<T>('additives');
+export function useCompanyAdditives<T>(enabled = true) {
+  return useCompanySubcollection<T>('additives', EMPTY_CONSTRAINTS, enabled);
 }
 
 export function useCompanyHarvestRecords<T>(sort: 'asc' | 'desc' = 'desc', enabled = true) {
@@ -136,25 +151,25 @@ export function useCompanyHarvestRecords<T>(sort: 'asc' | 'desc' = 'desc', enabl
   return { ...state, data };
 }
 
-export function useCompanyLabReports<T>() {
+export function useCompanyLabReports<T>(enabled = true) {
   const constraints = useMemo(() => [orderBy('sampleDate', 'desc')], []);
-  return useCompanySubcollection<T>('labReports', constraints);
+  return useCompanySubcollection<T>('labReports', constraints, enabled);
 }
 
-export function useCompanyLabPdfUsage() {
+export function useCompanyLabPdfUsage(enabled = true) {
   const { companyId, scope } = useCompanyId();
   const subscribe = useCallback((next: (data: DocumentData) => void, fail: (error: Error) => void) => {
-    if (!companyId) return () => {};
+    if (!companyId || !enabled) return () => {};
     return onSnapshot(doc(db, 'companies', companyId, 'labUsage', 'pdfExtraction'),
       snapshot => next(snapshot.data() || EMPTY_DOCUMENT), fail);
-  }, [companyId]);
-  return useScopedSnapshot(scope, subscribe, EMPTY_DOCUMENT);
+  }, [companyId, enabled]);
+  return useScopedSnapshot(enabled ? scope : null, subscribe, EMPTY_DOCUMENT);
 }
 
-export function useCompanyAssets<T>() {
+export function useCompanyAssets<T>(enabled = true) {
   const { companyId, scope } = useCompanyId();
-  const reference = useMemo(() => companyId
-    ? query(collection(db, 'assets'), where('companyId', '==', companyId)) : null, [companyId]);
+  const reference = useMemo(() => companyId && enabled
+    ? query(collection(db, 'assets'), where('companyId', '==', companyId)) : null, [companyId, enabled]);
   const state = useQueryDocuments(scope, reference);
   const data = useMemo(() => state.data.map(item => ({ ...item.data(), id: item.id } as T)), [state.data]);
   return { ...state, data, companyId };
@@ -169,8 +184,8 @@ export function useCompanyMembers<T>() {
   return { ...state, data, companyId };
 }
 
-function useFinanceCollection<T>(collectionName: string, type: 'expense' | 'income', includeVoided: boolean) {
-  const state = useCompanySubcollection<DocumentData>(collectionName);
+function useFinanceCollection<T>(collectionName: string, type: 'expense' | 'income', includeVoided: boolean, enabled = true) {
+  const state = useCompanySubcollection<DocumentData>(collectionName, EMPTY_CONSTRAINTS, enabled);
   const data = useMemo(() => state.data
     .filter(item => includeVoided || !item.voided)
     // Sort locally so legacy entries without timestamp are not silently omitted.
@@ -179,9 +194,15 @@ function useFinanceCollection<T>(collectionName: string, type: 'expense' | 'inco
   return { ...state, data };
 }
 
-export function useFinanceRecords<TExpense, TRevenue>(includeVoided = false) {
-  const expenses = useFinanceCollection<TExpense>('expenses', 'expense', includeVoided);
-  const revenues = useFinanceCollection<TRevenue>('revenues', 'income', includeVoided);
+export function useFinanceRecords<TExpense, TRevenue>(
+  includeVoided = false,
+  options: boolean | { enabled?: boolean; includeExpenses?: boolean; includeRevenues?: boolean } = true,
+) {
+  const enabled = typeof options === 'boolean' ? options : (options.enabled ?? true);
+  const includeExpenses = typeof options === 'boolean' ? true : (options.includeExpenses ?? true);
+  const includeRevenues = typeof options === 'boolean' ? true : (options.includeRevenues ?? true);
+  const expenses = useFinanceCollection<TExpense>('expenses', 'expense', includeVoided, enabled && includeExpenses);
+  const revenues = useFinanceCollection<TRevenue>('revenues', 'income', includeVoided, enabled && includeRevenues);
   return {
     expenses: expenses.data, revenues: revenues.data,
     loading: expenses.loading || revenues.loading,
@@ -315,11 +336,15 @@ export function useMonitoredCompanies<T>() {
   return { ...state, data };
 }
 
-export function useInventoryFeeds<TFeed, TAdditive, TPond>() {
-  const feeds = useCompanyFeeds<DocumentData>();
-  const additives = useCompanyAdditives<DocumentData>();
+export function useInventoryFeeds<TFeed, TAdditive, TPond>(
+  options: boolean | { enabled?: boolean; includePonds?: boolean } = true,
+) {
+  const enabled = typeof options === 'boolean' ? options : (options.enabled ?? true);
+  const includePonds = typeof options === 'boolean' ? true : (options.includePonds ?? true);
+  const feeds = useCompanyFeeds<DocumentData>(enabled);
+  const additives = useCompanyAdditives<DocumentData>(enabled);
   const constraints = useMemo(() => [orderBy('pondName', 'asc')], []);
-  const ponds = useCompanySubcollection<TPond>('ponds', constraints);
+  const ponds = useCompanySubcollection<TPond>('ponds', constraints, enabled && includePonds);
   const feedData = useMemo(() => feeds.data.map(item => ({ ...item, itemName: item.feedName } as TFeed)), [feeds.data]);
   const additiveData = useMemo(() => additives.data.map(item => ({ ...item, itemName: item.additiveName } as TAdditive)), [additives.data]);
   return { feeds: feedData, additives: additiveData, ponds: ponds.data,
@@ -359,8 +384,8 @@ export function useUnreadNotificationsCount(options: { enabled?: boolean } = {})
 }
 
 export async function fetchCompanyPondCount(companyId: string) {
-  const snapshot = await getDocs(collection(db, 'companies', companyId, 'ponds'));
-  return snapshot.size;
+  const snapshot = await getCountFromServer(collection(db, 'companies', companyId, 'ponds'));
+  return snapshot.data().count;
 }
 
 export function companyDocRef(companyId: string, collectionName: string, documentId: string) {

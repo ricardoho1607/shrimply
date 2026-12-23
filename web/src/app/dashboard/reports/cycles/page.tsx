@@ -2,7 +2,7 @@
 
 import { showAppAlert } from '@/lib/appDialogs';
 
-import { Suspense, useEffect, useMemo, useState } from 'react';
+import { Suspense, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import {
@@ -12,14 +12,12 @@ import {
   Loader2,
   Lock,
 } from 'lucide-react';
-import { collection, onSnapshot, query, where } from 'firebase/firestore';
-import { db } from '@/lib/firebase';
 import { useAuth } from '@/contexts/AuthContext';
 import { useCurrency } from '@/contexts/CurrencyContext';
 import { useLanguage } from '@/contexts/LanguageContext';
 import {
+  useCompanyAssets,
   useCompanyCycles,
-  useCompanyHarvestRecords,
   useCompanyPonds,
   useFinanceRecords,
   useInventoryFeeds,
@@ -59,51 +57,34 @@ function CycleReportsContent() {
   const { company } = useAuth();
   const { t, currentLanguage } = useLanguage();
   const { formatCurrency } = useCurrency();
-  const { data: cycles, loading: cyclesLoading, error: cyclesError } = useCompanyCycles<CycleReportCycle>('desc');
-  const { data: ponds, loading: pondsLoading, error: pondsError } = useCompanyPonds<CycleReportPondSource>('desc');
-  const { data: harvestRecords, loading: harvestLoading, error: harvestError } = useCompanyHarvestRecords<CycleReportHarvestRecord>('desc');
-  const { feeds, additives, loading: inventoryLoading, error: inventoryError } = useInventoryFeeds<
-    CycleReportInventoryItem,
-    CycleReportInventoryItem,
-    CycleReportPondSource
-  >();
-  const { expenses, loading: financeLoading, error: financeError } = useFinanceRecords<CycleReportExpense, { id: string }>();
-  const [assets, setAssets] = useState<CycleReportAsset[]>([]);
-  const [assetsError, setAssetsError] = useState<Error | null>(null);
-  const [assetsLoading, setAssetsLoading] = useState(true);
-  const [pondChoice, setPondChoice] = useState<{ cycleId: string; ids: string[] } | null>(null);
-  const [activeTab, setActiveTab] = useState<TabKey>('overview');
-  const [exportLoading, setExportLoading] = useState(false);
-
   const hasPermission = useFarmPermissions();
   const hasFinanceAccess = hasPermission('viewReports')
     && hasPermission('viewFinance');
   const canExportReports = hasPermission('exportReports');
 
-  useEffect(() => {
-    if (!company?.id || !hasFinanceAccess) {
-      queueMicrotask(() => {
-        setAssets([]);
-        setAssetsLoading(false);
-      });
-      return;
-    }
-
-    queueMicrotask(() => { setAssetsLoading(true); setAssetsError(null); });
-    return onSnapshot(
-      query(collection(db, 'assets'), where('companyId', '==', company.id)),
-      (snapshot) => {
-        setAssets(snapshot.docs.map((asset) => ({ id: asset.id, ...asset.data() } as CycleReportAsset)));
-        setAssetsLoading(false);
-      },
-      (error) => {
-        console.error('Failed to load cycle report assets:', error);
-        setAssetsError(error);
-        setAssets([]);
-        setAssetsLoading(false);
-      },
-    );
-  }, [company?.id, hasFinanceAccess]);
+  const { data: cycles, loading: cyclesLoading, error: cyclesError } = useCompanyCycles<CycleReportCycle>('desc', hasFinanceAccess);
+  const {
+    data: ponds,
+    loading: pondsLoading,
+    error: pondsError,
+    harvestRecords,
+    harvestsLoading: harvestLoading,
+    harvestsError: harvestError,
+  } = useCompanyPonds<CycleReportPondSource, CycleReportHarvestRecord>('desc', { enabled: hasFinanceAccess });
+  const needsSelectedCycleData = hasFinanceAccess && Boolean(selectedCycleId);
+  const { feeds, additives, loading: inventoryLoading, error: inventoryError } = useInventoryFeeds<
+    CycleReportInventoryItem,
+    CycleReportInventoryItem,
+    CycleReportPondSource
+  >({ enabled: needsSelectedCycleData, includePonds: false });
+  const { expenses, loading: financeLoading, error: financeError } = useFinanceRecords<CycleReportExpense, { id: string }>(
+    false,
+    { enabled: needsSelectedCycleData, includeExpenses: true, includeRevenues: false },
+  );
+  const { data: assets, loading: assetsLoading, error: assetsError } = useCompanyAssets<CycleReportAsset>(needsSelectedCycleData);
+  const [pondChoice, setPondChoice] = useState<{ cycleId: string; ids: string[] } | null>(null);
+  const [activeTab, setActiveTab] = useState<TabKey>('overview');
+  const [exportLoading, setExportLoading] = useState(false);
 
   const reportableCycles = useMemo(() => getReportableCycles(cycles, ponds)
     .sort((first, second) => (

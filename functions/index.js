@@ -1,37 +1,169 @@
 const admin = require("./firebaseAdmin");
-const { assertCompanyMemberForCallable } = require("./shared/companyAccess");
 
 admin.initializeApp();
 
-Object.assign(exports, require("./testerRequests"));
-Object.assign(exports, require("./verificationEmail"));
-Object.assign(exports, require("./teamAccess"));
-const { consultantWorkspace, refreshConsultantPond } = require("./consultants");
-Object.assign(exports, { consultantWorkspace, refreshConsultantPond });
-Object.assign(exports, require("./orson"));
-Object.assign(exports, require("./adminMetrics"));
-Object.assign(exports, require("./orsonLearning")({
-  admin,
-  assertCompanyMemberForCallable,
-}));
-Object.assign(exports, require("./adminIntelligence")({ admin }));
-Object.assign(exports, require("./operationalNotifications")({ admin, assertCompanyMemberForCallable }));
-exports.onPondInboxChange = require("./pondInbox").onPondInboxChange;
-Object.assign(exports, require("./billing"));
-Object.assign(exports, require("./referrals"));
+let companyAccessModule;
+const getAssertCompanyMemberForCallable = () =>
+  (companyAccessModule ||= require("./shared/companyAccess")).assertCompanyMemberForCallable;
 
-Object.assign(exports, require('./diseasePrivacy'));
+const lazyModule = (loader, names) => {
+  let loaded;
+  const load = () => (loaded ||= loader());
+  for (const name of names) {
+    Object.defineProperty(exports, name, {
+      enumerable: true,
+      configurable: true,
+      get: () => load()[name],
+    });
+  }
+};
 
-Object.assign(exports, require('./orsonAgent'));
-
-const { readOnlyApi } = require('./readOnlyApi');
-exports.readOnlyApi = readOnlyApi;
-exports.founderDashboardApi = require('./founderDashboard').founderDashboardApi;
-exports.reconcileFounderAccess = require('./founderDashboard').reconcileFounderAccess;
-
-Object.assign(exports, require("./sop"));
-Object.assign(exports, require('./webEfficiency'));
-exports.updateInventoryHistory = require('./inventoryHistory').updateInventoryHistory;
-exports.recordSupplierReturn = require('./supplierReturns').recordSupplierReturn;
-exports.recordSupplierReturnBatch = require('./supplierReturns').recordSupplierReturnBatch;
-exports.recordCreditedPurchasePayment = require('./supplierReturns').recordCreditedPurchasePayment;
+lazyModule(() => require("./testerRequests"), [
+  "requestAndroidTesterAccess",
+]);
+lazyModule(() => require("./verificationEmail"), [
+  "sendVerificationEmail",
+]);
+lazyModule(() => require("./teamAccess"), [
+  "createCompanyInvite",
+  "revokeCompanyInvite",
+  "listCompanyInvites",
+  "acceptCompanyInvite",
+  "createCompanyJoinRequest",
+  "processCompanyJoinRequest",
+  "removeCompanyMember",
+  "requestCompanyDeletion",
+  "approveCompanyDeletion",
+  "cancelCompanyDeletion",
+]);
+lazyModule(() => require("./consultants"), [
+  "consultantWorkspace",
+  "refreshConsultantPond",
+]);
+lazyModule(() => require("./orson"), [
+  "getOrsonMortalityContext",
+  "consultantInsights",
+  "generateOrsonResponse",
+  "extractLabReportFromPdf",
+  "deleteConfirmedLabReport",
+  "processConfirmedLabReport",
+  "notifyNearbyFarmsOnDiseaseReport",
+  "orsonProactiveConsultant",
+  "orsonDailySupervisor",
+  "onOrsonDailyScheduleCompanyChange",
+]);
+lazyModule(() => require("./adminMetrics"), [
+  "hardDeleteCompany",
+  "getAdminMetrics",
+]);
+lazyModule(
+  () => require("./orsonLearning")({
+    admin,
+    assertCompanyMemberForCallable: getAssertCompanyMemberForCallable(),
+  }),
+  [
+    "recordOrsonPrediction",
+    "orsonPondCycleLearning",
+    "orsonFarmCycleLearning",
+  ],
+);
+lazyModule(() => require("./adminIntelligence")({ admin }), [
+  "searchAdminAccounts",
+  "getAdminAccountIntelligence",
+  "deleteAdminUser",
+]);
+lazyModule(
+  () => require("./operationalNotifications")({
+    admin,
+    assertCompanyMemberForCallable: getAssertCompanyMemberForCallable(),
+  }),
+  [
+    "ensureOperationalSummary",
+    "refreshOperationalSummaries",
+    "onFeedOperationalChange",
+    "onAdditiveOperationalChange",
+    "onAssetOperationalChange",
+    "onNotificationOperationalChange",
+  ],
+);
+lazyModule(() => require("./pondInbox"), [
+  "onPondInboxChange",
+]);
+lazyModule(() => require("./billing"), [
+  "initializeCompanyPlan",
+  "getCompanyBillingSummary",
+  "createCompanyPhysicalPond",
+  "trackPhysicalPondDeletion",
+  "createMidtransPlanPayment",
+  "midtransBillingWebhook",
+  "scheduleCompanyPlanChange",
+  "expireCompanyPlans",
+]);
+lazyModule(() => require("./referrals"), [
+  "saveReferralInvite",
+  "getReferralDashboard",
+  "requestReferralPayout",
+  "manageReferralPayout",
+]);
+lazyModule(() => require("./diseasePrivacy"), [
+  "publishPublicDiseaseAlert",
+  "normalizeNotificationTimestamp",
+]);
+lazyModule(() => require("./orsonAgent"), [
+  "executeOrsonAction",
+  "confirmOrsonOperation",
+  "getOrsonOperation",
+  "getOrsonAgentCatalog",
+  "extractFarmDocument",
+  "cleanupOrsonUploads",
+]);
+lazyModule(() => require("./readOnlyApi"), [
+  "readOnlyApi",
+]);
+lazyModule(() => require("./founderDashboard"), [
+  "founderDashboardApi",
+  "reconcileFounderAccess",
+]);
+lazyModule(() => require("./sop"), [
+  "getSopHistory",
+  "getSopWorkspace",
+  "previewSopPondChange",
+  "checkSopStageGate",
+  "sopCommand",
+  "deleteSop",
+  "runSopScheduler",
+  "onSopPondsEvidence",
+  "onSopWaterObservationsEvidence",
+  "onSopFeedsEvidence",
+  "onSopAdditivesEvidence",
+  "onSopHarvestRecordsEvidence",
+  "onSopLabReportsEvidence",
+  "onSopPhysicalPondsEvidence",
+  "onSopBlocksEvidence",
+  "onSopCyclesEvidence",
+  "onSopAssetEvidence",
+  "assistSop",
+  "assessSopSubmission",
+  "deliverSopNotifications",
+  "deliverCriticalSopPush",
+  "notifySopWithdrawal",
+  "retrySopWithdrawals",
+  "getSopVersions",
+]);
+lazyModule(() => require("./webEfficiency"), [
+  "getWebPondOverview",
+  "getWebPondOverviewSingapore",
+  "getWebFinanceView",
+  "onWebExpenseChange",
+  "onWebRevenueChange",
+  "onWebPondChange",
+  "onWebHarvestChange",
+]);
+lazyModule(() => require("./inventoryHistory"), [
+  "updateInventoryHistory",
+]);
+lazyModule(() => require("./supplierReturns"), [
+  "recordSupplierReturn",
+  "recordSupplierReturnBatch",
+  "recordCreditedPurchasePayment",
+]);

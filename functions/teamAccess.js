@@ -184,9 +184,10 @@ exports.listCompanyInvites = onCall(async (request) => {
   if (!companyId || companyId.length > 160) throw new HttpsError("invalid-argument", "A valid company is required.");
 
   const db = admin.firestore();
+  const guardedUserSnap = request._guardedAccess?.uid === uid ? request._guardedAccess.userSnap : null;
   const [companySnap, userSnap, invitesSnap] = await Promise.all([
     db.collection("companies").doc(companyId).get(),
-    db.collection("users").doc(uid).get(),
+    guardedUserSnap ? Promise.resolve(guardedUserSnap) : db.collection("users").doc(uid).get(),
     db.collection("companyInvites").where("companyId", "==", companyId).get(),
   ]);
   const company = companySnap.exists ? { ...companySnap.data(), id: companySnap.id } : null;
@@ -243,7 +244,10 @@ exports.acceptCompanyInvite = onCall(async (request) => {
     : null;
 
   if (!targetCompanyRef) {
-    const companiesSnapshot = await db.collection("companies").get();
+    const companiesCollection = db.collection("companies");
+    const companiesSnapshot = await (typeof companiesCollection.select === "function"
+      ? companiesCollection.select("pendingInvites")
+      : companiesCollection).get();
     for (const companyDoc of companiesSnapshot.docs) {
       const companyData = companyDoc.data();
       const invite = Array.isArray(companyData.pendingInvites)

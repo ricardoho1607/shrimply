@@ -97,8 +97,13 @@ const createDirectoryHandler = (admin) => onCall({ timeoutSeconds: 60, memory: "
   ]);
   const companiesById = new Map(companiesSnapshot.docs.map((document) => [document.id, document]));
   const billingByCompany = new Map();
-  await Promise.all(companiesSnapshot.docs.map(async (companyDocument) => {
-    billingByCompany.set(companyDocument.id, await getBilling(companyDocument.ref));
+  const billingConcurrency = 15;
+  let billingCursor = 0;
+  await Promise.all(Array.from({ length: Math.min(billingConcurrency, companiesSnapshot.docs.length) }, async () => {
+    while (billingCursor < companiesSnapshot.docs.length) {
+      const companyDocument = companiesSnapshot.docs[billingCursor++];
+      billingByCompany.set(companyDocument.id, await getBilling(companyDocument.ref));
+    }
   }));
 
   const rows = usersSnapshot.docs.map((userDocument) => {

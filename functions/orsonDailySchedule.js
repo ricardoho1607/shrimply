@@ -40,6 +40,19 @@ async function seedSchedules(db, now) {
   await marker.set({ version: VERSION });
 }
 
+const DAILY_CONCURRENCY = 8;
+
+async function runWithConcurrency(items, concurrency, worker) {
+  let cursor = 0;
+  const runners = Array.from({ length: Math.min(concurrency, items.length) }, async () => {
+    while (cursor < items.length) {
+      const index = cursor++;
+      await worker(items[index], index);
+    }
+  });
+  await Promise.all(runners);
+}
+
 async function runScheduledDailySupervisor({ db, now = new Date(), readers = {}, batchSize = 100 }) {
   await seedSchedules(db, now);
   let processedCount = 0, completedCount = 0, failedCount = 0, skippedCount = 0;
@@ -48,12 +61,12 @@ async function runScheduledDailySupervisor({ db, now = new Date(), readers = {},
     const due = await db.collection('orsonDailySchedules').where('nextCheckAt', '<=', now.getTime())
       .orderBy('nextCheckAt').limit(batchSize).get();
     if (due.empty) break;
-    for (const slot of due.docs) {
+    await runWithConcurrency(due.docs, DAILY_CONCURRENCY, async slot => {
       const schedule = slot.data();
       const company = await db.doc(`companies/${slot.id}`).get();
-      if (!company.exists) { await slot.ref.delete(); continue; }
+      if (!company.exists) { await slot.ref.delete(); return; }
       const zone = resolveCompanyTimeZone(company.data()).timeZone;
-      if (zone !== schedule.timeZone) { await ensureFarmSchedule(db, slot.id, company.data(), now, true); continue; }
+      if (zone !== schedule.timeZone) { await ensureFarmSchedule(db, slot.id, company.data(), now, true); return; }
       const day = getCalendarDayKey(zone, now);
       let completedDay = schedule.completedDay || null;
       // The evening slot is only a retry; don't re-read farm data after morning success.
@@ -76,7 +89,7 @@ async function runScheduledDailySupervisor({ db, now = new Date(), readers = {},
         transaction.update(slot.ref, { ...nextDeliverySlot(zone, now), completedDay });
       });
       processedCount++;
-    }
+    });
     if (due.size < batchSize) break;
   }
   return { processedCount, completedCount, failedCount, skippedCount };

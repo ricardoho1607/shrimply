@@ -36,9 +36,13 @@ const assertCompanyMemberForCallable = async (db, uid, companyId, permission, op
     return promise;
   };
 
+  const guardedUserSnap = options?.request?._guardedAccess?.uid === uid
+    ? options.request._guardedAccess.userSnap
+    : undefined;
+
   const [companySnap, userSnap] = await Promise.all([
     getCachedDoc("companies", companyId, options?.companySnap),
-    getCachedDoc("users", uid, options?.userSnap),
+    getCachedDoc("users", uid, options?.userSnap ?? guardedUserSnap),
   ]);
   if (!companySnap.exists) {
     throw new HttpsError("not-found", "Company not found.");

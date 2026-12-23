@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+import { createContext, useCallback, useContext, useState, useEffect, useMemo, ReactNode } from 'react';
 import { doc, updateDoc } from 'firebase/firestore';
 import { Language } from '../translations';
 import { useAuth } from './AuthContext';
@@ -152,14 +152,14 @@ export const CurrencyProvider = ({ children }: { children: ReactNode }) => {
     });
   }, [authLoading, company?.id, companyCurrency, companyLoading]);
 
-  const applyCurrency = (currency: Currency) => {
+  const applyCurrency = useCallback((currency: Currency) => {
     setCurrentCurrency(currency);
     setCurrencyConfig(CURRENCIES[currency]);
     localStorage.setItem('@currency', currency);
-  };
+  }, []);
 
   // Set currency
-  const setCurrency = async (currency: Currency) => {
+  const setCurrency = useCallback(async (currency: Currency) => {
     if (!CURRENCIES[currency]) return;
 
     if (company?.id) {
@@ -168,24 +168,24 @@ export const CurrencyProvider = ({ children }: { children: ReactNode }) => {
     applyCurrency(currency);
     setAutoSyncEnabledState(false);
     localStorage.setItem('@currencyAutoSync', 'false');
-  };
+  }, [applyCurrency, company?.id]);
 
   // Set auto-sync enabled
-  const setAutoSyncEnabled = async (enabled: boolean) => {
+  const setAutoSyncEnabled = useCallback(async (enabled: boolean) => {
     setAutoSyncEnabledState(enabled);
     localStorage.setItem('@currencyAutoSync', enabled.toString());
-  };
+  }, []);
 
   // Sync currency with language (called when language changes)
-  const syncCurrencyWithLanguage = async (language: Language) => {
+  const syncCurrencyWithLanguage = useCallback(async (language: Language) => {
     if (!autoSyncEnabled || company?.id) return;
 
     const newCurrency = LANGUAGE_TO_CURRENCY[language] || defaultCurrency;
     applyCurrency(newCurrency);
-  };
+  }, [applyCurrency, autoSyncEnabled, company?.id]);
 
   // Format currency with proper separators and symbol
-  const formatCurrency = (
+  const formatCurrency = useCallback((
     amount: number,
     options: { showSymbol?: boolean; showCode?: boolean } = { showSymbol: true, showCode: false }
   ): string => {
@@ -217,21 +217,30 @@ export const CurrencyProvider = ({ children }: { children: ReactNode }) => {
     } else {
       return formattedAmount;
     }
-  };
+  }, [currentCurrency]);
+
+  const contextValue = useMemo<CurrencyContextType>(() => ({
+    currentCurrency,
+    currencyConfig,
+    setCurrency,
+    formatCurrency,
+    autoSyncEnabled,
+    setAutoSyncEnabled,
+    syncCurrencyWithLanguage,
+    isCurrencyLoaded,
+  }), [
+    currentCurrency,
+    currencyConfig,
+    setCurrency,
+    formatCurrency,
+    autoSyncEnabled,
+    setAutoSyncEnabled,
+    syncCurrencyWithLanguage,
+    isCurrencyLoaded,
+  ]);
 
   return (
-    <CurrencyContext.Provider
-      value={{
-        currentCurrency,
-        currencyConfig,
-        setCurrency,
-        formatCurrency,
-        autoSyncEnabled,
-        setAutoSyncEnabled,
-        syncCurrencyWithLanguage,
-        isCurrencyLoaded,
-      }}
-    >
+    <CurrencyContext.Provider value={contextValue}>
       {children}
     </CurrencyContext.Provider>
   );

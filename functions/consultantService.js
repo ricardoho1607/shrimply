@@ -31,13 +31,15 @@ function createConsultantService({ db, now = Date.now, generateInsights }) {
   async function authorize(
     uid,
     companyId,
-    { pondId, manage = false, permission, tx } = {},
+    { pondId, manage = false, permission, tx, userSnap: providedUserSnap } = {},
   ) {
     P.id(companyId);
     if (pondId) P.id(pondId);
     const [companySnap, userSnap, accessSnap] = await Promise.all([
       read(db.doc(`companies/${companyId}`), tx),
-      read(db.doc(`users/${uid}`), tx),
+      !tx && providedUserSnap
+        ? Promise.resolve(providedUserSnap)
+        : read(db.doc(`users/${uid}`), tx),
       read(grantRef(companyId, uid), tx),
     ]);
     if (
@@ -137,7 +139,8 @@ function createConsultantService({ db, now = Date.now, generateInsights }) {
   async function enableCompany(companyId) {
     const marker = db.doc(`consultantCompanies/${companyId}`);
     const state = await marker.get();
-    if (state.data()?.ready) return;
+    const existingData = state.data();
+    if (existingData?.ready) return existingData;
     await marker.set({ enabled: true }, { merge: true });
     let cursor;
     // Backfill once. Existing records remain in their original collections.
@@ -156,6 +159,7 @@ function createConsultantService({ db, now = Date.now, generateInsights }) {
       cursor = page.docs.at(-1);
     }
     await marker.set({ ready: true }, { merge: true });
+    return { ...(existingData || {}), enabled: true, ready: true };
   }
   function visibleNote(ctx, note) {
     return (
@@ -190,10 +194,7 @@ function createConsultantService({ db, now = Date.now, generateInsights }) {
       .sort((a, b) => b.updatedAt - a.updatedAt);
   }
   async function clientFor(ctx) {
-    await enableCompany(ctx.companyId);
-    const marker = (
-      await db.doc(`consultantCompanies/${ctx.companyId}`).get()
-    ).data();
+    const marker = await enableCompany(ctx.companyId);
     let docs;
     if (ctx.grant.allPonds) {
       const snapshot = await db
@@ -237,8 +238,7 @@ function createConsultantService({ db, now = Date.now, generateInsights }) {
     const ponds = summaries
       .filter(Boolean)
       .map((p) => ({ ...p, targets: P.targets(marker?.targets) }));
-    const notes = await notesFor(ctx);
-    await recheck(ctx);
+    const [notes] = await Promise.all([notesFor(ctx), recheck(ctx)]);
     return {
       companyId: ctx.companyId,
       companyName: P.text(ctx.company.companyName) || "Company",
@@ -262,7 +262,12 @@ function createConsultantService({ db, now = Date.now, generateInsights }) {
         "permission-denied",
         "Verify your email address first.",
       );
-    const profile = (await db.doc(`users/${uid}`).get()).data();
+    const guardedUserSnap =
+      request._guardedAccess?.uid === uid
+        ? request._guardedAccess.userSnap
+        : null;
+    const userSnap = guardedUserSnap || (await db.doc(`users/${uid}`).get());
+    const profile = userSnap.data();
     if (!profile || profile.founderAccessSuspended === true) fail();
     const email = P.text(request.auth.token.email, 254).toLowerCase();
     const data = request.data || {};
@@ -288,7 +293,9 @@ function createConsultantService({ db, now = Date.now, generateInsights }) {
         const grant = doc.data();
         if (grant.status !== "active") continue;
         try {
-          clients.push(await clientFor(await authorize(uid, grant.companyId)));
+          clients.push(
+            await clientFor(await authorize(uid, grant.companyId, { userSnap })),
+          );
         } catch (error) {
           if (["permission-denied", "not-found"].includes(error.code)) continue;
           clients.push({
@@ -346,6 +353,7 @@ function createConsultantService({ db, now = Date.now, generateInsights }) {
     if (action === "pin") {
       const ctx = await authorize(uid, P.id(data.companyId), {
         pondId: P.id(data.pondId),
+        userSnap,
       });
       const ref = db.doc(`consultantPreferences/${uid}`),
         pin = JSON.stringify([ctx.companyId, data.pondId]);
@@ -494,8 +502,8 @@ function createConsultantService({ db, now = Date.now, generateInsights }) {
     }
     const companyId = P.id(data.companyId);
     if (action === "manage") {
-      const ctx = await authorize(uid, companyId, { manage: true });
-      const [grants, invitations, ponds, marker] = await Promise.all([
+      const ctx = await authorize(uid, companyId, { manage: true, userSnap });
+      const [grants, invitations, ponds, marker, notes] = await Promise.all([
         db
           .collection("consultantAccess")
           .where("companyId", "==", companyId)
@@ -512,8 +520,8 @@ function createConsultantService({ db, now = Date.now, generateInsights }) {
           .limit(2000)
           .get(),
         db.doc(`consultantCompanies/${companyId}`).get(),
+        notesFor(ctx),
       ]);
-      const notes = await notesFor(ctx);
       await recheck(ctx);
       return {
         companyId,
@@ -648,14 +656,17 @@ function createConsultantService({ db, now = Date.now, generateInsights }) {
       return { ok: true, noteId };
     }
     if (action === "samplingReport" || action === "samplingDates") {
-      const ctx = await authorize(uid, companyId, { permission: "exportReports" });
+      const ctx = await authorize(uid, companyId, {
+        permission: "exportReports",
+        userSnap,
+      });
       const result = await readConsultantSampling(db, ctx, data, now());
       await recheck(ctx);
       return result;
     }
     if (action === "labResults") {
       const pondId = P.id(data.pondId);
-      const ctx = await authorize(uid, companyId, { pondId });
+      const ctx = await authorize(uid, companyId, { pondId, userSnap });
       const page = await readConsultantLabs(
         db,
         ctx,
@@ -667,7 +678,10 @@ function createConsultantService({ db, now = Date.now, generateInsights }) {
       return page;
     }
     if (action === "insights" && data.blockKey !== undefined) {
-      const ctx = await authorize(uid, companyId, { permission: "useOrson" });
+      const ctx = await authorize(uid, companyId, {
+        permission: "useOrson",
+        userSnap,
+      });
       const blockKey = data.blockKey;
       if (
         typeof blockKey !== "string" ||
@@ -729,6 +743,7 @@ function createConsultantService({ db, now = Date.now, generateInsights }) {
       const pondId = P.id(data.pondId);
       const ctx = await authorize(uid, companyId, {
         pondId,
+        userSnap,
         permission:
           action === "export"
             ? "exportReports"
@@ -736,14 +751,13 @@ function createConsultantService({ db, now = Date.now, generateInsights }) {
               ? "useOrson"
               : undefined,
       });
-      const pondSnap = await db
-        .doc(`companies/${companyId}/ponds/${pondId}`)
-        .get();
+      const [pondSnap, markerSnap] = await Promise.all([
+        db.doc(`companies/${companyId}/ponds/${pondId}`).get(),
+        db.doc(`consultantCompanies/${companyId}`).get(),
+      ]);
       if (!pondSnap.exists)
         throw new HttpsError("not-found", "Pond not found.");
-      const marker = (
-        await db.doc(`consultantCompanies/${companyId}`).get()
-      ).data();
+      const marker = markerSnap.data();
       const pond = {
         ...P.summarizePond(
           companyId,
