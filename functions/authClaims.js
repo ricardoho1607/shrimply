@@ -341,7 +341,6 @@ const syncUserAuthClaims = onDocumentWritten(
     document: "users/{uid}",
     region: "asia-southeast1",
     retry: true,
-    serviceAccount: AUTH_CLAIMS_SERVICE_ACCOUNT,
   },
   (event) => handleUserDocumentWritten(event),
 );
@@ -351,7 +350,6 @@ const syncCompanyAuthClaims = onDocumentWritten(
     document: "companies/{companyId}",
     region: "asia-southeast1",
     retry: true,
-    serviceAccount: AUTH_CLAIMS_SERVICE_ACCOUNT,
   },
   (event) => handleCompanyDocumentWritten(event),
 );

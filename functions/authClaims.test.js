@@ -379,11 +379,10 @@ test("trigger handlers fast-exit on unrelated writes and sync affected members o
   assert.equal(authState.get("u-added").customClaims.cid, "farm-1");
 });
 
-test("Firestore triggers target asia-southeast1 with retry and Auth write service account", () => {
+test("Firestore triggers target asia-southeast1 with retry enabled", () => {
   for (const fn of [syncUserAuthClaims, syncCompanyAuthClaims]) {
     assert.deepEqual(fn.__endpoint.region, ["asia-southeast1"]);
     assert.equal(fn.__endpoint.eventTrigger.retry, true);
-    assert.equal(fn.__endpoint.serviceAccountEmail, AUTH_CLAIMS_SERVICE_ACCOUNT);
   }
 });
 
