@@ -60,4 +60,4 @@ const guardOrsonNitrogenAnswer = async ({ answer, question, prompt, generate }) 
   }
 };
 
-module.exports = { ORSON_NITROGEN_SAFETY_RULES, hasUnsafeAmmoniaTarget, guardOrsonNitrogenAnswer };
+module.exports = { ORSON_NITROGEN_SAFETY_RULES, hasUnsafeAmmoniaTarget, hasAmmoniaIonError, guardOrsonNitrogenAnswer };

@@ -93,6 +93,7 @@ const setupLegacyNotificationChecker = (companyId: string, companyTimeZone?: str
       scheduleCheck();
     });
 
+    let assetCleanup: (() => void) | null = null;
     const idleTask = requestIdleCallback(() => {
       if (cancelled) return;
 
@@ -104,9 +105,17 @@ const setupLegacyNotificationChecker = (companyId: string, companyTimeZone?: str
         console.error('[NotificationChecker] non-critical inventory setup failed:', error);
       }
 
-      void useAssetStore.getState().initializeForCompany(companyId).catch((error) => {
-        console.error('[NotificationChecker] non-critical asset setup failed:', error);
-      });
+      void useAssetStore.getState().initializeForCompany(companyId)
+        .then((release) => {
+          if (cancelled) {
+            release();
+            return;
+          }
+          assetCleanup = release;
+        })
+        .catch((error) => {
+          console.error('[NotificationChecker] non-critical asset setup failed:', error);
+        });
 
       checkInterval = setInterval(() => void runChecks(), CHECK_INTERVAL_MS);
       if (__DEV__) console.log('[NotificationChecker] periodic check scheduled');
@@ -124,7 +133,12 @@ const setupLegacyNotificationChecker = (companyId: string, companyTimeZone?: str
       } catch (error) {
         console.error('[NotificationChecker] inventory cleanup failed:', error);
       }
-      useAssetStore.getState().cleanup();
+      try {
+        assetCleanup?.();
+      } catch (error) {
+        console.error('[NotificationChecker] asset cleanup failed:', error);
+      }
+      assetCleanup = null;
       if (__DEV__) console.log('[NotificationChecker] cleanup');
     };
 };

@@ -456,3 +456,83 @@ test("backfill script defaults to dry-run, rejects conflicting flags, and update
   assert.equal(setCalls[0].claims.cid, "farm-1");
   assert.equal(setCalls[0].claims.co, true);
 });
+
+test("handleUserDocumentWritten swallows non-retryable Auth and payload-size errors", async () => {
+  const snap = (data) => (data ? { exists: true, data: () => data } : { exists: false, data: () => undefined });
+  const db = {
+    collection: () => ({
+      doc: () => ({
+        get: async () => ({ exists: true, data: () => ({ ownerId: "u-perm", teamMembers: ["u-perm"] }) }),
+      }),
+    }),
+  };
+
+  const permDeniedAuth = {
+    getUser: async (uid) => ({ uid, customClaims: {} }),
+    setCustomUserClaims: async () => {
+      throw Object.assign(new Error("Insufficient permission"), { code: "auth/insufficient-permission" });
+    },
+  };
+  const permResult = await handleUserDocumentWritten(
+    {
+      params: { uid: "u-perm" },
+      data: { before: snap(null), after: snap({ companyId: "farm-1", role: "owner" }) },
+    },
+    { db, auth: permDeniedAuth },
+  );
+  assert.equal(permResult.updated, false);
+  assert.equal(permResult.skipped, "non-retryable-error");
+  assert.equal(permResult.errorCode, "auth/insufficient-permission");
+
+  const hugeClaimsAuth = {
+    getUser: async (uid) => ({ uid, customClaims: { legacyBlob: "x".repeat(920) } }),
+    setCustomUserClaims: async () => {
+      throw new Error("should not be called when payload overflows");
+    },
+  };
+  const sizeResult = await handleUserDocumentWritten(
+    {
+      params: { uid: "u-perm" },
+      data: { before: snap(null), after: snap({ companyId: "farm-1", role: "owner" }) },
+    },
+    { db, auth: hugeClaimsAuth },
+  );
+  assert.equal(sizeResult.updated, false);
+  assert.equal(sizeResult.skipped, "non-retryable-error");
+  assert.equal(sizeResult.errorCode, "auth-claims/payload-too-large");
+});
+
+test("handleCompanyDocumentWritten isolates per-member failures and syncs healthy members", async () => {
+  const snap = (data) => (data ? { exists: true, data: () => data } : { exists: false, data: () => undefined });
+  const updatedUids = [];
+  const db = {
+    collection: (col) => ({
+      doc: (id) => ({
+        get: async () => {
+          if (col === "users") return { exists: true, data: () => ({ companyId: "farm-1", role: "technician" }) };
+          return { exists: true, data: () => ({ ownerId: "owner-1", teamMembers: ["owner-1", "u-bad", "u-good"] }) };
+        },
+      }),
+    }),
+  };
+  const auth = {
+    getUser: async (uid) => ({ uid, customClaims: uid === "u-bad" ? { huge: "y".repeat(930) } : {} }),
+    setCustomUserClaims: async (uid) => {
+      updatedUids.push(uid);
+    },
+  };
+
+  const result = await handleCompanyDocumentWritten(
+    {
+      params: { companyId: "farm-1" },
+      data: {
+        before: snap({ ownerId: "owner-1", teamMembers: ["owner-1"] }),
+        after: snap({ ownerId: "owner-1", teamMembers: ["owner-1", "u-bad", "u-good"] }),
+      },
+    },
+    { db, auth },
+  );
+  assert.deepEqual(updatedUids, ["u-good"]);
+  assert.equal(result.results.find((item) => item.uid === "u-bad")?.skipped, "non-retryable-error");
+  assert.equal(result.results.find((item) => item.uid === "u-good")?.updated, true);
+});

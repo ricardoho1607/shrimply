@@ -57,29 +57,43 @@ const guardFeedAdvice = (text, question) => {
 // Check each complete sentence or paragraph before streaming it to the client.
 // Patterns never cross sentence-ending punctuation, so flushing safe sentences
 // cuts TTFT without letting split quantities bypass the check.
-const createFeedAdviceStream = (onTextDelta, question) => {
-  let pending = '', streamed = '', blocked = false;
-  const emit = async text => { if (text) { streamed += text; await onTextDelta?.(text); } };
+const createFeedAdviceStream = (onTextDelta, question, options = {}) => {
+  const { guardFeed = true, shouldSuppressSegment } = options;
+  let pending = '', streamed = '', blocked = false, suppressed = false;
+  const emit = async text => { if (text && !suppressed) { streamed += text; await onTextDelta?.(text); } };
+  const checkSegment = segment => {
+    if (typeof shouldSuppressSegment === 'function' && shouldSuppressSegment(segment)) {
+      suppressed = true;
+      return { text: '', blocked: true, suppressed: true };
+    }
+    return guardFeed ? { ...guardFeedAdvice(segment, question), suppressed: false } : { text: segment, blocked: false, suppressed: false };
+  };
   return {
     async push(delta) {
+      if (suppressed) return;
       pending += delta;
       let boundary;
-      while ((boundary = STREAM_BOUNDARY.exec(pending))) {
+      while (!suppressed && (boundary = STREAM_BOUNDARY.exec(pending))) {
         const end = boundary.index + boundary[0].length;
         const segment = pending.slice(0, end);
-        const checked = guardFeedAdvice(segment, question);
+        const checked = checkSegment(segment);
         blocked ||= checked.blocked;
-        await emit(checked.text);
+        if (!checked.suppressed) await emit(checked.text);
         pending = pending.slice(end);
       }
     },
     async finish(finalText) {
-      const checked = guardFeedAdvice(finalText, question);
-      blocked ||= checked.blocked;
-      if (!streamed) await emit(checked.text);
-      else if (checked.text.startsWith(streamed)) await emit(checked.text.slice(streamed.length));
+      if (typeof shouldSuppressSegment === 'function' && shouldSuppressSegment(finalText)) {
+        suppressed = true;
+      }
+      const checked = guardFeed ? guardFeedAdvice(finalText, question) : { text: String(finalText || ''), blocked: false };
+      blocked ||= checked.blocked || suppressed;
+      if (!suppressed) {
+        if (!streamed) await emit(checked.text);
+        else if (checked.text.startsWith(streamed)) await emit(checked.text.slice(streamed.length));
+      }
       pending = '';
-      return { text: checked.text, blocked };
+      return { text: checked.text, blocked, suppressed };
     },
   };
 };

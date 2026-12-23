@@ -10,8 +10,8 @@ import { LanguageProvider, useLanguage } from '../context/LanguageContext';
 import { CurrencyProvider } from '../context/CurrencyContext';
 import { LanguageCurrencySync } from '../context/LanguageCurrencySync';
 import { SidebarProvider } from '../context/sidebarContext';
-import { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Platform, Text, useWindowDimensions, View } from 'react-native';
+import { Component, type ErrorInfo, type ReactNode, useEffect, useMemo, useState } from 'react';
+import { ActivityIndicator, Platform, Pressable, Text, useWindowDimensions, View } from 'react-native';
 import StartupLogo from '../components/StartupLogo';
 import { RegularSidebar, BuyerSidebar, StaticSidebar, StaticBuyerSidebar } from './components/sidebarComponents';
 import MobileSidebarLayout from './components/MobileSidebarLayout';
@@ -280,26 +280,68 @@ function RootLayoutNav() {
   );
 }
 
+class RootErrorBoundary extends Component<
+  { children: ReactNode },
+  { hasError: boolean }
+> {
+  state = { hasError: false };
+
+  static getDerivedStateFromError() {
+    return { hasError: true };
+  }
+
+  componentDidCatch(error: Error, info: ErrorInfo) {
+    console.error('Unhandled mobile render error:', error, info.componentStack);
+    if (sentryDsn) {
+      Sentry.captureException(error, { extra: { componentStack: info.componentStack } });
+    }
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, backgroundColor: farmSurfaceColors.background }}>
+          <Text style={{ fontSize: 18, fontWeight: '700', color: '#0f172a', marginBottom: 8, textAlign: 'center' }}>
+            Something went wrong
+          </Text>
+          <Text style={{ fontSize: 14, color: '#475569', marginBottom: 20, textAlign: 'center' }}>
+            Please try reloading this screen.
+          </Text>
+          <Pressable
+            onPress={() => this.setState({ hasError: false })}
+            style={{ backgroundColor: '#1d4ed8', paddingHorizontal: 20, paddingVertical: 12, borderRadius: 10 }}
+          >
+            <Text style={{ color: '#ffffff', fontWeight: '600', fontSize: 15 }}>Try again</Text>
+          </Pressable>
+        </View>
+      );
+    }
+    return this.props.children;
+  }
+}
+
 function RootLayout() {
   // Keep the launch overlay outside the sync provider, which remounts on account changes.
   const [showStartup, setShowStartup] = useState(Platform.OS !== 'web');
 
   return (
     <LanguageProvider>
-      <CurrencyProvider>
-        <StartupUpdateManager />
-        <LanguageCurrencySync>
-          <AuthProvider>
+      <StartupUpdateManager />
+      <AuthProvider>
+        <CurrencyProvider>
+          <LanguageCurrencySync>
             <FirebaseSyncProvider>
               <SidebarProvider>
-                <RootLayoutNav />
+                <RootErrorBoundary>
+                  <RootLayoutNav />
+                </RootErrorBoundary>
                 <AppAlertHost />
               </SidebarProvider>
             </FirebaseSyncProvider>
-            {showStartup && <StartupLogo onFinish={() => setShowStartup(false)} />}
-          </AuthProvider>
-        </LanguageCurrencySync>
-      </CurrencyProvider>
+          </LanguageCurrencySync>
+        </CurrencyProvider>
+        {showStartup && <StartupLogo onFinish={() => setShowStartup(false)} />}
+      </AuthProvider>
     </LanguageProvider>
   );
 }

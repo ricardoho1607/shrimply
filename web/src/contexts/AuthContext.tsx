@@ -51,9 +51,8 @@ const OWNER_ROLES: UserRole[] = ['owner', 'co-owner'];
 const isOwnerRole = (role?: UserRole | null) => !!role && OWNER_ROLES.includes(role);
 
 const AUTH_CLAIMS_VERSION = 1;
-const TOKEN_REFRESH_DEBOUNCE_MS = 1200;
-const TOKEN_REFRESH_COOLDOWN_MS = 5000;
-const TOKEN_REFRESH_MAX_ATTEMPTS = 2;
+const TOKEN_REFRESH_BACKOFF_MS = [1200, 4000, 8000, 15000] as const;
+const TOKEN_REFRESH_MAX_ATTEMPTS = TOKEN_REFRESH_BACKOFF_MS.length;
 
 const normalizeClaimString = (value: unknown): string | null =>
   typeof value === 'string' && value.trim() ? value.trim() : null;
@@ -69,10 +68,12 @@ const normalizeClaimOverrides = (raw: unknown): Record<string, boolean> => {
 const claimsNeedRefreshForUser = (
   claims: Record<string, unknown>,
   userData: Pick<User, 'companyId' | 'role' | 'permissionOverrides' | 'founderAccessSuspended'>,
+  isCompanyOwner?: boolean,
 ): boolean => {
   if (claims.cv !== AUTH_CLAIMS_VERSION) return true;
   if (normalizeClaimString(claims.cid) !== normalizeClaimString(userData.companyId)) return true;
   if (normalizeClaimString(claims.rl) !== normalizeClaimString(userData.role)) return true;
+  if (typeof isCompanyOwner === 'boolean' && (claims.co === true) !== isCompanyOwner) return true;
   if ((claims.susp === true) !== (userData.founderAccessSuspended === true)) return true;
   const tokenOverrides = normalizeClaimOverrides(claims.po);
   const docOverrides = normalizeClaimOverrides(userData.permissionOverrides);
@@ -82,10 +83,12 @@ const claimsNeedRefreshForUser = (
 const getUserClaimsSignature = (
   uid: string,
   userData: Pick<User, 'companyId' | 'role' | 'permissionOverrides' | 'founderAccessSuspended'>,
+  isCompanyOwner?: boolean,
 ): string => JSON.stringify([
   uid,
   normalizeClaimString(userData.companyId),
   normalizeClaimString(userData.role),
+  typeof isCompanyOwner === 'boolean' ? isCompanyOwner : null,
   userData.founderAccessSuspended === true,
   normalizeClaimOverrides(userData.permissionOverrides),
 ]);
@@ -194,6 +197,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const isMountedRef = useRef<boolean>(true);
   const timeZoneMigrationRef = useRef<Set<string>>(new Set());
   const publicMemberCountSyncRef = useRef<Map<string, number>>(new Map());
+  const latestUserRef = useRef<User | null>(initialUser);
+  const latestCompanyRef = useRef<Company | null>(initialCompany);
   const tokenRefreshStateRef = useRef<{
     signature: string | null;
     attempts: number;
@@ -216,6 +221,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     uid: string,
     userData: User,
     authSessionId: number,
+    isCompanyOwner?: boolean,
   ) => {
     const currentUser = auth.currentUser;
     if (
@@ -227,7 +233,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       return;
     }
 
-    const signature = getUserClaimsSignature(uid, userData);
+    const resolvedIsOwner = typeof isCompanyOwner === 'boolean'
+      ? isCompanyOwner
+      : (userData.companyId && latestCompanyRef.current?.id === userData.companyId
+        ? latestCompanyRef.current.ownerId === uid
+        : undefined);
+    const signature = getUserClaimsSignature(uid, userData, resolvedIsOwner);
     const state = tokenRefreshStateRef.current;
     if (state.signature !== signature) {
       if (state.timer !== null) {
@@ -246,7 +257,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     void currentUser.getIdTokenResult().then((tokenResult) => {
       if (!isCurrent() || state.signature !== signature) return;
       const claims = (tokenResult?.claims ?? {}) as Record<string, unknown>;
-      if (!claimsNeedRefreshForUser(claims, userData)) {
+      if (!claimsNeedRefreshForUser(claims, userData, resolvedIsOwner)) {
         if (state.timer !== null) {
           clearTimeout(state.timer);
           state.timer = null;
@@ -255,13 +266,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
       if (state.attempts >= TOKEN_REFRESH_MAX_ATTEMPTS || state.timer !== null) return;
 
+      const targetDelay = TOKEN_REFRESH_BACKOFF_MS[Math.min(state.attempts, TOKEN_REFRESH_BACKOFF_MS.length - 1)];
       const elapsed = state.lastAttemptAt > 0
         ? Date.now() - state.lastAttemptAt
-        : TOKEN_REFRESH_COOLDOWN_MS;
-      const cooldownWait = Math.max(0, TOKEN_REFRESH_COOLDOWN_MS - elapsed);
-      const delay = state.attempts === 0
-        ? Math.max(TOKEN_REFRESH_DEBOUNCE_MS, cooldownWait)
-        : Math.max(TOKEN_REFRESH_COOLDOWN_MS, cooldownWait);
+        : targetDelay;
+      const delay = Math.max(targetDelay, targetDelay - elapsed);
 
       state.timer = setTimeout(() => {
         state.timer = null;
@@ -280,10 +289,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             if (!isCurrent() || state.signature !== signature || !refreshedResult) return;
             const refreshedClaims = (refreshedResult.claims ?? {}) as Record<string, unknown>;
             if (
-              claimsNeedRefreshForUser(refreshedClaims, userData)
+              claimsNeedRefreshForUser(refreshedClaims, userData, resolvedIsOwner)
               && state.attempts < TOKEN_REFRESH_MAX_ATTEMPTS
             ) {
-              maybeScheduleClaimsTokenRefresh(uid, userData, authSessionId);
+              maybeScheduleClaimsTokenRefresh(uid, userData, authSessionId, resolvedIsOwner);
             }
           })
           .catch((error) => {
@@ -318,11 +327,17 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       if (companyDoc.exists()) {
         const companyData = companyDoc.data() as Company;
         const fullCompany = { ...companyData, id: companyData.id || companyDoc.id };
+        latestCompanyRef.current = fullCompany;
         setCompany(fullCompany);
 
         // Cached COMPLETE user/company must ALSO remain provisional; only !metadata.fromCache clears initializing/companyResolved.
         if (!isFromCache) {
           setCompanyResolved(true);
+          const currentUserData = latestUserRef.current;
+          const activeUid = auth.currentUser?.uid;
+          if (currentUserData && activeUid && currentUserData.uid === activeUid) {
+            maybeScheduleClaimsTokenRefresh(activeUid, currentUserData, authSessionId, fullCompany.ownerId === activeUid);
+          }
         }
 
         const publicMemberCount = new Set([
@@ -395,7 +410,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setCompany(null);
       setCompanyResolved(true);
     });
-  }, []);
+  }, [maybeScheduleClaimsTokenRefresh]);
 
   useEffect(() => {
     if (initializing) return;
@@ -453,13 +468,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         activeAuthUid = firebaseUser.uid;
 
         // Real-time listener for User Doc with metadata changes enabled
-        userUnsubscribe = onSnapshot(doc(db, 'users', firebaseUser.uid), { includeMetadataChanges: true }, (uDoc) => {
+        let permissionRetryAttempted = false;
+        const subscribeToUserDoc = () => onSnapshot(doc(db, 'users', firebaseUser.uid), { includeMetadataChanges: true }, (uDoc) => {
           if (!isMountedRef.current || authSessionRef.current !== authSessionId) return;
 
           const isFromCache = Boolean(uDoc.metadata?.fromCache);
 
           if (uDoc.exists()) {
             const userData = uDoc.data() as User;
+            latestUserRef.current = userData;
             setUser(userData);
 
             // Manage Company Listener
@@ -477,6 +494,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
               companyUnsubscribe = null;
               currentCompanyId = null;
               currentCompanyCanSync = false;
+              latestCompanyRef.current = null;
               setCompany(null);
               setCompanyResolved(true);
             }
@@ -498,6 +516,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             companyUnsubscribe = null;
             currentCompanyId = null;
             currentCompanyCanSync = false;
+            latestCompanyRef.current = null;
             const newUser: User = {
               id: firebaseUser.uid,
               uid: firebaseUser.uid,
@@ -508,6 +527,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
               joinedDate: new Date().toISOString(),
               lastActive: new Date().toISOString(),
             };
+            latestUserRef.current = newUser;
             setUser(newUser);
             setCompany(null);
             setCompanyResolved(true);
@@ -518,6 +538,37 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           }
         }, (error) => {
           if (!isMountedRef.current || authSessionRef.current !== authSessionId) return;
+          const errorCode = (error as { code?: unknown } | null)?.code;
+          if (
+            errorCode === 'permission-denied'
+            && !permissionRetryAttempted
+            && typeof firebaseUser.getIdToken === 'function'
+          ) {
+            permissionRetryAttempted = true;
+            if (userUnsubscribe) userUnsubscribe();
+            userUnsubscribe = null;
+            void firebaseUser.getIdToken(true)
+              .then(() => {
+                if (!isMountedRef.current || authSessionRef.current !== authSessionId) return;
+                userUnsubscribe = subscribeToUserDoc();
+              })
+              .catch(() => {
+                if (!isMountedRef.current || authSessionRef.current !== authSessionId) return;
+                authSessionRef.current += 1;
+                companySessionRef.current += 1;
+                if (companyUnsubscribe) companyUnsubscribe();
+                companyUnsubscribe = null;
+                currentCompanyId = null;
+                currentCompanyCanSync = false;
+                latestUserRef.current = null;
+                latestCompanyRef.current = null;
+                setUser(null);
+                setCompany(null);
+                setCompanyResolved(true);
+                setInitializing(false);
+              });
+            return;
+          }
           authSessionRef.current += 1;
           if (userUnsubscribe) userUnsubscribe();
           userUnsubscribe = null;
@@ -528,13 +579,18 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           companyUnsubscribe = null;
           currentCompanyId = null;
           currentCompanyCanSync = false;
+          latestUserRef.current = null;
+          latestCompanyRef.current = null;
           setUser(null);
           setCompany(null);
           setCompanyResolved(true);
           setInitializing(false);
         });
+        userUnsubscribe = subscribeToUserDoc();
       } else {
         activeAuthUid = null;
+        latestUserRef.current = null;
+        latestCompanyRef.current = null;
         setUser(null);
         setCompany(null);
         setCompanyResolved(true);

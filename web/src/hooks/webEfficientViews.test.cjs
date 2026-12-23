@@ -393,7 +393,7 @@ test('finance view defaults to Singapore and falls back to Iowa on regional erro
   assert.equal(h.calls[0].name, 'getWebFinanceViewSingapore');
   assert.equal(h.calls[0].timeout, 540000);
 
-  for (const code of ['functions/not-found', 'functions/unavailable', 'functions/deadline-exceeded', 'functions/internal']) {
+  for (const code of ['functions/not-found', 'functions/unavailable', 'functions/deadline-exceeded']) {
     const start = h.calls.length;
     h.response({ then(_, reject) { reject(failure(code)); } }, { data: view([code]) });
     await h.client.refresh();
@@ -406,12 +406,15 @@ test('finance view defaults to Singapore and falls back to Iowa on regional erro
     assert.equal(h.client.records[0].id, code);
   }
 
-  const deniedStart = h.calls.length;
-  h.response({ then(_, reject) { reject(failure('functions/permission-denied')); } });
-  await h.client.refresh();
-  await h.settle();
-  assert.deepEqual(
-    h.calls.slice(deniedStart).map(call => [call.region, call.name]),
-    [['asia-southeast1', 'getWebFinanceViewSingapore']],
-  );
+  for (const code of ['functions/internal', 'functions/permission-denied']) {
+    const start = h.calls.length;
+    h.response({ then(_, reject) { reject(failure(code)); } });
+    await h.client.refresh();
+    await h.settle();
+    assert.deepEqual(
+      h.calls.slice(start).map(call => [call.region, call.name]),
+      [['asia-southeast1', 'getWebFinanceViewSingapore']],
+      code,
+    );
+  }
 });

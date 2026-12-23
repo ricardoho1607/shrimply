@@ -157,7 +157,7 @@ const buildLocalOrsonFallback = (analysis: OrsonAnalysis | null): string => {
   if (!analysis || analysis.metrics.length === 0) return ORSON_FALLBACK_RESPONSE;
 
   const focus = analysis.promptPackage.questionFocus;
-  if (focus.route !== 'farm_analysis') throw new OrsonIncompleteResponseError('', 'UNAVAILABLE');
+  if (focus.route !== 'farm_analysis') return ORSON_FALLBACK_RESPONSE;
   const focusedReport = focus.focusedPondId
     ? analysis.reports.find((report) => report.pondId === focus.focusedPondId)
     : focus.focusedPondName
@@ -453,7 +453,7 @@ export const useGemini = () => {
             'Orson is taking too long to respond. Please try again.',
           );
         } catch (regionalError) {
-          if (!isOrsonRegionalFallbackError(regionalError)) throw regionalError;
+          if (!isOrsonRegionalFallbackError(regionalError, { streaming: false })) throw regionalError;
           assertCurrent();
           result = await withOrsonTimeout(
             generateOrsonResponse(requestPayload),
@@ -527,9 +527,13 @@ export const useGemini = () => {
         return `Today's Orson ${label} limit is full (${err.used}/${err.limit}). Please try again after 3:00 AM farm time.`;
       }
 
-      const localFallback = explicitAction
-        ? 'Orson could not prepare your entry. No save was confirmed. Please retry, or enter the values in the pond or Lab Reports form.'
-        : friendlyOrsonRequestError(err, buildLocalOrsonFallback(analysis), userMessage);
+      let localFallback: string;
+      if (explicitAction) {
+        localFallback = 'Orson could not prepare your entry. No save was confirmed. Please retry, or enter the values in the pond or Lab Reports form.';
+      } else {
+        const recognizedError = friendlyOrsonRequestError(err, '', userMessage);
+        localFallback = recognizedError || buildLocalOrsonFallback(analysis);
+      }
       setError(localFallback);
       return localFallback;
     }

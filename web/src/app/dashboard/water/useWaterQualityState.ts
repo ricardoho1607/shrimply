@@ -39,12 +39,11 @@ export function useWaterQualityState() {
   const [activeView, setActiveViewState] = useState<WaterPageView>('daily');
   const [hasOpenedLabReports, setHasOpenedLabReports] = useState(false);
   const setActiveView = useCallback((view: WaterPageView | ((previous: WaterPageView) => WaterPageView)) => {
-    setActiveViewState((previous) => {
-      const next = typeof view === 'function' ? view(previous) : view;
-      if (next === 'lab') setHasOpenedLabReports(true);
-      return next;
-    });
+    setActiveViewState((previous) => (typeof view === 'function' ? view(previous) : view));
   }, []);
+  useEffect(() => {
+    if (activeView === 'lab') setHasOpenedLabReports(true);
+  }, [activeView]);
 
   const { save, busy: savePending } = useSaveOperation();
 

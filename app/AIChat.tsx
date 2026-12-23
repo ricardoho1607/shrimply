@@ -421,7 +421,7 @@ function AIChatSession({ identity }: { identity: string }) {
     const connection = await NetInfo.fetch();
     if (auth.currentUser?.uid !== user?.uid || connection.isConnected === false) throw new Error('Reconnect and sign in to use farm actions.');
     if (name === 'executeOrsonAction' || name === 'confirmOrsonOperation') {
-      return (await callRegionalCallable(app, name, data, { timeout: 150000 })).data;
+      return (await callRegionalCallable(app, name, data, { timeout: 150000, failoverMode: 'not-found-only' })).data;
     }
     return (await httpsCallable(getFunctions(app), name, { timeout: 150000 })(data)).data;
   }, [user]);

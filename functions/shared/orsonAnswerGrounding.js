@@ -4,6 +4,8 @@ const { getOrsonGenerationSettings } = require('./metaModelApi');
 const { ORSON_EVIDENCE_PROMPT_RULES } = require('./orsonPromptPolicy');
 const { isTreatmentQuestion } = require('./orsonInventoryPolicy');
 const { createFeedAdviceStream, guardFeedAdvice } = require('./orsonFeedAdvice');
+const { hasNumericDosingApplication } = require('./orsonDosingSafety');
+const { hasUnsafeAmmoniaTarget, hasAmmoniaIonError } = require('./orsonNitrogenSafety');
 
 const ISSUE_CODES = new Set([
   'unsupported_biomass_trend', 'unsupported_estimate_direction', 'unsupported_causal_confidence',
@@ -468,9 +470,16 @@ const isWaterQualityConcept = question => (
 
 const generateGroundedOrsonResponse = async ({ generate, prompt, mode = 'standard', questionRoute, reasoningEffort, maxOutputTokens, onTextDelta, reviewSafety, guardFeedAmounts = true, deadlineMs = Date.now() + 140000 }) => {
   const limits = getClaimLimits(prompt);
-  // Only an explicit farm-entry draft may skip the feed guard. The chat route is a client hint.
+  // Only an explicit farm-entry draft may skip the feed/dosing guard. Nitrogen safety always runs.
   const protectFeed = guardFeedAmounts;
-  const feedStream = protectFeed ? createFeedAdviceStream(onTextDelta, limits.question) : null;
+  const shouldSuppressSegment = segment => (
+    (protectFeed && hasNumericDosingApplication(segment))
+    || hasUnsafeAmmoniaTarget(segment)
+    || hasAmmoniaIonError(segment)
+  );
+  const feedStream = onTextDelta || protectFeed
+    ? createFeedAdviceStream(onTextDelta, limits.question, { guardFeed: protectFeed, shouldSuppressSegment })
+    : null;
   const settings = {
     ...getOrsonGenerationSettings(mode),
     ...(reasoningEffort ? { reasoningEffort } : {}),

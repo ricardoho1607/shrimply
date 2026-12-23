@@ -151,11 +151,65 @@ const compactStrings = (value, limit = 5, maxLength = 240) => (
     : []
 );
 
-const loadOrsonMortalityContext = async (db, company, companyId, pondId, requestedEndDate) => {
+const loadEnterpriseTechnicianScope = async (db, company, user, uid, companyId, cache) => {
+  const enterpriseScoped = company?.businessSize === "enterprise"
+    && user?.role === "technician"
+    && company?.ownerId !== uid;
+  if (!enterpriseScoped) return { scoped: false, blockIds: null, pondIds: null };
+  const cacheKey = `enterpriseTechScope:${companyId}:${uid}`;
+  if (cache?.has(cacheKey)) return cache.get(cacheKey);
+  const promise = (async () => {
+    const base = db.collection("companies").doc(companyId);
+    const blocksSnap = await base.collection("blocks")
+      .where("assignedTechnicianId", "==", uid)
+      .get();
+    const blockIds = new Set(blocksSnap.docs.map((docSnap) => docSnap.id));
+    const pondsSnap = await base.collection("ponds").get();
+    const pondIds = new Set(
+      pondsSnap.docs
+        .filter((docSnap) => blockIds.has(docSnap.data()?.blockId))
+        .map((docSnap) => docSnap.id),
+    );
+    return { scoped: true, blockIds, pondIds };
+  })();
+  if (cache) cache.set(cacheKey, promise);
+  return promise;
+};
+
+const extractRecentConversationForNewEntry = (prompt) => {
+  const text = String(prompt || "");
+  const marker = "ORSON RECENT CONVERSATION:\n";
+  const start = text.indexOf(marker);
+  if (start === -1) return "";
+  const after = text.slice(start + marker.length);
+  const lineEnd = after.indexOf("\n");
+  const jsonLine = (lineEnd === -1 ? after : after.slice(0, lineEnd)).trim();
+  if (!jsonLine.startsWith("[")) return "";
+  try {
+    const parsed = JSON.parse(jsonLine);
+    if (!Array.isArray(parsed) || parsed.length === 0) return "";
+    const recent = parsed
+      .filter((item) => item && typeof item.text === "string" && item.text.trim())
+      .slice(-4)
+      .map((item) => ({
+        role: item.role === "model" ? "model" : "user",
+        text: item.text.trim().slice(0, 500),
+      }));
+    if (!recent.length) return "";
+    return `\nORSON RECENT CONVERSATION:\n${JSON.stringify(recent)}`;
+  } catch {
+    return "";
+  }
+};
+
+const loadOrsonMortalityContext = async (db, company, companyId, pondId, requestedEndDate, techScope = null) => {
   const pondRef = db.collection("companies").doc(companyId).collection("ponds").doc(pondId);
   const pondSnap = await pondRef.get();
   if (!pondSnap.exists) throw new HttpsError("not-found", "Pond not found.");
   const pond = pondSnap.data() || {};
+  if (techScope?.scoped && !techScope.blockIds.has(pond.blockId)) {
+    throw new HttpsError("permission-denied", "You can only inspect ponds in your assigned block.");
+  }
   const endDate = requestedEndDate || farmDateKey(company.timeZone);
   const startDate = shiftDateKey(endDate, -13);
   const unavailableSources = [];
@@ -263,6 +317,8 @@ exports.getOrsonMortalityContext = onCall({ timeoutSeconds: 30 }, async (request
 
   const db = admin.firestore();
   const company = await assertCompanyMemberForCallable(db, uid, companyId, "useOrson", { request });
+  const userSnap = await db.collection("users").doc(uid).get();
+  const techScope = await loadEnterpriseTechnicianScope(db, company, userSnap.data(), uid, companyId);
   await enforceFixedWindowLimits({
     db,
     admin,
@@ -278,7 +334,7 @@ exports.getOrsonMortalityContext = onCall({ timeoutSeconds: 30 }, async (request
   const requestedEndDate = typeof request.data?.windowEnd === "string" && /^\d{4}-\d{2}-\d{2}$/.test(request.data.windowEnd)
     ? request.data.windowEnd
     : null;
-  return loadOrsonMortalityContext(db, company, companyId, pondId, requestedEndDate);
+  return loadOrsonMortalityContext(db, company, companyId, pondId, requestedEndDate, techScope);
 });
 
 const ORSON_MAX_PROMPT_CHARS = 60000;
@@ -324,7 +380,7 @@ const safeHttpUrl = (value) => {
   }
 };
 
-const normalizeOrsonProductDocuments = (documents, userMessage = "") => {
+const normalizeOrsonProductDocuments = (documents, userMessage = "", allowedPondIds = null) => {
   const normalizedQuestion = String(userMessage || "").toLowerCase();
   const products = documents.map((document) => {
     const data = typeof document.data === "function" ? document.data() || {} : document.data || document || {};
@@ -334,7 +390,7 @@ const normalizeOrsonProductDocuments = (documents, userMessage = "") => {
     const brand = typeof data.brand === "string" ? data.brand.trim().slice(0, 120) : null;
     const ingredients = compactStrings(label.ingredients || data.ingredients, 20, 160);
     const usageHistory = (Array.isArray(data.usageHistory) ? data.usageHistory : [])
-      .filter((usage) => usage && typeof usage === "object")
+      .filter((usage) => usage && typeof usage === "object" && (!allowedPondIds || allowedPondIds.has(usage.pondId)))
       .sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")))
       .slice(0, 5)
       .map((usage) => ({
@@ -383,7 +439,7 @@ const ORSON_PRODUCT_CONTEXT_FIELDS = [
   "treatmentMixRecipe", "usageHistory", "id",
 ];
 
-const loadOrsonProductContext = async (db, companyId, userMessage) => {
+const loadOrsonProductContext = async (db, companyId, userMessage, techScope = null) => {
   try {
     const companyRef = db.collection("companies").doc(companyId);
     const selectFields = (collectionRef) => (
@@ -396,8 +452,9 @@ const loadOrsonProductContext = async (db, companyId, userMessage) => {
       selectFields(companyRef.collection("feeds")).get(),
     ]);
     const documents = snapshots.flatMap((snapshot) => snapshot.docs);
+    const allowedPondIds = techScope?.scoped ? techScope.pondIds : null;
     return {
-      products: normalizeOrsonProductDocuments(documents, userMessage),
+      products: normalizeOrsonProductDocuments(documents, userMessage, allowedPondIds),
       total_items: documents.length,
       complete_inventory: documents.length <= 20 && !documents.some((document) => String(userMessage).toLowerCase().includes(String(document.data().additiveName || document.data().feedName || "__unnamed__").toLowerCase())),
       source: "Shrimply company additive and feed inventory",
@@ -844,7 +901,9 @@ async function generateOrsonResponseHandler(request, callableResponse) {
     const requestedEndDate = typeof request.data?.windowEnd === "string" && /^\d{4}-\d{2}-\d{2}$/.test(request.data.windowEnd)
       ? request.data.windowEnd
       : null;
-    return loadOrsonMortalityContext(db, company, companyId, pondId, requestedEndDate);
+    const mortalityUserSnap = requestCache.get(`users:${uid}`) ? await requestCache.get(`users:${uid}`) : await db.collection("users").doc(uid).get();
+    const mortalityTechScope = await loadEnterpriseTechnicianScope(db, company, mortalityUserSnap.data(), uid, companyId, requestCache);
+    return loadOrsonMortalityContext(db, company, companyId, pondId, requestedEndDate, mortalityTechScope);
   }
 
   if (!prompt) {
@@ -905,9 +964,11 @@ async function generateOrsonResponseHandler(request, callableResponse) {
     const classificationMs = Date.now() - classificationStartedAt;
     if (treatmentRequest && questionRoute === "out_of_scope") questionRoute = "inventory_product";
     const productContextStartedAt = Date.now();
+    const scopedUserSnap = requestCache.get(`users:${uid}`) ? await requestCache.get(`users:${uid}`) : await db.collection("users").doc(uid).get();
+    const techScope = await loadEnterpriseTechnicianScope(db, company, scopedUserSnap.data(), uid, companyId, requestCache);
     if (treatmentRequest || needsInventoryContext(questionRoute, userMessage)) await sendActivity('inventory_check');
     const productContext = treatmentRequest || needsInventoryContext(questionRoute, userMessage)
-      ? await loadOrsonProductContext(db, companyId, userMessage)
+      ? await loadOrsonProductContext(db, companyId, userMessage, techScope)
       : null;
     const productContextMs = Date.now() - productContextStartedAt;
     let groundedPrompt = productContext
@@ -955,7 +1016,8 @@ async function generateOrsonResponseHandler(request, callableResponse) {
       const catalogStartedAt = Date.now();
       const catalog = await agent.execute('discover_farm_action_targets', {});
       catalogMs = Date.now() - catalogStartedAt;
-      groundedPrompt = `Prepare the latest requested farm entry only. Do not analyse pond health or look up unrelated history. Use the authorized catalog below; ask for missing values rather than guessing. Call prepare_farm_actions once with all requested rows. Nothing is saved until the user confirms.\nFARM DATE: ${farmDate}\nAUTHORIZED TARGETS: ${JSON.stringify(catalog)}\nLATEST USER REQUEST: ${JSON.stringify(userMessage)}`;
+      const recentConversation = extractRecentConversationForNewEntry(prompt);
+      groundedPrompt = `Prepare the latest requested farm entry only. Do not analyse pond health or look up unrelated history. Use the authorized catalog below and any ORSON RECENT CONVERSATION for missing details from the immediately preceding turn; ask for missing values rather than guessing. Call prepare_farm_actions once with all requested rows. Nothing is saved until the user confirms.\nFARM DATE: ${farmDate}\nAUTHORIZED TARGETS: ${JSON.stringify(catalog)}${recentConversation}\nLATEST USER REQUEST: ${JSON.stringify(userMessage)}`;
     }
     const activeLookups = new Map();
     const executeOrsonTool = async (name, args) => {
@@ -1035,7 +1097,14 @@ async function generateOrsonResponseHandler(request, callableResponse) {
           if (remaining < 9000) throw new Error("verification_deadline");
           return fetchLabelPage(url, { deadlineMs: verificationDeadlineMs, ...options });
         },
-        loadPondContext: (selection, options = {}) => loadDosingContext({ db, companyId, pondId: selection.pond_id, analyte: selection.analyte, today: farmDateKey(company.timeZone) }),
+        loadPondContext: (selection, options = {}) => loadDosingContext({
+          db,
+          companyId,
+          pondId: selection.pond_id,
+          analyte: selection.analyte,
+          today: farmDateKey(company.timeZone),
+          allowedBlockIds: techScope?.scoped ? techScope.blockIds : null,
+        }),
         generate: (options = {}) => {
           const remaining = verificationDeadlineMs - Date.now();
           if (remaining < 3000) throw new Error("verification_deadline");
@@ -3567,6 +3636,10 @@ if (process.env.NODE_ENV === "test") {
     getOrsonNotificationPriority,
     getCurrentLabWaterMetrics,
     normalizeOrsonProductDocuments,
+    loadEnterpriseTechnicianScope,
+    loadOrsonMortalityContext,
+    loadOrsonProductContext,
+    extractRecentConversationForNewEntry,
     shouldUseOrsonWebLookup,
     getCompanyInventoryForecasts,
     getNearbyActiveDiseaseReports,

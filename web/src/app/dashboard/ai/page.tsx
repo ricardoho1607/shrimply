@@ -170,7 +170,7 @@ function OrsonChat({ identity, companyId, uid }: { identity: string; companyId: 
   const agentTransport = useCallback(async (name: string, data: Record<string, unknown>) => {
     if (auth.currentUser?.uid !== uid || !navigator.onLine) throw new Error('Reconnect and sign in to use farm actions.');
     if (name === 'executeOrsonAction' || name === 'confirmOrsonOperation') {
-      return (await callRegionalCallable(app, name, data, { timeout: 150000 })).data;
+      return (await callRegionalCallable(app, name, data, { timeout: 150000, failoverMode: 'not-found-only' })).data;
     }
     return (await httpsCallable(getFunctions(app), name, { timeout: 150000 })(data)).data;
   }, [uid]);
@@ -217,18 +217,58 @@ function OrsonChat({ identity, companyId, uid }: { identity: string; companyId: 
     return () => { active = false; generation.current += 1; unsubscribe(); };
   }, [companyId, uid]);
 
+  const messagesRef = useRef(messages);
+  const streamingReplyRef = useRef(streamingReply);
+  const lastPersistAtRef = useRef(0);
+  const persistTimerRef = useRef<number | null>(null);
+  messagesRef.current = messages;
+  streamingReplyRef.current = streamingReply;
+
+  const persistTranscriptNow = useCallback((
+    nextMessages: ChatMessage[] = messagesRef.current,
+    nextStreamingReply: { id: string; retryPrompt: string } | null = streamingReplyRef.current,
+  ) => {
+    if (persistTimerRef.current !== null) {
+      window.clearTimeout(persistTimerRef.current);
+      persistTimerRef.current = null;
+    }
+    if (auth.currentUser?.uid !== uid || !nextMessages.length) return;
+    // Keep the live bubble free of retry controls. Only a reload mid-stream
+    // should mark the persisted partial as interrupted, just like mobile.
+    const saved = nextStreamingReply ? nextMessages.map(message =>
+      message.id === nextStreamingReply.id ? { ...message, retryPrompt: nextStreamingReply.retryPrompt } : message
+    ) : nextMessages;
+    sessionStorage.setItem(storageKey, JSON.stringify(saved));
+    lastPersistAtRef.current = Date.now();
+  }, [storageKey, uid]);
+
   useEffect(() => {
-    const persistenceTimer = window.setTimeout(() => {
-      if (auth.currentUser?.uid !== uid || !messages.length) return;
-      // Keep the live bubble free of retry controls. Only a reload mid-stream
-      // should mark the persisted partial as interrupted, just like mobile.
-      const saved = streamingReply ? messages.map(message =>
-        message.id === streamingReply.id ? { ...message, retryPrompt: streamingReply.retryPrompt } : message
-      ) : messages;
-      sessionStorage.setItem(storageKey, JSON.stringify(saved));
-    }, 250);
-    return () => window.clearTimeout(persistenceTimer);
-  }, [messages, storageKey, uid, streamingReply]);
+    if (auth.currentUser?.uid !== uid || !messages.length) return;
+    const elapsed = Date.now() - lastPersistAtRef.current;
+    if (!streamingReply || elapsed >= 250) {
+      persistTranscriptNow(messages, streamingReply);
+      return;
+    }
+    if (persistTimerRef.current === null) {
+      persistTimerRef.current = window.setTimeout(() => {
+        persistTimerRef.current = null;
+        persistTranscriptNow();
+      }, 250 - elapsed);
+    }
+  }, [messages, persistTranscriptNow, streamingReply, uid]);
+
+  useEffect(() => {
+    const flush = () => persistTranscriptNow();
+    if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+      window.addEventListener('pagehide', flush);
+    }
+    return () => {
+      if (typeof window !== 'undefined' && typeof window.removeEventListener === 'function') {
+        window.removeEventListener('pagehide', flush);
+      }
+      flush();
+    };
+  }, [persistTranscriptNow]);
 
   useEffect(() => {
     const transcript = transcriptRef.current;
@@ -279,15 +319,17 @@ function OrsonChat({ identity, companyId, uid }: { identity: string; companyId: 
     };
 
     followTranscript.current = true;
+    const replyId = retryId || `orson-${replyTimestamp.getTime()}-${currentGeneration}`;
+    const pendingReply = { id: replyId, retryPrompt: question };
     if (!retryId) {
-      setMessages(prev => [...prev, userMessage]);
+      const nextMessages = [...messages, userMessage];
+      setMessages(nextMessages);
+      persistTranscriptNow(nextMessages, pendingReply);
       setInputText('');
     }
     setPreview(null);
     let previewOpen = true;
     let savedRecords: string | undefined;
-    const replyId = retryId || `orson-${replyTimestamp.getTime()}-${currentGeneration}`;
-    const pendingReply = { id: replyId, retryPrompt: question };
     const upsertReply = (message: string, retryPrompt?: string) => {
       if (!isCurrent()) return;
       setMessages((previous) => upsertReplyWithOperations(previous, {

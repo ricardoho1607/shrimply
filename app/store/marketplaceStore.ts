@@ -76,6 +76,7 @@ interface MarketplaceState {
   
   // Actions
   switchAccount: (companyId: string, country: string) => void; // Updated to include country
+  clearData: () => void;
   addBuyerListing: (listing: Omit<BuyerListing, 'id' | 'postedDate' | 'viewCount' | 'status'>) => Promise<void>;
   deleteBuyerListing: (listingId: string) => Promise<void>;
   updateBuyerListing: (listingId: string, updates: Partial<BuyerListing>) => Promise<void>;
@@ -112,9 +113,23 @@ export const useMarketplaceStore = create<MarketplaceState>((set, get) => ({
   sellerResponses: [],
 
   switchAccount: (companyId: string, country: string) => {
-    set({ currentCompanyId: companyId, currentCountry: country });
+    const switching = get().currentCompanyId !== companyId;
+    set({
+      currentCompanyId: companyId,
+      currentCountry: country,
+      ...(switching ? { buyerListings: [], sellerResponses: [] } : {}),
+    });
     get().loadData();
     get().loadAllListings();
+  },
+
+  clearData: () => {
+    set({
+      currentCompanyId: null,
+      currentCountry: null,
+      buyerListings: [],
+      sellerResponses: [],
+    });
   },
 
   addBuyerListing: async (listing) => {

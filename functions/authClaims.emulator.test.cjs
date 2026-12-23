@@ -114,6 +114,10 @@ if (!process.env.FIRESTORE_EMULATOR_HOST) {
     }));
     await assertFails(startRegisteredCycle(managerDb, "farm", "pond-denied", "Pond 1"));
 
+    await seed([
+      ["users/mgr", { email: "mgr@example.invalid", companyId: "farm", role: "manager", permissionOverrides: { managePonds: true } }],
+    ]);
+
     const overriddenManagerDb = env.authenticatedContext("mgr", {
       cv: 1,
       cid: "farm",
@@ -126,6 +130,23 @@ if (!process.env.FIRESTORE_EMULATOR_HOST) {
     }).firestore();
 
     await assertSucceeds(startRegisteredCycle(overriddenManagerDb, "farm", "pond-allowed", "Pond 1"));
+
+    // Immediate revocation when demoted or permission override removed in Firestore despite stale JWT claims:
+    await seed([
+      ["users/mgr", { email: "mgr@example.invalid", companyId: "farm", role: "technician", permissionOverrides: { manageFinance: false } }],
+    ]);
+    await assertFails(setDoc(doc(managerDb, "companies/farm/expenses/exp-revoked"), {
+      companyId: "farm",
+      reference: "MANUAL-3",
+      amount: 900,
+    }));
+
+    // Immediate revocation when removed from company in Firestore despite stale cid JWT claim:
+    await seed([
+      ["companies/farm", { ownerId: "owner", teamMembers: ["owner"], businessSize: "medium" }],
+      ["users/mgr", { email: "mgr@example.invalid", companyId: null, role: null }],
+    ]);
+    await assertFails(getDoc(doc(managerDb, "companies/farm/expenses/exp-1")));
   });
 
   test("wrong-company user with cv:1 claims is denied access to another farm", async () => {
@@ -155,14 +176,32 @@ if (!process.env.FIRESTORE_EMULATOR_HOST) {
     await assertFails(setDoc(doc(intruderDb, "companies/farm/expenses/exp-evil"), { amount: 1 }));
   });
 
-  test("suspended user with cv:1 susp:true is denied even with valid cid and co:true", async () => {
+  test("live Firestore suspension denies immediately even with stale susp:false token, and restored user is not locked out by stale susp:true token", async () => {
     await seed([
-      ["users/owner", { email: "owner@example.invalid", companyId: "farm", role: "owner", founderAccessSuspended: false }],
+      ["users/owner", { email: "owner@example.invalid", companyId: "farm", role: "owner", founderAccessSuspended: true }],
       ["companies/farm", { ownerId: "owner", teamMembers: ["owner"] }],
       ["companies/farm/summaries/dashboard", { operationalSummaryVersion: 1 }],
     ]);
 
-    const suspendedDb = env.authenticatedContext("owner", {
+    const staleActiveTokenDb = env.authenticatedContext("owner", {
+      cv: 1,
+      cid: "farm",
+      co: true,
+      rl: "owner",
+      susp: false,
+      sva: 0,
+      auth_time: 5000,
+    }).firestore();
+
+    await assertFails(getDoc(doc(staleActiveTokenDb, "companies/farm")));
+    await assertFails(getDoc(doc(staleActiveTokenDb, "companies/farm/summaries/dashboard")));
+    await assertFails(getDoc(doc(staleActiveTokenDb, "users/owner")));
+
+    // Once restored in Firestore, stale susp:true token must not lock the user out for 1 hour:
+    await seed([
+      ["users/owner", { email: "owner@example.invalid", companyId: "farm", role: "owner", founderAccessSuspended: false }],
+    ]);
+    const staleSuspendedTokenDb = env.authenticatedContext("owner", {
       cv: 1,
       cid: "farm",
       co: true,
@@ -172,9 +211,9 @@ if (!process.env.FIRESTORE_EMULATOR_HOST) {
       auth_time: 5000,
     }).firestore();
 
-    await assertFails(getDoc(doc(suspendedDb, "companies/farm")));
-    await assertFails(getDoc(doc(suspendedDb, "companies/farm/summaries/dashboard")));
-    await assertFails(getDoc(doc(suspendedDb, "users/owner")));
+    await assertSucceeds(getDoc(doc(staleSuspendedTokenDb, "users/owner")));
+    await assertSucceeds(getDoc(doc(staleSuspendedTokenDb, "companies/farm")));
+    await assertSucceeds(getDoc(doc(staleSuspendedTokenDb, "companies/farm/summaries/dashboard")));
   });
 
   test("stale session with sva > auth_time is denied and fresh session with auth_time > sva is allowed", async () => {

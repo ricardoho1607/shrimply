@@ -2,7 +2,11 @@
 // context/CurrencyContext.tsx
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, ReactNode } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { doc, updateDoc } from 'firebase/firestore';
 import { Language } from '@/translations';
+import { db } from '@/config/firebase';
+import { useAuth } from './AuthContext';
+import { hasFarmPermission } from '../shared/permissions';
 
 // Supported currencies
 export type Currency = 'USD' | 'AUD' | 'IDR' | 'THB' | 'CNY' | 'VND';
@@ -111,23 +115,48 @@ const CurrencyContext = createContext<CurrencyContextType>({
   isCurrencyLoaded: true,
 });
 
+const resolveCompanyCurrency = (company?: { currency?: unknown; currencyCode?: unknown } | null): Currency | null => {
+  const candidate = typeof company?.currency === 'string'
+    ? company.currency
+    : typeof company?.currencyCode === 'string'
+      ? company.currencyCode
+      : null;
+  if (candidate && candidate in CURRENCIES) return candidate as Currency;
+  return null;
+};
+
 // Provider component
 export const CurrencyProvider = ({ children }: { children: ReactNode }) => {
+  const { user, company, loading: authLoading, isCompanyAuthoritativelyResolved } = useAuth();
   const [currentCurrency, setCurrentCurrency] = useState<Currency>(defaultCurrency);
   const [autoSyncEnabled, setAutoSyncEnabledState] = useState(true);
   const [currencyConfig, setCurrencyConfig] = useState<CurrencyConfig>(CURRENCIES[defaultCurrency]);
   const [isCurrencyLoaded, setIsCurrencyLoaded] = useState(false);
   const currentCurrencyRef = useRef<Currency>(defaultCurrency);
   currentCurrencyRef.current = currentCurrency;
+  const companyCurrency = resolveCompanyCurrency(company);
 
-  // Load currency settings from storage on mount
+  // Sync company currency once auth resolves, falling back to AsyncStorage when no company currency is set.
   useEffect(() => {
+    if (authLoading || (user?.companyId && !isCompanyAuthoritativelyResolved)) return;
+
+    let active = true;
     (async () => {
       try {
+        if (company?.id && companyCurrency) {
+          if (!active) return;
+          currentCurrencyRef.current = companyCurrency;
+          setCurrentCurrency(companyCurrency);
+          setCurrencyConfig(CURRENCIES[companyCurrency]);
+          await AsyncStorage.setItem('@currency', companyCurrency);
+          return;
+        }
+
         const [storedCurrency, storedAutoSync] = await Promise.all([
           AsyncStorage.getItem('@currency'),
           AsyncStorage.getItem('@currencyAutoSync'),
         ]);
+        if (!active) return;
 
         if (storedCurrency && CURRENCIES[storedCurrency as Currency]) {
           const currency = storedCurrency as Currency;
@@ -142,10 +171,14 @@ export const CurrencyProvider = ({ children }: { children: ReactNode }) => {
       } catch (error) {
         console.error('Failed to load currency settings from storage:', error);
       } finally {
-        setIsCurrencyLoaded(true);
+        if (active) setIsCurrencyLoaded(true);
       }
     })();
-  }, []);
+
+    return () => {
+      active = false;
+    };
+  }, [authLoading, company?.id, companyCurrency, isCompanyAuthoritativelyResolved, user?.companyId]);
 
   const applyCurrency = useCallback(async (currency: Currency) => {
     currentCurrencyRef.current = currency;
@@ -159,13 +192,17 @@ export const CurrencyProvider = ({ children }: { children: ReactNode }) => {
     if (!CURRENCIES[currency]) return;
 
     try {
+      if (company?.id && hasFarmPermission(user, 'editCompanySettings', company.ownerId)) {
+        await updateDoc(doc(db, 'companies', company.id), { currency });
+      }
       await applyCurrency(currency);
       setAutoSyncEnabledState(false);
       await AsyncStorage.setItem('@currencyAutoSync', 'false');
     } catch (error) {
-      console.error('Failed to save currency to storage:', error);
+      console.error('Failed to save currency:', error);
+      throw error;
     }
-  }, [applyCurrency]);
+  }, [applyCurrency, company?.id, company?.ownerId, user]);
 
   // Set auto-sync enabled
   const setAutoSyncEnabled = useCallback(async (enabled: boolean) => {
@@ -179,7 +216,7 @@ export const CurrencyProvider = ({ children }: { children: ReactNode }) => {
 
   // Sync currency with language (called when language changes)
   const syncCurrencyWithLanguage = useCallback(async (language: Language) => {
-    if (!autoSyncEnabled) return;
+    if (!autoSyncEnabled || (company?.id && companyCurrency)) return;
 
     const newCurrency = LANGUAGE_TO_CURRENCY[language] || defaultCurrency;
     if (newCurrency === currentCurrencyRef.current) return;
@@ -188,7 +225,7 @@ export const CurrencyProvider = ({ children }: { children: ReactNode }) => {
     } catch (error) {
       console.error('Failed to sync currency with language:', error);
     }
-  }, [applyCurrency, autoSyncEnabled]);
+  }, [applyCurrency, autoSyncEnabled, company?.id, companyCurrency]);
 
   // Format currency with proper separators and symbol
   const formatCurrency = useCallback((

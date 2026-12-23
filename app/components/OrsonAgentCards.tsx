@@ -263,6 +263,7 @@ function Card({ op, agent, onDismiss }: { op: OrsonOperation; agent: AgentContro
     remaining.filter((r) => r.valid).map((r) => r.command.id),
   );
   const [editingRows, setEditingRows] = useState<string[]>([]);
+  const [quantityDrafts, setQuantityDrafts] = useState<Record<string, string>>({});
   const [dirty, setDirty] = useState(false);
 
   const [checkingStatus, setCheckingStatus] = useState(false);
@@ -543,26 +544,33 @@ function Card({ op, agent, onDismiss }: { op: OrsonOperation; agent: AgentContro
                       <TextInput
                         keyboardType="decimal-pad"
                         style={styles.input}
-                        value={String(a.quantityKg)}
+                        value={quantityDrafts[`${c.id}:${j}`] ?? String(a.quantityKg)}
                         editable={!agent.busy}
-                        onChangeText={(value) =>
-                          edit(i, {
-                            allocations: c.allocations!.map((r, k) =>
-                              j === k ? { ...r, quantityKg: Number(value) } : r,
-                            ),
-                          })
-                        }
+                        onChangeText={(value) => {
+                          const normalized = value.replace(',', '.');
+                          setQuantityDrafts((old) => ({ ...old, [`${c.id}:${j}`]: value }));
+                          const trimmed = normalized.trim();
+                          const parsed = trimmed === '' ? 0 : Number(trimmed);
+                          if (Number.isFinite(parsed)) {
+                            edit(i, {
+                              allocations: c.allocations!.map((r, k) =>
+                                j === k ? { ...r, quantityKg: parsed } : r,
+                              ),
+                            });
+                          }
+                        }}
                       />
                       <Button
                         title="Remove feed"
                         disabled={agent.busy}
-                        onPress={() =>
+                        onPress={() => {
+                          setQuantityDrafts({});
                           edit(i, {
                             allocations: c.allocations!.filter(
                               (_, k) => j !== k,
                             ),
-                          })
-                        }
+                          });
+                        }}
                       />
                     </View>
                   ))}

@@ -168,6 +168,7 @@ interface FeedAdditiveStore {
   currentTimeZone: string;
   initializeForCompany: (companyId: string, timeZone?: string) => () => void;
   setCurrentCompanyId: (companyId: string | null, timeZone?: string) => void;
+  clearData: () => void;
   addFeed: (feed: Partial<Feed>) => Promise<void>;
   stockInFeed: (feedId: string, quantity: number, price: number, notes?: string, opts?: { stockDate?: string; expiry?: string; unit?: string; operationId?: string }) => Promise<void>;
   useFeed: (feedId: string, quantity: number, pondId?: string | null, notes?: string, operationId?: string, usageDate?: string) => Promise<void>;
@@ -235,6 +236,9 @@ const queueInventoryAdjustments = async <T extends { id: string }>(
     },
   };
   await saveDurableMutation(mutation, { deferFlush: true });
+  if (dailyFeed) {
+    invalidateOfflineMutationsCache(userId, companyId);
+  }
   const updatedItems = applyOfflineMutationToCollection(items, mutation);
   await persistOfflineCollection(
     userId,
@@ -456,6 +460,23 @@ export const useFeedAdditiveStore = create<FeedAdditiveStore>((set, get) => ({
 
   setCurrentCompanyId: (companyId, timeZone) => set({ currentCompanyId: companyId, currentTimeZone: resolveFarmTimeZone(timeZone) }),
 
+  clearData: () => {
+    if (activeFeedAdditiveListener) {
+      const previous = activeFeedAdditiveListener;
+      previous.active = false;
+      activeFeedAdditiveListener = null;
+      try { previous.unsubscribeFeeds(); } catch { /* ignore */ }
+      try { previous.unsubscribeAdditives(); } catch { /* ignore */ }
+    }
+    set({
+      feeds: [],
+      additives: [],
+      loading: false,
+      currentCompanyId: null,
+      currentTimeZone: resolveFarmTimeZone(),
+    });
+  },
+
   initializeForCompany: (companyId: string, timeZone?: string) => {
     const userId = auth.currentUser?.uid;
     const resolvedTimeZone = resolveFarmTimeZone(timeZone);
@@ -494,7 +515,13 @@ export const useFeedAdditiveStore = create<FeedAdditiveStore>((set, get) => ({
       try { previous.unsubscribeAdditives(); } catch { /* ignore */ }
     }
 
-    set({ currentCompanyId: companyId, currentTimeZone: resolvedTimeZone, loading: true });
+    const switchingCompany = get().currentCompanyId !== companyId;
+    set({
+      ...(switchingCompany ? { feeds: [], additives: [] } : {}),
+      currentCompanyId: companyId,
+      currentTimeZone: resolvedTimeZone,
+      loading: true,
+    });
     let feedsLoaded = false;
     let additivesLoaded = false;
     let feedsSnapshotVersion = 0;

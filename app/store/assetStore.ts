@@ -98,7 +98,8 @@ interface AssetStore {
   
   // Basic operations
   setCurrentCompanyId: (id: string) => void;
-  initializeForCompany: (companyId: string) => Promise<void>;
+  initializeForCompany: (companyId: string) => Promise<() => void>;
+  clearData: () => void;
   addAsset: (asset: Omit<Asset, 'id' | 'companyId' | 'totalMaintenanceCost' | 'transferHistory' | 'maintenanceHistory' | 'createdAt' | 'updatedAt'>, recordId?: string) => Promise<Asset>;
   updateAsset: (id: string, updates: Partial<Asset>) => Promise<void>;
   deleteAsset: (id: string) => Promise<void>;
@@ -315,13 +316,23 @@ export const useAssetStore = create<AssetStore>((set, get) => ({
 
   initializeForCompany: async (companyId) => {
     const userId = auth.currentUser?.uid;
+    const makeRelease = (targetCompanyId: string, targetUserId: string | undefined) => {
+      let released = false;
+      return () => {
+        if (released) return;
+        released = true;
+        if (activeAssetCompanyId !== targetCompanyId || activeAssetUserId !== targetUserId) return;
+        get().cleanup();
+      };
+    };
+
     if (
       activeAssetCompanyId === companyId
       && activeAssetUserId === userId
       && activeAssetRefCount > 0
     ) {
       activeAssetRefCount += 1;
-      return;
+      return makeRelease(companyId, userId);
     }
 
     // Unsubscribe from previous listener if switching company or user
@@ -331,11 +342,16 @@ export const useAssetStore = create<AssetStore>((set, get) => ({
       set({ unsubscribe: null });
     }
 
+    const switchingCompany = get().currentCompanyId !== companyId || activeAssetUserId !== userId;
     activeAssetCompanyId = companyId;
     activeAssetUserId = userId;
     activeAssetRefCount = 1;
     const initializationVersion = ++assetInitializationVersion;
-    set({ loading: true, error: null });
+    set({
+      ...(switchingCompany ? { assets: [], currentCompanyId: companyId } : {}),
+      loading: true,
+      error: null,
+    });
 
     if (userId) {
       const cachedAssets = await loadOfflineCollectionWithMutations<Record<string, unknown> & { id: string }>(
@@ -344,7 +360,7 @@ export const useAssetStore = create<AssetStore>((set, get) => ({
         'assets',
         ['assets'],
       );
-      if (initializationVersion !== assetInitializationVersion) return;
+      if (initializationVersion !== assetInitializationVersion) return () => undefined;
       if (cachedAssets.length > 0) {
         set({
           assets: cachedAssets.map((asset) => firestoreToAsset(asset.id, asset)),
@@ -354,7 +370,7 @@ export const useAssetStore = create<AssetStore>((set, get) => ({
       }
     }
 
-    if (initializationVersion !== assetInitializationVersion) return;
+    if (initializationVersion !== assetInitializationVersion) return () => undefined;
 
     try {
       const assetsRef = collection(db, 'assets');
@@ -395,9 +411,10 @@ export const useAssetStore = create<AssetStore>((set, get) => ({
 
       if (initializationVersion !== assetInitializationVersion) {
         unsubscribeFn();
-        return;
+        return () => undefined;
       }
       set({ unsubscribe: unsubscribeFn });
+      return makeRelease(companyId, userId);
     } catch (error) {
       if (initializationVersion === assetInitializationVersion) {
         activeAssetRefCount = 0;
@@ -752,6 +769,7 @@ export const useAssetStore = create<AssetStore>((set, get) => ({
   },
 
   cleanup: () => {
+    if (activeAssetRefCount === 0) return;
     if (activeAssetRefCount > 1) {
       activeAssetRefCount -= 1;
       return;
@@ -766,5 +784,27 @@ export const useAssetStore = create<AssetStore>((set, get) => ({
       set({ unsubscribe: null });
       console.log('🔌 Real-time listener cleaned up');
     }
+  },
+
+  clearData: () => {
+    activeAssetRefCount = 0;
+    activeAssetCompanyId = null;
+    activeAssetUserId = undefined;
+    assetInitializationVersion += 1;
+    const { unsubscribe } = get();
+    if (unsubscribe) {
+      try {
+        unsubscribe();
+      } catch {
+        /* ignore */
+      }
+    }
+    set({
+      assets: [],
+      currentCompanyId: null,
+      loading: false,
+      error: null,
+      unsubscribe: null,
+    });
   },
 }));

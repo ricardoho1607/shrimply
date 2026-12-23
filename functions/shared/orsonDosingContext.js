@@ -61,17 +61,19 @@ const buildDosingContext = ({ pondId, pond, report, analyte, today }) => {
     water_records: records.slice(0, 5), lab_result: result, stocking_date: pond.docStart || null,
     species: pond.species || null, source: 'server_firestore' };
 };
-const loadDosingContext = async ({ db, companyId, pondId, analyte, today }) => {
+const loadDosingContext = async ({ db, companyId, pondId, analyte, today, allowedBlockIds = null }) => {
   if (!validId(companyId) || !validId(pondId)) return null;
   const company = db.collection('companies').doc(companyId);
   const pondRef = company.collection('ponds').doc(pondId);
   const pond = await pondRef.get();
   if (!pond.exists) return null;
+  const pondData = pond.data() || {};
+  if (allowedBlockIds && !allowedBlockIds.has(pondData.blockId)) return null;
   const summaries = await pondRef.collection('labSummaries').orderBy('sampleDate', 'desc').limit(5).get();
   const summary = summaries.docs.find(doc => doc.data().reportType === 'water_quality');
   if (!summary || !validId(summary.id)) return null;
   const report = await company.collection('labReports').doc(summary.id).get();
   if (!report.exists) return null;
-  return buildDosingContext({ pondId, pond: pond.data(), report: report.data(), analyte, today });
+  return buildDosingContext({ pondId, pond: pondData, report: report.data(), analyte, today });
 };
 module.exports = { buildDosingContext, loadDosingContext };

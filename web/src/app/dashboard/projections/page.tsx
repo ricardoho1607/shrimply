@@ -179,8 +179,9 @@ function ProjectionWorkspace() {
     ? 'General expenses could not be loaded. Review the result before using it.'
     : null;
 
+  const hasSelectedPond = Boolean(selectedPond);
   useEffect(() => {
-    if (!company?.id || !selectedPond) return;
+    if (!company?.id || !hasSelectedPond) return;
     const companyId = company.id;
     return onSnapshot(
       doc(db, 'companies', companyId, 'orsonCalibration', 'current'),
@@ -193,7 +194,7 @@ function ProjectionWorkspace() {
         setCalibrationState({ companyId, profile: createDefaultOrsonCalibration() });
       },
     );
-  }, [company?.id, selectedPond]);
+  }, [company?.id, hasSelectedPond]);
 
   const financialComparison = useMemo(() => {
     if (!selectedPond || priceLadder.length === 0) return null;

@@ -51,6 +51,7 @@ interface EnterpriseBlocksStore {
   subscribeBlocks: (companyId: string, userId?: string) => () => void;
   subscribeTechnicians: (companyId: string, userId?: string) => () => void;
   setCompanyBlocks: (companyId: string, blocks: FarmBlock[]) => void;
+  clearData: () => void;
 }
 
 const patchCompanySlice = (
@@ -300,5 +301,19 @@ export const useEnterpriseBlocksStore = create<EnterpriseBlocksStore>((set, get)
 
   setCompanyBlocks: (companyId, blocks) => {
     patchCompanySlice(set, companyId, { blocks: sortFarmBlocks(blocks) });
+  },
+
+  clearData: () => {
+    for (const entry of blockListeners.values()) {
+      entry.active = false;
+      try { entry.unsubscribe(); } catch { /* ignore */ }
+    }
+    blockListeners.clear();
+    for (const entry of technicianListeners.values()) {
+      entry.active = false;
+      try { entry.unsubscribe(); } catch { /* ignore */ }
+    }
+    technicianListeners.clear();
+    set({ byCompany: {} });
   },
 }));

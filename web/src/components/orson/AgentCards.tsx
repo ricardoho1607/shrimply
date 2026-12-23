@@ -199,6 +199,7 @@ function OperationCard({
   const [selected, setSelected] = useState<string[]>(() =>
     remaining.filter((r) => r.valid).map((r) => r.command.id),
   );
+  const [quantityDrafts, setQuantityDrafts] = useState<Record<string, string>>({});
   const [dirty, setDirty] = useState(false);
 
   const [checkingStatus, setCheckingStatus] = useState(false);
@@ -512,30 +513,37 @@ function OperationCard({
                       <label>
                         Desired daily total (kg)
                         <input
-                          type="number"
-                          min="0"
-                          step="any"
-                          value={allocation.quantityKg}
-                          onChange={(e) =>
-                            edit(index, {
-                              allocations: c.allocations!.map((a, k) =>
-                                k === j
-                                  ? { ...a, quantityKg: Number(e.target.value) }
-                                  : a,
-                              ),
-                            })
-                          }
+                          type="text"
+                          inputMode="decimal"
+                          value={quantityDrafts[`${c.id}:${j}`] ?? String(allocation.quantityKg)}
+                          onChange={(e) => {
+                            const raw = e.target.value;
+                            const normalized = raw.replace(',', '.');
+                            setQuantityDrafts((old) => ({ ...old, [`${c.id}:${j}`]: raw }));
+                            const trimmed = normalized.trim();
+                            const parsed = trimmed === '' ? 0 : Number(trimmed);
+                            if (Number.isFinite(parsed)) {
+                              edit(index, {
+                                allocations: c.allocations!.map((a, k) =>
+                                  k === j
+                                    ? { ...a, quantityKg: parsed }
+                                    : a,
+                                ),
+                              });
+                            }
+                          }}
                         />
                       </label>
                       <button
                         type="button"
-                        onClick={() =>
+                        onClick={() => {
+                          setQuantityDrafts({});
                           edit(index, {
                             allocations: c.allocations!.filter(
                               (_, k) => k !== j,
                             ),
-                          })
-                        }
+                          });
+                        }}
                       >
                         Remove feed
                       </button>

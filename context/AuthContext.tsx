@@ -27,6 +27,10 @@ import { requestVerificationEmail } from '../shared/verificationEmailClient';
 import { googlePlacesService, LocationData } from '../app/services/googlePlacesService'
 import { useBuyerStore } from '../app/store/buyerStore';
 import { usePondStore } from '../app/store/pondStore';
+import { useFeedAdditiveStore } from '../app/store/feedAdditiveStore';
+import { useAssetStore } from '../app/store/assetStore';
+import { useEnterpriseBlocksStore } from '../app/store/enterpriseBlocksStore';
+import { useMarketplaceStore } from '../app/store/marketplaceStore';
 import { syncPublicCompanyProfile } from '../app/utils/publicCompanyProfile';
 import * as WebBrowser from 'expo-web-browser';
 import { getSystemTimeZone, isValidTimeZone, resolveFarmTimeZone } from '../shared/farmDate';
@@ -114,9 +118,8 @@ const getEffectiveUserRole = (user: User | null, company: Company | null): User[
 const OWNER_ROLES: UserRole[] = ['owner', 'co-owner'];
 const STAFF_SETUP_ROLES: UserRole[] = ['co-owner', 'technician', 'manager', 'admin', 'mechanic'];
 const AUTH_CLAIMS_VERSION = 1;
-const TOKEN_REFRESH_DEBOUNCE_MS = 1200;
-const TOKEN_REFRESH_COOLDOWN_MS = 5000;
-const TOKEN_REFRESH_MAX_ATTEMPTS = 2;
+const TOKEN_REFRESH_BACKOFF_MS = [1200, 4000, 8000, 15000] as const;
+const TOKEN_REFRESH_MAX_ATTEMPTS = TOKEN_REFRESH_BACKOFF_MS.length;
 
 const normalizeClaimString = (value: unknown): string | null =>
   typeof value === 'string' && value.trim() ? value.trim() : null;
@@ -132,10 +135,12 @@ const normalizeClaimOverrides = (raw: unknown): Record<string, boolean> => {
 const claimsNeedRefreshForUser = (
   claims: Record<string, unknown>,
   userData: Pick<User, 'companyId' | 'role' | 'permissionOverrides' | 'founderAccessSuspended'>,
+  isCompanyOwner?: boolean,
 ): boolean => {
   if (claims.cv !== AUTH_CLAIMS_VERSION) return true;
   if (normalizeClaimString(claims.cid) !== normalizeClaimString(userData.companyId)) return true;
   if (normalizeClaimString(claims.rl) !== normalizeClaimString(userData.role)) return true;
+  if (typeof isCompanyOwner === 'boolean' && (claims.co === true) !== isCompanyOwner) return true;
   if ((claims.susp === true) !== (userData.founderAccessSuspended === true)) return true;
   const tokenOverrides = normalizeClaimOverrides(claims.po);
   const docOverrides = normalizeClaimOverrides(userData.permissionOverrides);
@@ -145,10 +150,12 @@ const claimsNeedRefreshForUser = (
 const getUserClaimsSignature = (
   uid: string,
   userData: Pick<User, 'companyId' | 'role' | 'permissionOverrides' | 'founderAccessSuspended'>,
+  isCompanyOwner?: boolean,
 ): string => JSON.stringify([
   uid,
   normalizeClaimString(userData.companyId),
   normalizeClaimString(userData.role),
+  typeof isCompanyOwner === 'boolean' ? isCompanyOwner : null,
   userData.founderAccessSuspended === true,
   normalizeClaimOverrides(userData.permissionOverrides),
 ]);
@@ -318,6 +325,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }>({ signature: null, attempts: 0, lastAttemptAt: 0, timer: null });
   const clearPondData = usePondStore((state) => state.clearData);
   const clearBuyerData = useBuyerStore((state) => state.clearData);
+  const clearAllAccountStores = useCallback(() => {
+    clearPondData();
+    clearBuyerData();
+    useFeedAdditiveStore.getState().clearData();
+    useAssetStore.getState().clearData();
+    useEnterpriseBlocksStore.getState().clearData();
+    useMarketplaceStore.getState().clearData();
+  }, [clearBuyerData, clearPondData]);
 
   const clearPendingTokenRefresh = useCallback(() => {
     const state = tokenRefreshStateRef.current;
@@ -333,6 +348,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     uid: string,
     userData: User,
     isCurrent: () => boolean,
+    isCompanyOwner?: boolean,
   ) => {
     const currentUser = auth.currentUser;
     if (
@@ -344,7 +360,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       return;
     }
 
-    const signature = getUserClaimsSignature(uid, userData);
+    const resolvedIsOwner = typeof isCompanyOwner === 'boolean'
+      ? isCompanyOwner
+      : (userData.companyId && previousCompanyRef.current?.id === userData.companyId
+        ? previousCompanyRef.current.ownerId === uid
+        : undefined);
+    const signature = getUserClaimsSignature(uid, userData, resolvedIsOwner);
     const state = tokenRefreshStateRef.current;
     if (state.signature !== signature) {
       if (state.timer !== null) {
@@ -358,7 +379,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     void currentUser.getIdTokenResult().then((tokenResult: { claims?: Record<string, unknown> } | null | undefined) => {
       if (!isCurrent() || state.signature !== signature) return;
       const claims = (tokenResult?.claims ?? {}) as Record<string, unknown>;
-      if (!claimsNeedRefreshForUser(claims, userData)) {
+      if (!claimsNeedRefreshForUser(claims, userData, resolvedIsOwner)) {
         if (state.timer !== null) {
           clearTimeout(state.timer);
           state.timer = null;
@@ -367,13 +388,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
       if (state.attempts >= TOKEN_REFRESH_MAX_ATTEMPTS || state.timer !== null) return;
 
+      const targetDelay = TOKEN_REFRESH_BACKOFF_MS[Math.min(state.attempts, TOKEN_REFRESH_BACKOFF_MS.length - 1)];
       const elapsed = state.lastAttemptAt > 0
         ? Date.now() - state.lastAttemptAt
-        : TOKEN_REFRESH_COOLDOWN_MS;
-      const cooldownWait = Math.max(0, TOKEN_REFRESH_COOLDOWN_MS - elapsed);
-      const delay = state.attempts === 0
-        ? Math.max(TOKEN_REFRESH_DEBOUNCE_MS, cooldownWait)
-        : Math.max(TOKEN_REFRESH_COOLDOWN_MS, cooldownWait);
+        : targetDelay;
+      const delay = Math.max(targetDelay, targetDelay - elapsed);
 
       state.timer = setTimeout(() => {
         state.timer = null;
@@ -392,10 +411,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             if (!isCurrent() || state.signature !== signature || !refreshedResult) return;
             const refreshedClaims = (refreshedResult.claims ?? {}) as Record<string, unknown>;
             if (
-              claimsNeedRefreshForUser(refreshedClaims, userData)
+              claimsNeedRefreshForUser(refreshedClaims, userData, resolvedIsOwner)
               && state.attempts < TOKEN_REFRESH_MAX_ATTEMPTS
             ) {
-              maybeScheduleClaimsTokenRefresh(uid, userData, isCurrent);
+              maybeScheduleClaimsTokenRefresh(uid, userData, isCurrent, resolvedIsOwner);
             }
           })
           .catch((error: unknown) => {
@@ -430,6 +449,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         if (companyChanged) {
           previousCompanyRef.current = companyData;
           setCompany(companyData);
+        }
+        if (isAuthoritative) {
+          maybeScheduleClaimsTokenRefresh(
+            userData.uid,
+            userData,
+            isCurrent,
+            companyData.ownerId === userData.uid,
+          );
         }
 
         const userSignature = `${userData.uid}:${companyId}:${JSON.stringify(userData)}`;
@@ -539,7 +566,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         ]).catch((cacheError) => console.error('[FarmCache] revocation cleanup failed:', cacheError));
       }
     });
-  }, []);
+  }, [maybeScheduleClaimsTokenRefresh]);
 
   useEffect(() => {
     let isMounted = true;
@@ -557,7 +584,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       userUnsubscribe = null;
       companyUnsubscribe = null;
 
-      clearPondData();
+      clearAllAccountStores();
       setUser(null);
       previousCompanyRef.current = null;
       setCompany(null);
@@ -624,8 +651,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         if (isCurrent()) setFarmStartupPreview(null);
       });
 
-      userUnsubscribe = onSnapshot(
+      let permissionRetryAttempted = false;
+      const subscribeToUserDoc = () => onSnapshot(
         doc(db, 'users', uid),
+        { includeMetadataChanges: true },
         async (userDoc) => {
           if (!isCurrent()) return;
           const version = ++latestUserSnapshot;
@@ -689,7 +718,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
                 setCompanyResolved(true);
               }
             } else if (userData?.founderAccessSuspended) {
-              clearPondData();
+              clearAllAccountStores();
               setUser(null);
               setCachedFarmAvailable(false);
               previousCompanyRef.current = null;
@@ -702,7 +731,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
               };
               await setDoc(doc(db, 'users', uid), newUser);
               if (!isLatest()) return;
-              clearPondData();
+              clearAllAccountStores();
               setCachedFarmAvailable(false);
               setUser(newUser);
               previousCompanyRef.current = null;
@@ -718,6 +747,38 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         (error: { code?: string }) => {
           console.error('Error listening to user data:', error);
           if (!isCurrent()) return;
+          if (
+            error.code === 'permission-denied'
+            && !permissionRetryAttempted
+            && typeof firebaseUser.getIdToken === 'function'
+          ) {
+            permissionRetryAttempted = true;
+            userUnsubscribe?.();
+            userUnsubscribe = null;
+            void firebaseUser.getIdToken(true)
+              .then(() => {
+                if (!isCurrent()) return;
+                userUnsubscribe = subscribeToUserDoc();
+              })
+              .catch(() => {
+                if (!isCurrent()) return;
+                latestUserSnapshot++;
+                setFarmStartupPreview(null);
+                denied = true;
+                companyUnsubscribe?.();
+                companyUnsubscribe = null;
+                const companyId = boundCompanyId ?? usePondStore.getState().currentCompanyId;
+                if (companyId) invalidateFarm(companyId);
+                clearAllAccountStores();
+                setCachedFarmAvailable(false);
+                setUser(null);
+                previousCompanyRef.current = null;
+                setCompany(null);
+                setCompanyResolved(true);
+                setInitializing(false);
+              });
+            return;
+          }
           latestUserSnapshot++;
           if (error.code === 'permission-denied' || error.code === 'unauthenticated') {
             setFarmStartupPreview(null);
@@ -726,7 +787,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             companyUnsubscribe = null;
             const companyId = boundCompanyId ?? usePondStore.getState().currentCompanyId;
             if (companyId) invalidateFarm(companyId);
-            clearPondData();
+            clearAllAccountStores();
             setCachedFarmAvailable(false);
             setUser(null);
             previousCompanyRef.current = null;
@@ -739,6 +800,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           }
         },
       );
+      userUnsubscribe = subscribeToUserDoc();
     });
 
     return () => {
@@ -748,7 +810,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       userUnsubscribe?.();
       companyUnsubscribe?.();
     };
-  }, [clearPendingTokenRefresh, clearPondData, maybeScheduleClaimsTokenRefresh, setupCompanyListener]);
+  }, [clearAllAccountStores, clearPendingTokenRefresh, maybeScheduleClaimsTokenRefresh, setupCompanyListener]);
 
   const refreshCompanyData = useCallback(async (overrideCompanyId?: string) => {
     const targetCompanyId = overrideCompanyId || user?.companyId;
@@ -924,8 +986,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       await firebaseSignOut(auth);
     } finally {
       setEmailVerified(false);
-      clearPondData();
-      clearBuyerData();
+      clearAllAccountStores();
       setUser(null);
       previousCompanyRef.current = null;
       lastPersistedBootstrapUserRef.current = null;

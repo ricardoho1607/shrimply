@@ -10,11 +10,14 @@ const parse = result => {
 const classifyDosingRequest = async ({ question }) => isTreatmentQuestion(question)
   && /\b(?:dos(?:e|age|ing)|dosis|how much|how many|bags?|sacks?)\b|剂量|劑量|用多少|เท่าไหร่|liều/iu.test(question);
 
+const NUMERIC_DOSING_APPLICATION = /\b(?:add|apply|dose|use|mix|administer|treat|tambahkan|gunakan|aplikasikan)\b[^.!?\n]{0,100}\b(?:\d+(?:[.,]\d+)?|one|two|three|four|five|half|quarter)\s*(?:kg|g|mg|ml|lit(?:er|re)s?|bags?|sacks?|ppm)\b[^.!?\n]{0,60}\b(?:lime|calcium|magnesium|chloride|chemical|probiotic|kapur)\b/iu;
+
+const hasNumericDosingApplication = text => NUMERIC_DOSING_APPLICATION.test(String(text || ''));
+
 // Every model-written answer passes here before any text is streamed or returned.
 // Only the separate deterministic inventory path may emit an application amount.
 const guardModelDosingAnswer = async ({ answer, question, generate }) => {
-  const numericApplication = /\b(?:add|apply|dose|use|mix|administer|treat|tambahkan|gunakan|aplikasikan)\b[^.!?\n]{0,100}\b(?:\d+(?:[.,]\d+)?|one|two|three|four|five|half|quarter)\s*(?:kg|g|mg|ml|lit(?:er|re)s?|bags?|sacks?|ppm)\b[^.!?\n]{0,60}\b(?:lime|calcium|magnesium|chloride|chemical|probiotic|kapur)\b/iu;
-  if (numericApplication.test(answer.text || '')) return { ...answer, text: WITHHELD, sources: [], finishReason: 'STOP', doseSafety: 'withheld', groundingStatus: 'dose_withheld' };
+  if (hasNumericDosingApplication(answer.text || '')) return { ...answer, text: WITHHELD, sources: [], finishReason: 'STOP', doseSafety: 'withheld', groundingStatus: 'dose_withheld' };
   if (!generate) return { ...answer, doseSafety: 'no_application_guidance' };
   try {
     const check = parse(await generate({ useWebLookup: false, maxOutputTokens: 2000,
@@ -26,4 +29,4 @@ const guardModelDosingAnswer = async ({ answer, question, generate }) => {
     return { ...answer, text: WITHHELD, sources: [], finishReason: 'STOP', doseSafety: 'withheld', groundingStatus: 'dose_withheld' };
   }
 };
-module.exports = { classifyDosingRequest, guardModelDosingAnswer };
+module.exports = { classifyDosingRequest, guardModelDosingAnswer, hasNumericDosingApplication };

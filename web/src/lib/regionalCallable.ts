@@ -8,32 +8,52 @@ import {
 
 export const SINGAPORE_REGION = 'asia-southeast1';
 
-const REGIONAL_FALLBACK_CODES = new Set([
+export type RegionalFailoverMode = 'read' | 'not-found-only';
+
+export type RegionalCallableOptions = HttpsCallableOptions & {
+  failoverMode?: RegionalFailoverMode;
+};
+
+const REGIONAL_READ_FALLBACK_CODES = new Set([
   'functions/not-found',
   'functions/unavailable',
   'functions/deadline-exceeded',
-  'functions/internal',
+]);
+
+const REGIONAL_MUTATION_FALLBACK_CODES = new Set([
+  'functions/not-found',
 ]);
 
 const ORSON_STREAM_FALLBACK_CODES = new Set([
   'functions/not-found',
   'functions/unavailable',
-  'functions/deadline-exceeded',
 ]);
 
 function isClientOnline(): boolean {
   return typeof navigator === 'undefined' || navigator.onLine !== false;
 }
 
-export function isRegionalFallbackError(error: unknown): boolean {
+export function isRegionalFallbackError(
+  error: unknown,
+  failoverMode: RegionalFailoverMode = 'read',
+): boolean {
   const code = (error as { code?: unknown } | null)?.code;
-  if (typeof code !== 'string' || !REGIONAL_FALLBACK_CODES.has(code)) return false;
+  const allowedCodes = failoverMode === 'not-found-only'
+    ? REGIONAL_MUTATION_FALLBACK_CODES
+    : REGIONAL_READ_FALLBACK_CODES;
+  if (typeof code !== 'string' || !allowedCodes.has(code)) return false;
   return isClientOnline();
 }
 
-export function isOrsonRegionalFallbackError(error: unknown): boolean {
+export function isOrsonRegionalFallbackError(
+  error: unknown,
+  options?: { streaming?: boolean },
+): boolean {
   const code = (error as { code?: unknown } | null)?.code;
-  if (typeof code !== 'string' || !ORSON_STREAM_FALLBACK_CODES.has(code)) return false;
+  const allowedCodes = options?.streaming === false
+    ? REGIONAL_MUTATION_FALLBACK_CODES
+    : ORSON_STREAM_FALLBACK_CODES;
+  if (typeof code !== 'string' || !allowedCodes.has(code)) return false;
   return isClientOnline();
 }
 
@@ -41,20 +61,22 @@ export async function callRegionalCallable<RequestData = unknown, ResponseData =
   app: FirebaseApp,
   baseName: string,
   data?: RequestData,
-  options?: HttpsCallableOptions,
+  options?: RegionalCallableOptions,
 ): Promise<HttpsCallableResult<ResponseData>> {
+  const { failoverMode = 'read', ...callableOptions } = options ?? {};
+  const hasCallableOptions = Object.keys(callableOptions).length > 0;
   try {
     return await httpsCallable<RequestData, ResponseData>(
       getFunctions(app, SINGAPORE_REGION),
       `${baseName}Singapore`,
-      options,
+      hasCallableOptions ? callableOptions : undefined,
     )(data);
   } catch (error) {
-    if (!isRegionalFallbackError(error)) throw error;
+    if (!isRegionalFallbackError(error, failoverMode)) throw error;
     return httpsCallable<RequestData, ResponseData>(
       getFunctions(app),
       baseName,
-      options,
+      hasCallableOptions ? callableOptions : undefined,
     )(data);
   }
 }

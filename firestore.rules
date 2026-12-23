@@ -27,11 +27,39 @@ service cloud.firestore {
     }
 
     function registeredSessionAllowed() {
-      return hasFreshClaims()
-        ? (request.auth.token.get('susp', false) != true
-          && (request.auth.token.get('sva', 0) <= 0
-            || request.auth.token.get('auth_time', 0) > request.auth.token.get('sva', 0)))
-        : registeredSessionAllowedFromDoc();
+      let path = /databases/$(database)/documents/users/$(request.auth.uid);
+      return exists(path)
+        ? (get(path).data.get('founderAccessSuspended', false) != true
+          && request.auth.token.get('auth_time', 0) > get(path).data.get('founderSessionValidAfter', -1))
+        : (!hasFreshClaims()
+          || (request.auth.token.get('susp', false) != true
+            && (request.auth.token.get('sva', 0) <= 0
+              || request.auth.token.get('auth_time', 0) > request.auth.token.get('sva', 0))));
+    }
+
+    function liveUserMatchesCompany(companyId) {
+      let path = /databases/$(database)/documents/users/$(request.auth.uid);
+      return !exists(path) || get(path).data.get('companyId', null) == companyId;
+    }
+
+    function liveUserRole() {
+      let path = /databases/$(database)/documents/users/$(request.auth.uid);
+      return exists(path)
+        ? get(path).data.get('role', null)
+        : request.auth.token.get('rl', null);
+    }
+
+    function liveUserHasFarmPermission(permission) {
+      let path = /databases/$(database)/documents/users/$(request.auth.uid);
+      return exists(path)
+        ? userHasFarmPermission(get(path).data, permission)
+        : tokenHasFarmPermission(permission);
+    }
+
+    function liveUserOwnerClaimValid() {
+      let path = /databases/$(database)/documents/users/$(request.auth.uid);
+      return request.auth.token.get('co', false) == true
+        && (!exists(path) || get(path).data.get('role', null) == 'owner');
     }
 
     function isFounderAdmin() {
@@ -53,7 +81,9 @@ service cloud.firestore {
     function isCompanyMember(companyId) {
       return signedIn()
         && (
-          (hasFreshClaims() && request.auth.token.get('cid', null) == companyId)
+          (hasFreshClaims()
+            && request.auth.token.get('cid', null) == companyId
+            && liveUserMatchesCompany(companyId))
           || (
             exists(/databases/$(database)/documents/companies/$(companyId))
             && (
@@ -73,7 +103,8 @@ service cloud.firestore {
         && (
           (hasFreshClaims()
             && request.auth.token.get('cid', null) == companyId
-            && request.auth.token.get('co', false) == true)
+            && liveUserMatchesCompany(companyId)
+            && liveUserOwnerClaimValid())
           || (
             exists(/databases/$(database)/documents/companies/$(companyId))
             && companyDoc(companyId).data.ownerId == request.auth.uid
@@ -114,12 +145,11 @@ service cloud.firestore {
     }
 
     function currentUserRole() {
-      return hasFreshClaims() && request.auth.token.get('rl', null) != null
-        ? request.auth.token.get('rl', null)
-        : (signedIn()
-          && exists(/databases/$(database)/documents/users/$(request.auth.uid))
-          ? userDoc().data.role
-          : null);
+      return signedIn()
+        ? (exists(/databases/$(database)/documents/users/$(request.auth.uid))
+          ? userDoc().data.get('role', null)
+          : (hasFreshClaims() ? request.auth.token.get('rl', null) : null))
+        : null;
     }
 
     function validPermissionOverrides(data) {
@@ -210,7 +240,8 @@ service cloud.firestore {
         && (
           (hasFreshClaims()
             && request.auth.token.get('cid', null) == companyId
-            && (request.auth.token.get('co', false) == true || tokenHasFarmPermission(permission)))
+            && liveUserMatchesCompany(companyId)
+            && (liveUserOwnerClaimValid() || liveUserHasFarmPermission(permission)))
           || (exists(/databases/$(database)/documents/companies/$(companyId))
             && hasCompanyPermissionForDoc(companyDoc(companyId), companyId, permission))
         );
@@ -219,7 +250,9 @@ service cloud.firestore {
     function userBelongsToCompany(companyId) {
       return signedIn()
         && (
-          (hasFreshClaims() && request.auth.token.get('cid', null) == companyId)
+          (hasFreshClaims()
+            && request.auth.token.get('cid', null) == companyId
+            && liveUserMatchesCompany(companyId))
           || (exists(/databases/$(database)/documents/users/$(request.auth.uid))
             && userDoc().data.companyId == companyId)
         );
@@ -228,8 +261,9 @@ service cloud.firestore {
     function isCompanyOwnerRole(companyId) {
       return (hasFreshClaims()
           && request.auth.token.get('cid', null) == companyId
-          && (request.auth.token.get('co', false) == true
-            || request.auth.token.get('rl', null) in ['owner', 'co-owner']))
+          && liveUserMatchesCompany(companyId)
+          && (liveUserOwnerClaimValid()
+            || liveUserRole() in ['owner', 'co-owner']))
         || (
           isCompanyMember(companyId)
           && (
@@ -245,8 +279,9 @@ service cloud.firestore {
     function isCompanyManager(companyId) {
       return (hasFreshClaims()
           && request.auth.token.get('cid', null) == companyId
-          && (request.auth.token.get('co', false) == true
-            || request.auth.token.get('rl', null) in ['owner', 'co-owner', 'manager', 'admin']))
+          && liveUserMatchesCompany(companyId)
+          && (liveUserOwnerClaimValid()
+            || liveUserRole() in ['owner', 'co-owner', 'manager', 'admin']))
         || (
           isCompanyMember(companyId)
           && (
@@ -262,8 +297,9 @@ service cloud.firestore {
     function isCompanyOperator(companyId) {
       return (hasFreshClaims()
           && request.auth.token.get('cid', null) == companyId
-          && (request.auth.token.get('co', false) == true
-            || request.auth.token.get('rl', null) in ['owner', 'co-owner', 'technician']))
+          && liveUserMatchesCompany(companyId)
+          && (liveUserOwnerClaimValid()
+            || liveUserRole() in ['owner', 'co-owner', 'technician']))
         || (
           isCompanyMember(companyId)
           && (
@@ -279,7 +315,8 @@ service cloud.firestore {
     function isCompanyMechanic(companyId) {
       return (hasFreshClaims()
           && request.auth.token.get('cid', null) == companyId
-          && request.auth.token.get('rl', null) == 'mechanic')
+          && liveUserMatchesCompany(companyId)
+          && liveUserRole() == 'mechanic')
         || (
           isCompanyMember(companyId)
           && userBelongsToCompany(companyId)

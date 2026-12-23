@@ -48,6 +48,17 @@ import { AccessPanel, NoteEditor, Notes } from "./panels";
 import styles from "./workspace.module.css";
 import { LabResults } from "./LabResults";
 
+const READ_ONLY_CONSULTANT_ACTIONS = new Set([
+  "list",
+  "search",
+  "manage",
+  "detail",
+  "samplingReport",
+  "samplingDates",
+  "labResults",
+  "export",
+]);
+
 const call: ConsultantCall = async <T,>(
   action: string,
   data: Record<string, unknown> = {},
@@ -63,7 +74,12 @@ const call: ConsultantCall = async <T,>(
           app,
           "consultantWorkspace",
           { action, ...data },
-          { timeout: 180000 },
+          {
+            timeout: 180000,
+            failoverMode: READ_ONLY_CONSULTANT_ACTIONS.has(action)
+              ? "read"
+              : "not-found-only",
+          },
         );
   return result.data;
 };

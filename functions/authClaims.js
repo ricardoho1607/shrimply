@@ -7,10 +7,22 @@ const CLAIMS_VERSION = 1;
 const MAX_CLAIMS_BYTES = 950;
 const COMPANY_SYNC_CONCURRENCY = 8;
 
-// Existing Firebase Admin runtime identity with Auth write permissions
-// (the default Compute identity is read-only for Firebase Authentication).
+// Optional explicit service account override for Auth claims triggers.
+// Requires roles/eventarc.eventReceiver + roles/run.invoker + Firebase Auth write permissions.
 const AUTH_CLAIMS_SERVICE_ACCOUNT =
   "firebase-adminsdk-fbsvc@investashrimp-5d9e5.iam.gserviceaccount.com";
+
+const NON_RETRYABLE_ERROR_CODES = new Set([
+  "auth/insufficient-permission",
+  "auth/invalid-uid",
+  "auth/user-not-found",
+  "auth-claims/payload-too-large",
+]);
+
+const isNonRetryableAuthClaimsError = (error) => {
+  const code = typeof error?.code === "string" ? error.code : "";
+  return NON_RETRYABLE_ERROR_CODES.has(code);
+};
 
 const VALID_FARM_PERMISSIONS = Object.freeze([
   "viewFarm",
@@ -105,9 +117,11 @@ const buildUserCustomClaims = (existingClaims, uid, userData, companyData) => {
 
   const byteLength = Buffer.byteLength(JSON.stringify(nextClaims), "utf8");
   if (byteLength > MAX_CLAIMS_BYTES) {
-    throw new Error(
+    const err = new Error(
       `Custom claims payload for user ${uid} exceeds ${MAX_CLAIMS_BYTES} bytes (${byteLength} bytes).`,
     );
+    err.code = "auth-claims/payload-too-large";
+    throw err;
   }
 
   return nextClaims;
@@ -265,19 +279,36 @@ const syncSingleUserClaims = async (uid, options = {}) => {
   }
 
   const existingClaims = authUser.customClaims || {};
-  const nextClaims = buildUserCustomClaims(
-    existingClaims,
-    uid,
-    resolvedUserData,
-    resolvedCompanyData,
-  );
+  let nextClaims;
+  try {
+    nextClaims = buildUserCustomClaims(
+      existingClaims,
+      uid,
+      resolvedUserData,
+      resolvedCompanyData,
+    );
+  } catch (error) {
+    if (options.swallowNonRetryable === true && isNonRetryableAuthClaimsError(error)) {
+      console.error("[authClaims] Non-retryable claims build error:", { uid, code: error.code, message: error.message });
+      return { uid, updated: false, skipped: "non-retryable-error", errorCode: error.code };
+    }
+    throw error;
+  }
 
   if (claimsEqual(existingClaims, nextClaims)) {
     return { uid, updated: false, skipped: "unchanged", claims: nextClaims };
   }
 
   if (!dryRun) {
-    await auth.setCustomUserClaims(uid, nextClaims);
+    try {
+      await auth.setCustomUserClaims(uid, nextClaims);
+    } catch (error) {
+      if (options.swallowNonRetryable === true && isNonRetryableAuthClaimsError(error)) {
+        console.error("[authClaims] Non-retryable Auth write error:", { uid, code: error.code, message: error.message });
+        return { uid, updated: false, skipped: "non-retryable-error", errorCode: error.code };
+      }
+      throw error;
+    }
   }
   return { uid, updated: true, dryRun, claims: nextClaims };
 };
@@ -300,6 +331,7 @@ const handleUserDocumentWritten = async (event, deps = {}) => {
       auth: deps.auth,
       userData: null,
       companyData: null,
+      swallowNonRetryable: true,
     });
   }
 
@@ -307,6 +339,7 @@ const handleUserDocumentWritten = async (event, deps = {}) => {
     db: deps.db,
     auth: deps.auth,
     userData: after,
+    swallowNonRetryable: true,
   });
 };
 
@@ -323,15 +356,32 @@ const handleCompanyDocumentWritten = async (event, deps = {}) => {
   }
 
   const companyCache = new Map([[companyId, after]]);
+  const transientErrors = [];
   const results = await runWithConcurrency(
     affectedUids,
     COMPANY_SYNC_CONCURRENCY,
-    (uid) => syncSingleUserClaims(uid, {
-      db: deps.db,
-      auth: deps.auth,
-      companyCache,
-    }),
+    async (uid) => {
+      try {
+        return await syncSingleUserClaims(uid, {
+          db: deps.db,
+          auth: deps.auth,
+          companyCache,
+          swallowNonRetryable: true,
+        });
+      } catch (error) {
+        if (isNonRetryableAuthClaimsError(error)) {
+          console.error("[authClaims] Non-retryable member sync error:", { companyId, uid, code: error.code, message: error.message });
+          return { uid, updated: false, skipped: "non-retryable-error", errorCode: error.code };
+        }
+        transientErrors.push({ uid, error });
+        return { uid, updated: false, skipped: "transient-error", errorCode: error?.code || "unknown" };
+      }
+    },
   );
+
+  if (transientErrors.length > 0) {
+    throw transientErrors[0].error;
+  }
 
   return { companyId, affectedUids, results };
 };
@@ -359,6 +409,7 @@ module.exports = {
   MAX_CLAIMS_BYTES,
   VALID_FARM_PERMISSIONS,
   AUTH_CLAIMS_SERVICE_ACCOUNT,
+  isNonRetryableAuthClaimsError,
   extractCompactPermissionOverrides,
   buildUserCustomClaims,
   claimsEqual,
