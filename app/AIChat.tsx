@@ -588,7 +588,9 @@ function AIChatSession({ identity }: { identity: string }) {
           latestPartial = partialResponse;
           const elapsed = Date.now() - lastFlushAt;
           if (elapsed >= STREAM_THROTTLE_MS) {
-            flushPartial();
+            clearPartialTimer();
+            lastFlushAt = Date.now();
+            upsertReply(partialResponse);
           } else if (streamThrottleTimerRef.current === null) {
             streamThrottleTimerRef.current = setTimeout(flushPartial, STREAM_THROTTLE_MS - elapsed);
           }
