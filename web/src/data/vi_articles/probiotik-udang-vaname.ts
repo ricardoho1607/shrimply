@@ -11,7 +11,7 @@ export const article: ResourceArticle = {
   description: "Men vi sinh cho tôm thẻ chân trắng có thể ủ với mật rỉ đường trong 24 giờ nếu nhãn hướng dẫn. Tìm hiểu về Bacillus, Lactobacillus và cách đọc liều trên nhãn.",
   quickAnswer: "Men vi sinh Bacillus và Lactobacillus dùng cho nước ao tôm thẻ chân trắng được ủ với mật rỉ đường trong 24 giờ trước khi tạt nếu nhãn sản phẩm hướng dẫn như vậy.",
   intro: "Mỗi lần dùng men vi sinh, hãy ghi tên sản phẩm, liều theo nhãn, thời gian ủ và ngày sử dụng vào phần ghi chú vận hành trong nhật ký chất lượng nước ao của bạn trên Shrimply. Đo oxy hòa tan (dissolved oxygen, DO) và amoniac trước và sau khi dùng, vào cùng giờ trong ngày. So sánh số đo của từng ao để xem DO có tăng hoặc amoniac có giảm không. Ghi cả thay đổi về lượng thức ăn, sục khí hoặc thay nước vì chúng cũng ảnh hưởng đến kết quả.",
-  readTime: "3 phút đọc",
+  readTime: "4 phút đọc",
   author: { ...defaultResourceAuthorVI, type: "Organization" },
   authorBlockLabel: "Tác giả và thẩm định chuyên môn",
   relatedFeature: { href: "/vi/vannamei-shrimp-farming-app", label: "Ứng dụng nuôi tôm thẻ chân trắng" },
@@ -23,6 +23,7 @@ export const article: ResourceArticle = {
     "Bacillus và Lactobacillus là men vi sinh thường dùng cho tôm thẻ chân trắng. Với sản phẩm dùng cho nước, ủ với mật rỉ đường 24 giờ trước khi tạt nếu nhãn yêu cầu.",
     "Dùng đúng liều trên nhãn vì mật độ vi khuẩn khác nhau giữa các sản phẩm.",
     "Men vi sinh phù hợp có thể giúp hạn chế Vibrio, phân hủy thức ăn thừa và kiểm soát amoniac để giữ chất lượng nước ao.",
+    "Nuôi cấy Bacillus cho ao có độ mặn bằng nước biển sạch không có clo hoạt tính, độ mặn gần ao, mật rỉ đường và sục khí mạnh khoảng 24 giờ theo nhãn.",
     "Men vi sinh được dùng để phòng ngừa và không thay thế kháng sinh khi cần dùng để điều trị.",
   ],
   sections: [
@@ -54,6 +55,23 @@ export const article: ResourceArticle = {
         "Đậy thùng và sục khí theo hướng dẫn trên nhãn.",
         "Để hỗn hợp trong 24 giờ nếu nhãn ghi thời gian đó.",
         "Tạt đều khắp ao theo hướng dẫn.",
+      ],
+    },
+    {
+      heading: "Nuôi cấy Bacillus bằng nước biển thế nào cho đúng?",
+      body: [
+        "Có thể nuôi cấy Bacillus bằng nước biển cho ao của bạn, miễn là sản phẩm thương mại đó được hướng dẫn nuôi cấy và nhãn cho phép cách này. Bacillus chịu được độ mặn từ 0 đến 35 ppt, nên điểm quan trọng không chỉ là nước biển hay nước ngọt, mà là độ mặn của nước nuôi cấy phải gần với độ mặn của ao sẽ tạt xuống.",
+        "Vi khuẩn nuôi cấy trong nước ngọt rồi tạt thẳng xuống ao có độ mặn cao có thể bị sốc thẩm thấu, tức là bị stress đột ngột do chênh lệch độ mặn lớn. Với ao nước lợ hoặc nước biển, hãy nuôi cấy ngay từ đầu bằng nước biển sạch có độ mặn gần với ao của bạn, thay vì nuôi trong nước ngọt rồi chuyển đột ngột.",
+        "Nước nuôi cấy phải sạch và không có clo hoạt tính, vì clo có thể giết vi khuẩn bạn đang nuôi. Không dùng nước máy có clo. Mật rỉ đường là nguồn cacbon, tức là thức ăn, cho vi khuẩn trong lúc nuôi cấy, và sục khí mạnh suốt quá trình giúp Bacillus luôn có oxy.",
+      ],
+      ordered: true,
+      items: [
+        "Chuẩn bị thùng sạch và nước biển sạch không có clo hoạt tính, với độ mặn gần độ mặn ao của bạn.",
+        "Cho men vi sinh Bacillus thương mại đúng liều trên nhãn và mật rỉ đường đúng lượng trên nhãn. Không tự đoán liều, vì mật độ vi khuẩn khác nhau giữa các sản phẩm.",
+        "Sục khí mạnh và liên tục trong suốt quá trình nuôi cấy, đậy thùng lỏng và để ở nơi có bóng mát.",
+        "Nuôi cấy khoảng 24 giờ, hoặc theo thời gian ghi trên nhãn sản phẩm của bạn.",
+        "Khi nuôi cấy xong, tạt đều khắp ao ngay theo hướng dẫn trên nhãn. Không để hỗn hợp đã nuôi cấy quá lâu, vì vi khuẩn hoạt động và chất lượng hỗn hợp có thể giảm.",
+        "Đo DO của ao trước và sau khi dùng vào cùng giờ trong ngày, rồi ghi lại kết quả.",
       ],
     },
     {
@@ -103,6 +121,10 @@ export const article: ResourceArticle = {
     {
       question: "Men vi sinh có an toàn cho tôm thẻ chân trắng không?",
       answer: "Có thể dùng sản phẩm Bacillus hoặc Lactobacillus dành cho tôm thẻ chân trắng để phòng ngừa nếu làm đúng theo nhãn. Đo DO và amoniac sau khi dùng để xem ao phản ứng thế nào.",
+    },
+    {
+      question: "Có thể nuôi cấy Bacillus bằng nước biển không?",
+      answer: "Có, nếu sản phẩm thương mại được hướng dẫn nuôi cấy và nhãn cho phép. Dùng nước biển sạch không có clo hoạt tính với độ mặn gần ao của bạn, thêm mật rỉ đường theo nhãn, sục khí mạnh khoảng 24 giờ, rồi tạt đều ngay. Tránh nuôi cấy trong nước ngọt rồi tạt thẳng xuống ao có độ mặn cao vì vi khuẩn có thể bị sốc thẩm thấu.",
     },
   ],
 };

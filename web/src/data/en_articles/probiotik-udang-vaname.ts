@@ -10,7 +10,7 @@ export const article: ResourceArticle = {
   description: "Vannamei shrimp probiotics can be fermented with molasses for 24 hours when the label calls for it. Learn about Bacillus, Lactobacillus, and label dosing.",
   quickAnswer: "Bacillus and Lactobacillus probiotics for vannamei shrimp pond water are fermented with molasses for 24 hours before use when the product label calls for it.",
   intro: "Each time you use a probiotic, log the product, label dose, fermentation time, and application date in the operational notes of your pond’s Shrimply water quality log. Measure dissolved oxygen (DO) and ammonia before and after application at the same time of day. Compare the readings for each pond to see whether DO rose or ammonia fell. Log changes in feeding, aeration, or water exchange because they can also affect the readings.",
-  readTime: "3 min read",
+  readTime: "4 min read",
   authorBlockLabel: "Author and Expert Review",
   relatedFeature: { href: "/vannamei-shrimp-farming-app", label: "Vannamei shrimp farming app" },
   takeaways: [
@@ -21,6 +21,7 @@ export const article: ResourceArticle = {
     "Bacillus and Lactobacillus are common probiotics for vannamei shrimp. For water products, ferment with molasses for 24 hours before applying if the label calls for it.",
     "Follow the dose on the product label, since bacterial concentrations differ by product.",
     "A suitable probiotic can help suppress Vibrio, break down leftover feed, and control ammonia to support your pond’s water quality.",
+    "Culture Bacillus for a saline pond in clean seawater with no active chlorine, salinity close to the pond, molasses and strong aeration for about 24 hours as the label directs.",
     "Probiotics are used for prevention and do not replace antibiotics when they are needed for treatment.",
   ],
   sections: [
@@ -52,6 +53,23 @@ export const article: ResourceArticle = {
         "Cover the container and follow the label for aeration.",
         "Leave the mix for 24 hours if the label specifies that time.",
         "Spread it evenly across your pond as directed.",
+      ],
+    },
+    {
+      heading: "How do I culture Bacillus in seawater correctly?",
+      body: [
+        "Bacillus can be cultured in seawater for your pond, as long as the commercial product is meant to be cultured and its label allows this method. Bacillus tolerates salinity from 0 to 35 ppt, so the key point is not seawater or freshwater alone, it is keeping the culture water salinity close to the pond it will go into.",
+        "Bacteria cultured in freshwater and then applied straight into a high salinity pond can suffer osmotic shock, sudden stress from a large salinity difference. For a brackish or seawater pond, culture from the start in clean seawater with salinity close to your pond, rather than culturing in freshwater and moving them suddenly.",
+        "The culture water must be clean and free of active chlorine, because chlorine can kill the bacteria you are culturing. Do not use chlorinated tap water. Molasses is the carbon source, or food, for the bacteria during culture, and strong aeration throughout the culture keeps oxygen available for the Bacillus.",
+      ],
+      ordered: true,
+      items: [
+        "Prepare a clean container and clean seawater with no active chlorine, at a salinity close to your pond.",
+        "Add the commercial Bacillus probiotic at the label dose and molasses at the label amount. Do not guess the dose, because concentrations differ by product.",
+        "Aerate strongly and continuously during the culture, with the container loosely covered and kept in shade.",
+        "Culture for about 24 hours, or for the time stated on your product label.",
+        "When the culture is ready, apply it evenly across your pond promptly as directed on the label. Do not store the cultured mix for a long time, because the active bacteria and mix quality can decline.",
+        "Measure your pond DO before and after application at the same time of day, and record the result.",
       ],
     },
     {
@@ -101,6 +119,10 @@ export const article: ResourceArticle = {
     {
       question: "Are probiotics safe for vannamei shrimp?",
       answer: "Bacillus or Lactobacillus products intended for vannamei can be used for prevention when you follow the label. Check DO and ammonia after applying them to see how your pond responds.",
+    },
+    {
+      question: "Can Bacillus be cultured in seawater?",
+      answer: "Yes, if the commercial product is meant to be cultured and the label allows it. Use clean seawater with no active chlorine at a salinity close to your pond, add molasses as the label directs, aerate strongly for about 24 hours, then apply evenly and promptly. Avoid culturing in freshwater and applying straight into a high salinity pond, because the bacteria can suffer osmotic shock.",
     },
   ],
 };

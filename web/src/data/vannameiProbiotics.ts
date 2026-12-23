@@ -34,6 +34,7 @@ export function vannameiProbioticsBase(localePrefix: string, alt: string) {
   return {
     slug: vannameiProbioticsSlug,
     publishedAt: "2026-12-02",
+    updatedAt: "2026-12-23",
     image: {
       src: "/resources/images/probiotik-udang-vaname.jpg",
       alt,
