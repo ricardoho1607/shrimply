@@ -10,16 +10,28 @@ service cloud.firestore {
       return request.auth != null;
     }
 
+    function hasFreshClaims() {
+      return signedIn() && request.auth.token.get('cv', 0) == 1;
+    }
+
     // Evaluate once per allow clause; permission helpers call signedIn repeatedly.
     function currentSessionAllowed() {
       return request.auth == null || registeredSessionAllowed();
     }
 
-    function registeredSessionAllowed() {
+    function registeredSessionAllowedFromDoc() {
       let path = /databases/$(database)/documents/users/$(request.auth.uid);
       let profile = get(path);
       return !exists(path) || (profile.data.get('founderAccessSuspended', false) != true
         && request.auth.token.get('auth_time', 0) > profile.data.get('founderSessionValidAfter', -1));
+    }
+
+    function registeredSessionAllowed() {
+      return hasFreshClaims()
+        ? (request.auth.token.get('susp', false) != true
+          && (request.auth.token.get('sva', 0) <= 0
+            || request.auth.token.get('auth_time', 0) > request.auth.token.get('sva', 0)))
+        : registeredSessionAllowedFromDoc();
     }
 
     function isFounderAdmin() {
@@ -40,21 +52,33 @@ service cloud.firestore {
 
     function isCompanyMember(companyId) {
       return signedIn()
-        && exists(/databases/$(database)/documents/companies/$(companyId))
         && (
-          companyDoc(companyId).data.ownerId == request.auth.uid
+          (hasFreshClaims() && request.auth.token.get('cid', null) == companyId)
           || (
-            companyDoc(companyId).data.teamMembers.hasAny([request.auth.uid])
-            && exists(/databases/$(database)/documents/users/$(request.auth.uid))
-            && userDoc().data.companyId == companyId
+            exists(/databases/$(database)/documents/companies/$(companyId))
+            && (
+              companyDoc(companyId).data.ownerId == request.auth.uid
+              || (
+                companyDoc(companyId).data.teamMembers.hasAny([request.auth.uid])
+                && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+                && userDoc().data.companyId == companyId
+              )
+            )
           )
         );
     }
 
     function isCompanyOwner(companyId) {
       return signedIn()
-        && exists(/databases/$(database)/documents/companies/$(companyId))
-        && companyDoc(companyId).data.ownerId == request.auth.uid;
+        && (
+          (hasFreshClaims()
+            && request.auth.token.get('cid', null) == companyId
+            && request.auth.token.get('co', false) == true)
+          || (
+            exists(/databases/$(database)/documents/companies/$(companyId))
+            && companyDoc(companyId).data.ownerId == request.auth.uid
+          )
+        );
     }
 
     function validNonEmptyString(value) {
@@ -90,10 +114,12 @@ service cloud.firestore {
     }
 
     function currentUserRole() {
-      return signedIn()
-        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
-        ? userDoc().data.role
-        : null;
+      return hasFreshClaims() && request.auth.token.get('rl', null) != null
+        ? request.auth.token.get('rl', null)
+        : (signedIn()
+          && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+          ? userDoc().data.role
+          : null);
     }
 
     function validPermissionOverrides(data) {
@@ -153,6 +179,13 @@ service cloud.firestore {
         || (role == 'buyer' && permission == 'manageMarketplace');
     }
 
+    function tokenHasFarmPermission(permission) {
+      let overrides = request.auth.token.get('po', {});
+      return overrides is map && permission in overrides
+        ? overrides[permission] == true
+        : roleHasDefaultPermission(request.auth.token.get('rl', null), permission);
+    }
+
     function userHasFarmPermission(user, permission) {
       let overrides = user.get('permissionOverrides', {});
       return overrides is map && permission in overrides
@@ -160,61 +193,98 @@ service cloud.firestore {
         : roleHasDefaultPermission(user.get('role', null), permission);
     }
 
+    function hasUserDocCompanyPermission(user, companyId, permission) {
+      return user.data.companyId == companyId
+        && userHasFarmPermission(user.data, permission);
+    }
+
+    function hasCompanyPermissionForDoc(company, companyId, permission) {
+      return company.data.ownerId == request.auth.uid
+        || (company.data.teamMembers.hasAny([request.auth.uid])
+          && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+          && hasUserDocCompanyPermission(userDoc(), companyId, permission));
+    }
+
     function hasCompanyPermission(companyId, permission) {
-      let company = companyDoc(companyId);
-      let user = userDoc();
       return signedIn()
-        && exists(/databases/$(database)/documents/companies/$(companyId))
-        && (company.data.ownerId == request.auth.uid
-          || (company.data.teamMembers.hasAny([request.auth.uid])
-            && exists(/databases/$(database)/documents/users/$(request.auth.uid))
-            && user.data.companyId == companyId
-            && userHasFarmPermission(user.data, permission)));
+        && (
+          (hasFreshClaims()
+            && request.auth.token.get('cid', null) == companyId
+            && (request.auth.token.get('co', false) == true || tokenHasFarmPermission(permission)))
+          || (exists(/databases/$(database)/documents/companies/$(companyId))
+            && hasCompanyPermissionForDoc(companyDoc(companyId), companyId, permission))
+        );
     }
 
     function userBelongsToCompany(companyId) {
       return signedIn()
-        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
-        && userDoc().data.companyId == companyId;
+        && (
+          (hasFreshClaims() && request.auth.token.get('cid', null) == companyId)
+          || (exists(/databases/$(database)/documents/users/$(request.auth.uid))
+            && userDoc().data.companyId == companyId)
+        );
     }
 
     function isCompanyOwnerRole(companyId) {
-      return isCompanyMember(companyId)
-        && (
-          isCompanyOwner(companyId)
-          || (
-            userBelongsToCompany(companyId)
-            && currentUserRole() in ['owner', 'co-owner']
+      return (hasFreshClaims()
+          && request.auth.token.get('cid', null) == companyId
+          && (request.auth.token.get('co', false) == true
+            || request.auth.token.get('rl', null) in ['owner', 'co-owner']))
+        || (
+          isCompanyMember(companyId)
+          && (
+            isCompanyOwner(companyId)
+            || (
+              userBelongsToCompany(companyId)
+              && currentUserRole() in ['owner', 'co-owner']
+            )
           )
         );
     }
 
     function isCompanyManager(companyId) {
-      return isCompanyMember(companyId)
-        && (
-          isCompanyOwner(companyId)
-          || (
-            userBelongsToCompany(companyId)
-            && currentUserRole() in ['owner', 'co-owner', 'manager', 'admin']
+      return (hasFreshClaims()
+          && request.auth.token.get('cid', null) == companyId
+          && (request.auth.token.get('co', false) == true
+            || request.auth.token.get('rl', null) in ['owner', 'co-owner', 'manager', 'admin']))
+        || (
+          isCompanyMember(companyId)
+          && (
+            isCompanyOwner(companyId)
+            || (
+              userBelongsToCompany(companyId)
+              && currentUserRole() in ['owner', 'co-owner', 'manager', 'admin']
+            )
           )
         );
     }
 
     function isCompanyOperator(companyId) {
-      return isCompanyMember(companyId)
-        && (
-          isCompanyOwner(companyId)
-          || (
-            userBelongsToCompany(companyId)
-            && currentUserRole() in ['owner', 'co-owner', 'technician']
+      return (hasFreshClaims()
+          && request.auth.token.get('cid', null) == companyId
+          && (request.auth.token.get('co', false) == true
+            || request.auth.token.get('rl', null) in ['owner', 'co-owner', 'technician']))
+        || (
+          isCompanyMember(companyId)
+          && (
+            isCompanyOwner(companyId)
+            || (
+              userBelongsToCompany(companyId)
+              && currentUserRole() in ['owner', 'co-owner', 'technician']
+            )
           )
         );
     }
 
     function isCompanyMechanic(companyId) {
-      return isCompanyMember(companyId)
-        && userBelongsToCompany(companyId)
-        && currentUserRole() == 'mechanic';
+      return (hasFreshClaims()
+          && request.auth.token.get('cid', null) == companyId
+          && request.auth.token.get('rl', null) == 'mechanic')
+        || (
+          isCompanyMember(companyId)
+          && userBelongsToCompany(companyId)
+          && currentUserRole() == 'mechanic'
+        );
     }
 
     function validMechanicAssetUpdate() {
@@ -345,6 +415,32 @@ service cloud.firestore {
         );
     }
 
+    function validEnterprisePondCycleDoc(cycle, data) {
+      return (
+          (
+            'blockIds' in cycle.data
+            && cycle.data.blockIds is list
+            && data.blockId in cycle.data.blockIds
+          )
+          || (
+            !('blockIds' in cycle.data)
+            && (
+              !('blockId' in cycle.data)
+              || cycle.data.blockId == data.blockId
+            )
+          )
+        )
+        && (
+          'blockIds' in cycle.data
+          || !('plannedPondIds' in cycle.data)
+          || cycle.data.plannedPondIds.size() == 0
+          || (
+            'physicalPondId' in data
+            && data.physicalPondId in cycle.data.plannedPondIds
+          )
+        );
+    }
+
     function validEnterprisePondCycle(companyId, data) {
       return !('businessSize' in companyDoc(companyId).data)
         || companyDoc(companyId).data.businessSize != 'enterprise'
@@ -353,29 +449,9 @@ service cloud.firestore {
         || (
           data.cycleId is string
           && exists(/databases/$(database)/documents/companies/$(companyId)/cycles/$(data.cycleId))
-          && (
-            (
-              'blockIds' in get(/databases/$(database)/documents/companies/$(companyId)/cycles/$(data.cycleId)).data
-              && get(/databases/$(database)/documents/companies/$(companyId)/cycles/$(data.cycleId)).data.blockIds is list
-              && data.blockId in get(/databases/$(database)/documents/companies/$(companyId)/cycles/$(data.cycleId)).data.blockIds
-            )
-            || (
-              !('blockIds' in get(/databases/$(database)/documents/companies/$(companyId)/cycles/$(data.cycleId)).data)
-              && (
-                !('blockId' in get(/databases/$(database)/documents/companies/$(companyId)/cycles/$(data.cycleId)).data)
-                || get(/databases/$(database)/documents/companies/$(companyId)/cycles/$(data.cycleId)).data.blockId == data.blockId
-              )
-            )
-          )
-          && (
-            'blockIds' in get(/databases/$(database)/documents/companies/$(companyId)/cycles/$(data.cycleId)).data
-            ||
-            !('plannedPondIds' in get(/databases/$(database)/documents/companies/$(companyId)/cycles/$(data.cycleId)).data)
-            || get(/databases/$(database)/documents/companies/$(companyId)/cycles/$(data.cycleId)).data.plannedPondIds.size() == 0
-            || (
-              'physicalPondId' in data
-              && data.physicalPondId in get(/databases/$(database)/documents/companies/$(companyId)/cycles/$(data.cycleId)).data.plannedPondIds
-            )
+          && validEnterprisePondCycleDoc(
+            get(/databases/$(database)/documents/companies/$(companyId)/cycles/$(data.cycleId)),
+            data
           )
         );
     }
@@ -1436,10 +1512,21 @@ service cloud.firestore {
           && data.unit==({'doMorning':'mg/L','doEvening':'mg/L','phMorning':'','phEvening':'','temperatureMorning':'°C','temperatureEvening':'°C','salinity':'ppt','alkalinity':'mg/L','ammonia':'mg/L','nitriteMgL':'mg/L','transparencyMorning':'cm','transparencyEvening':'cm','waterDepthCmMorning':'cm','waterDepthCmEvening':'cm','waterExchangePercent':'%','weatherEvent':'','sludgeLoad':'','surfaceScum':'','shrimpBehaviour':''}[data.field])
           && data.physicalPondId==pond.get('physicalPondId',pond.get('previousCyclePondId',data.pondId))
           && data.cycleId==pond.get('pondCycleId',pond.get('cycleId',data.pondId))
-          && validSopAssignment(companyId,{target:{scope:'pond',blockId:pond.get('blockId','')}});
+          && validSopAssignment(companyId,{'target':{'scope':'pond','blockId':pond.get('blockId','')}});
+      }
+      function hasDirectBlockId(data) {
+        return 'blockId' in data && data.blockId is string && data.blockId.size() > 0;
       }
       allow read: if currentSessionAllowed() && hasCompanyPermission(companyId,'viewFarm')
-        && validSopAssignment(companyId,{target:{scope:'pond',blockId:get(/databases/$(database)/documents/companies/$(companyId)/ponds/$(resource.data.pondId)).data.get('blockId','')}});
+        && (
+          companyDoc(companyId).data.get('businessSize', '') != 'enterprise'
+          || currentUserRole() != 'technician'
+          || (hasDirectBlockId(resource.data)
+            && validSopAssignment(companyId,{'target':{'scope':'pond','blockId':resource.data.blockId}}))
+          || (!hasDirectBlockId(resource.data)
+            && exists(/databases/$(database)/documents/companies/$(companyId)/ponds/$(resource.data.pondId))
+            && validSopAssignment(companyId,{'target':{'scope':'pond','blockId':get(/databases/$(database)/documents/companies/$(companyId)/ponds/$(resource.data.pondId)).data.get('blockId','')}}))
+        );
       allow create, update: if currentSessionAllowed() && hasCompanyPermission(companyId,'recordPondData') && validReading(request.resource.data);
       allow delete: if false;
     }

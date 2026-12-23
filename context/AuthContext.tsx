@@ -113,6 +113,45 @@ const getEffectiveUserRole = (user: User | null, company: Company | null): User[
 
 const OWNER_ROLES: UserRole[] = ['owner', 'co-owner'];
 const STAFF_SETUP_ROLES: UserRole[] = ['co-owner', 'technician', 'manager', 'admin', 'mechanic'];
+const AUTH_CLAIMS_VERSION = 1;
+const TOKEN_REFRESH_DEBOUNCE_MS = 1200;
+const TOKEN_REFRESH_COOLDOWN_MS = 5000;
+const TOKEN_REFRESH_MAX_ATTEMPTS = 2;
+
+const normalizeClaimString = (value: unknown): string | null =>
+  typeof value === 'string' && value.trim() ? value.trim() : null;
+
+const normalizeClaimOverrides = (raw: unknown): Record<string, boolean> => {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+  const entries = Object.entries(raw as Record<string, unknown>)
+    .filter(([, value]) => typeof value === 'boolean')
+    .sort(([a], [b]) => a.localeCompare(b));
+  return Object.fromEntries(entries) as Record<string, boolean>;
+};
+
+const claimsNeedRefreshForUser = (
+  claims: Record<string, unknown>,
+  userData: Pick<User, 'companyId' | 'role' | 'permissionOverrides' | 'founderAccessSuspended'>,
+): boolean => {
+  if (claims.cv !== AUTH_CLAIMS_VERSION) return true;
+  if (normalizeClaimString(claims.cid) !== normalizeClaimString(userData.companyId)) return true;
+  if (normalizeClaimString(claims.rl) !== normalizeClaimString(userData.role)) return true;
+  if ((claims.susp === true) !== (userData.founderAccessSuspended === true)) return true;
+  const tokenOverrides = normalizeClaimOverrides(claims.po);
+  const docOverrides = normalizeClaimOverrides(userData.permissionOverrides);
+  return JSON.stringify(tokenOverrides) !== JSON.stringify(docOverrides);
+};
+
+const getUserClaimsSignature = (
+  uid: string,
+  userData: Pick<User, 'companyId' | 'role' | 'permissionOverrides' | 'founderAccessSuspended'>,
+): string => JSON.stringify([
+  uid,
+  normalizeClaimString(userData.companyId),
+  normalizeClaimString(userData.role),
+  userData.founderAccessSuspended === true,
+  normalizeClaimOverrides(userData.permissionOverrides),
+]);
 
 const ensureVerifiedEmail = async (message: string, locale: string) => {
   const currentUser = auth.currentUser;
@@ -271,8 +310,100 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const authGenerationRef = useRef(0);
   const timeZoneMigrationRef = useRef<Set<string>>(new Set());
   const publicMemberCountSyncRef = useRef<Map<string, number>>(new Map());
+  const tokenRefreshStateRef = useRef<{
+    signature: string | null;
+    attempts: number;
+    lastAttemptAt: number;
+    timer: ReturnType<typeof setTimeout> | null;
+  }>({ signature: null, attempts: 0, lastAttemptAt: 0, timer: null });
   const clearPondData = usePondStore((state) => state.clearData);
   const clearBuyerData = useBuyerStore((state) => state.clearData);
+
+  const clearPendingTokenRefresh = useCallback(() => {
+    const state = tokenRefreshStateRef.current;
+    if (state.timer !== null) {
+      clearTimeout(state.timer);
+      state.timer = null;
+    }
+    state.signature = null;
+    state.attempts = 0;
+  }, []);
+
+  const maybeScheduleClaimsTokenRefresh = useCallback((
+    uid: string,
+    userData: User,
+    isCurrent: () => boolean,
+  ) => {
+    const currentUser = auth.currentUser;
+    if (
+      !currentUser
+      || currentUser.uid !== uid
+      || typeof currentUser.getIdTokenResult !== 'function'
+      || typeof currentUser.getIdToken !== 'function'
+    ) {
+      return;
+    }
+
+    const signature = getUserClaimsSignature(uid, userData);
+    const state = tokenRefreshStateRef.current;
+    if (state.signature !== signature) {
+      if (state.timer !== null) {
+        clearTimeout(state.timer);
+        state.timer = null;
+      }
+      state.signature = signature;
+      state.attempts = 0;
+    }
+
+    void currentUser.getIdTokenResult().then((tokenResult: { claims?: Record<string, unknown> } | null | undefined) => {
+      if (!isCurrent() || state.signature !== signature) return;
+      const claims = (tokenResult?.claims ?? {}) as Record<string, unknown>;
+      if (!claimsNeedRefreshForUser(claims, userData)) {
+        if (state.timer !== null) {
+          clearTimeout(state.timer);
+          state.timer = null;
+        }
+        return;
+      }
+      if (state.attempts >= TOKEN_REFRESH_MAX_ATTEMPTS || state.timer !== null) return;
+
+      const elapsed = state.lastAttemptAt > 0
+        ? Date.now() - state.lastAttemptAt
+        : TOKEN_REFRESH_COOLDOWN_MS;
+      const cooldownWait = Math.max(0, TOKEN_REFRESH_COOLDOWN_MS - elapsed);
+      const delay = state.attempts === 0
+        ? Math.max(TOKEN_REFRESH_DEBOUNCE_MS, cooldownWait)
+        : Math.max(TOKEN_REFRESH_COOLDOWN_MS, cooldownWait);
+
+      state.timer = setTimeout(() => {
+        state.timer = null;
+        if (!isCurrent() || state.signature !== signature) return;
+        const activeUser = auth.currentUser;
+        if (!activeUser || activeUser.uid !== uid || typeof activeUser.getIdToken !== 'function') return;
+        state.attempts += 1;
+        state.lastAttemptAt = Date.now();
+        void activeUser.getIdToken(true)
+          .then(() => (
+            typeof activeUser.getIdTokenResult === 'function'
+              ? activeUser.getIdTokenResult()
+              : null
+          ))
+          .then((refreshedResult: { claims?: Record<string, unknown> } | null | undefined) => {
+            if (!isCurrent() || state.signature !== signature || !refreshedResult) return;
+            const refreshedClaims = (refreshedResult.claims ?? {}) as Record<string, unknown>;
+            if (
+              claimsNeedRefreshForUser(refreshedClaims, userData)
+              && state.attempts < TOKEN_REFRESH_MAX_ATTEMPTS
+            ) {
+              maybeScheduleClaimsTokenRefresh(uid, userData, isCurrent);
+            }
+          })
+          .catch((error: unknown) => {
+            console.warn('Auth claims token refresh failed (non-fatal):', error);
+          });
+      }, delay);
+    }).catch(() => {});
+  }, []);
 
   useEffect(() => {
     // Only need this on web to complete the redirect flow
@@ -420,6 +551,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setEmailVerified(Boolean(firebaseUser?.emailVerified));
       setFarmStartupPreview(null);
       const generation = ++authGenerationRef.current;
+      clearPendingTokenRefresh();
       userUnsubscribe?.();
       companyUnsubscribe?.();
       userUnsubscribe = null;
@@ -504,6 +636,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
               invalidatedLocalRestore = true;
               setFarmStartupPreview(null);
               invalidateFarm(boundCompanyId);
+            }
+            if (userData) {
+              maybeScheduleClaimsTokenRefresh(uid, userData, isCurrent);
             }
           }
           const isLatest = () => isCurrent() && version === latestUserSnapshot;
@@ -608,11 +743,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
     return () => {
       isMounted = false;
+      clearPendingTokenRefresh();
       unsubscribe();
       userUnsubscribe?.();
       companyUnsubscribe?.();
     };
-  }, [clearPondData, setupCompanyListener]);
+  }, [clearPendingTokenRefresh, clearPondData, maybeScheduleClaimsTokenRefresh, setupCompanyListener]);
 
   const refreshCompanyData = useCallback(async (overrideCompanyId?: string) => {
     const targetCompanyId = overrideCompanyId || user?.companyId;

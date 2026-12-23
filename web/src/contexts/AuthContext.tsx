@@ -50,6 +50,46 @@ export type { CompanyDeletionRequest };
 const OWNER_ROLES: UserRole[] = ['owner', 'co-owner'];
 const isOwnerRole = (role?: UserRole | null) => !!role && OWNER_ROLES.includes(role);
 
+const AUTH_CLAIMS_VERSION = 1;
+const TOKEN_REFRESH_DEBOUNCE_MS = 1200;
+const TOKEN_REFRESH_COOLDOWN_MS = 5000;
+const TOKEN_REFRESH_MAX_ATTEMPTS = 2;
+
+const normalizeClaimString = (value: unknown): string | null =>
+  typeof value === 'string' && value.trim() ? value.trim() : null;
+
+const normalizeClaimOverrides = (raw: unknown): Record<string, boolean> => {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+  const entries = Object.entries(raw as Record<string, unknown>)
+    .filter(([, value]) => typeof value === 'boolean')
+    .sort(([a], [b]) => a.localeCompare(b));
+  return Object.fromEntries(entries) as Record<string, boolean>;
+};
+
+const claimsNeedRefreshForUser = (
+  claims: Record<string, unknown>,
+  userData: Pick<User, 'companyId' | 'role' | 'permissionOverrides' | 'founderAccessSuspended'>,
+): boolean => {
+  if (claims.cv !== AUTH_CLAIMS_VERSION) return true;
+  if (normalizeClaimString(claims.cid) !== normalizeClaimString(userData.companyId)) return true;
+  if (normalizeClaimString(claims.rl) !== normalizeClaimString(userData.role)) return true;
+  if ((claims.susp === true) !== (userData.founderAccessSuspended === true)) return true;
+  const tokenOverrides = normalizeClaimOverrides(claims.po);
+  const docOverrides = normalizeClaimOverrides(userData.permissionOverrides);
+  return JSON.stringify(tokenOverrides) !== JSON.stringify(docOverrides);
+};
+
+const getUserClaimsSignature = (
+  uid: string,
+  userData: Pick<User, 'companyId' | 'role' | 'permissionOverrides' | 'founderAccessSuspended'>,
+): string => JSON.stringify([
+  uid,
+  normalizeClaimString(userData.companyId),
+  normalizeClaimString(userData.role),
+  userData.founderAccessSuspended === true,
+  normalizeClaimOverrides(userData.permissionOverrides),
+]);
+
 const AUTH_NETWORK_RETRY_DELAY_MS = 450;
 const AUTH_OFFLINE_WAIT_MS = 4000;
 
@@ -154,7 +194,104 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const isMountedRef = useRef<boolean>(true);
   const timeZoneMigrationRef = useRef<Set<string>>(new Set());
   const publicMemberCountSyncRef = useRef<Map<string, number>>(new Map());
+  const tokenRefreshStateRef = useRef<{
+    signature: string | null;
+    attempts: number;
+    lastAttemptAt: number;
+    timer: ReturnType<typeof setTimeout> | null;
+  }>({ signature: null, attempts: 0, lastAttemptAt: 0, timer: null });
   const router = useRouter();
+
+  const clearPendingTokenRefresh = useCallback(() => {
+    const state = tokenRefreshStateRef.current;
+    if (state.timer !== null) {
+      clearTimeout(state.timer);
+      state.timer = null;
+    }
+    state.signature = null;
+    state.attempts = 0;
+  }, []);
+
+  const maybeScheduleClaimsTokenRefresh = useCallback((
+    uid: string,
+    userData: User,
+    authSessionId: number,
+  ) => {
+    const currentUser = auth.currentUser;
+    if (
+      !currentUser
+      || currentUser.uid !== uid
+      || typeof currentUser.getIdTokenResult !== 'function'
+      || typeof currentUser.getIdToken !== 'function'
+    ) {
+      return;
+    }
+
+    const signature = getUserClaimsSignature(uid, userData);
+    const state = tokenRefreshStateRef.current;
+    if (state.signature !== signature) {
+      if (state.timer !== null) {
+        clearTimeout(state.timer);
+        state.timer = null;
+      }
+      state.signature = signature;
+      state.attempts = 0;
+    }
+
+    const isCurrent = () =>
+      isMountedRef.current
+      && authSessionRef.current === authSessionId
+      && auth.currentUser?.uid === uid;
+
+    void currentUser.getIdTokenResult().then((tokenResult) => {
+      if (!isCurrent() || state.signature !== signature) return;
+      const claims = (tokenResult?.claims ?? {}) as Record<string, unknown>;
+      if (!claimsNeedRefreshForUser(claims, userData)) {
+        if (state.timer !== null) {
+          clearTimeout(state.timer);
+          state.timer = null;
+        }
+        return;
+      }
+      if (state.attempts >= TOKEN_REFRESH_MAX_ATTEMPTS || state.timer !== null) return;
+
+      const elapsed = state.lastAttemptAt > 0
+        ? Date.now() - state.lastAttemptAt
+        : TOKEN_REFRESH_COOLDOWN_MS;
+      const cooldownWait = Math.max(0, TOKEN_REFRESH_COOLDOWN_MS - elapsed);
+      const delay = state.attempts === 0
+        ? Math.max(TOKEN_REFRESH_DEBOUNCE_MS, cooldownWait)
+        : Math.max(TOKEN_REFRESH_COOLDOWN_MS, cooldownWait);
+
+      state.timer = setTimeout(() => {
+        state.timer = null;
+        if (!isCurrent() || state.signature !== signature) return;
+        const activeUser = auth.currentUser;
+        if (!activeUser || activeUser.uid !== uid || typeof activeUser.getIdToken !== 'function') return;
+        state.attempts += 1;
+        state.lastAttemptAt = Date.now();
+        void activeUser.getIdToken(true)
+          .then(() => (
+            typeof activeUser.getIdTokenResult === 'function'
+              ? activeUser.getIdTokenResult()
+              : null
+          ))
+          .then((refreshedResult) => {
+            if (!isCurrent() || state.signature !== signature || !refreshedResult) return;
+            const refreshedClaims = (refreshedResult.claims ?? {}) as Record<string, unknown>;
+            if (
+              claimsNeedRefreshForUser(refreshedClaims, userData)
+              && state.attempts < TOKEN_REFRESH_MAX_ATTEMPTS
+            ) {
+              maybeScheduleClaimsTokenRefresh(uid, userData, authSessionId);
+            }
+          })
+          .catch((error) => {
+            console.warn('Auth claims token refresh failed (non-fatal):', error);
+          });
+      }, delay);
+    }).catch(() => {});
+  }, []);
   const cacheIdentityRef = useRef<string | null>(null);
   const cacheIdentity = user && company ? JSON.stringify([user.uid, user.companyId, user.role, user.permissionOverrides, user.founderAccessSuspended, company.id, company.ownerId, company.teamMembers]) : null;
   useLayoutEffect(() => {
@@ -283,6 +420,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       clearWebSessionCache();
       const authSessionId = ++authSessionRef.current;
       companySessionRef.current += 1;
+      clearPendingTokenRefresh();
 
       // Clean up previous listeners
       if (userUnsubscribe) userUnsubscribe();
@@ -345,6 +483,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
             // Cached COMPLETE user/company must ALSO remain provisional; only !metadata.fromCache clears initializing/companyResolved.
             if (!isFromCache) {
+              maybeScheduleClaimsTokenRefresh(firebaseUser.uid, userData, authSessionId);
               setInitializing(false);
             }
           } else {
@@ -414,11 +553,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       isMountedRef.current = false;
       authSessionRef.current += 1;
       companySessionRef.current += 1;
+      clearPendingTokenRefresh();
       unsubscribe();
       if (userUnsubscribe) userUnsubscribe();
       if (companyUnsubscribe) companyUnsubscribe();
     };
-  }, [setupCompanyListener]);
+  }, [clearPendingTokenRefresh, maybeScheduleClaimsTokenRefresh, setupCompanyListener]);
 
   const acceptInviteAfterAuth = async (inviteToken?: string) => {
     if (!inviteToken) return;

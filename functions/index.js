@@ -174,3 +174,7 @@ lazyModule(() => require("./supplierReturns"), [
   "recordSupplierReturnBatch",
   "recordCreditedPurchasePayment",
 ]);
+lazyModule(() => require("./authClaims"), [
+  "syncUserAuthClaims",
+  "syncCompanyAuthClaims",
+]);

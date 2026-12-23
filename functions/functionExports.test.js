@@ -104,6 +104,8 @@ const EXPECTED_FUNCTION_EXPORTS = [
   "searchAdminAccounts",
   "sendVerificationEmail",
   "sopCommand",
+  "syncCompanyAuthClaims",
+  "syncUserAuthClaims",
   "trackPhysicalPondDeletion",
   "updateInventoryHistory"
 ];
