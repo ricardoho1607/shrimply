@@ -236,14 +236,17 @@ service cloud.firestore {
     }
 
     function hasCompanyPermission(companyId, permission) {
+      let uPath = /databases/$(database)/documents/users/$(request.auth.uid);
       return signedIn()
         && (
-          (hasFreshClaims()
-            && request.auth.token.get('cid', null) == companyId
-            && liveUserMatchesCompany(companyId)
-            && (liveUserOwnerClaimValid() || liveUserHasFarmPermission(permission)))
-          || (exists(/databases/$(database)/documents/companies/$(companyId))
-            && hasCompanyPermissionForDoc(companyDoc(companyId), companyId, permission))
+          (hasFreshClaims() && request.auth.token.get('cid', null) == companyId)
+            ? (exists(uPath)
+              ? (get(uPath).data.get('companyId', null) == companyId
+                && ((request.auth.token.get('co', false) == true && get(uPath).data.get('role', null) == 'owner')
+                  || userHasFarmPermission(get(uPath).data, permission)))
+              : (request.auth.token.get('co', false) == true || tokenHasFarmPermission(permission)))
+            : (exists(/databases/$(database)/documents/companies/$(companyId))
+              && hasCompanyPermissionForDoc(companyDoc(companyId), companyId, permission))
         );
     }
 
@@ -996,71 +999,69 @@ service cloud.firestore {
         (
           request.auth.uid == userId
           && validUserPayload(request.resource.data)
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-            'name',
-            'nickname',
-            'phone',
-            'profileImage',
-            'lastActive',
-            'businessName',
-            'region',
-            'interests'
-          ])
-        )
-        || (
-          request.auth.uid == userId
-          && validUserPayload(request.resource.data)
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['role', 'hasCompletedSetup', 'lastActive'])
-          && (!('companyId' in resource.data) || resource.data.companyId == null)
-          && (!('companyId' in request.resource.data) || request.resource.data.companyId == null)
-        )
-        || (
-          request.auth.uid == userId
-          && validUserPayload(request.resource.data)
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['companyId', 'hasCompletedSetup', 'lastActive'])
-          && request.resource.data.companyId != null
-          && (!('companyId' in resource.data) || resource.data.companyId == null || resource.data.companyId == request.resource.data.companyId)
-          && getAfter(/databases/$(database)/documents/companies/$(request.resource.data.companyId)).data.ownerId == request.auth.uid
-          && validRequiredCompanySetup(getAfter(/databases/$(database)/documents/companies/$(request.resource.data.companyId)).data)
-        )
-        || (
-          isFounderAdmin()
-          && validPermissionOverrides(request.resource.data)
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-            'permissionOverrides',
-            'permissionsUpdatedAt',
-            'permissionsUpdatedBy'
-          ])
-          && request.resource.data.permissionsUpdatedAt == request.time
-          && request.resource.data.permissionsUpdatedBy == request.auth.uid
           && (
-            !('companyId' in resource.data)
-            || resource.data.companyId == null
-            || !exists(/databases/$(database)/documents/companies/$(resource.data.companyId))
-            || companyDoc(resource.data.companyId).data.ownerId != userId
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'name',
+              'nickname',
+              'phone',
+              'profileImage',
+              'lastActive',
+              'businessName',
+              'region',
+              'interests'
+            ])
+            || (
+              request.resource.data.diff(resource.data).affectedKeys().hasOnly(['role', 'hasCompletedSetup', 'lastActive'])
+              && (!('companyId' in resource.data) || resource.data.companyId == null)
+              && (!('companyId' in request.resource.data) || request.resource.data.companyId == null)
+            )
+            || (
+              request.resource.data.diff(resource.data).affectedKeys().hasOnly(['companyId', 'hasCompletedSetup', 'lastActive'])
+              && request.resource.data.companyId != null
+              && (!('companyId' in resource.data) || resource.data.companyId == null || resource.data.companyId == request.resource.data.companyId)
+              && getAfter(/databases/$(database)/documents/companies/$(request.resource.data.companyId)).data.ownerId == request.auth.uid
+              && validRequiredCompanySetup(getAfter(/databases/$(database)/documents/companies/$(request.resource.data.companyId)).data)
+            )
           )
         )
         || (
           isFounderAdmin()
-          && validStaffRoleValue(request.resource.data.role)
           && validPermissionOverrides(request.resource.data)
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-            'role',
-            'permissionOverrides',
-            'roleUpdatedAt',
-            'roleUpdatedBy',
-            'permissionsUpdatedAt',
-            'permissionsUpdatedBy'
-          ])
-          && request.resource.data.role != resource.data.role
-          && request.resource.data.roleUpdatedAt == request.time
-          && request.resource.data.roleUpdatedBy == request.auth.uid
           && request.resource.data.permissionsUpdatedAt == request.time
           && request.resource.data.permissionsUpdatedBy == request.auth.uid
-          && resource.data.companyId is string
-          && exists(/databases/$(database)/documents/companies/$(resource.data.companyId))
-          && companyDoc(resource.data.companyId).data.ownerId != userId
-          && companyDoc(resource.data.companyId).data.teamMembers.hasAny([userId])
+          && (
+            (
+              request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+                'permissionOverrides',
+                'permissionsUpdatedAt',
+                'permissionsUpdatedBy'
+              ])
+              && (
+                !('companyId' in resource.data)
+                || resource.data.companyId == null
+                || !exists(/databases/$(database)/documents/companies/$(resource.data.companyId))
+                || companyDoc(resource.data.companyId).data.ownerId != userId
+              )
+            )
+            || (
+              validStaffRoleValue(request.resource.data.role)
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+                'role',
+                'permissionOverrides',
+                'roleUpdatedAt',
+                'roleUpdatedBy',
+                'permissionsUpdatedAt',
+                'permissionsUpdatedBy'
+              ])
+              && request.resource.data.role != resource.data.role
+              && request.resource.data.roleUpdatedAt == request.time
+              && request.resource.data.roleUpdatedBy == request.auth.uid
+              && resource.data.companyId is string
+              && exists(/databases/$(database)/documents/companies/$(resource.data.companyId))
+              && companyDoc(resource.data.companyId).data.ownerId != userId
+              && companyDoc(resource.data.companyId).data.teamMembers.hasAny([userId])
+            )
+          )
         )
       ));
       allow delete: if currentSessionAllowed() && (isFounderAdmin());
