@@ -160,23 +160,16 @@ service cloud.firestore {
         : roleHasDefaultPermission(user.get('role', null), permission);
     }
 
-    function hasCompanyMemberPermission(companyId, permission) {
-      let user = userDoc();
-      return exists(/databases/$(database)/documents/users/$(request.auth.uid))
-        && user.data.companyId == companyId
-        && userHasFarmPermission(user.data, permission);
-    }
-
-    function hasCompanyPermissionForDoc(company, companyId, permission) {
-      return company.data.ownerId == request.auth.uid
-        || (company.data.teamMembers.hasAny([request.auth.uid])
-          && hasCompanyMemberPermission(companyId, permission));
-    }
-
     function hasCompanyPermission(companyId, permission) {
+      let company = companyDoc(companyId);
+      let user = userDoc();
       return signedIn()
         && exists(/databases/$(database)/documents/companies/$(companyId))
-        && hasCompanyPermissionForDoc(companyDoc(companyId), companyId, permission);
+        && (company.data.ownerId == request.auth.uid
+          || (company.data.teamMembers.hasAny([request.auth.uid])
+            && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+            && user.data.companyId == companyId
+            && userHasFarmPermission(user.data, permission)));
     }
 
     function userBelongsToCompany(companyId) {
@@ -352,32 +345,6 @@ service cloud.firestore {
         );
     }
 
-    function validEnterprisePondCycleDoc(cycle, data) {
-      return (
-          (
-            'blockIds' in cycle
-            && cycle.blockIds is list
-            && data.blockId in cycle.blockIds
-          )
-          || (
-            !('blockIds' in cycle)
-            && (
-              !('blockId' in cycle)
-              || cycle.blockId == data.blockId
-            )
-          )
-        )
-        && (
-          'blockIds' in cycle
-          || !('plannedPondIds' in cycle)
-          || cycle.plannedPondIds.size() == 0
-          || (
-            'physicalPondId' in data
-            && data.physicalPondId in cycle.plannedPondIds
-          )
-        );
-    }
-
     function validEnterprisePondCycle(companyId, data) {
       return !('businessSize' in companyDoc(companyId).data)
         || companyDoc(companyId).data.businessSize != 'enterprise'
@@ -386,9 +353,29 @@ service cloud.firestore {
         || (
           data.cycleId is string
           && exists(/databases/$(database)/documents/companies/$(companyId)/cycles/$(data.cycleId))
-          && validEnterprisePondCycleDoc(
-            get(/databases/$(database)/documents/companies/$(companyId)/cycles/$(data.cycleId)).data,
-            data
+          && (
+            (
+              'blockIds' in get(/databases/$(database)/documents/companies/$(companyId)/cycles/$(data.cycleId)).data
+              && get(/databases/$(database)/documents/companies/$(companyId)/cycles/$(data.cycleId)).data.blockIds is list
+              && data.blockId in get(/databases/$(database)/documents/companies/$(companyId)/cycles/$(data.cycleId)).data.blockIds
+            )
+            || (
+              !('blockIds' in get(/databases/$(database)/documents/companies/$(companyId)/cycles/$(data.cycleId)).data)
+              && (
+                !('blockId' in get(/databases/$(database)/documents/companies/$(companyId)/cycles/$(data.cycleId)).data)
+                || get(/databases/$(database)/documents/companies/$(companyId)/cycles/$(data.cycleId)).data.blockId == data.blockId
+              )
+            )
+          )
+          && (
+            'blockIds' in get(/databases/$(database)/documents/companies/$(companyId)/cycles/$(data.cycleId)).data
+            ||
+            !('plannedPondIds' in get(/databases/$(database)/documents/companies/$(companyId)/cycles/$(data.cycleId)).data)
+            || get(/databases/$(database)/documents/companies/$(companyId)/cycles/$(data.cycleId)).data.plannedPondIds.size() == 0
+            || (
+              'physicalPondId' in data
+              && data.physicalPondId in get(/databases/$(database)/documents/companies/$(companyId)/cycles/$(data.cycleId)).data.plannedPondIds
+            )
           )
         );
     }
@@ -1452,11 +1439,7 @@ service cloud.firestore {
           && validSopAssignment(companyId,{target:{scope:'pond',blockId:pond.get('blockId','')}});
       }
       allow read: if currentSessionAllowed() && hasCompanyPermission(companyId,'viewFarm')
-        && validSopAssignment(companyId,{target:{scope:'pond',blockId:
-          ('blockId' in resource.data && resource.data.blockId is string && resource.data.blockId.size() > 0)
-            ? resource.data.blockId
-            : get(/databases/$(database)/documents/companies/$(companyId)/ponds/$(resource.data.pondId)).data.get('blockId','')
-        }});
+        && validSopAssignment(companyId,{target:{scope:'pond',blockId:get(/databases/$(database)/documents/companies/$(companyId)/ponds/$(resource.data.pondId)).data.get('blockId','')}});
       allow create, update: if currentSessionAllowed() && hasCompanyPermission(companyId,'recordPondData') && validReading(request.resource.data);
       allow delete: if false;
     }
