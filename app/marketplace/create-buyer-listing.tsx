@@ -65,7 +65,7 @@ const CreateBuyerListingScreen = () => {
   const { user, company } = useAuth();
   const { t } = useLanguage();
   const { currencyConfig } = useCurrency();
-  const { addBuyerListing } = useMarketplaceStore();
+  const addBuyerListing = useMarketplaceStore((state) => state.addBuyerListing);
   const canManageMarketplace = hasFarmPermission(user, 'manageMarketplace', company?.ownerId);
 
   const nowMs = useCurrentTime(60_000);

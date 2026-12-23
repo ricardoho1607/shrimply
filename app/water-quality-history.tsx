@@ -1,6 +1,6 @@
 import { FARM_HEADER_OVERLAP, farmEdgeStyles } from './components/FarmEdgeGradient';
 import { farmSurfaceColors } from '../constants/Colors';
-import React, { useEffect } from "react";
+import React, { useEffect, useMemo } from "react";
 import { FlatList, StyleSheet, Text, View, StatusBar, Platform } from "react-native";
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useLocalSearchParams, useNavigation } from 'expo-router';
@@ -23,22 +23,31 @@ const ParameterItem = React.memo(function ParameterItem({ iconName, label, value
 export default function WaterQualityHistoryScreen() {
   const navigation = useNavigation();
   const { pondId, pondName } = useLocalSearchParams();
-  const { getPondById } = usePondStore();
+  const resolvedPondId = Array.isArray(pondId) ? pondId[0] : pondId;
+  const sourcePond = usePondStore((state) => state.ponds.find((p) => p.id === resolvedPondId));
   const { t } = useLanguage();
   const { user, company } = useAuth();
   const enterpriseBlocks = useEnterpriseBlocks(
     company?.businessSize === 'enterprise' ? company?.id : undefined,
     user?.uid,
   );
-  const assignedBlockIds = React.useMemo(
+  const assignedBlockIds = useMemo(
     () => getAssignedEnterpriseBlockIds(enterpriseBlocks.blocks, user?.uid),
     [enterpriseBlocks.blocks, user?.uid],
   );
-  const sourcePond = getPondById(pondId as string);
   const isEnterpriseTechnician = company?.businessSize === 'enterprise' && user?.role === 'technician';
   const canAccessPond = !isEnterpriseTechnician
     || (typeof sourcePond?.blockId === 'string' && assignedBlockIds.has(sourcePond.blockId));
   const pond = canAccessPond ? sourcePond : undefined;
+
+  const waterQualityHistory = useMemo(() => {
+    if (!pond) return [];
+    return pond.samplings
+      .filter(hasWaterQualityData)
+      .sort((a: Sampling, b: Sampling) => new Date(b.date).getTime() - new Date(a.date).getTime())
+      .filter((current: Sampling, index: number, array: Sampling[]) =>
+        index === 0 || current.date !== array[index - 1].date);
+  }, [pond]);
 
   useEffect(() => {
     navigation.setOptions({
@@ -62,12 +71,6 @@ export default function WaterQualityHistoryScreen() {
       </View>
     );
   }
-
-  const waterQualityHistory = pond.samplings
-    .filter(hasWaterQualityData)
-    .sort((a: Sampling, b: Sampling) => new Date(b.date).getTime() - new Date(a.date).getTime())
-    .filter((current: Sampling, index: number, array: Sampling[]) => 
-      index === 0 || current.date !== array[index - 1].date);
 
   const getColor = (type: string, value: string) => {
     const num = parseFloat(value);

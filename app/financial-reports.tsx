@@ -18,6 +18,7 @@ import { useLanguage } from '../context/LanguageContext';
 import { useCurrency } from '../context/CurrencyContext';
 import financeService, { Expense } from './services/financeService';
 import revenueService, { Revenue } from './services/revenueService';
+import { isWorkspaceOnline, loadOfflineCollectionWithMutations } from './services/offlineWorkspace';
 import { exportFinancialPDF, prepareFinancialData } from './services/pdfExportService';
 import { exportCashFlowPDF, prepareCashFlowData } from './services/cashFlowExportService';
 import { exportCOGSPDF, prepareCOGSData } from './services/cogsExportService';
@@ -55,7 +56,19 @@ export default function FinancialReportsPage() {
   const allocationCopy = getFinanceAllocationCopy(currentLanguage);
   const [pondHppExpanded, setPondHppExpanded] = useState(false);
   const activeCycles = useMemo(() => getOpenFinanceCycles(cycles), [cycles]);
-  const feedAdditiveStore = useFeedAdditiveStore();
+  const {
+    feeds,
+    additives,
+    setCurrentCompanyId,
+    initializeForCompany,
+  } = useFeedAdditiveStore(
+    useShallow((state) => ({
+      feeds: state.feeds,
+      additives: state.additives,
+      setCurrentCompanyId: state.setCurrentCompanyId,
+      initializeForCompany: state.initializeForCompany,
+    })),
+  );
 
   const REPORT_TYPES: ReportType[] = [
     { id: 'profit-loss', name: t.financialReports?.profitLoss || 'Profit & Loss', description: t.financialReports?.profitLossStatement || 'Income statement' },
@@ -93,23 +106,6 @@ export default function FinancialReportsPage() {
   const hasFinanceAccess = hasFarmPermission(user, 'viewFinance', company?.ownerId);
   const canExportReports = hasFarmPermission(user, 'exportReports', company?.ownerId);
 
-  async function loadData() {
-    if (!company?.id) return;
-    try {
-      const [fetchedExpenses, fetchedRevenues] = await Promise.all([
-        financeService.getExpenses(company.id, true),
-        revenueService.getRevenues(company.id, true),
-      ]);
-      setExpenses(fetchedExpenses);
-      setRevenues(fetchedRevenues);
-    } catch (error: any) {
-      console.error('Failed to load financial report data:', error);
-      Alert.alert('Error', 'Failed to load financial report data. Please try again.');
-    } finally {
-      setLoading(false);
-    }
-  }
-
   useEffect(() => {
     if (!hasFinanceAccess) {
       Alert.alert(t.financialReports?.accessDenied || 'Access Denied', t.financialReports?.noPermissionReports || 'You do not have permission to view financial reports.');
@@ -122,18 +118,64 @@ export default function FinancialReportsPage() {
       return;
     }
     let cancelled = false;
-    queueMicrotask(() => { if (!cancelled) void loadData(); });
-    feedAdditiveStore.setCurrentCompanyId(company.id, company.timeZone);
-    const stopInventory = feedAdditiveStore.initializeForCompany(company.id, company.timeZone);
-    const onLedgerError = (error: Error) => console.error('Finance listener:', error);
-    const stopExpenses = financeService.subscribe(company.id, setExpenses, onLedgerError, true);
-    const stopRevenues = revenueService.subscribe(company.id, setRevenues, onLedgerError, true);
+    let expensesReady = false;
+    let revenuesReady = false;
+    const markReadyIfBoth = () => {
+      if (!cancelled && expensesReady && revenuesReady) {
+        setLoading(false);
+      }
+    };
+
+    const userId = user?.uid;
+    if (userId) {
+      void Promise.all([
+        loadOfflineCollectionWithMutations<Expense>(userId, company.id, 'finance-expenses', ['companies', company.id, 'expenses']),
+        loadOfflineCollectionWithMutations<Revenue>(userId, company.id, 'finance-revenues', ['companies', company.id, 'revenues']),
+        isWorkspaceOnline(),
+      ]).then(([cachedExpenses, cachedRevenues, online]) => {
+        if (cancelled) return;
+        const normalizedExpenses = cachedExpenses
+          .map(row => ({ ...row, amount: monetaryValue(row.amount) ?? Number.NaN }))
+          .sort((a, b) => (Number(b.timestamp) || 0) - (Number(a.timestamp) || 0));
+        const normalizedRevenues = cachedRevenues
+          .map(row => ({ ...row, amount: monetaryValue(row.amount) ?? Number.NaN }))
+          .sort((a, b) => (Number(b.timestamp) || 0) - (Number(a.timestamp) || 0));
+        if (!expensesReady && (normalizedExpenses.length > 0 || !online)) {
+          setExpenses(normalizedExpenses);
+        }
+        if (!revenuesReady && (normalizedRevenues.length > 0 || !online)) {
+          setRevenues(normalizedRevenues);
+        }
+        if (normalizedExpenses.length > 0 || normalizedRevenues.length > 0 || !online) {
+          setLoading(false);
+        }
+      }).catch(error => {
+        console.error('Failed to hydrate offline financial report cache:', error);
+      });
+    }
+
+    setCurrentCompanyId(company.id, company.timeZone);
+    const stopInventory = initializeForCompany(company.id, company.timeZone);
+    const onLedgerError = (error: Error) => {
+      console.error('Finance listener:', error);
+      if (!cancelled) setLoading(false);
+    };
+    const stopExpenses = financeService.subscribe(company.id, (rows) => {
+      if (cancelled) return;
+      expensesReady = true;
+      setExpenses(rows);
+      markReadyIfBoth();
+    }, onLedgerError, true);
+    const stopRevenues = revenueService.subscribe(company.id, (rows) => {
+      if (cancelled) return;
+      revenuesReady = true;
+      setRevenues(rows);
+      markReadyIfBoth();
+    }, onLedgerError, true);
     return () => { cancelled = true; stopExpenses(); stopRevenues(); stopInventory?.(); };
-  }, [company?.id]);
+  }, [company?.id, company?.timeZone, hasFinanceAccess, user?.uid, setCurrentCompanyId, initializeForCompany]);
 
-  ;
-
-  const getDateRange = () => {
+  const dateRange = useMemo(() => {
     const now = new Date();
     const today = getFarmDateKey(now, company?.timeZone);
     let startDateKey: string | null;
@@ -143,11 +185,16 @@ export default function FinancialReportsPage() {
       startDateKey = normalizeFarmDateKey(customStartDate, company?.timeZone) || `${today.slice(0, 7)}-01`;
       endDateKey = normalizeFarmDateKey(customEndDate, company?.timeZone) || today;
     } else if (selectedPeriod === 'All Time') {
-      const allDateKeys = [...expenses, ...revenues]
-        .map(item => normalizeFarmDateKey(item.date, company?.timeZone))
-        .filter((dateKey): dateKey is string => Boolean(dateKey))
-        .sort();
-      startDateKey = allDateKeys[0] || today;
+      let earliest: string | null = null;
+      for (const item of expenses) {
+        const key = normalizeFarmDateKey(item.date, company?.timeZone);
+        if (key && (!earliest || key < earliest)) earliest = key;
+      }
+      for (const item of revenues) {
+        const key = normalizeFarmDateKey(item.date, company?.timeZone);
+        if (key && (!earliest || key < earliest)) earliest = key;
+      }
+      startDateKey = earliest || today;
     } else {
       const period = selectedPeriod === 'Today'
         ? 'today'
@@ -166,42 +213,42 @@ export default function FinancialReportsPage() {
       startDate: new Date(`${effectiveStartKey}T00:00:00.000Z`),
       endDate: new Date(`${endDateKey}T23:59:59.999Z`),
     };
-  };
+  }, [selectedPeriod, customStartDate, customEndDate, expenses, revenues, company?.timeZone]);
 
-  const getFilteredData = () => {
-    const { startDateKey, endDateKey } = getDateRange();
-    const scopeFinance = <T extends { cycleId?: string }>(items: T[]) =>
-      cycleScope !== 'all'
-        ? items.filter((item) => item.cycleId === cycleScope)
-        : items;
+  const { filteredExpenses, filteredRevenues } = useMemo(() => {
+    const { startDateKey, endDateKey } = dateRange;
+    const scopedRevenues = cycleScope !== 'all'
+      ? revenues.filter((item) => item.cycleId === cycleScope)
+      : revenues;
 
     return {
       filteredExpenses: scopeExpenseRecords(expenses, cycleScope, ponds).filter(e => !e.voided && isDateKeyInRange(e.date, startDateKey, endDateKey, company?.timeZone)),
-      filteredRevenues: scopeFinance(revenues).filter(r => !r.voided && isDateKeyInRange(r.date, startDateKey, endDateKey, company?.timeZone))
+      filteredRevenues: scopedRevenues.filter(r => !r.voided && isDateKeyInRange(r.date, startDateKey, endDateKey, company?.timeZone)),
     };
-  };
+  }, [dateRange, cycleScope, expenses, revenues, ponds, company?.timeZone]);
 
-  const { filteredExpenses, filteredRevenues } = getFilteredData();
+  const expenseTotals = useMemo(() => ({
+    total: filteredExpenses.reduce((sum, row) => sum + (monetaryValue(row.amount) ?? 0), 0),
+    byCategory: financeService.getCategoryBreakdown(filteredExpenses),
+    top: financeService.getTopExpenses(filteredExpenses, 3),
+  }), [filteredExpenses]);
 
-  const calculateTotals = (data: Expense[] | Revenue[], service: typeof financeService | typeof revenueService) => ({
-    total: data.reduce((sum, row) => sum + (monetaryValue(row.amount) ?? 0), 0),
-    byCategory: service.getCategoryBreakdown(data),
-    top: service === financeService ? (service as typeof financeService).getTopExpenses(data as Expense[], 3) : (service as typeof revenueService).getTopRevenues(data as Revenue[], 3)
-  });
+  const revenueTotals = useMemo(() => ({
+    total: filteredRevenues.reduce((sum, row) => sum + (monetaryValue(row.amount) ?? 0), 0),
+    byCategory: revenueService.getCategoryBreakdown(filteredRevenues),
+    top: revenueService.getTopRevenues(filteredRevenues, 3),
+  }), [filteredRevenues]);
 
-  const expenseTotals = calculateTotals(filteredExpenses, financeService);
-  const revenueTotals = calculateTotals(filteredRevenues, revenueService);
   const profit = revenueTotals.total - expenseTotals.total;
 
-
-  const { startDateKey: cogsStartDateKey, endDateKey: cogsEndDateKey } = getDateRange();
+  const { startDateKey: cogsStartDateKey, endDateKey: cogsEndDateKey } = dateRange;
   const cogsInput = useMemo(() => ({
     ponds, expenses, revenues, harvests: harvestRecords,
-    feedUsage: feedAdditiveStore.feeds.flatMap(feed => feed.usageHistory || []),
-    additiveUsage: feedAdditiveStore.additives.flatMap(additive => additive.usageHistory || []),
+    feedUsage: feeds.flatMap(feed => feed.usageHistory || []),
+    additiveUsage: additives.flatMap(additive => additive.usageHistory || []),
     cycleScope, scopeLabel: cycles.find(cycle => cycle.id === cycleScope)?.cycleName || 'All cycles',
     startDateKey: cogsStartDateKey, endDateKey: cogsEndDateKey, timeZone: company?.timeZone, normalizeCategory,
-  }), [ponds, expenses, revenues, harvestRecords, feedAdditiveStore.feeds, feedAdditiveStore.additives, cycleScope, cycles, cogsStartDateKey, cogsEndDateKey, company?.timeZone]);
+  }), [ponds, expenses, revenues, harvestRecords, feeds, additives, cycleScope, cycles, cogsStartDateKey, cogsEndDateKey, company?.timeZone]);
   const pl = useMemo(() => buildProfitLoss(cogsInput, openingInventory, closingInventory), [cogsInput, openingInventory, closingInventory]);
   const cogs = pl;
   const { purchases, directLabor, directMaterials } = cogs;
@@ -209,7 +256,10 @@ export default function FinancialReportsPage() {
   const cogsGrossProfit = cogs.revenue - totalCOGSInventory;
 
   const { totalCOGS: totalCOGSPL, cogsBreakdown: cogsCategoryBreakdown, grossProfit: grossProfitPL, totalOPEX, opexBreakdown: opexCategoryBreakdown, operatingIncome, totalOtherExpenses, otherExpenseBreakdown, netProfit: netProfitPL } = pl;
-  const registerOpeningBalance = transactionOpeningPosition({ expenses, revenues, cycleScope, startDateKey: cogsStartDateKey, timeZone: company?.timeZone });
+  const registerOpeningBalance = useMemo(
+    () => transactionOpeningPosition({ expenses, revenues, cycleScope, startDateKey: cogsStartDateKey, timeZone: company?.timeZone }),
+    [expenses, revenues, cycleScope, cogsStartDateKey, company?.timeZone],
+  );
   const cash = useMemo(() => buildConfirmedCashFlow({ expenses, revenues, startDateKey: cogsStartDateKey, endDateKey: cogsEndDateKey, timeZone: company?.timeZone, normalizeCategory }), [expenses, revenues, cogsStartDateKey, cogsEndDateKey, company?.timeZone]);
   const { operating, investing, financing, openingBalance } = cash;
   const netOperatingCash = operating.cashFromSales + operating.cashFromCustomers - operating.paymentToSuppliers - operating.paymentForExpenses + operating.otherOperatingCash;
@@ -219,7 +269,7 @@ export default function FinancialReportsPage() {
   const closingBalance = openingBalance + netCashFlow;
 
   const formatDateRange = () => {
-    const { startDate, endDate } = getDateRange();
+    const { startDate, endDate } = dateRange;
     return `${startDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })} - ${endDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}`;
   };
 
@@ -229,10 +279,13 @@ export default function FinancialReportsPage() {
 
   const handleGenerateReport = async () => {
     if (!canExportReports) return;
-    if ((['profit-loss', 'cogs'].includes(selectedReportType) && pl.missingAmounts) || (selectedReportType === 'transaction-history' && !Number.isFinite(registerOpeningBalance)) || [...expenses, ...revenues].some(row => monetaryValue(row.amount) === null) || (selectedReportType === 'cash-flow' && cash.invalidCount)) { Alert.alert('Incomplete finance data', 'Correct missing or invalid amounts and costs before exporting.'); return; }
+    const hasInvalidEntryAmount =
+      expenses.some(row => monetaryValue(row.amount) === null) ||
+      revenues.some(row => monetaryValue(row.amount) === null);
+    if ((['profit-loss', 'cogs'].includes(selectedReportType) && pl.missingAmounts) || (selectedReportType === 'transaction-history' && !Number.isFinite(registerOpeningBalance)) || hasInvalidEntryAmount || (selectedReportType === 'cash-flow' && cash.invalidCount)) { Alert.alert('Incomplete finance data', 'Correct missing or invalid amounts and costs before exporting.'); return; }
     setGenerating(true);
     try {
-      const { startDate, endDate } = getDateRange();
+      const { startDate, endDate } = dateRange;
       if (selectedReportType === 'profit-loss') {
         await exportFinancialPDF(prepareFinancialData(selectedPeriod, startDate.toISOString(), endDate.toISOString(),
           company?.companyName || company?.id || 'Company', 

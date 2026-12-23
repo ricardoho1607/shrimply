@@ -13,7 +13,7 @@ import * as Location from 'expo-location';
 import { calculateDistance } from './utils/locationUtils';
 import { db } from '@/config/firebase';
 import { 
-  collection, query, onSnapshot, orderBy, where,
+  collection, query, onSnapshot, orderBy, where, limit,
   Timestamp, doc,
 } from 'firebase/firestore';
 import { hasFarmPermission } from '../shared/permissions';
@@ -279,7 +279,7 @@ export default function DiseaseReportScreen() {
     });
     const failed = (error: Error) => { if (active) { console.error('Could not load disease alerts', error); setLoading(false); } };
     const refresh = () => { void publish().catch(failed); };
-    const unsubscribePublic = onSnapshot(query(collection(db, 'publicDiseaseAlerts'), orderBy('reportDate', 'desc')), snapshot => {
+    const unsubscribePublic = onSnapshot(query(collection(db, 'publicDiseaseAlerts'), orderBy('reportDate', 'desc'), limit(100)), snapshot => {
       regional = convert(snapshot); refresh();
     }, failed);
     const unsubscribeOwn = company?.id && hasFarmPermission(user, 'viewFarm', company.ownerId)

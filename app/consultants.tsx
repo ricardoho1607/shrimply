@@ -1,4 +1,4 @@
-import React, { useState, useRef } from "react";
+import React, { memo, useCallback, useDeferredValue, useMemo, useState, useRef } from "react";
 import {
   ActivityIndicator,
   BackHandler,
@@ -770,6 +770,285 @@ function Access({
   );
 }
 
+type FarmCardData = ReturnType<typeof useConsultantFarms>["farms"][number];
+type ConsultantPondWithCompany = ReturnType<typeof useConsultantFarms>["ponds"][number];
+
+const formatConsultantNumber = (
+  language: Parameters<typeof consultantText>[1],
+  value: number | null,
+  unit = "",
+) =>
+  value == null || !Number.isFinite(value)
+    ? consultantText("Missing", language)
+    : consultantNumber(
+        value,
+        unit === " g/day" ? " " + consultantText("g/day", language) : unit,
+      );
+
+const buildPondReadouts = (
+  p: ConsultantPond,
+  lens: "Water" | "Growth" | "Feeding",
+  language: Parameters<typeof consultantText>[1],
+): [string, string, string | null][] => {
+  const tr = (k: string, values?: Record<string, string | number>) =>
+    consultantText(k, language, values);
+  const num = (v: number | null, unit = "") =>
+    formatConsultantNumber(language, v, unit);
+  return lens === "Water"
+    ? [
+        [tr("Oxygen"), num(p.oxygen.value, " mg/L"), p.oxygen.date],
+        ["pH", num(p.ph.value), p.ph.date],
+        [
+          tr("Temperature"),
+          num(p.temperature.value, " °C"),
+          p.temperature.date,
+        ],
+        [tr("Salinity"), num(p.salinity.value, " ppt"), p.salinity.date],
+      ]
+    : lens === "Growth"
+      ? [
+          [tr("Weight"), num(p.weight.value, " g"), p.weight.date],
+          [tr("Growth"), num(p.growth, " g/day"), p.weight.date],
+          [tr("Est. survival"), num(p.survival, "%"), p.weight.date],
+          [tr("Est. biomass"), num(p.biomass, " kg"), p.weight.date],
+        ]
+      : [
+          [tr("Daily feed"), num(p.feed.value, " kg"), p.feed.date],
+          [
+            tr("Response"),
+            tr(p.feedingResponse || "Missing"),
+            p.feedingResponseDate,
+          ],
+          [tr("Est. FCR"), num(p.fcr), p.weight.date],
+          [tr("Culture day"), num(p.cultureDay), p.farmDate],
+        ];
+};
+
+const CompactFlags = memo(function CompactFlags({
+  pond,
+  language,
+}: {
+  pond: ConsultantPond;
+  language: Parameters<typeof consultantText>[1];
+}) {
+  const tr = (k: string, values?: Record<string, string | number>) =>
+    consultantText(k, language, values);
+  const overdue = overdueReadings(pond);
+  const gaps = recordGaps(pond);
+  const { visible, more } = pondBadges(pond);
+  return (
+    <View style={s.cardFlags}>
+      {visible.map((alert, i) => (
+        <Text key={alert.code + i} style={[s.cardFlag, s[alert.severity]]}>
+          {tr(alert.title)}
+        </Text>
+      ))}
+      {more > 0 && (
+        <Text style={dashboard.pondStatus}>
+          {tr("+{count} more", { count: more })}
+        </Text>
+      )}
+      {!!overdue.length && <Text style={s.alertCount}>{tr("Overdue")}</Text>}
+      {!!gaps.length && (
+        <Text style={[s.cardFlag, s.records]}>{tr("Check data")}</Text>
+      )}
+      {!visible.length && !overdue.length && !gaps.length && (
+        <Text style={dashboard.pondMeta}>{tr("No flags")}</Text>
+      )}
+    </View>
+  );
+});
+
+const FarmCard = memo(function FarmCard({
+  client,
+  language,
+  onSelectFarm,
+}: {
+  client: FarmCardData;
+  language: Parameters<typeof consultantText>[1];
+  onSelectFarm: (companyId: string) => void;
+}) {
+  const tr = (k: string, values?: Record<string, string | number>) =>
+    consultantText(k, language, values);
+  return (
+    <TouchableOpacity
+      accessibilityRole="button"
+      disabled={!!client.error}
+      onPress={() => onSelectFarm(client.companyId)}
+      style={dashboard.pondCard}
+    >
+      <View style={s.farmHeader}>
+        <View style={s.farmIcon}>
+          <DashboardIcon name="company-details" size={22} />
+        </View>
+        <View style={dashboard.pondTitleGroup}>
+          <Text style={s.farmName}>{client.companyName}</Text>
+          <Text style={dashboard.pondMeta}>
+            {client.active} {client.active === 1 ? tr("pond") : tr("ponds")}
+            {client.blocks
+              ? " · " +
+                client.blocks +
+                (" " + tr(client.blocks === 1 ? "block" : "blocks"))
+              : ""}
+          </Text>
+          {client.error ? (
+            <Text style={s.alertCount}>{tr("Unavailable")}</Text>
+          ) : (
+            <View style={s.farmAlerts}>
+              {!!client.review && (
+                <Text style={s.alertCount}>
+                  {tr("{count} to review", { count: client.review })}
+                </Text>
+              )}
+              {!!client.overdue && (
+                <Text style={s.overdueCount}>
+                  {tr("{count} overdue", { count: client.overdue })}
+                </Text>
+              )}
+              {!client.review && !client.overdue && (
+                <Text style={dashboard.pondStatus}>
+                  {client.active ? tr("No flags") : tr("No active ponds")}
+                </Text>
+              )}
+            </View>
+          )}
+        </View>
+        <Ionicons
+          name="chevron-forward"
+          size={16}
+          color={colors.secondaryText}
+        />
+      </View>
+    </TouchableOpacity>
+  );
+});
+
+const PondCard = memo(function PondCard({
+  pond,
+  lens,
+  language,
+  showCompanyName,
+  pinned,
+  selected,
+  compareDisabled,
+  busy,
+  fourAcross,
+  onOpen,
+  onTogglePin,
+  onToggleCompare,
+}: {
+  pond: ConsultantPondWithCompany;
+  lens: "Water" | "Growth" | "Feeding";
+  language: Parameters<typeof consultantText>[1];
+  showCompanyName: boolean;
+  pinned: boolean;
+  selected: boolean;
+  compareDisabled: boolean;
+  busy: boolean;
+  fourAcross: boolean;
+  onOpen: (companyId: string, pondId: string) => void;
+  onTogglePin: (companyId: string, pondId: string, nextPinned: boolean) => void;
+  onToggleCompare: (pondKey: string) => void;
+}) {
+  const tr = (k: string, values?: Record<string, string | number>) =>
+    consultantText(k, language, values);
+  const pondKey = key(pond.companyId, pond.id);
+  const items = buildPondReadouts(pond, lens, language);
+  const date = items[0][2];
+  const sharedDate =
+    date && items.every((item) => item[2] === date) ? date : null;
+  const location = [showCompanyName && pond.companyName, pond.blockName]
+    .filter(Boolean)
+    .join(" · ");
+  const rows = fourAcross ? [items] : [items.slice(0, 2), items.slice(2)];
+  const handleOpen = () => onOpen(pond.companyId, pond.id);
+
+  return (
+    <View style={dashboard.pondCard}>
+      <TouchableOpacity
+        accessibilityRole="button"
+        disabled={busy}
+        onPress={handleOpen}
+      >
+        <View style={[dashboard.pondHeader, dashboard.pondHeaderOneAction]}>
+          <Text style={dashboard.pondName} numberOfLines={1}>
+            {pond.name}
+          </Text>
+          <View style={dashboard.pondTitleGroup}>
+            <Text style={[dashboard.pondStatus, dashboard.pondStatusActive]}>
+              {tr("Day")} {formatConsultantNumber(language, pond.cultureDay)}
+              {!!location && " · " + location}
+            </Text>
+            {!!sharedDate && (
+              <Text style={dashboard.pondMeta}>
+                {labDate(sharedDate, language)}
+              </Text>
+            )}
+          </View>
+        </View>
+        <View style={dashboard.pondDetails}>
+          {rows.map((row) => (
+            <View
+              key={row[0][0]}
+              style={[dashboard.detailRow, s.cardReadings]}
+            >
+              {row.map(([label, value, rowDate]) => (
+                <DetailItem
+                  key={label}
+                  label={label}
+                  value={value}
+                  meta={sharedDate ? undefined : rowDate || tr("No record")}
+                />
+              ))}
+            </View>
+          ))}
+        </View>
+      </TouchableOpacity>
+      <View style={dashboard.pondActions}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={tr(pinned ? "Unpin {name}" : "Pin {name}", {
+            name: pond.name,
+          })}
+          accessibilityState={{ selected: pinned }}
+          disabled={busy}
+          onPress={() => onTogglePin(pond.companyId, pond.id, !pinned)}
+          style={dashboard.pondAction}
+        >
+          <Ionicons
+            name={pinned ? "star" : "star-outline"}
+            size={21}
+            color={colors.text}
+          />
+        </Pressable>
+      </View>
+      <View style={[dashboard.pondFooter, s.pondActions]}>
+        <Check
+          compact
+          label={tr("Compare")}
+          checked={selected}
+          disabled={compareDisabled}
+          onPress={() => onToggleCompare(pondKey)}
+        />
+        <TouchableOpacity
+          accessibilityRole="button"
+          disabled={busy}
+          onPress={handleOpen}
+          accessibilityHint={tr("View pond")}
+          style={s.viewPond}
+        >
+          <CompactFlags pond={pond} language={language} />
+          <Ionicons
+            name="chevron-forward"
+            size={16}
+            color={colors.secondaryText}
+          />
+        </TouchableOpacity>
+      </View>
+    </View>
+  );
+});
+
 export default function ConsultantsScreen() {
   const { user } = useAuth();
   return <ConsultantSession key={user?.uid || "signed-out"} />;
@@ -796,12 +1075,47 @@ function ConsultantSession() {
     ponds,
     blocks,
     block,
-    search,
-    setSearch,
     lens,
     setLens,
     visible: filtered,
   } = browse;
+  const [searchInput, setSearchInput] = useState("");
+  const deferredSearch = useDeferredValue(searchInput);
+  const deferredSearchTerm = deferredSearch.trim().toLowerCase();
+  const visibleFarms = useMemo(
+    () =>
+      deferredSearchTerm
+        ? farms.filter((c) =>
+            c.companyName.toLowerCase().includes(deferredSearchTerm),
+          )
+        : farms,
+    [farms, deferredSearchTerm],
+  );
+  const visiblePonds = useMemo(
+    () =>
+      deferredSearchTerm
+        ? filtered.filter((p) =>
+            `${p.companyName} ${p.blockName || ""} ${p.name}`
+              .toLowerCase()
+              .includes(deferredSearchTerm),
+          )
+        : filtered,
+    [filtered, deferredSearchTerm],
+  );
+  const visibleFollowUpNotes = useMemo(
+    () =>
+      clients
+        .flatMap((c) => c.notes)
+        .filter((n) =>
+          `${n.companyName} ${n.pondName || ""}`
+            .toLowerCase()
+            .includes(deferredSearchTerm),
+        )
+        .sort((a, b) =>
+          (a.followUpDate || "9999").localeCompare(b.followUpDate || "9999"),
+        ),
+    [clients, deferredSearchTerm],
+  );
   const sampling = useConsultantSampling(
     model,
     farm,
@@ -810,12 +1124,13 @@ function ConsultantSession() {
     (report) => exportSamplingReportPDF(report, language),
   );
   const scroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
-  const navigate = (next: FarmTab, id = "") => {
+  const navigate = useCallback((next: FarmTab, id = "") => {
     scroll.current?.scrollTo({ y: 0, animated: false });
+    setSearchInput("");
     browse.navigate(next, id);
     setConnect(false);
     model.closeManagement();
-  };
+  }, [browse.navigate, model.closeManagement]);
   const farmList = tab === "Farms" && !farm;
   const showBack = !!farm || tab === "Access" || user?.role !== "consultant";
   const addBottom = Math.max(tabHeight + 12, 30);
@@ -884,35 +1199,11 @@ function ConsultantSession() {
       model.management?.companyId === note.companyId);
   const canManage =
     !!company?.id && hasFarmPermission(user, "manageTeam", company?.ownerId);
-  const readouts = (p: ConsultantPond): [string, string, string | null][] =>
-    lens === "Water"
-      ? [
-          [tr("Oxygen"), number(p.oxygen.value, " mg/L"), p.oxygen.date],
-          ["pH", number(p.ph.value), p.ph.date],
-          [
-            tr("Temperature"),
-            number(p.temperature.value, " °C"),
-            p.temperature.date,
-          ],
-          [tr("Salinity"), number(p.salinity.value, " ppt"), p.salinity.date],
-        ]
-      : lens === "Growth"
-        ? [
-            [tr("Weight"), number(p.weight.value, " g"), p.weight.date],
-            [tr("Growth"), number(p.growth, " g/day"), p.weight.date],
-            [tr("Est. survival"), number(p.survival, "%"), p.weight.date],
-            [tr("Est. biomass"), number(p.biomass, " kg"), p.weight.date],
-          ]
-        : [
-            [tr("Daily feed"), number(p.feed.value, " kg"), p.feed.date],
-            [
-              tr("Response"),
-              tr(p.feedingResponse || "Missing"),
-              p.feedingResponseDate,
-            ],
-            [tr("Est. FCR"), number(p.fcr), p.weight.date],
-            [tr("Culture day"), number(p.cultureDay), p.farmDate],
-          ];
+  const readouts = useCallback(
+    (p: ConsultantPond): [string, string, string | null][] =>
+      buildPondReadouts(p, lens, language),
+    [lens, language],
+  );
   const lenses = (detail = false) => (
     <FarmCompactFilter<typeof lens | "Lab results">
       value={detail && model.labs ? "Lab results" : lens}
@@ -1030,124 +1321,39 @@ function ConsultantSession() {
       ))}
     </View>
   );
-  const pondCard = (p: (typeof ponds)[number]) => {
-    const pondKey = key(p.companyId, p.id);
-    const pinned = !!model.workspace?.pins.includes(pondKey);
-    const items = readouts(p);
-    const date = items[0][2];
-    const sharedDate =
-      date && items.every((item) => item[2] === date) ? date : null;
-    const location = [!farm && p.companyName, p.blockName]
-      .filter(Boolean)
-      .join(" · ");
-    // Keep four values side by side when there is room for the labels and units.
-    const rows =
-      (width - 64) / fontScale >= 320
-        ? [items]
-        : [items.slice(0, 2), items.slice(2)];
-    const open = () => {
+  const fourAcross = (width - 64) / fontScale >= 320;
+  const pinnedSet = useMemo(
+    () => new Set(model.workspace?.pins || []),
+    [model.workspace?.pins],
+  );
+  const selectedSet = useMemo(() => new Set(selected), [selected]);
+
+  const handleSelectFarm = useCallback(
+    (companyId: string) => navigate("Farms", companyId),
+    [navigate],
+  );
+  const handleOpenPond = useCallback(
+    (companyId: string, pondId: string) => {
       setQuestion("");
       setAsking(false);
-      void model.openPond(p.companyId, p.id);
-    };
-    return (
-      <View style={dashboard.pondCard} key={pondKey}>
-        <TouchableOpacity
-          accessibilityRole="button"
-          disabled={model.busy}
-          onPress={open}
-        >
-          <View style={[dashboard.pondHeader, dashboard.pondHeaderOneAction]}>
-            <Text style={dashboard.pondName} numberOfLines={1}>
-              {p.name}
-            </Text>
-            <View style={dashboard.pondTitleGroup}>
-              <Text style={[dashboard.pondStatus, dashboard.pondStatusActive]}>
-                {tr("Day")} {number(p.cultureDay)}
-                {!!location && " · " + location}
-              </Text>
-              {!!sharedDate && (
-                <Text style={dashboard.pondMeta}>
-                  {labDate(sharedDate, language)}
-                </Text>
-              )}
-            </View>
-          </View>
-          <View style={dashboard.pondDetails}>
-            {rows.map((row) => (
-              <View
-                key={row[0][0]}
-                style={[dashboard.detailRow, s.cardReadings]}
-              >
-                {row.map(([label, value, date]) => (
-                  <DetailItem
-                    key={label}
-                    label={label}
-                    value={value}
-                    meta={sharedDate ? undefined : date || tr("No record")}
-                  />
-                ))}
-              </View>
-            ))}
-          </View>
-        </TouchableOpacity>
-        <View style={dashboard.pondActions}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={tr(pinned ? "Unpin {name}" : "Pin {name}", {
-              name: p.name,
-            })}
-            accessibilityState={{ selected: pinned }}
-            disabled={model.busy}
-            onPress={() =>
-              void model.mutate("pin", {
-                companyId: p.companyId,
-                pondId: p.id,
-                pinned: !pinned,
-              })
-            }
-            style={dashboard.pondAction}
-          >
-            <Ionicons
-              name={pinned ? "star" : "star-outline"}
-              size={21}
-              color={colors.text}
-            />
-          </Pressable>
-        </View>
-        <View style={[dashboard.pondFooter, s.pondActions]}>
-          <Check
-            compact
-            label={tr("Compare")}
-            checked={selected.includes(pondKey)}
-            disabled={!selected.includes(pondKey) && selections.length >= 2}
-            onPress={() => {
-              setSelected((prev) =>
-                prev.includes(pondKey)
-                  ? prev.filter((x) => x !== pondKey)
-                  : [...prev, pondKey],
-              );
-              setCompare(null);
-            }}
-          />
-          <TouchableOpacity
-            accessibilityRole="button"
-            disabled={model.busy}
-            onPress={open}
-            accessibilityHint={tr("View pond")}
-            style={s.viewPond}
-          >
-            {flags(p)}
-            <Ionicons
-              name="chevron-forward"
-              size={16}
-              color={colors.secondaryText}
-            />
-          </TouchableOpacity>
-        </View>
-      </View>
+      void model.openPond(companyId, pondId);
+    },
+    [model.openPond],
+  );
+  const handleTogglePin = useCallback(
+    (companyId: string, pondId: string, pinned: boolean) => {
+      void model.mutate("pin", { companyId, pondId, pinned });
+    },
+    [model.mutate],
+  );
+  const handleToggleCompare = useCallback((pondKey: string) => {
+    setSelected((prev) =>
+      prev.includes(pondKey)
+        ? prev.filter((x) => x !== pondKey)
+        : [...prev, pondKey],
     );
-  };
+    setCompare(null);
+  }, []);
   const closeSheet = () => {
     setNote(null);
     setCompare(null);
@@ -1369,7 +1575,10 @@ function ConsultantSession() {
                       <SwitchChip
                         label={tr("All ponds")}
                         selected={!block}
-                        onPress={() => browse.selectBlock()}
+                        onPress={() => {
+                          setSearchInput("");
+                          browse.selectBlock();
+                        }}
                       />
                     )}
                     {blocks.map((b) => (
@@ -1386,7 +1595,10 @@ function ConsultantSession() {
                               : "")
                         }
                         selected={block === b}
-                        onPress={() => browse.selectBlock(b.key)}
+                        onPress={() => {
+                          setSearchInput("");
+                          browse.selectBlock(b.key);
+                        }}
                       />
                     ))}
                   </ScrollView>
@@ -1423,15 +1635,15 @@ function ConsultantSession() {
                           : tr("Find a pond…")
                     }
                     placeholderTextColor={colors.mutedText}
-                    value={search}
-                    onChangeText={setSearch}
+                    value={searchInput}
+                    onChangeText={setSearchInput}
                   />
-                  {!!search && (
+                  {!!searchInput && (
                     <Pressable
                       accessibilityRole="button"
                       accessibilityLabel={tr("Clear search")}
                       hitSlop={10}
-                      onPress={() => setSearch("")}
+                      onPress={() => setSearchInput("")}
                     >
                       <Ionicons
                         name="close-circle"
@@ -1490,61 +1702,15 @@ function ConsultantSession() {
             )}
             {farmList && !!clients.length && (
               <>
-                {farms.map((c) => (
-                  <TouchableOpacity
+                {visibleFarms.map((c) => (
+                  <FarmCard
                     key={c.companyId}
-                    accessibilityRole="button"
-                    disabled={!!c.error}
-                    onPress={() => navigate("Farms", c.companyId)}
-                    style={dashboard.pondCard}
-                  >
-                    <View style={s.farmHeader}>
-                      <View style={s.farmIcon}>
-                        <DashboardIcon name="company-details" size={22} />
-                      </View>
-                      <View style={dashboard.pondTitleGroup}>
-                        <Text style={s.farmName}>{c.companyName}</Text>
-                        <Text style={dashboard.pondMeta}>
-                          {c.active} {c.active === 1 ? tr("pond") : tr("ponds")}
-                          {c.blocks
-                            ? " · " +
-                              c.blocks +
-                              (" " + tr(c.blocks === 1 ? "block" : "blocks"))
-                            : ""}
-                        </Text>
-                        {c.error ? (
-                          <Text style={s.alertCount}>{tr("Unavailable")}</Text>
-                        ) : (
-                          <View style={s.farmAlerts}>
-                            {!!c.review && (
-                              <Text style={s.alertCount}>
-                                {tr("{count} to review", { count: c.review })}
-                              </Text>
-                            )}
-                            {!!c.overdue && (
-                              <Text style={s.overdueCount}>
-                                {tr("{count} overdue", { count: c.overdue })}
-                              </Text>
-                            )}
-                            {!c.review && !c.overdue && (
-                              <Text style={dashboard.pondStatus}>
-                                {c.active
-                                  ? tr("No flags")
-                                  : tr("No active ponds")}
-                              </Text>
-                            )}
-                          </View>
-                        )}
-                      </View>
-                      <Ionicons
-                        name="chevron-forward"
-                        size={16}
-                        color={colors.secondaryText}
-                      />
-                    </View>
-                  </TouchableOpacity>
+                    client={c}
+                    language={language}
+                    onSelectFarm={handleSelectFarm}
+                  />
                 ))}
-                {!farms.length && (
+                {!visibleFarms.length && (
                   <Text style={s.muted}>
                     {tr("No farms match your search.")}
                   </Text>
@@ -1553,11 +1719,31 @@ function ConsultantSession() {
             )}
             {pondView && !!model.workspace && (
               <>
-                {filtered.map(pondCard)}
-                {!filtered.length && !!clients.length && (
+                {visiblePonds.map((p) => {
+                  const pondKey = key(p.companyId, p.id);
+                  const isSelected = selectedSet.has(pondKey);
+                  return (
+                    <PondCard
+                      key={pondKey}
+                      pond={p}
+                      lens={lens}
+                      language={language}
+                      showCompanyName={!farm}
+                      pinned={pinnedSet.has(pondKey)}
+                      selected={isSelected}
+                      compareDisabled={!isSelected && selections.length >= 2}
+                      busy={model.busy}
+                      fourAcross={fourAcross}
+                      onOpen={handleOpenPond}
+                      onTogglePin={handleTogglePin}
+                      onToggleCompare={handleToggleCompare}
+                    />
+                  );
+                })}
+                {!visiblePonds.length && !!clients.length && (
                   <View style={dashboard.emptyState}>
                     <Text style={dashboard.emptySubtitle}>
-                      {search
+                      {deferredSearchTerm
                         ? tr("No ponds match your search.")
                         : tab === "Watchlist"
                           ? tr("Star a pond to keep it here.")
@@ -1569,7 +1755,7 @@ function ConsultantSession() {
                     </Text>
                   </View>
                 )}
-                {!!filtered.length && (
+                {!!visiblePonds.length && (
                   <Text style={s.muted}>
                     {tr(
                       "Flags include pond warnings, lab results, performance and farm targets. Overdue means oxygen, pH or feed records are missing or late.",
@@ -1593,18 +1779,7 @@ function ConsultantSession() {
             {tab === "Follow-ups" && !!clients.length && (
               <Notes
                 standalone
-                notes={clients
-                  .flatMap((c) => c.notes)
-                  .filter((n) =>
-                    `${n.companyName} ${n.pondName || ""}`
-                      .toLowerCase()
-                      .includes(search.toLowerCase()),
-                  )
-                  .sort((a, b) =>
-                    (a.followUpDate || "9999").localeCompare(
-                      b.followUpDate || "9999",
-                    ),
-                  )}
+                notes={visibleFollowUpNotes}
                 uid={user?.uid}
                 edit={setNote}
               />

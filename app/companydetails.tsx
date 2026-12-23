@@ -4,7 +4,7 @@ import { AppAlert as Alert } from '../components/alerts/appAlert';
 import { useCurrentTime } from './hooks/useCurrentTime';
 // app/companydetails.tsx - Android Optimized with Safe Area
 // app/companydetails.tsx - Android Optimized with Safe Area
-import React, { useState, useCallback, useMemo } from 'react';
+import React, { useState, useCallback, useMemo, useRef } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, ScrollView, Modal, ActivityIndicator, RefreshControl, StatusBar, Platform, Dimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -129,30 +129,40 @@ export default function CompanyDetailsScreen() {
     [teamMembers]
   );
 
-  const loadData = useCallback(async () => {
+  const lastFetchedRef = useRef<{ companyId?: string; timestamp: number }>({ timestamp: 0 });
+
+  const loadData = useCallback(async (force = false) => {
+    const now = Date.now();
+    if (
+      !force &&
+      lastFetchedRef.current.companyId === company?.id &&
+      now - lastFetchedRef.current.timestamp < 30_000
+    ) {
+      return;
+    }
     try {
-      if (getTeamMembers) {
-        try {
-          const members = await getTeamMembers();
-          setTeamMembers(members);
-        } catch (memberError: any) {
-          console.error('Error loading team members:', memberError);
-          setTeamMembers([]);
-        }
-      } else {
-        setTeamMembers([]);
+      const membersPromise = getTeamMembers
+        ? getTeamMembers().catch((memberError: any) => {
+            console.error('Error loading team members:', memberError);
+            return [] as TeamMember[];
+          })
+        : Promise.resolve([] as TeamMember[]);
+
+      const requestsPromise = canManageTeam && getJoinRequests
+        ? getJoinRequests()
+            .then((requests) => requests.filter((r) => r.status === 'pending'))
+            .catch((requestError: any) => {
+              console.error('Error loading join requests:', requestError);
+              return [] as JoinRequest[];
+            })
+        : Promise.resolve<JoinRequest[] | null>(null);
+
+      const [members, pendingRequests] = await Promise.all([membersPromise, requestsPromise]);
+      setTeamMembers(members);
+      if (pendingRequests !== null) {
+        setJoinRequests(pendingRequests);
       }
-      
-      if (canManageTeam && getJoinRequests) {
-        try {
-          const requests = await getJoinRequests();
-          const pending = requests.filter(r => r.status === 'pending');
-          setJoinRequests(pending);
-        } catch (requestError: any) {
-          console.error('Error loading join requests:', requestError);
-          setJoinRequests([]);
-        }
-      }
+      lastFetchedRef.current = { companyId: company?.id, timestamp: Date.now() };
     } catch (error: any) {
       console.error('Failed to load data:', error);
     }
@@ -160,13 +170,13 @@ export default function CompanyDetailsScreen() {
 
   useFocusEffect(
     useCallback(() => {
-      loadData();
+      void loadData(false);
     }, [loadData])
   );
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
-    await loadData();
+    await loadData(true);
     setRefreshing(false);
   }, [loadData]);
 
@@ -197,8 +207,7 @@ export default function CompanyDetailsScreen() {
                 await approveJoinRequest(request.id);
               }
               
-              await new Promise(resolve => setTimeout(resolve, 1000));
-              await loadData();
+              await loadData(true);
               
               Alert.alert(t.messages.success, `${request.userName} ${t.companyDetails.hasBeenAdded}`);
               setShowRequestModal(false);
@@ -228,8 +237,7 @@ export default function CompanyDetailsScreen() {
               setLoading(true);
               if (rejectJoinRequest) await rejectJoinRequest(request.id);
               
-              await new Promise(resolve => setTimeout(resolve, 1000));
-              await loadData();
+              await loadData(true);
               
               Alert.alert(t.companyDetails.reject, t.companyDetails.requestRejected);
               setShowRequestModal(false);
@@ -267,8 +275,7 @@ export default function CompanyDetailsScreen() {
                 await removeMember(member.id);
               }
               
-              await new Promise(resolve => setTimeout(resolve, 1000));
-              await loadData();
+              await loadData(true);
               
               Alert.alert(t.messages.success, `${member.name} ${t.companyDetails.removed}`);
             } catch (error: any) {
@@ -302,7 +309,7 @@ export default function CompanyDetailsScreen() {
                   router.replace('/roleselection');
                 } else {
                   Alert.alert('Deletion Requested', 'A deletion request has been created. All owners and co-owners must approve before the company is deleted.');
-                  await loadData();
+                  await loadData(true);
                 }
               }
             } catch (error: any) {
@@ -336,7 +343,7 @@ export default function CompanyDetailsScreen() {
                   router.replace('/roleselection');
                 } else {
                   Alert.alert('Approval Recorded', `Your approval has been recorded (${res.approvedCount || 0}/${res.totalRequired || 0} approved).`);
-                  await loadData();
+                  await loadData(true);
                 }
               }
             } catch (error: any) {
@@ -365,7 +372,7 @@ export default function CompanyDetailsScreen() {
               if (cancelCompanyDeletion) {
                 await cancelCompanyDeletion();
                 Alert.alert('Cancelled', 'Company deletion request has been cancelled.');
-                await loadData();
+                await loadData(true);
               }
             } catch (error: any) {
               console.error('Failed to cancel deletion:', error);

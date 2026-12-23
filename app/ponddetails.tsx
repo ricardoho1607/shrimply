@@ -11,16 +11,10 @@ import { Modal, ScrollView, StatusBar, StyleSheet, Text, TextInput, TouchableOpa
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import Swipeable from 'react-native-gesture-handler/ReanimatedSwipeable';
 import { usePondStore, type Pond, type Sampling, type MortalityRecord, getActiveFarmCycle, getPhysicalPondKey, getPondCurrentDoc, getPondCycleStatus, getPondPlSupplier, getPondTotalFeedConsumed, isBaselineSampling, isPondCycleActive } from './store/pondStore';
+import { useFeedAdditiveStore } from './store/feedAdditiveStore';
 import { useLanguage } from './../context/LanguageContext';
 import { useAuth } from './../context/AuthContext';
 import { calculateSamplingAdg, calculatePondMortalityForDate, detectFeedBiomassMismatchInsight, getSamplingMbw, type MortalityObservationType } from '../shared/pondCalculations';
-import { 
-  collection, 
-  query, 
-  orderBy, 
-  onSnapshot 
-} from 'firebase/firestore';
-import { db } from '@/config/firebase';
 import { FARM_OPERATIONAL_DAY_ROLLOVER_HOUR, getFarmDateKey } from '../shared/farmDate';
 import { getAssignedEnterpriseBlockIds } from '../shared/enterpriseBlocks';
 import { useEnterpriseBlocks } from './hooks/useEnterpriseBlocks';
@@ -418,6 +412,181 @@ const EditMortalityModal = ({
   );
 };
 
+const HISTORY_PAGE_SIZE = 30;
+
+type MortalityRowProps = {
+  record: MortalityRecord;
+  formattedDate: string;
+  weightKg: number | null;
+  isLast: boolean;
+  canEdit: boolean;
+  editAccessibilityLabel: string;
+  deleteLabel: string;
+  onEdit: (record: MortalityRecord) => void;
+  onDelete: (record: MortalityRecord) => void;
+};
+
+const MortalityHistoryRow = React.memo(function MortalityHistoryRow({
+  record,
+  formattedDate,
+  weightKg,
+  isLast,
+  canEdit,
+  editAccessibilityLabel,
+  deleteLabel,
+  onEdit,
+  onDelete,
+}: MortalityRowProps) {
+  const isNone = record.observationType === 'none_observed';
+  const countNum = Number(record.count) || 0;
+
+  const rowContent = (
+    <TouchableOpacity
+      activeOpacity={canEdit ? 0.7 : 1}
+      onPress={() => {
+        if (canEdit) onEdit(record);
+      }}
+      style={[styles.mortalityItemRow, !isLast && styles.mortalityItemBorder]}
+    >
+      <View style={styles.mortalityItemLeft}>
+        <Text style={styles.mortalityItemDate}>{formattedDate}</Text>
+        {record.notes && !record.notes.toLowerCase().includes('projection testing') ? (
+          <Text style={styles.mortalityItemNote} numberOfLines={2}>
+            {record.notes}
+          </Text>
+        ) : null}
+      </View>
+
+      <View style={styles.mortalityItemRight}>
+        <Text style={[styles.mortalityCountBig, isNone ? styles.countNone : styles.countLoss]}>
+          {isNone ? '0 pcs' : `${countNum.toLocaleString()} pcs`}
+        </Text>
+        {weightKg !== null && !isNone && (
+          <Text style={styles.mortalityWeightSub}>
+            {weightKg.toFixed(2)} kg
+          </Text>
+        )}
+      </View>
+
+      {canEdit && (
+        <TouchableOpacity
+          style={styles.samplingEditBtn}
+          onPress={(event) => { event.stopPropagation(); onEdit(record); }}
+          accessibilityRole="button"
+          accessibilityLabel={editAccessibilityLabel}
+        >
+          <Ionicons name="pencil-outline" size={15} color={farmSurfaceColors.text} />
+        </TouchableOpacity>
+      )}
+    </TouchableOpacity>
+  );
+
+  if (!canEdit) return <View>{rowContent}</View>;
+
+  return (
+    <Swipeable
+      overshootRight={false}
+      rightThreshold={40}
+      renderRightActions={() => (
+        <TouchableOpacity
+          style={styles.swipeDeleteButton}
+          onPress={() => onDelete(record)}
+          accessibilityRole="button"
+          accessibilityLabel={`${deleteLabel}: ${record.date}`}
+        >
+          <Ionicons name="trash-outline" size={18} color={farmSurfaceColors.onPrimary} />
+          <Text style={styles.swipeDeleteText}>{deleteLabel}</Text>
+        </TouchableOpacity>
+      )}
+    >
+      {rowContent}
+    </Swipeable>
+  );
+});
+
+type SamplingRowProps = {
+  sample: Sampling;
+  formattedDate: string;
+  feedName: string | null;
+  isLast: boolean;
+  canEdit: boolean;
+  editAccessibilityLabel: string;
+  deleteLabel: string;
+  onEdit: (sample: Sampling) => void;
+  onDelete: (sample: Sampling) => void;
+};
+
+const SamplingHistoryRow = React.memo(function SamplingHistoryRow({
+  sample,
+  formattedDate,
+  feedName,
+  isLast,
+  canEdit,
+  editAccessibilityLabel,
+  deleteLabel,
+  onEdit,
+  onDelete,
+}: SamplingRowProps) {
+  const rowContent = (
+    <TouchableOpacity
+      activeOpacity={canEdit ? 0.7 : 1}
+      onPress={() => {
+        if (canEdit) onEdit(sample);
+      }}
+      style={[styles.samplingItemRow, !isLast && styles.mortalityItemBorder]}
+    >
+      <View style={styles.samplingItemLeft}>
+        <Text style={styles.samplingItemDate}>{formattedDate}</Text>
+        <View style={styles.samplingMetricsRow}>
+          <Text style={styles.samplingMetricTag}>MBW <Text style={styles.samplingMetricBold}>{sample.mbw}g</Text></Text>
+          <Text style={styles.samplingMetricDivider}>•</Text>
+          <Text style={styles.samplingMetricTag}>Feed <Text style={styles.samplingMetricBold}>{sample.feed}kg</Text></Text>
+          {Number(sample.mortality) > 0 && (
+            <>
+              <Text style={styles.samplingMetricDivider}>•</Text>
+              <Text style={styles.samplingMetricTagLoss}>Mort. {sample.mortality}</Text>
+            </>
+          )}
+        </View>
+        {feedName && <Text style={styles.samplingFeedName}>{feedName}</Text>}
+      </View>
+
+      {canEdit && (
+        <TouchableOpacity
+          style={styles.samplingEditBtn}
+          onPress={(event) => { event.stopPropagation(); onEdit(sample); }}
+          accessibilityRole="button"
+          accessibilityLabel={editAccessibilityLabel}
+        >
+          <Ionicons name="pencil-outline" size={15} color={farmSurfaceColors.text} />
+        </TouchableOpacity>
+      )}
+    </TouchableOpacity>
+  );
+
+  if (!canEdit) return <View>{rowContent}</View>;
+
+  return (
+    <Swipeable
+      overshootRight={false}
+      rightThreshold={40}
+      renderRightActions={() => (
+        <TouchableOpacity
+          style={styles.swipeDeleteButton}
+          onPress={() => onDelete(sample)}
+          accessibilityRole="button"
+          accessibilityLabel={`${deleteLabel}: ${sample.date}`}
+        >
+          <Ionicons name="trash-outline" size={18} color={farmSurfaceColors.onPrimary} />
+          <Text style={styles.swipeDeleteText}>{deleteLabel}</Text>
+        </TouchableOpacity>
+      )}
+    >
+      {rowContent}
+    </Swipeable>
+  );
+});
+
 export default function PondDetails() {
   const router = useRouter();
   const { pondId } = useLocalSearchParams();
@@ -466,12 +635,24 @@ export default function PondDetails() {
   })));
   const activeFarmCycle = useMemo(() => getActiveFarmCycle(cycles), [cycles]);
   
+  const {
+    feeds: inventoryFeeds,
+    setCurrentCompanyId: setInventoryCompanyId,
+    initializeForCompany: initializeInventory,
+  } = useFeedAdditiveStore(
+    useShallow((state) => ({
+      feeds: state.feeds,
+      setCurrentCompanyId: state.setCurrentCompanyId,
+      initializeForCompany: state.initializeForCompany,
+    })),
+  );
   const [pond, setPond] = useState<Pond | null>(null);
   const [activeHistoryTab, setActiveHistoryTab] = useState<'sampling' | 'mortality'>('sampling');
+  const [visibleSamplingCount, setVisibleSamplingCount] = useState(HISTORY_PAGE_SIZE);
+  const [visibleMortalityCount, setVisibleMortalityCount] = useState(HISTORY_PAGE_SIZE);
   const [selectedSample, setSelectedSample] = useState<Sampling | null>(null);
   const [editMortalityModalVisible, setEditMortalityModalVisible] = useState(false);
   const [selectedMortalityRecord, setSelectedMortalityRecord] = useState<MortalityRecord | null>(null);
-  const [inventoryFeeds, setInventoryFeeds] = useState<any[]>([]);
   const [startCycleVisible, setStartCycleVisible] = useState(false);
   const [newCycleForm, setNewCycleForm] = useState({
     density: '',
@@ -491,20 +672,23 @@ export default function PondDetails() {
   }
 
   useEffect(() => {
-    if (company?.id) {
-      const q = query(collection(db, 'companies', company.id, 'feeds'), orderBy('feedName', 'asc'));
-      const unsub = onSnapshot(q, (snapshot) => {
-        setInventoryFeeds(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })));
-      });
-      return unsub;
-    }
-  }, [company?.id]);
+    setVisibleSamplingCount(HISTORY_PAGE_SIZE);
+    setVisibleMortalityCount(HISTORY_PAGE_SIZE);
+  }, [pond?.id]);
 
-  const getFeedName = (feedId?: string) => {
-    if (!feedId) return null;
-    const feed = inventoryFeeds.find(f => f.id === feedId);
-    return feed ? `${feed.feedName} (${feed.brand || ''})` : 'Unknown Feed';
-  };
+  useEffect(() => {
+    if (!company?.id) return;
+    setInventoryCompanyId(company.id, company.timeZone);
+    return initializeInventory(company.id, company.timeZone);
+  }, [company?.id, company?.timeZone, setInventoryCompanyId, initializeInventory]);
+
+  const feedNameById = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const feed of inventoryFeeds) {
+      map.set(feed.id, `${feed.feedName} (${feed.brand || ''})`);
+    }
+    return map;
+  }, [inventoryFeeds]);
 
   const calculations = useMemo(() => {
     if (!pond) return null;
@@ -592,24 +776,60 @@ export default function PondDetails() {
     };
   }, [calendarToday, company?.timeZone, farmToday, pond, calculatePondMetricsWithHarvest]);
 
+  const mbwLookup = useMemo(() => {
+    if (!pond) return { sorted: [] as { date: string; mbw: number }[], fallback: 0 };
+    const samplings = pond.samplings || [];
+    const sorted = samplings
+      .filter((s) => !isBaselineSampling(s) && getSamplingMbw(s) > 0)
+      .map((s) => ({ date: s.date, mbw: getSamplingMbw(s) }))
+      .sort((a, b) => a.date.localeCompare(b.date));
+    const baseline = samplings.find(isBaselineSampling);
+    const fallback = (baseline && getSamplingMbw(baseline) > 0)
+      ? getSamplingMbw(baseline)
+      : (pond.initialWeight || 0.5);
+    return { sorted, fallback };
+  }, [pond]);
+
   const currentCycleMortalityRecords = useMemo(() => {
     if (!pond) return [];
     const records = Array.isArray(pond.mortalityRecords) ? pond.mortalityRecords : [];
+    const { sorted, fallback } = mbwLookup;
+    const lookupMbwAtDate = (dateStr: string) => {
+      let lo = 0;
+      let hi = sorted.length - 1;
+      let matched = -1;
+      while (lo <= hi) {
+        const mid = (lo + hi) >> 1;
+        if (sorted[mid].date <= dateStr) {
+          matched = mid;
+          lo = mid + 1;
+        } else {
+          hi = mid - 1;
+        }
+      }
+      return matched >= 0 ? sorted[matched].mbw : fallback;
+    };
+
     return records
       .filter((r) => !r.pondCycleId || r.pondCycleId === pond.pondCycleId || r.pondCycleId === pond.id)
-      .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
-  }, [pond]);
+      .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
+      .map((record) => {
+        const mbw = record.mbwAtRecord || lookupMbwAtDate(record.date);
+        const countNum = Number(record.count) || 0;
+        const weightKg = mbw > 0 && countNum > 0 ? (countNum * mbw) / 1000 : null;
+        const formattedDate = new Date(record.date).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+        return { record, weightKg, formattedDate };
+      });
+  }, [pond, mbwLookup]);
 
-  const getSamplingMbwAtDate = useCallback((dateStr: string) => {
-    if (!pond) return 0;
-    const validSamplings = (pond.samplings || [])
-      .filter((s) => !isBaselineSampling(s) && getSamplingMbw(s) > 0 && s.date <= dateStr)
-      .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
-    if (validSamplings.length > 0) return getSamplingMbw(validSamplings[0]);
-    const baseline = (pond.samplings || []).find(isBaselineSampling);
-    if (baseline && getSamplingMbw(baseline) > 0) return getSamplingMbw(baseline);
-    return pond.initialWeight || 0.5;
-  }, [pond]);
+  const enrichedSamplingRows = useMemo(() => {
+    const list = calculations?.pondSamplingData || [];
+    return list.map((sample) => ({
+      sample,
+      formattedDate: new Date(sample.date).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }),
+      feedName: sample.feedData?.inventoryFeedId ? (feedNameById.get(sample.feedData.inventoryFeedId) ?? 'Unknown Feed') : null,
+    }));
+  }, [calculations?.pondSamplingData, feedNameById]);
 
   const openEditModal = useCallback((sample: Sampling) => {
     if (!canRecordPondData || !pond || !isPondCycleActive(pond)) {
@@ -818,6 +1038,11 @@ export default function PondDetails() {
     feedBiomassInsight
   } = calculations;
   const isEnded = getPondCycleStatus(pond) === 'ended';
+  const canEditRecords = canRecordPondData && isPondCycleActive(pond);
+  const visibleMortalityRows = currentCycleMortalityRecords.slice(0, visibleMortalityCount);
+  const remainingMortalityCount = Math.max(0, currentCycleMortalityRecords.length - visibleMortalityRows.length);
+  const visibleSamplingRows = enrichedSamplingRows.slice(0, visibleSamplingCount);
+  const remainingSamplingCount = Math.max(0, enrichedSamplingRows.length - visibleSamplingRows.length);
   const latestLabStatus = pond.latestLabStatus;
   const waterQualityLabStatus = latestLabStatus?.byType?.water_quality
     ?? (latestLabStatus?.reportType === 'water_quality' || (!latestLabStatus?.reportType && !latestLabStatus?.byType) ? latestLabStatus : undefined);
@@ -964,87 +1189,33 @@ export default function PondDetails() {
                 </View>
               ) : (
                 <View style={styles.mortalityListCard}>
-                {currentCycleMortalityRecords.map((record, index) => {
-                  const isNone = record.observationType === 'none_observed';
-                  const mbw = record.mbwAtRecord || getSamplingMbwAtDate(record.date);
-                  const countNum = Number(record.count) || 0;
-                  const weightKg = mbw > 0 && countNum > 0 ? (countNum * mbw) / 1000 : null;
-
-                  const rowContent = (
+                  {visibleMortalityRows.map(({ record, weightKg, formattedDate }, index) => (
+                    <MortalityHistoryRow
+                      key={record.id || `${record.date}-${index}`}
+                      record={record}
+                      formattedDate={formattedDate}
+                      weightKg={weightKg}
+                      isLast={index === visibleMortalityRows.length - 1 && remainingMortalityCount === 0}
+                      canEdit={canEditRecords}
+                      editAccessibilityLabel={`${t.actions.edit} ${t.home.mortalityHistory} · ${record.date}`}
+                      deleteLabel={t.actions.delete}
+                      onEdit={openEditMortalityModal}
+                      onDelete={handleDeleteMortality}
+                    />
+                  ))}
+                  {remainingMortalityCount > 0 && (
                     <TouchableOpacity
-                      activeOpacity={canRecordPondData && isPondCycleActive(pond) ? 0.7 : 1}
-                      onPress={() => {
-                        if (canRecordPondData && isPondCycleActive(pond)) {
-                          openEditMortalityModal(record);
-                        }
-                      }}
-                      style={[
-                        styles.mortalityItemRow,
-                        index !== currentCycleMortalityRecords.length - 1 && styles.mortalityItemBorder
-                      ]}
+                      style={styles.showMoreButton}
+                      onPress={() => setVisibleMortalityCount((count) => count + HISTORY_PAGE_SIZE)}
+                      accessibilityRole="button"
                     >
-                      <View style={styles.mortalityItemLeft}>
-                        <Text style={styles.mortalityItemDate}>
-                          {new Date(record.date).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}
-                        </Text>
-                        {record.notes && !record.notes.toLowerCase().includes('projection testing') ? (
-                          <Text style={styles.mortalityItemNote} numberOfLines={2}>
-                            {record.notes}
-                          </Text>
-                        ) : null}
-                      </View>
-
-                      <View style={styles.mortalityItemRight}>
-                        <Text style={[styles.mortalityCountBig, isNone ? styles.countNone : styles.countLoss]}>
-                          {isNone ? '0 pcs' : `${countNum.toLocaleString()} pcs`}
-                        </Text>
-                        {weightKg !== null && !isNone && (
-                          <Text style={styles.mortalityWeightSub}>
-                            {weightKg.toFixed(2)} kg
-                          </Text>
-                        )}
-                      </View>
-
-                      {canRecordPondData && isPondCycleActive(pond) && (
-                        <TouchableOpacity
-                          style={styles.samplingEditBtn}
-                          onPress={(event) => { event.stopPropagation(); openEditMortalityModal(record); }}
-                          accessibilityRole="button"
-                          accessibilityLabel={`${t.actions.edit} ${t.home.mortalityHistory} · ${record.date}`}
-                        >
-                          <Ionicons name="pencil-outline" size={15} color={farmSurfaceColors.text} />
-                        </TouchableOpacity>
-                      )}
+                      <Text style={styles.showMoreButtonText}>
+                        Show more ({remainingMortalityCount} remaining)
+                      </Text>
                     </TouchableOpacity>
-                  );
-
-                  return canRecordPondData && isPondCycleActive(pond) ? (
-                    <Swipeable
-                      key={record.id || index}
-                      overshootRight={false}
-                      rightThreshold={40}
-                      renderRightActions={() => (
-                        <TouchableOpacity
-                          style={styles.swipeDeleteButton}
-                          onPress={() => handleDeleteMortality(record)}
-                          accessibilityRole="button"
-                          accessibilityLabel={`${t.actions.delete}: ${record.date}`}
-                        >
-                          <Ionicons name="trash-outline" size={18} color={farmSurfaceColors.onPrimary} />
-                          <Text style={styles.swipeDeleteText}>{t.actions.delete}</Text>
-                        </TouchableOpacity>
-                      )}
-                    >
-                      {rowContent}
-                    </Swipeable>
-                  ) : (
-                    <View key={record.id || index}>
-                      {rowContent}
-                    </View>
-                  );
-                })}
-              </View>
-            )}
+                  )}
+                </View>
+              )}
             </>
           ) : (
             /* Sampling History List */
@@ -1054,78 +1225,31 @@ export default function PondDetails() {
               </View>
             ) : (
               <View style={styles.mortalityListCard}>
-                {pondSamplingData.map((sample, index) => {
-                  const rowContent = (
-                    <TouchableOpacity
-                      activeOpacity={canRecordPondData && isPondCycleActive(pond) ? 0.7 : 1}
-                      onPress={() => {
-                        if (canRecordPondData && isPondCycleActive(pond)) {
-                          openEditModal(sample);
-                        }
-                      }}
-                      style={[
-                        styles.samplingItemRow,
-                        index !== pondSamplingData.length - 1 && styles.mortalityItemBorder
-                      ]}
-                    >
-                      <View style={styles.samplingItemLeft}>
-                        <Text style={styles.samplingItemDate}>
-                          {new Date(sample.date).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}
-                        </Text>
-                        <View style={styles.samplingMetricsRow}>
-                          <Text style={styles.samplingMetricTag}>MBW <Text style={styles.samplingMetricBold}>{sample.mbw}g</Text></Text>
-                          <Text style={styles.samplingMetricDivider}>•</Text>
-                          <Text style={styles.samplingMetricTag}>Feed <Text style={styles.samplingMetricBold}>{sample.feed}kg</Text></Text>
-                          {Number(sample.mortality) > 0 && (
-                            <>
-                              <Text style={styles.samplingMetricDivider}>•</Text>
-                              <Text style={styles.samplingMetricTagLoss}>Mort. {sample.mortality}</Text>
-                            </>
-                          )}
-                        </View>
-                        {sample.feedData?.inventoryFeedId && (
-                          <Text style={styles.samplingFeedName}>{getFeedName(sample.feedData.inventoryFeedId)}</Text>
-                        )}
-                      </View>
-
-                      {canRecordPondData && isPondCycleActive(pond) && (
-                        <TouchableOpacity 
-                          style={styles.samplingEditBtn} 
-                          onPress={(event) => { event.stopPropagation(); openEditModal(sample); }}
-                          accessibilityRole="button"
-                          accessibilityLabel={`${t.actions.edit} ${t.home.samplingHistory} · ${sample.date}`}
-                        >
-                          <Ionicons name="pencil-outline" size={15} color={farmSurfaceColors.text} />
-                        </TouchableOpacity>
-                      )}
-                    </TouchableOpacity>
-                  );
-
-                  return canRecordPondData && isPondCycleActive(pond) ? (
-                    <Swipeable
-                      key={sample.id || index}
-                      overshootRight={false}
-                      rightThreshold={40}
-                      renderRightActions={() => (
-                        <TouchableOpacity
-                          style={styles.swipeDeleteButton}
-                          onPress={() => handleDeleteSampling(sample)}
-                          accessibilityRole="button"
-                          accessibilityLabel={`${t.actions.delete}: ${sample.date}`}
-                        >
-                          <Ionicons name="trash-outline" size={18} color={farmSurfaceColors.onPrimary} />
-                          <Text style={styles.swipeDeleteText}>{t.actions.delete}</Text>
-                        </TouchableOpacity>
-                      )}
-                    >
-                      {rowContent}
-                    </Swipeable>
-                  ) : (
-                    <View key={sample.id || index}>
-                      {rowContent}
-                    </View>
-                  );
-                })}
+                {visibleSamplingRows.map(({ sample, formattedDate, feedName }, index) => (
+                  <SamplingHistoryRow
+                    key={sample.id || `${sample.date}-${index}`}
+                    sample={sample}
+                    formattedDate={formattedDate}
+                    feedName={feedName}
+                    isLast={index === visibleSamplingRows.length - 1 && remainingSamplingCount === 0}
+                    canEdit={canEditRecords}
+                    editAccessibilityLabel={`${t.actions.edit} ${t.home.samplingHistory} · ${sample.date}`}
+                    deleteLabel={t.actions.delete}
+                    onEdit={openEditModal}
+                    onDelete={handleDeleteSampling}
+                  />
+                ))}
+                {remainingSamplingCount > 0 && (
+                  <TouchableOpacity
+                    style={styles.showMoreButton}
+                    onPress={() => setVisibleSamplingCount((count) => count + HISTORY_PAGE_SIZE)}
+                    accessibilityRole="button"
+                  >
+                    <Text style={styles.showMoreButtonText}>
+                      Show more ({remainingSamplingCount} remaining)
+                    </Text>
+                  </TouchableOpacity>
+                )}
               </View>
             )
           )}
@@ -1630,6 +1754,20 @@ const styles = StyleSheet.create({
     color: farmSurfaceColors.onPrimary,
     fontSize: 11,
     fontWeight: '800',
+  },
+  showMoreButton: {
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 12,
+    borderTopWidth: 1,
+    borderTopColor: farmSurfaceColors.border,
+    backgroundColor: farmSurfaceColors.inset,
+  },
+  showMoreButtonText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: farmSurfaceColors.text,
   },
   editInputMultiline: {
     minHeight: 64,

@@ -2,6 +2,7 @@ import { AppAlert as Alert } from '../../components/alerts/appAlert';
 import React, { useState, useEffect, useMemo } from 'react';
 import { FlatList, View, Text, TouchableOpacity, StyleSheet, StatusBar, RefreshControl, Platform } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useShallow } from 'zustand/react/shallow';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useRouter } from 'expo-router';
 import { useMarketplaceStore, type BuyerListing } from '../store/marketplaceStore';
@@ -103,7 +104,14 @@ MyListingCard.displayName = 'MyListingCard';
 const MyListingsScreen = () => {
   const router = useRouter();
   const { company } = useAuth();
-  const { buyerListings, deleteBuyerListing, getSellerResponsesForListing, switchAccount } = useMarketplaceStore();
+  const { buyerListings, deleteBuyerListing, getSellerResponsesForListing, switchAccount } = useMarketplaceStore(
+    useShallow((state) => ({
+      buyerListings: state.buyerListings,
+      deleteBuyerListing: state.deleteBuyerListing,
+      getSellerResponsesForListing: state.getSellerResponsesForListing,
+      switchAccount: state.switchAccount,
+    })),
+  );
   
   const [refreshing, setRefreshing] = useState(false);
   const [sortBy, setSortBy] = useState<'newest' | 'expiring' | 'views'>('newest');

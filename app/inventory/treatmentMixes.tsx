@@ -14,6 +14,7 @@ import { useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useShallow } from 'zustand/react/shallow';
 import { useAuth } from '../../context/AuthContext';
 import { useCurrency } from '../../context/CurrencyContext';
 import { useLanguage } from '../../context/LanguageContext';
@@ -43,8 +44,24 @@ export default function TreatmentMixesScreen({ embedded = false }: { embedded?: 
   const { t, currentLanguage } = useLanguage();
   const mixT = t.inventory.treatmentMix;
   const [mixType, setMixType] = useState<'treatment' | 'feed'>('treatment');
-  const store = useFeedAdditiveStore();
-  const { ponds } = usePondStore();
+  const {
+    additives: rawAdditives,
+    setCurrentCompanyId,
+    initializeForCompany,
+    createTreatmentMix,
+    makeTreatmentMixBatch,
+    useTreatmentMix,
+  } = useFeedAdditiveStore(
+    useShallow((state) => ({
+      additives: state.additives,
+      setCurrentCompanyId: state.setCurrentCompanyId,
+      initializeForCompany: state.initializeForCompany,
+      createTreatmentMix: state.createTreatmentMix,
+      makeTreatmentMixBatch: state.makeTreatmentMixBatch,
+      useTreatmentMix: state.useTreatmentMix,
+    })),
+  );
+  const ponds = usePondStore((state) => state.ponds);
   const [modalMode, setModalMode] = useState<ModalMode>(null);
   const [selectedMix, setSelectedMix] = useState<Additive | null>(null);
   const [name, setName] = useState('');
@@ -58,17 +75,17 @@ export default function TreatmentMixesScreen({ embedded = false }: { embedded?: 
 
   useEffect(() => {
     if (!company?.id || embedded) return;
-    store.setCurrentCompanyId(company.id, company.timeZone);
-    return store.initializeForCompany(company.id, company.timeZone);
-  }, [company?.id, company?.timeZone, embedded]);
+    setCurrentCompanyId(company.id, company.timeZone);
+    return initializeForCompany(company.id, company.timeZone);
+  }, [company?.id, company?.timeZone, embedded, setCurrentCompanyId, initializeForCompany]);
 
   const additives = useMemo(
-    () => store.additives.filter((item) => item.inventoryKind !== 'treatmentMix' && !item.archived),
-    [store.additives],
+    () => rawAdditives.filter((item) => item.inventoryKind !== 'treatmentMix' && !item.archived),
+    [rawAdditives],
   );
   const mixes = useMemo(
-    () => store.additives.filter((item) => item.inventoryKind === 'treatmentMix' && !item.archived),
-    [store.additives],
+    () => rawAdditives.filter((item) => item.inventoryKind === 'treatmentMix' && !item.archived),
+    [rawAdditives],
   );
   const activePonds = useMemo(() => ponds.filter(isPondCycleActive), [ponds]);
   const selectedPond = activePonds.find((pond) => pond.id === pondId);
@@ -110,7 +127,7 @@ export default function TreatmentMixesScreen({ embedded = false }: { embedded?: 
     if (!save.acquire()) return;
     setSaving(true);
     try {
-      await store.createTreatmentMix({ name, yieldLiters: finalYield, components, notes, operationId: save.id(`mix:${company?.id}`) });
+      await createTreatmentMix({ name, yieldLiters: finalYield, components, notes, operationId: save.id(`mix:${company?.id}`) });
       save.complete();
       save.release();
       resetModal();
@@ -137,7 +154,7 @@ export default function TreatmentMixesScreen({ embedded = false }: { embedded?: 
             if (!save.acquire()) return;
             setSaving(true);
             try {
-              await store.makeTreatmentMixBatch(mix.id, save.id(`batch:${mix.id}`));
+              await makeTreatmentMixBatch(mix.id, save.id(`batch:${mix.id}`));
               save.complete();
               Alert.alert(mixT.batchCreated, interpolate(mixT.batchAdded, { amount: recipe.yieldLiters }));
             } catch (error) {
@@ -157,7 +174,7 @@ export default function TreatmentMixesScreen({ embedded = false }: { embedded?: 
     if (!save.acquire()) return;
     setSaving(true);
     try {
-      const result = await store.useTreatmentMix(
+      const result = await useTreatmentMix(
         selectedMix.id,
         { id: selectedPond.id, name: selectedPond.pondName, areaM2: selectedPond.pondArea },
         parsedPpm,

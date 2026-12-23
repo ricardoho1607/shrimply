@@ -13,9 +13,10 @@ import NetInfo from '@react-native-community/netinfo';
 import { getFunctions, httpsCallable } from 'firebase/functions';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useRouter } from 'expo-router';
-import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
+import { Fragment, memo, useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, FlatList, Modal, Platform, Pressable, ScrollView, StatusBar, StyleSheet, Switch, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useShallow } from 'zustand/react/shallow';
 import app, { auth } from '../../config/firebase';
 import { useAuth } from '../../context/AuthContext';
 import { useCurrency } from '../../context/CurrencyContext';
@@ -79,6 +80,113 @@ const formatDate = (date: any): string => {
   return d.toLocaleDateString();
 };
 
+const formatNumber = (num: number): string => num.toLocaleString('id-ID');
+
+type ItemCardLabels = {
+  delete: string;
+  reorder: string;
+  stock: string;
+  avgPrice: string;
+  value: string;
+  in: string;
+  out: string;
+  cost: string;
+  stockIn: string;
+  use: string;
+};
+
+type ItemCardProps = {
+  item: Feed | Additive;
+  type: ItemType;
+  categoryLabel: string;
+  unitLabel: string;
+  formatCurrency: (amount: number) => string;
+  labels: ItemCardLabels;
+  onOpenModal: (modalType: ModalType, item: Feed | Additive, type: ItemType) => void;
+  onDelete: (id: string, type: ItemType) => void;
+};
+
+const ItemCard = memo(function ItemCard({
+  item,
+  type,
+  categoryLabel,
+  unitLabel,
+  formatCurrency,
+  labels,
+  onOpenModal,
+  onDelete,
+}: ItemCardProps) {
+  const name = type === 'feed' ? (item as Feed).feedName : (item as Additive).additiveName;
+  const activeStockHistory = item.stockInHistory?.filter(h => !h.voided) || [];
+  const totalStockInQty = activeStockHistory.reduce((s, h) => s + (h.quantity || 0), 0);
+  const totalStockInCost = activeStockHistory.reduce((s, h) => s + ((h.quantity || 0) * (h.price || 0)), 0);
+  const lastPrice = activeStockHistory[activeStockHistory.length - 1]?.price ?? 0;
+  const avgPrice = totalStockInQty > 0 ? totalStockInCost / totalStockInQty : lastPrice;
+  const returnedQuantity = (item as Feed).supplierReturnHistory?.reduce((total, row) => total + row.quantity, 0) || 0;
+  const totalOut = (item.usageHistory?.reduce((s, h) => s + (h.quantity || 0), 0) || 0) + returnedQuantity;
+
+  return (
+    <View style={styles.card}>
+      <TouchableOpacity onPress={() => onOpenModal('history', item, type)} style={styles.cardHeader}>
+        <View style={styles.cardTitle}>
+          <View style={styles.cardInfo}>
+            <Text style={styles.cardName}>{name}</Text>
+            <Text style={styles.cardMeta}>{categoryLabel}</Text>
+            <Text style={styles.cardSubMeta}>{unitLabel} · {labels.reorder}: {(item.reorderLevel || 0)}</Text>
+          </View>
+        </View>
+        <TouchableOpacity
+          onPress={(event) => { event.stopPropagation(); onDelete(item.id, type); }}
+          style={styles.iconButton}
+          accessibilityRole="button"
+          accessibilityLabel={labels.delete}
+        >
+          <Ionicons name="trash-outline" size={20} color={farmSurfaceColors.danger} />
+        </TouchableOpacity>
+      </TouchableOpacity>
+
+      <View style={styles.statsGrid}>
+        <View style={styles.stat}>
+          <Text style={styles.statLabel}>{labels.stock}</Text>
+          <Text style={styles.statValue} numberOfLines={1}>{type === 'feed' ? formatNumber(Math.round(item.totalStock)) : item.totalStock.toFixed(1)} {unitLabel}</Text>
+        </View>
+        <View style={styles.statDivider} />
+        <View style={styles.stat}>
+          <Text style={styles.statLabel}>{labels.avgPrice}</Text>
+          <Text style={styles.statValue} numberOfLines={1}>{formatCurrency(Math.round(avgPrice))}</Text>
+        </View>
+        <View style={styles.statDivider} />
+        <View style={styles.stat}>
+          <Text style={styles.statLabel}>{labels.value}</Text>
+          <Text style={styles.statValue} numberOfLines={1}>{formatCurrency(Math.round((item.totalStock || 0) * avgPrice))}</Text>
+        </View>
+      </View>
+
+      <View style={styles.flowStats}>
+        <Text style={styles.flowText}>{labels.in}: {totalStockInQty.toFixed(1)}</Text>
+        <Text style={styles.flowSeparator}>·</Text>
+        <Text style={styles.flowText}>{labels.out}: {totalOut.toFixed(1)}</Text>
+        <Text style={styles.flowSeparator}>·</Text>
+        <Text style={styles.flowText}>{labels.cost}: {formatCurrency((item.totalCost || 0))}</Text>
+      </View>
+
+      <View style={styles.actions}>
+        {item.inventoryKind !== 'feedMix' && <TouchableOpacity style={styles.actionBtn} onPress={() => onOpenModal('stockIn', item, type)}>
+          <Text style={styles.actionText}>{labels.stockIn}</Text>
+        </TouchableOpacity>}
+        <TouchableOpacity style={[styles.actionBtn, styles.actionBtnSec]} onPress={() => onOpenModal('usage', item, type)}>
+          <Text style={[styles.actionText, styles.actionTextSec]}>{labels.use}</Text>
+        </TouchableOpacity>
+        <TouchableOpacity style={[styles.actionBtn, styles.actionBtnSec]} onPress={() => onOpenModal('editReorder', item, type)}>
+          <Text style={[styles.actionText, styles.actionTextSec]}>{type === 'additive' ? 'Product' : labels.reorder}</Text>
+        </TouchableOpacity>
+      </View>
+    </View>
+  );
+});
+
+const itemKeyExtractor = (item: { id: string }) => item.id;
+
 export default function FeedAdditivesScreen() {
   const { user, company } = useAuth();
   const identity = `${user?.uid || ''}:${company?.id || ''}`;
@@ -88,8 +196,50 @@ export default function FeedAdditivesScreen() {
 function FeedAdditivesScreenContent() {
   const router = useRouter();
   const { user, company } = useAuth();
-  const store = useFeedAdditiveStore();
-  const { ponds } = usePondStore();
+  const {
+    feeds,
+    additives,
+    loading,
+    setCurrentCompanyId,
+    initializeForCompany,
+    getMetrics,
+    getRecentTransactions,
+    getLowStockItems,
+    addFeed,
+    addAdditive,
+    stockInFeed,
+    stockInAdditive,
+    useFeed,
+    useAdditive,
+    removeAdditiveUsage,
+    deleteFeed,
+    deleteAdditive,
+    updateFeed,
+    updateAdditive,
+  } = useFeedAdditiveStore(
+    useShallow((state) => ({
+      feeds: state.feeds,
+      additives: state.additives,
+      loading: state.loading,
+      setCurrentCompanyId: state.setCurrentCompanyId,
+      initializeForCompany: state.initializeForCompany,
+      getMetrics: state.getMetrics,
+      getRecentTransactions: state.getRecentTransactions,
+      getLowStockItems: state.getLowStockItems,
+      addFeed: state.addFeed,
+      addAdditive: state.addAdditive,
+      stockInFeed: state.stockInFeed,
+      stockInAdditive: state.stockInAdditive,
+      useFeed: state.useFeed,
+      useAdditive: state.useAdditive,
+      removeAdditiveUsage: state.removeAdditiveUsage,
+      deleteFeed: state.deleteFeed,
+      deleteAdditive: state.deleteAdditive,
+      updateFeed: state.updateFeed,
+      updateAdditive: state.updateAdditive,
+    })),
+  );
+  const ponds = usePondStore((state) => state.ponds);
   const { t, currentLanguage } = useLanguage();
   const { formatCurrency, currencyConfig } = useCurrency();
   const activePonds = useMemo(() => ponds.filter(isPondCycleActive), [ponds]);
@@ -132,7 +282,7 @@ function FeedAdditivesScreenContent() {
   const [modalType, setModalType] = useState<ModalType>('add');
   const [itemType, setItemType] = useState<ItemType>('feed');
   const [selectedItem, setSelectedItem] = useState<Feed | Additive | null>(null);
-  const returnItem = returnDraft && store.feeds.find(item => item.id === selectedItem?.id);
+  const returnItem = returnDraft && feeds.find(item => item.id === selectedItem?.id);
   const [removingUsageId, setRemovingUsageId] = useState<string | null>(null);
   const [showArchived, setShowArchived] = useState(false);
   const [stockStatusFilter, setStockStatusFilter] = useState<'all' | 'inStock' | 'outOfStock'>('inStock');
@@ -142,40 +292,39 @@ function FeedAdditivesScreenContent() {
   const [formData, setFormData] = useState<FormData>(getEmptyFormData('feed', getFarmDateKey(new Date(), company?.timeZone)));
 
   useEffect(() => {
-    if (company?.id) {
-      store.setCurrentCompanyId(company.id, company.timeZone);
-      store.initializeForCompany(company.id, company.timeZone);
-    }
-  }, [company?.id, company?.timeZone]);
+    if (!company?.id) return;
+    setCurrentCompanyId(company.id, company.timeZone);
+    return initializeForCompany(company.id, company.timeZone);
+  }, [company?.id, company?.timeZone, setCurrentCompanyId, initializeForCompany]);
 
-  const getCategoryLabel = (category: string): string => {
+  const getCategoryLabel = useCallback((category: string): string => {
     const map: Record<string, string> = { 'Starter': t.inventory.starter, 'Grower': t.inventory.grower, 'Finisher': t.inventory.finisher, 'Water Conditioner': t.inventory.waterConditioner, 'Probiotic': t.inventory.probiotic, 'Mineral': t.inventory.mineral, 'Vitamin': t.inventory.vitamin, 'Other': t.inventory.other };
     return map[category] || category;
-  };
+  }, [t.inventory]);
 
-  const getUnitLabel = (unit: string): string => {
+  const getUnitLabel = useCallback((unit: string): string => {
     const map: Record<string, string> = { 'kg': t.inventory.kg, 'L': t.inventory.liter, 'pack': t.inventory.pack, 'sack': t.inventory.sack };
     return map[unit] || unit;
-  };
+  }, [t.inventory]);
 
   const metrics = useMemo(() => {
     let totalFeedCost = 0;
-    store.feeds.forEach(f => {
+    feeds.forEach(f => {
       (f.usageHistory || []).forEach(u => {
         if (isInventoryTransfer(u)) return;
         const avgPrice = f.totalStock > 0 ? (f.totalCost || 0) / (f.totalStock + u.quantity) : 0;
         totalFeedCost += u.quantity * avgPrice;
       });
     });
-    const totalAdditiveValue = store.additives.reduce((sum, a) => sum + (a.totalCost || 0), 0);
-    const feedStockValue = store.feeds.reduce((sum, f) => sum + (f.totalCost || 0), 0);
-    return { ...store.getMetrics(), totalFeedCost, totalAdditiveValue, feedStockValue };
-  }, [store.feeds, store.additives]);
+    const totalAdditiveValue = additives.reduce((sum, a) => sum + (a.totalCost || 0), 0);
+    const feedStockValue = feeds.reduce((sum, f) => sum + (f.totalCost || 0), 0);
+    return { ...getMetrics(), totalFeedCost, totalAdditiveValue, feedStockValue };
+  }, [feeds, additives, getMetrics]);
 
-  const activeRecentTransactions = useMemo(() => store.getRecentTransactions(10), [store.feeds, store.additives]);
+  const activeRecentTransactions = useMemo(() => getRecentTransactions(10), [feeds, additives, getRecentTransactions]);
   const auditRecentTransactions = useMemo(() => {
     const txs: any[] = [];
-    [...store.feeds, ...store.additives.filter((item) => item.inventoryKind !== 'treatmentMix')].forEach((item) => {
+    [...feeds, ...additives.filter((item) => item.inventoryKind !== 'treatmentMix')].forEach((item) => {
       const name = 'feedName' in item ? item.feedName : item.additiveName;
       const category = 'feedName' in item ? 'Feed' : 'Additive';
       (item.stockInHistory || []).filter((h) => h.voided).forEach((h) => {
@@ -200,7 +349,7 @@ function FeedAdditivesScreenContent() {
       const timeB = b.createdAt?.toMillis?.() || new Date(b.date).getTime();
       return timeB - timeA;
     }).slice(0, 10);
-  }, [store.feeds, store.additives]);
+  }, [feeds, additives]);
 
   const displayedRecentTransactions = useMemo(() => {
     if (recentActivityFilter === 'audit') return auditRecentTransactions;
@@ -208,7 +357,7 @@ function FeedAdditivesScreenContent() {
     if (recentActivityFilter === 'usage') return activeRecentTransactions.filter(tx => tx.type === 'Usage');
     return activeRecentTransactions;
   }, [recentActivityFilter, activeRecentTransactions, auditRecentTransactions]);
-  const lowStockItems = useMemo(() => store.getLowStockItems(50), [store.feeds, store.additives]);
+  const lowStockItems = useMemo(() => getLowStockItems(50), [feeds, additives, getLowStockItems]);
 
   const openTabVoidDrafts = useMemo(() => {
     return agent.operations
@@ -236,23 +385,21 @@ function FeedAdditivesScreenContent() {
     });
   }, [searchQuery, categoryFilter, stockStatusFilter, showArchived]);
 
-  const filteredFeeds = useMemo(() => filterItems(store.feeds, 'feedType'), [store.feeds, filterItems]);
+  const filteredFeeds = useMemo(() => filterItems(feeds, 'feedType'), [feeds, filterItems]);
   const filteredAdditives = useMemo(
-    () => filterItems(store.additives.filter(item => item.inventoryKind !== 'treatmentMix'), 'category'),
-    [store.additives, filterItems],
+    () => filterItems(additives.filter(item => item.inventoryKind !== 'treatmentMix'), 'category'),
+    [additives, filterItems],
   );
 
   const pondUsageSummary = useMemo(() => {
     const map: Record<string, number> = {};
-    [...store.feeds, ...store.additives].forEach(item => {
+    [...feeds, ...additives].forEach(item => {
       item.usageHistory?.forEach((u: any) => {
         if (u.pondId) map[u.pondId] = (map[u.pondId] || 0) + (u.quantity || 0);
       });
     });
     return map;
-  }, [store.feeds, store.additives]);
-
-  const formatNumber = (num: number): string => num.toLocaleString('id-ID');
+  }, [feeds, additives]);
 
   const checkAndCreateLowStockNotification = useCallback(async (item: Feed | Additive, type: ItemType) => {
     if (!company?.id) return;
@@ -335,7 +482,7 @@ function FeedAdditivesScreenContent() {
     const baseObj = { id: save.id(`item:${itemType}`), unit: formData.unit || 'kg', reorderLevel: Number(formData.reorderLevel || 0), stockInHistory: [stockInRecord], usageHistory: [], totalStock: qty, totalCost: qty * price, lastUpdated: new Date() };
 
     if (itemType === 'feed') {
-      handleAction(() => store.addFeed({ feedName: formData.itemName, brand: formData.brand || '', feedType: (formData.category as any) || 'Grower', ...baseObj }), t.inventory.feedAddedSuccess);
+      handleAction(() => addFeed({ feedName: formData.itemName, brand: formData.brand || '', feedType: (formData.category as any) || 'Grower', ...baseObj }), t.inventory.feedAddedSuccess);
     } else {
       const productLabel = buildInventoryProductLabel({
         manufacturer: formData.manufacturer,
@@ -343,14 +490,14 @@ function FeedAdditivesScreenContent() {
         sourceUrl: formData.labelSourceUrl,
         recordedAt: getFarmDateKey(new Date(), company?.timeZone),
       });
-      handleAction(() => store.addAdditive({
+      handleAction(() => addAdditive({
         additiveName: formData.itemName,
         category: (formData.category as any) || 'Other',
         ...(productLabel ? { productLabel } : {}),
         ...baseObj,
       }), t.inventory.additiveAddedSuccess);
     }
-  }, [formData, itemType, store, handleAction, t, company?.timeZone, save]);
+  }, [formData, itemType, addFeed, addAdditive, handleAction, t, company?.timeZone, save]);
 
   const handleStockIn = useCallback(() => {
     if (!selectedItem || !formData.quantity || !formData.unitPrice) return Alert.alert(t.inventory.error, t.inventory.quantityAndPriceRequired);
@@ -358,9 +505,9 @@ function FeedAdditivesScreenContent() {
     const price = Number(formData.unitPrice);
     if (!Number.isFinite(qty) || qty <= 0 || !Number.isFinite(price) || price <= 0) return Alert.alert(t.inventory.error, t.inventory.invalidValues);
 
-    const method = itemType === 'feed' ? store.stockInFeed : store.stockInAdditive;
+    const method = itemType === 'feed' ? stockInFeed : stockInAdditive;
     handleAction(() => method(selectedItem.id, qty, price, formData.notes || '', { stockDate: formData.stockDate, expiry: formData.expiry, unit: formData.unit || selectedItem.unit || 'kg', operationId: save.id(`stock:${selectedItem.id}`) }), t.inventory.stockAdded);
-  }, [selectedItem, formData, itemType, store, handleAction, t, save]);
+  }, [selectedItem, formData, itemType, stockInFeed, stockInAdditive, handleAction, t, save]);
 
   const handleUsage = useCallback(async () => {
     if (!selectedItem || !formData.quantity) return Alert.alert(t.inventory.error, t.inventory.quantityRequired);
@@ -369,17 +516,18 @@ function FeedAdditivesScreenContent() {
       return Alert.alert(t.inventory.error, `${t.inventory.insufficientStock} (${(selectedItem.totalStock || 0).toFixed(1)} ${selectedItem.unit || 'kg'})`);
     }
 
-    const method = itemType === 'feed' ? store.useFeed : store.useAdditive;
+    const method = itemType === 'feed' ? useFeed : useAdditive;
     await handleAction(async () => {
       await method(selectedItem.id, qty, formData.pondId?.trim() || null, formData.notes?.trim() || '', save.id(`usage:${selectedItem.id}`), formData.usageDate);
       
-      const updatedItems = itemType === 'feed' ? store.feeds : store.additives;
+      const currentState = useFeedAdditiveStore.getState();
+      const updatedItems = itemType === 'feed' ? currentState.feeds : currentState.additives;
       const updatedItem = updatedItems.find(i => i.id === selectedItem.id);
       if (updatedItem) {
         void checkAndCreateLowStockNotification(updatedItem, itemType).catch(error => console.error('Low stock notification failed:', error));
       }
     }, `${t.inventory.usageRecorded} — ${qty} ${t.inventory.removed}`);
-  }, [selectedItem, formData, itemType, store, handleAction, checkAndCreateLowStockNotification, t, save]);
+  }, [selectedItem, formData, itemType, useFeed, useAdditive, handleAction, checkAndCreateLowStockNotification, t, save]);
 
   const handleRemoveUsage = (usage: { id: string; quantity: number; date: string }) => {
     if (!canEditInventory || itemType !== 'additive' || !selectedItem || save.busy) return;
@@ -394,7 +542,7 @@ function FeedAdditivesScreenContent() {
           setRemovingUsageId(usage.id);
           setVoidError('');
           try {
-            await store.removeAdditiveUsage(additiveId, usage.id);
+            await removeAdditiveUsage(additiveId, usage.id);
             save.complete();
           } catch (error) {
             setVoidError(getUserErrorMessage(error, 'Could not remove usage. Please try again.'));
@@ -408,12 +556,13 @@ function FeedAdditivesScreenContent() {
   };
 
   const handleDelete = useCallback((id: string, type: ItemType) => {
-    const item = (type === 'feed' ? store.feeds : store.additives).find(row => row.id === id);
+    const currentState = useFeedAdditiveStore.getState();
+    const item = (type === 'feed' ? currentState.feeds : currentState.additives).find(row => row.id === id);
     Alert.alert(item?.archived ? 'Restore inventory item' : 'Archive inventory item', 'Purchase and usage history will be retained. Only items without remaining stock can be archived.', [
       { text: 'Cancel', style: 'cancel' },
-      { text: item?.archived ? 'Restore' : 'Archive', onPress: () => handleAction(() => type === 'feed' ? store.deleteFeed(id) : store.deleteAdditive(id), 'Inventory visibility updated') }
+      { text: item?.archived ? 'Restore' : 'Archive', onPress: () => handleAction(() => type === 'feed' ? deleteFeed(id) : deleteAdditive(id), 'Inventory visibility updated') }
     ]);
-  }, [store, handleAction, t]);
+  }, [deleteFeed, deleteAdditive, handleAction]);
 
   const handlePrepareVoid = async (record: any) => {
     if (!canEditInventory || !canUseOrson) {
@@ -488,80 +637,54 @@ function FeedAdditivesScreenContent() {
     setModalVisible(true);
   }, [company?.timeZone, save]);
 
-  const ItemCard = ({ item, type }: { item: Feed | Additive; type: ItemType }) => {
-    const name = type === 'feed' ? (item as Feed).feedName : (item as Additive).additiveName;
-    const activeStockHistory = item.stockInHistory?.filter(h => !h.voided) || [];
-    const totalStockInQty = activeStockHistory.reduce((s, h) => s + (h.quantity || 0), 0);
-    const totalStockInCost = activeStockHistory.reduce((s, h) => s + ((h.quantity || 0) * (h.price || 0)), 0);
-    const lastPrice = activeStockHistory[activeStockHistory.length - 1]?.price ?? 0;
-    const avgPrice = totalStockInQty > 0 ? totalStockInCost / totalStockInQty : lastPrice;
-    const returnedQuantity = (item as Feed).supplierReturnHistory?.reduce((total, row) => total + row.quantity, 0) || 0;
-    const totalOut = (item.usageHistory?.reduce((s, h) => s + (h.quantity || 0), 0) || 0) + returnedQuantity;
-    return (
-      <View style={styles.card}>
-        <TouchableOpacity onPress={() => openModal('history', item as any, type)} style={styles.cardHeader}>
-          <View style={styles.cardTitle}>
-            <View style={styles.cardInfo}>
-              <Text style={styles.cardName}>{name}</Text>
-              <Text style={styles.cardMeta}>{getCategoryLabel(type === 'feed' ? (item as Feed).feedType : (item as Additive).category)}</Text>
-              <Text style={styles.cardSubMeta}>{getUnitLabel(item.unit || 'kg')} · {t.inventory.reorder}: {(item.reorderLevel || 0)}</Text>
+  const itemCardLabels = useMemo<ItemCardLabels>(() => ({
+    delete: t.actions.delete,
+    reorder: t.inventory.reorder,
+    stock: t.inventory.stock,
+    avgPrice: t.inventory.avgPrice,
+    value: t.inventory.value,
+    in: t.inventory.in,
+    out: t.inventory.out,
+    cost: t.inventory.cost,
+    stockIn: t.inventory.stockIn,
+    use: t.inventory.use,
+  }), [t.actions.delete, t.inventory]);
+
+  const activeListType: ItemType = activeTab === 'additive' ? 'additive' : 'feed';
+
+  const renderInventoryItem = useCallback(({ item }: { item: Feed | Additive }) => (
+    <ItemCard
+      item={item}
+      type={activeListType}
+      categoryLabel={getCategoryLabel(activeListType === 'feed' ? (item as Feed).feedType : (item as Additive).category)}
+      unitLabel={getUnitLabel(item.unit || 'kg')}
+      formatCurrency={formatCurrency}
+      labels={itemCardLabels}
+      onOpenModal={openModal}
+      onDelete={handleDelete}
+    />
+  ), [activeListType, getCategoryLabel, getUnitLabel, formatCurrency, itemCardLabels, openModal, handleDelete]);
+
+  const renderRecentTransaction = useCallback(({ item: tx }: { item: any }) => (
+    <View style={styles.txCard}>
+      <View style={styles.txContent}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+          <Text style={styles.txName}>{tx.item}</Text>
+          {tx.voided && (
+            <View style={{ backgroundColor: '#fde8e8', paddingHorizontal: 4, paddingVertical: 1, borderRadius: 4 }}>
+              <Text style={{ color: '#e74c3c', fontSize: 9, fontWeight: '700' }}>VOIDED</Text>
             </View>
-          </View>
-          <TouchableOpacity
-            onPress={(event) => { event.stopPropagation(); handleDelete(item.id, type); }}
-            style={styles.iconButton}
-            accessibilityRole="button"
-            accessibilityLabel={t.actions.delete}
-          >
-            <Ionicons name="trash-outline" size={20} color={farmSurfaceColors.danger} />
-          </TouchableOpacity>
-        </TouchableOpacity>
-
-        <View style={styles.statsGrid}>
-          <View style={styles.stat}>
-            <Text style={styles.statLabel}>{t.inventory.stock}</Text>
-            <Text style={styles.statValue} numberOfLines={1}>{type === 'feed' ? formatNumber(Math.round(item.totalStock)) : item.totalStock.toFixed(1)} {getUnitLabel(item.unit || 'kg')}</Text>
-          </View>
-          <View style={styles.statDivider} />
-          <View style={styles.stat}>
-            <Text style={styles.statLabel}>{t.inventory.avgPrice}</Text>
-            <Text style={styles.statValue} numberOfLines={1}>{formatCurrency(Math.round(avgPrice))}</Text>
-          </View>
-          <View style={styles.statDivider} />
-          <View style={styles.stat}>
-            <Text style={styles.statLabel}>{t.inventory.value}</Text>
-            <Text style={styles.statValue} numberOfLines={1}>{formatCurrency(Math.round((item.totalStock || 0) * avgPrice))}</Text>
-          </View>
+          )}
         </View>
-
-        <View style={styles.flowStats}>
-          <Text style={styles.flowText}>{t.inventory.in}: {totalStockInQty.toFixed(1)}</Text>
-          <Text style={styles.flowSeparator}>·</Text>
-          <Text style={styles.flowText}>{t.inventory.out}: {totalOut.toFixed(1)}</Text>
-          <Text style={styles.flowSeparator}>·</Text>
-          <Text style={styles.flowText}>{t.inventory.cost}: {formatCurrency((item.totalCost || 0))}</Text>
-        </View>
-
-        <View style={styles.actions}>
-          {item.inventoryKind !== 'feedMix' && <TouchableOpacity style={styles.actionBtn} onPress={() => openModal('stockIn', item as any, type)}>
-            <Text style={styles.actionText}>{t.inventory.stockIn}</Text>
-          </TouchableOpacity>}
-          <TouchableOpacity style={[styles.actionBtn, styles.actionBtnSec]} onPress={() => openModal('usage', item as any, type)}>
-            <Text style={[styles.actionText, styles.actionTextSec]}>{t.inventory.use}</Text>
-          </TouchableOpacity>
-          <TouchableOpacity style={[styles.actionBtn, styles.actionBtnSec]} onPress={() => {
-            openModal('editReorder', item as any, type);
-          }}>
-            <Text style={[styles.actionText, styles.actionTextSec]}>{type === 'additive' ? 'Product' : t.inventory.reorder}</Text>
-          </TouchableOpacity>
-        </View>
+        <Text style={styles.txMeta}>{tx.type} • {formatDate(tx.date)}{tx.voided ? ' • Voided' : ''}</Text>
       </View>
-    );
-  };
+      <Text style={[styles.txQty, tx.voided && { textDecorationLine: 'line-through', color: '#95a5a6' }]} numberOfLines={1}>{formatNumber(Math.round(tx.quantity))} kg</Text>
+    </View>
+  ), []);
 
   const renderHistoryModal = () => {
     if (!selectedItem) return null;
-    const currentItem = (itemType === 'feed' ? store.feeds : store.additives).find(i => i.id === selectedItem.id) || selectedItem;
+    const currentItem = (itemType === 'feed' ? feeds : additives).find(i => i.id === selectedItem.id) || selectedItem;
     const returns = (currentItem as Feed).supplierReturnHistory || [];
     const activeStockHistory = (currentItem.stockInHistory || []).filter(h => !h.voided).reverse();
     const voidedStockHistory = (currentItem.stockInHistory || []).filter(h => h.voided).reverse();
@@ -733,7 +856,7 @@ function FeedAdditivesScreenContent() {
     );
   };
 
-  if (store.loading) {
+  if (loading) {
     return (
       <SafeAreaView style={styles.container}>
         <View style={styles.center}>
@@ -878,53 +1001,57 @@ function FeedAdditivesScreenContent() {
 
         {activeTab === 'mix' ? (
           <TreatmentMixesScreen embedded />
-        ) : (
-        <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
-          {activeTab === 'dashboard' && (
-            <>
-              <View style={styles.metricsGrid}>
-                {[
-                  { label: t.inventory.feedStock, value: `${formatNumber(Math.round(metrics.totalFeedStock))} kg` },
-                  { label: t.inventory.additiveValue, value: formatCurrency(Math.round(metrics.totalAdditiveValue)) },
-                  { label: t.inventory.feedCost, value: formatCurrency(Math.round(metrics.totalFeedCost)) },
-                  { label: t.inventory.feedStockValue, value: formatCurrency(Math.round(metrics.feedStockValue)) },
-                ].map((m, i) => (
-                  <View key={i} style={styles.metricCard}>
-                    <Text style={styles.metricLabel}>{m.label}</Text>
-                    <Text style={styles.metricValue} numberOfLines={1}>{m.value}</Text>
-                  </View>
-                ))}
-              </View>
-
-              {lowStockItems.length > 0 && (
-                <View style={styles.section}>
-                  <View style={styles.sectionHeader}>
-                    <Text style={styles.sectionTitle}>{t.inventory.lowStockAlert} ({lowStockItems.length})</Text>
-                  </View>
-                  {lowStockItems.slice(0, lowStockExpanded ? lowStockItems.length : 2).map((item) => (
-                    <View key={item.id} style={styles.alertCard}>
-                      <View style={styles.alertContent}>
-                        <Text style={styles.alertText}>{item.name}</Text>
-                        <Text style={styles.alertSub}>{item.stock.toFixed(1)} {getUnitLabel(item.unit || 'kg')} {t.inventory.remaining}</Text>
-                      </View>
+        ) : activeTab === 'dashboard' ? (
+          <FlatList
+            data={displayedRecentTransactions}
+            keyExtractor={itemKeyExtractor}
+            renderItem={renderRecentTransaction}
+            contentContainerStyle={styles.scroll}
+            showsVerticalScrollIndicator={false}
+            ListHeaderComponent={(
+              <>
+                <View style={styles.metricsGrid}>
+                  {[
+                    { label: t.inventory.feedStock, value: `${formatNumber(Math.round(metrics.totalFeedStock))} kg` },
+                    { label: t.inventory.additiveValue, value: formatCurrency(Math.round(metrics.totalAdditiveValue)) },
+                    { label: t.inventory.feedCost, value: formatCurrency(Math.round(metrics.totalFeedCost)) },
+                    { label: t.inventory.feedStockValue, value: formatCurrency(Math.round(metrics.feedStockValue)) },
+                  ].map((m, i) => (
+                    <View key={i} style={styles.metricCard}>
+                      <Text style={styles.metricLabel}>{m.label}</Text>
+                      <Text style={styles.metricValue} numberOfLines={1}>{m.value}</Text>
                     </View>
                   ))}
-                  {lowStockItems.length > 2 && (
-                    <TouchableOpacity
-                      style={styles.lowStockToggle}
-                      onPress={() => setLowStockExpanded((expanded) => !expanded)}
-                      accessibilityRole="button"
-                    >
-                      <Text style={styles.lowStockToggleText}>
-                        {lowStockExpanded ? t.inventory.showLess : t.inventory.showAllLowStock}
-                      </Text>
-                      <Ionicons name={lowStockExpanded ? 'chevron-up' : 'chevron-down'} size={16} color={farmSurfaceColors.text} />
-                    </TouchableOpacity>
-                  )}
                 </View>
-              )}
 
-              <View style={styles.section}>
+                {lowStockItems.length > 0 && (
+                  <View style={styles.section}>
+                    <View style={styles.sectionHeader}>
+                      <Text style={styles.sectionTitle}>{t.inventory.lowStockAlert} ({lowStockItems.length})</Text>
+                    </View>
+                    {lowStockItems.slice(0, lowStockExpanded ? lowStockItems.length : 2).map((item) => (
+                      <View key={item.id} style={styles.alertCard}>
+                        <View style={styles.alertContent}>
+                          <Text style={styles.alertText}>{item.name}</Text>
+                          <Text style={styles.alertSub}>{item.stock.toFixed(1)} {getUnitLabel(item.unit || 'kg')} {t.inventory.remaining}</Text>
+                        </View>
+                      </View>
+                    ))}
+                    {lowStockItems.length > 2 && (
+                      <TouchableOpacity
+                        style={styles.lowStockToggle}
+                        onPress={() => setLowStockExpanded((expanded) => !expanded)}
+                        accessibilityRole="button"
+                      >
+                        <Text style={styles.lowStockToggleText}>
+                          {lowStockExpanded ? t.inventory.showLess : t.inventory.showAllLowStock}
+                        </Text>
+                        <Ionicons name={lowStockExpanded ? 'chevron-up' : 'chevron-down'} size={16} color={farmSurfaceColors.text} />
+                      </TouchableOpacity>
+                    )}
+                  </View>
+                )}
+
                 <View style={styles.sectionHeader}>
                   <Text style={styles.sectionTitle}>{t.inventory.recentActivity}</Text>
                   <View style={styles.activityToggle}>
@@ -937,30 +1064,10 @@ function FeedAdditivesScreenContent() {
                     ))}
                   </View>
                 </View>
-                <FlatList
-                  data={displayedRecentTransactions}
-                  keyExtractor={(item) => item.id}
-                  scrollEnabled={false}
-                  renderItem={({ item: tx }) => (
-                    <View style={styles.txCard}>
-                      <View style={styles.txContent}>
-                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                          <Text style={styles.txName}>{tx.item}</Text>
-                          {tx.voided && (
-                            <View style={{ backgroundColor: '#fde8e8', paddingHorizontal: 4, paddingVertical: 1, borderRadius: 4 }}>
-                              <Text style={{ color: '#e74c3c', fontSize: 9, fontWeight: '700' }}>VOIDED</Text>
-                            </View>
-                          )}
-                        </View>
-                        <Text style={styles.txMeta}>{tx.type} • {formatDate(tx.date)}{tx.voided ? ' • Voided' : ''}</Text>
-                      </View>
-                      <Text style={[styles.txQty, tx.voided && { textDecorationLine: 'line-through', color: '#95a5a6' }]} numberOfLines={1}>{formatNumber(Math.round(tx.quantity))} kg</Text>
-                    </View>
-                  )}
-                />
-              </View>
-
-              <View style={styles.section}>
+              </>
+            )}
+            ListFooterComponent={(
+              <View style={[styles.section, { marginTop: Platform.OS === 'android' ? 12 : 16 }]}>
                 <View style={styles.sectionHeader}>
                   <Text style={styles.sectionTitle}>{t.inventory.pondUsageSummary}</Text>
                 </View>
@@ -978,63 +1085,39 @@ function FeedAdditivesScreenContent() {
                   ))
                 )}
               </View>
-            </>
-          )}
-
-          {activeTab === 'feed' && (
-            <>
-              {openTabVoidDrafts.length > 0 && (
-                <View style={{ marginBottom: 12 }}>
-                  <OrsonAgentCards
-                    agent={agent}
-                    operationIds={openTabVoidDrafts}
-                    onDismiss={(id) => agent.dismiss(id)}
-                  />
-                </View>
-              )}
-              {filteredFeeds.length === 0 ? (
-                <View style={styles.empty}>
-                  <Text style={styles.emptyTitle}>{t.inventory.noFeedItems}</Text>
-                  <Text style={styles.emptySub}>{t.inventory.addFeedToStart}</Text>
-                </View>
-              ) : (
-                <FlatList
-                  data={filteredFeeds}
-                  keyExtractor={(item) => item.id}
-                  scrollEnabled={false}
-                  renderItem={({ item }) => <ItemCard item={item} type="feed" />}
+            )}
+          />
+        ) : (
+          <FlatList<Feed | Additive>
+            data={activeTab === 'feed' ? filteredFeeds : filteredAdditives}
+            keyExtractor={itemKeyExtractor}
+            renderItem={renderInventoryItem}
+            contentContainerStyle={styles.scroll}
+            showsVerticalScrollIndicator={false}
+            initialNumToRender={10}
+            maxToRenderPerBatch={10}
+            windowSize={7}
+            removeClippedSubviews={Platform.OS === 'android'}
+            ListHeaderComponent={openTabVoidDrafts.length > 0 ? (
+              <View style={{ marginBottom: 12 }}>
+                <OrsonAgentCards
+                  agent={agent}
+                  operationIds={openTabVoidDrafts}
+                  onDismiss={(id) => agent.dismiss(id)}
                 />
-              )}
-            </>
-          )}
-
-          {activeTab === 'additive' && (
-            <>
-              {openTabVoidDrafts.length > 0 && (
-                <View style={{ marginBottom: 12 }}>
-                  <OrsonAgentCards
-                    agent={agent}
-                    operationIds={openTabVoidDrafts}
-                    onDismiss={(id) => agent.dismiss(id)}
-                  />
-                </View>
-              )}
-              {filteredAdditives.length === 0 ? (
-                <View style={styles.empty}>
-                  <Text style={styles.emptyTitle}>{t.inventory.noAdditives}</Text>
-                  <Text style={styles.emptySub}>{t.inventory.addAdditivesToStart}</Text>
-                </View>
-              ) : (
-                <FlatList
-                  data={filteredAdditives}
-                  keyExtractor={(item) => item.id}
-                  scrollEnabled={false}
-                  renderItem={({ item }) => <ItemCard item={item} type="additive" />}
-                />
-              )}
-            </>
-          )}
-        </ScrollView>
+              </View>
+            ) : undefined}
+            ListEmptyComponent={(
+              <View style={styles.empty}>
+                <Text style={styles.emptyTitle}>
+                  {activeTab === 'feed' ? t.inventory.noFeedItems : t.inventory.noAdditives}
+                </Text>
+                <Text style={styles.emptySub}>
+                  {activeTab === 'feed' ? t.inventory.addFeedToStart : t.inventory.addAdditivesToStart}
+                </Text>
+              </View>
+            )}
+          />
         )}
       </View>
 
@@ -1046,7 +1129,7 @@ function FeedAdditivesScreenContent() {
         actions={[
           { label: t.inventory.addFeed, onPress: () => openModal('add', undefined, 'feed') },
           { label: t.inventory.addAdditive, onPress: () => openModal('add', undefined, 'additive') },
-          { label: bulkReturn.copy.action, onPress: () => { setMenuModalVisible(false); bulkReturn.open(store.feeds); } },
+          { label: bulkReturn.copy.action, onPress: () => { setMenuModalVisible(false); bulkReturn.open(feeds); } },
         ]}
       />
 
@@ -1340,7 +1423,7 @@ function FeedAdditivesScreenContent() {
                             if (isNaN(newLevel)) return Alert.alert(t.inventory.error, t.inventory.reorderMustBeNumber);
                             
                             try {
-                              const fn = itemType === 'feed' ? store.updateFeed : store.updateAdditive;
+                              const fn = itemType === 'feed' ? updateFeed : updateAdditive;
                               const productLabel = itemType === 'additive' ? buildInventoryProductLabel({
                                 manufacturer: formData.manufacturer,
                                 ingredientsText: formData.ingredients,

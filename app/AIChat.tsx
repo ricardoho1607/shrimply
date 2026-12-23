@@ -14,7 +14,7 @@ import { useOrsonWait } from '../orson/useOrsonWait';
 import { trendDescription, trendSymbols } from '../orson/trend';
 import OrsonAgentCards from './components/OrsonAgentCards';
 import OrsonAgentInput from './components/OrsonAgentInput';
-import React, { useCallback, useState, useRef, useEffect, useMemo } from 'react';
+import React, { memo, useCallback, useState, useRef, useEffect, useMemo } from 'react';
 import { AccessibilityInfo, BackHandler, Keyboard, View, Text, TextInput, Pressable, TouchableOpacity, StyleSheet, KeyboardAvoidingView, Platform, StatusBar, ScrollView } from 'react-native';
 import type { NativeScrollEvent, NativeSyntheticEvent } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -37,12 +37,18 @@ interface ChatMessage {
   type: 'user' | 'ai';
   message: string;
   timestamp: Date;
+  formattedTime?: string;
   language?: string;
   retryPrompt?: string;
   operationIds?: string[];
   cycleId?: string;
   cycleName?: string;
 }
+
+const STREAM_THROTTLE_MS = 60;
+
+const formatMessageTime = (date: Date) =>
+  date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
 const parseTranscript = (value: string | null): ChatMessage[] => {
   const saved = value ? JSON.parse(value) : [];
@@ -51,7 +57,9 @@ const parseTranscript = (value: string | null): ChatMessage[] => {
     if (!message || typeof message.id !== 'string' || typeof message.message !== 'string'
       || (message.type !== 'user' && message.type !== 'ai') || typeof message.timestamp !== 'string') return [];
     const timestamp = new Date(message.timestamp);
-    return Number.isFinite(timestamp.getTime()) ? [{ ...message, timestamp }] : [];
+    return Number.isFinite(timestamp.getTime())
+      ? [{ ...message, timestamp, formattedTime: formatMessageTime(timestamp) }]
+      : [];
   });
 };
 
@@ -128,6 +136,197 @@ const detectLanguage = (text: string): string => {
   return detectedLang;
 };
 
+type ChatMessageRowProps = {
+  message: ChatMessage;
+  isStreaming: boolean;
+  currentLanguage: string;
+  isIndonesian: boolean;
+  retryDisabled: boolean;
+  agent: ReturnType<typeof useAgentOperations>;
+  onRetry: (retryPrompt: string, retryId: string) => void;
+};
+
+const ChatMessageRow = memo(function ChatMessageRow({
+  message,
+  isStreaming,
+  currentLanguage,
+  isIndonesian,
+  retryDisabled,
+  agent,
+  onRetry,
+}: ChatMessageRowProps) {
+  const formattedTime = message.formattedTime ?? formatMessageTime(message.timestamp);
+  const hasOperations = Boolean(message.operationIds?.length);
+
+  return (
+    <View style={[styles.messageContainer, message.type === 'user' ? styles.userMessage : styles.aiMessage, hasOperations && styles.entryMessage]}>
+      <View style={[styles.messageStack, message.type === 'user' && styles.userMessageStack, hasOperations && styles.entryStack]}>
+        {message.type === 'ai' && <Text style={styles.author}>Orson</Text>}
+        {(message.message || message.retryPrompt) && (
+          <View style={message.type === 'user' ? styles.userBubble : styles.aiReply}>
+            {message.type === 'ai' ? (
+              <OrsonAnswerContent
+                message={message.message}
+                complete={!isStreaming && !message.retryPrompt}
+                language={currentLanguage}
+              />
+            ) : (
+              <Text style={[styles.messageText, styles.userText]}>{message.message}</Text>
+            )}
+            {message.retryPrompt && (
+              <TouchableOpacity
+                accessibilityRole="button"
+                disabled={retryDisabled}
+                onPress={() => onRetry(message.retryPrompt!, message.id)}
+              >
+                <Text style={styles.retryText}>
+                  {isIndonesian ? 'Respons terputus. Coba lagi' : 'Response interrupted. Retry'}
+                </Text>
+              </TouchableOpacity>
+            )}
+          </View>
+        )}
+        {message.type === 'ai' && hasOperations && (
+          <OrsonAgentCards agent={agent} operationIds={message.operationIds!} showStatus={false} />
+        )}
+        {message.type === 'ai' && message.cycleName && (
+          <Text style={styles.timestamp}>{message.cycleName}</Text>
+        )}
+        <Text style={styles.timestamp}>{formattedTime}</Text>
+      </View>
+    </View>
+  );
+});
+
+type OrsonDraftSeed = {
+  text: string;
+  version: number;
+};
+
+type OrsonChatComposerProps = {
+  draftSeed: OrsonDraftSeed | null;
+  companyId: string;
+  uid: string;
+  agent: ReturnType<typeof useAgentOperations>;
+  busy: boolean;
+  scopeUnavailable: boolean;
+  conversationLanguage: string;
+  isIndonesian: boolean;
+  contextLabel: string;
+  scopeLabel: string;
+  inputLabel: string;
+  contextPickerOpen: boolean;
+  paddingBottom: number;
+  onOpenContextPicker: () => void;
+  onSendText: (text: string) => Promise<void> | void;
+};
+
+const OrsonChatComposer = memo(function OrsonChatComposer({
+  draftSeed,
+  companyId,
+  uid,
+  agent,
+  busy,
+  scopeUnavailable,
+  conversationLanguage,
+  isIndonesian,
+  contextLabel,
+  scopeLabel,
+  inputLabel,
+  contextPickerOpen,
+  paddingBottom,
+  onOpenContextPicker,
+  onSendText,
+}: OrsonChatComposerProps) {
+  const [inputText, setInputText] = useState('');
+  const [appliedSeedVersion, setAppliedSeedVersion] = useState(0);
+  const inputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
+
+  let currentText = inputText;
+  if (draftSeed && draftSeed.version !== appliedSeedVersion) {
+    currentText = draftSeed.text;
+    setAppliedSeedVersion(draftSeed.version);
+    setInputText(draftSeed.text);
+  }
+
+  useEffect(() => {
+    if (draftSeed?.text) {
+      inputRef.current?.focus?.();
+    }
+  }, [draftSeed]);
+
+  const sendDisabled = !currentText.trim() || busy || scopeUnavailable;
+
+  const handleTranscript = useCallback((text: string) => {
+    setInputText(previous => `${previous}${previous ? ' ' : ''}${text}`);
+  }, []);
+
+  const handlePressSend = useCallback(() => {
+    const trimmed = currentText.trim();
+    if (!trimmed || busy || scopeUnavailable) return;
+    Keyboard.dismiss();
+    setInputText('');
+    void onSendText(trimmed);
+  }, [currentText, busy, scopeUnavailable, onSendText]);
+
+  return (
+    <View style={[styles.inputContainer, { paddingBottom }]}>
+      <FarmEdgeGradient direction="up" color={farmSurfaceColors.card} style={farmEdgeStyles.aboveFooter} />
+      <View style={styles.composer}>
+        <TextInput
+          ref={inputRef}
+          style={styles.textInput}
+          value={currentText}
+          onChangeText={setInputText}
+          accessibilityLabel={inputLabel}
+          placeholder={inputLabel}
+          placeholderTextColor={farmSurfaceColors.mutedText}
+          multiline
+          editable={!busy}
+        />
+        <OrsonAgentInput
+          companyId={companyId}
+          uid={uid}
+          agent={agent}
+          disabled={busy}
+          language={conversationLanguage}
+          addFilesLabel={isIndonesian ? 'Tambahkan berkas' : 'Add files'}
+          onTranscript={handleTranscript}
+        >
+          <View style={styles.scope}>
+            <Text style={styles.scopeLabel} accessible={false}>{contextLabel}</Text>
+            <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel={`${contextLabel} · ${scopeLabel}`}
+              accessibilityState={{ expanded: contextPickerOpen }}
+              disabled={busy}
+              onPress={onOpenContextPicker}
+              style={[styles.scopeButton, busy && styles.disabled]}
+            >
+              <Text style={styles.scopeText} numberOfLines={1}>{scopeLabel}</Text>
+              <Ionicons name="chevron-down" size={14} color={farmSurfaceColors.secondaryText} />
+            </TouchableOpacity>
+          </View>
+          <TouchableOpacity
+            disabled={sendDisabled}
+            style={[styles.sendButton, sendDisabled && styles.disabled]}
+            onPress={handlePressSend}
+            accessibilityRole="button"
+            accessibilityLabel={isIndonesian ? 'Kirim pesan' : 'Send message'}
+          >
+            <Ionicons name="arrow-up" size={22} color={farmSurfaceColors.onPrimary} />
+          </TouchableOpacity>
+        </OrsonAgentInput>
+        {scopeUnavailable && (
+          <Text style={styles.scopeStatus}>
+            {isIndonesian ? 'Pilih siklus lain atau semua kolam.' : 'Choose another cycle or all ponds.'}
+          </Text>
+        )}
+      </View>
+    </View>
+  );
+});
+
 // --- MAIN COMPONENT ---
 export default function AIChat() {
   const { user, company, loading } = useAuth();
@@ -149,13 +348,14 @@ function AIChatSession({ identity }: { identity: string }) {
   const messagesRef = useRef<ChatMessage[]>([]);
   const pendingReply = useRef<ChatMessage | null>(null);
   const transcriptKey = `orson_mobile_transcript_v1:${identity}`;
-  const [inputText, setInputText] = useState('');
   const [conversationLanguage, setConversationLanguage] = useState<string>(currentLanguage);
   const [streamingReplyId, setStreamingReplyId] = useState<string | null>(null);
   const [preview, setPreview] = useState<OrsonResponsePreview | null>(null);
   const [chatMenuOpen, setChatMenuOpen] = useState(false);
   const [contextPickerOpen, setContextPickerOpen] = useState(false);
   const [selectedCycleId, setSelectedCycleId] = useState<string>();
+  const [draftSeed, setDraftSeed] = useState<OrsonDraftSeed | null>(null);
+  const streamThrottleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const persistMessages = useCallback(() => {
     const messages = messagesRef.current;
@@ -226,7 +426,6 @@ function AIChatSession({ identity }: { identity: string }) {
   
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const composerRef = useRef<React.ComponentRef<typeof TextInput>>(null);
   const scrollViewRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const followReply = useRef(true);
   const userScrolling = useRef(false);
@@ -253,10 +452,22 @@ function AIChatSession({ identity }: { identity: string }) {
     return () => subscription.remove();
   }, [chatMenuOpen]);
 
+  const clearStreamTimer = useCallback(() => {
+    const timer = streamThrottleTimerRef.current;
+    if (timer === null) return;
+    streamThrottleTimerRef.current = null;
+    if (typeof window !== 'undefined' && typeof window.clearTimeout === 'function') {
+      window.clearTimeout(timer);
+    } else {
+      clearTimeout(timer);
+    }
+  }, []);
+
   useEffect(() => () => {
     if (scrollFrame.current !== null) cancelAnimationFrame(scrollFrame.current);
     scrollFrame.current = null;
-  }, []);
+    clearStreamTimer();
+  }, [clearStreamTimer]);
 
   const confirmClearChat = () => {
     setChatMenuOpen(false);
@@ -270,12 +481,13 @@ function AIChatSession({ identity }: { identity: string }) {
           style: 'destructive',
           onPress: () => {
             generation.current += 1;
+            clearStreamTimer();
             clearChat();
             followReply.current = true;
             userScrolling.current = false;
             setPreview(null);
             setStreamingReplyId(null);
-            setInputText('');
+            setDraftSeed(previous => ({ text: '', version: (previous?.version ?? 0) + 1 }));
             pendingReply.current = null;
             updateMessages(() => []);
           } 
@@ -284,10 +496,11 @@ function AIChatSession({ identity }: { identity: string }) {
     );
   };
 
-  const handleSend = useCallback(async (retryPrompt?: string, retryId?: string) => {
-    const userText = (retryPrompt || inputText).trim();
+  const handleSend = useCallback(async (promptText: string, retryId?: string) => {
+    const userText = promptText.trim();
     if (!userText || !transcriptReady || loading || agent.busy) return;
-    const retryMessage = retryId ? messages.find(message => message.id === retryId) : undefined;
+    const currentMessages = messagesRef.current;
+    const retryMessage = retryId ? currentMessages.find(message => message.id === retryId) : undefined;
     const cycleId = retryMessage ? retryMessage.cycleId : selectedCycleId;
     const cycle = cycleContexts.find(context => context.id === cycleId);
     if (cycleId && !cycle?.ponds.length) return;
@@ -305,65 +518,96 @@ function AIChatSession({ identity }: { identity: string }) {
       setConversationLanguage(detectedLang);
     }
     const replyTimestamp = new Date();
+    const formattedTime = formatMessageTime(replyTimestamp);
     const turnId = `${replyTimestamp.getTime()}-${currentGeneration}`;
     const replyId = retryId || `orson-${turnId}`;
-    pendingReply.current = { id: replyId, type: 'ai', message: '', timestamp: replyTimestamp, retryPrompt: userText, ...scope };
+    pendingReply.current = { id: replyId, type: 'ai', message: '', timestamp: replyTimestamp, formattedTime, retryPrompt: userText, ...scope };
     const userMessage: ChatMessage = {
       id: `user-${turnId}`,
       type: 'user',
       message: userText,
       timestamp: replyTimestamp,
+      formattedTime,
       language: detectedLang,
       ...scope,
     };
     if (!retryId) {
       updateMessages(prev => [...prev, userMessage]);
-      setInputText('');
     }
     setPreview(null);
     let previewOpen = true;
+    let latestPartial = '';
+    let lastFlushAt = 0;
+    let streamDone = false;
+
+    const clearPartialTimer = () => {
+      clearStreamTimer();
+    };
+
     const upsertReply = (message: string, retryPrompt?: string) => {
       if (!isCurrent()) return;
       updateMessages((previous) => upsertReplyWithOperations(previous, {
-        id: replyId, type: 'ai', message, timestamp: replyTimestamp, ...scope, ...(retryPrompt ? { retryPrompt } : {}),
+        id: replyId, type: 'ai', message, timestamp: replyTimestamp, formattedTime, ...scope, ...(retryPrompt ? { retryPrompt } : {}),
       }), false);
     };
+
+    const flushPartial = () => {
+      clearPartialTimer();
+      if (streamDone || !isCurrent() || !latestPartial) return;
+      lastFlushAt = Date.now();
+      upsertReply(latestPartial);
+    };
+
     try {
       const aiResponse = await sendMessage(userText, scopedPonds, {
         companyId: company?.id,
         scopeInstruction,
-        initialGeneralTurn: !retryId && !messages.length && !cycleId && !agent.operations.length,
+        initialGeneralTurn: !retryId && !currentMessages.length && !cycleId && !agent.operations.length,
         onPreview: value => { if (isCurrent() && previewOpen) setPreview(value); },
         onActivity: event => { if (isCurrent()) agent.onActivity(event); },
         onOperation: operation => {
           if (!isCurrent()) return;
           agent.receive(operation);
           updateMessages(previous => linkOperationToReply(previous, {
-            id: replyId, type: 'ai', message: '', timestamp: replyTimestamp, ...scope,
+            id: replyId, type: 'ai', message: '', timestamp: replyTimestamp, formattedTime, ...scope,
           }, operation.id));
         },
         agentOperationIds: agent.operations.map(op => op.id),
         timeZone: company?.timeZone,
-        conversationHistory: messages
+        conversationHistory: currentMessages
           .filter(message => message.cycleId === cycleId && !message.retryPrompt && message.id !== retryId)
           .slice(-20)
           .map((message) => ({ role: message.type === 'ai' ? 'model' : 'user', text: message.message })),
         onPartialResponse: (partialResponse) => {
           if (!isCurrent() || !partialResponse.trim()) return;
-          previewOpen = false;
-          setPreview(null);
-          setStreamingReplyId(replyId);
-          upsertReply(partialResponse);
+          if (previewOpen) {
+            previewOpen = false;
+            setPreview(null);
+            setStreamingReplyId(replyId);
+          }
+          latestPartial = partialResponse;
+          const elapsed = Date.now() - lastFlushAt;
+          if (elapsed >= STREAM_THROTTLE_MS) {
+            flushPartial();
+          } else if (streamThrottleTimerRef.current === null) {
+            streamThrottleTimerRef.current = setTimeout(flushPartial, STREAM_THROTTLE_MS - elapsed);
+          }
         },
       });
+      streamDone = true;
+      clearPartialTimer();
       if (!isCurrent()) return;
       upsertReply(aiResponse);
       pendingReply.current = null;
     } catch (error) {
+      streamDone = true;
+      clearPartialTimer();
       if (!isCurrent() || error instanceof OrsonSessionChangedError) return;
       upsertReply(error instanceof OrsonIncompleteResponseError ? error.partialText : '', userText);
       pendingReply.current = null;
     } finally {
+      streamDone = true;
+      clearPartialTimer();
       previewOpen = false;
       if (isCurrent()) {
         persistMessages();
@@ -372,14 +616,27 @@ function AIChatSession({ identity }: { identity: string }) {
         agent.clearActivity();
       }
     }
-  }, [inputText, transcriptReady, loading, selectedCycleId, cycleContexts, conversationLanguage, sendMessage, activePonds, company, messages, agent, updateMessages, persistMessages]);
+  }, [transcriptReady, loading, selectedCycleId, cycleContexts, conversationLanguage, sendMessage, activePonds, company, agent, updateMessages, persistMessages, clearStreamTimer]);
+
+  const handleRetryMessage = useCallback((retryPrompt: string, retryId: string) => {
+    void handleSend(retryPrompt, retryId);
+  }, [handleSend]);
+
+  const handleOpenContextPicker = useCallback(() => {
+    Keyboard.dismiss();
+    setContextPickerOpen(true);
+  }, []);
+
+  const availableCycleIds = useMemo(
+    () => new Set(cycleContexts.filter(cycle => cycle.ponds.length > 0).map(cycle => cycle.id)),
+    [cycleContexts],
+  );
 
   const busy = !transcriptReady || loading || agent.busy;
   const draftIds = unlinkedDraftOperationIds(messages, agent.operations);
   const isEmpty = transcriptReady && !messages.length && !draftIds.length && !loading;
   const selectedCycle = cycleContexts.find(cycle => cycle.id === selectedCycleId);
   const scopeUnavailable = Boolean(selectedCycleId && !selectedCycle?.ponds.length);
-  const sendDisabled = !inputText.trim() || busy || scopeUnavailable;
   const contextLabel = isIndonesian ? 'Konteks' : 'Context';
   const allLabel = isIndonesian ? 'Semua' : 'All';
   const scopeLabel = selectedCycle?.name ?? (scopeUnavailable ? (isIndonesian ? 'Tidak tersedia' : 'Unavailable') : allLabel);
@@ -476,8 +733,8 @@ function AIChatSession({ identity }: { identity: string }) {
                   const label = isIndonesian ? starter.labelId : starter.label;
                   return (
                     <TouchableOpacity key={starter.label} accessibilityRole="button" accessibilityLabel={label} disabled={busy} style={[styles.starter, busy && styles.disabled]} onPress={() => {
-                      setInputText(isIndonesian ? starter.questionId : starter.question);
-                      composerRef.current?.focus();
+                      const starterText = isIndonesian ? starter.questionId : starter.question;
+                      setDraftSeed(previous => ({ text: starterText, version: (previous?.version ?? 0) + 1 }));
                     }}>
                       <Ionicons name={starter.icon} size={17} color={farmSurfaceColors.secondaryText} />
                       <Text style={styles.starterText}>{label}</Text>
@@ -488,25 +745,16 @@ function AIChatSession({ identity }: { identity: string }) {
             </View>
           )}
           {messages.map((message) => (
-            <View key={message.id} style={[styles.messageContainer, message.type === 'user' ? styles.userMessage : styles.aiMessage, !!message.operationIds?.length && styles.entryMessage]}>
-              <View style={[styles.messageStack, message.type === 'user' && styles.userMessageStack, !!message.operationIds?.length && styles.entryStack]}>
-                {message.type === 'ai' && <Text style={styles.author}>Orson</Text>}
-                {(message.message || message.retryPrompt) && <View style={message.type === 'user' ? styles.userBubble : styles.aiReply}>
-                  {message.type === 'ai' ? <OrsonAnswerContent message={message.message}
-                    complete={streamingReplyId !== message.id && !message.retryPrompt} language={currentLanguage} /> : <Text style={[styles.messageText, styles.userText]}>{message.message}</Text>}
-                  {message.retryPrompt && (
-                    <TouchableOpacity accessibilityRole="button" disabled={busy || Boolean(message.cycleId && !cycleContexts.some(cycle => cycle.id === message.cycleId && cycle.ponds.length))} onPress={() => handleSend(message.retryPrompt, message.id)}>
-                      <Text style={styles.retryText}>{isIndonesian ? 'Respons terputus. Coba lagi' : 'Response interrupted. Retry'}</Text>
-                    </TouchableOpacity>
-                  )}
-                </View>}
-                {message.type === 'ai' && !!message.operationIds?.length && <OrsonAgentCards agent={agent} operationIds={message.operationIds} showStatus={false} />}
-                {message.type === 'ai' && message.cycleName && <Text style={styles.timestamp}>{message.cycleName}</Text>}
-                <Text style={styles.timestamp}>
-                  {message.timestamp.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                </Text>
-              </View>
-            </View>
+            <ChatMessageRow
+              key={message.id}
+              message={message}
+              isStreaming={streamingReplyId === message.id}
+              currentLanguage={currentLanguage}
+              isIndonesian={isIndonesian}
+              retryDisabled={busy || Boolean(message.cycleId && !availableCycleIds.has(message.cycleId))}
+              agent={agent}
+              onRetry={handleRetryMessage}
+            />
           ))}
           {waitingLabel && (
             <View style={[styles.messageContainer, styles.aiMessage]}>
@@ -519,48 +767,23 @@ function AIChatSession({ identity }: { identity: string }) {
           <OrsonAgentCards agent={agent} operationIds={draftIds} />
         </ScrollView>
 
-        <View style={[styles.inputContainer, { paddingBottom: Math.max(insets.bottom, 12) }]}>
-          <FarmEdgeGradient direction="up" color={farmSurfaceColors.card} style={farmEdgeStyles.aboveFooter} />
-          <View style={styles.composer}>
-            <TextInput
-              ref={composerRef}
-              style={styles.textInput}
-              value={inputText}
-              onChangeText={setInputText}
-              accessibilityLabel={inputLabel}
-              placeholder={inputLabel}
-              placeholderTextColor={farmSurfaceColors.mutedText}
-              multiline
-              editable={!busy}
-            />
-            <OrsonAgentInput companyId={company!.id} uid={user!.uid} agent={agent} disabled={busy} language={conversationLanguage} addFilesLabel={isIndonesian ? 'Tambahkan berkas' : 'Add files'} onTranscript={text => setInputText(previous => `${previous}${previous ? ' ' : ''}${text}`)}>
-              <View style={styles.scope}>
-                <Text style={styles.scopeLabel} accessible={false}>{contextLabel}</Text>
-                <TouchableOpacity
-                  accessibilityRole="button"
-                  accessibilityLabel={`${contextLabel} · ${scopeLabel}`}
-                  accessibilityState={{ expanded: contextPickerOpen }}
-                  disabled={busy}
-                  onPress={() => { Keyboard.dismiss(); setContextPickerOpen(true); }}
-                  style={[styles.scopeButton, busy && styles.disabled]}
-                >
-                  <Text style={styles.scopeText} numberOfLines={1}>{scopeLabel}</Text>
-                  <Ionicons name="chevron-down" size={14} color={farmSurfaceColors.secondaryText} />
-                </TouchableOpacity>
-              </View>
-              <TouchableOpacity
-                disabled={sendDisabled}
-                style={[styles.sendButton, sendDisabled && styles.disabled]}
-                onPress={() => { Keyboard.dismiss(); void handleSend(); }}
-                accessibilityRole="button"
-                accessibilityLabel={isIndonesian ? 'Kirim pesan' : 'Send message'}
-              >
-                <Ionicons name="arrow-up" size={22} color={farmSurfaceColors.onPrimary} />
-              </TouchableOpacity>
-            </OrsonAgentInput>
-            {scopeUnavailable && <Text style={styles.scopeStatus}>{isIndonesian ? 'Pilih siklus lain atau semua kolam.' : 'Choose another cycle or all ponds.'}</Text>}
-          </View>
-        </View>
+        <OrsonChatComposer
+          draftSeed={draftSeed}
+          companyId={company!.id}
+          uid={user!.uid}
+          agent={agent}
+          busy={busy}
+          scopeUnavailable={scopeUnavailable}
+          conversationLanguage={conversationLanguage}
+          isIndonesian={isIndonesian}
+          contextLabel={contextLabel}
+          scopeLabel={scopeLabel}
+          inputLabel={inputLabel}
+          contextPickerOpen={contextPickerOpen}
+          paddingBottom={Math.max(insets.bottom, 12)}
+          onOpenContextPicker={handleOpenContextPicker}
+          onSendText={handleSend}
+        />
       </KeyboardAvoidingView>
 
       {chatMenuOpen && (

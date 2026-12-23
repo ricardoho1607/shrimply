@@ -9,16 +9,10 @@ import { useCurrency } from "../context/CurrencyContext";
 
 export default function HarvestDetailsScreen() {
   const { harvestId } = useLocalSearchParams();
-  const { harvestRecords } = usePondStore();
+  const targetId = Array.isArray(harvestId) ? harvestId[0] : harvestId;
+  const harvestRecord = usePondStore((state) => state.harvestRecords.find((record) => record.id === targetId));
   const { t } = useLanguage();
   const { formatCurrency } = useCurrency();
-
-  const getHarvestRecord = () => {
-    const targetId = Array.isArray(harvestId) ? harvestId[0] : harvestId;
-    return harvestRecords.find(record => record.id === targetId);
-  };
-
-  const harvestRecord = getHarvestRecord();
 
   const calculateTotals = () => {
     if (!harvestRecord) return { totalBiomass: "0", averageSize: "0", totalSalePrice: "0" };

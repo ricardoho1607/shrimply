@@ -1,7 +1,7 @@
 import { AppAlert as Alert } from '../components/alerts/appAlert';
 // app/roleselection.tsx - Updated with translations
 // app/roleselection.tsx - Updated with translations
-import { useState } from 'react';
+import { memo, useCallback, useState } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, SafeAreaView, ScrollView, ActivityIndicator, Image, Platform } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useAuth } from '../context/AuthContext';
@@ -20,6 +20,73 @@ interface RoleOption {
   features: string[];
   requiresCompany: boolean;
 }
+
+const RoleCard = memo(function RoleCard({
+  role,
+  selected,
+  loading,
+  continueAsLabel,
+  settingUpLabel,
+  joinExistingCompanyLabel,
+  onSelect,
+}: {
+  role: RoleOption;
+  selected: boolean;
+  loading: boolean;
+  continueAsLabel: string;
+  settingUpLabel: string;
+  joinExistingCompanyLabel: string;
+  onSelect: (role: RoleOption) => void;
+}) {
+  return (
+    <TouchableOpacity
+      style={[
+        styles.roleCard,
+        selected && styles.roleCardSelected
+      ]}
+      onPress={() => onSelect(role)}
+      accessibilityRole="button"
+      accessibilityLabel={`${continueAsLabel} ${role.title}`}
+      disabled={loading}
+      activeOpacity={0.7}
+    >
+      <View style={styles.roleHeader}>
+        <View style={styles.roleIcon}>
+          <Ionicons name={role.icon as any} size={28} color={farmSurfaceColors.text} />
+        </View>
+        <View style={styles.roleInfo}>
+          <Text style={styles.roleTitle}>{role.title}</Text>
+          <Text style={styles.roleDescription}>{role.description}</Text>
+        </View>
+        {selected && loading && (
+          <ActivityIndicator color={farmSurfaceColors.secondaryText} size="small" />
+        )}
+      </View>
+
+      <View style={styles.featuresContainer}>
+        {role.features.map((feature, index) => (
+          <View key={index} style={styles.featureItem}>
+            <Ionicons name="checkmark-circle" size={16} color={farmSurfaceColors.secondaryText} />
+            <Text style={styles.featureText}>{feature}</Text>
+          </View>
+        ))}
+      </View>
+
+      {role.requiresCompany && (
+        <View style={styles.companyRequiredBadge}>
+          <Ionicons name="search" size={14} color={farmSurfaceColors.secondaryText} />
+          <Text style={styles.companyRequiredText}>{joinExistingCompanyLabel}</Text>
+        </View>
+      )}
+
+      <View style={styles.selectButton}>
+        <Text style={styles.selectButtonText}>
+          {selected && loading ? settingUpLabel : `${continueAsLabel} ${role.title}`}
+        </Text>
+      </View>
+    </TouchableOpacity>
+  );
+});
 
 export default function RoleSelectionScreen() {
   const { completeRoleSelection, signOut } = useAuth();
@@ -135,7 +202,7 @@ export default function RoleSelectionScreen() {
     },
   ];
 
-  const handleRoleSelect = async (role: RoleOption) => {
+  const handleRoleSelect = useCallback(async (role: RoleOption) => {
     if (loading) return;
     setSelectedRole(role.id);
     setLoading(true);
@@ -193,56 +260,7 @@ export default function RoleSelectionScreen() {
 
     setSelectedRole(null);
     setLoading(false);
-  };
-
-  const RoleCard = ({ role }: { role: RoleOption }) => (
-    <TouchableOpacity
-      style={[
-        styles.roleCard,
-        selectedRole === role.id && styles.roleCardSelected
-      ]}
-      onPress={() => handleRoleSelect(role)}
-      accessibilityRole="button"
-      accessibilityLabel={`${t.roleSelection.continueAs} ${role.title}`}
-      disabled={loading}
-      activeOpacity={0.7}
-    >
-      <View style={styles.roleHeader}>
-        <View style={styles.roleIcon}>
-          <Ionicons name={role.icon as any} size={28} color={farmSurfaceColors.text} />
-        </View>
-        <View style={styles.roleInfo}>
-          <Text style={styles.roleTitle}>{role.title}</Text>
-          <Text style={styles.roleDescription}>{role.description}</Text>
-        </View>
-        {selectedRole === role.id && loading && (
-          <ActivityIndicator color={farmSurfaceColors.secondaryText} size="small" />
-        )}
-      </View>
-
-      <View style={styles.featuresContainer}>
-        {role.features.map((feature, index) => (
-          <View key={index} style={styles.featureItem}>
-            <Ionicons name="checkmark-circle" size={16} color={farmSurfaceColors.secondaryText} />
-            <Text style={styles.featureText}>{feature}</Text>
-          </View>
-        ))}
-      </View>
-
-      {role.requiresCompany && (
-        <View style={styles.companyRequiredBadge}>
-          <Ionicons name="search" size={14} color={farmSurfaceColors.secondaryText} />
-          <Text style={styles.companyRequiredText}>{t.roleSelection.joinExistingCompany}</Text>
-        </View>
-      )}
-
-      <View style={styles.selectButton}>
-        <Text style={styles.selectButtonText}>
-          {selectedRole === role.id && loading ? t.roleSelection.settingUp : `${t.roleSelection.continueAs} ${role.title}`}
-        </Text>
-      </View>
-    </TouchableOpacity>
-  );
+  }, [loading, completeRoleSelection, router, t.roleSelection, t.messages.error]);
 
   return (
     <SafeAreaView style={styles.container}>
@@ -286,7 +304,16 @@ export default function RoleSelectionScreen() {
         {/* Role Cards */}
         <View style={styles.rolesContainer}>
           {roles.map(role => (
-            <RoleCard key={role.id} role={role} />
+            <RoleCard
+              key={role.id}
+              role={role}
+              selected={selectedRole === role.id}
+              loading={loading}
+              continueAsLabel={t.roleSelection.continueAs}
+              settingUpLabel={t.roleSelection.settingUp}
+              joinExistingCompanyLabel={t.roleSelection.joinExistingCompany}
+              onSelect={handleRoleSelect}
+            />
           ))}
         </View>
 

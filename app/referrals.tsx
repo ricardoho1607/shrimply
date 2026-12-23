@@ -11,6 +11,7 @@ import FarmPageHeader, { FarmHeaderButton, farmPageStyles } from './components/F
 import { getReferralSummary, type ReferralSummary, WEB_REFERRALS_URL } from './services/referrals';
 
 const rupiah = (amount: number) => 'Rp' + amount.toLocaleString('id-ID');
+const REFERRALS_STALE_MS = 30_000;
 
 export default function ReferralsScreen() {
   const { user } = useAuth();
@@ -25,13 +26,20 @@ function PersonalReferrals() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const request = useRef(0);
-  const load = useCallback(async () => {
+  const lastFetchedAtRef = useRef(0);
+  const load = useCallback(async (force = false) => {
+    if (!force && lastFetchedAtRef.current > 0 && Date.now() - lastFetchedAtRef.current < REFERRALS_STALE_MS) {
+      return;
+    }
     const id = ++request.current;
     setLoading(true);
     setError('');
     try {
       const result = await getReferralSummary();
-      if (request.current === id) setData(result);
+      if (request.current === id) {
+        setData(result);
+        lastFetchedAtRef.current = Date.now();
+      }
     } catch {
       if (request.current === id) {
         setData(null);
@@ -43,9 +51,9 @@ function PersonalReferrals() {
   }, [copy.unavailable]);
 
   useFocusEffect(useCallback(() => {
-    void load();
+    void load(false);
     const subscription = AppState.addEventListener('change', state => {
-      if (state === 'active') void load();
+      if (state === 'active') void load(false);
     });
     return () => { request.current++; subscription.remove(); };
   }, [load]));
@@ -62,11 +70,11 @@ function PersonalReferrals() {
     <SafeAreaView style={styles.page}>
       <FarmPageHeader title={copy.title} backLabel={t.actions.back}
         onBack={() => router.canGoBack() ? router.back() : router.replace('/settings')}
-        right={<FarmHeaderButton icon="refresh-outline" label={t.actions.refresh} disabled={loading} onPress={() => void load()} />} />
+        right={<FarmHeaderButton icon="refresh-outline" label={t.actions.refresh} disabled={loading} onPress={() => void load(true)} />} />
       <ScrollView style={farmEdgeStyles.underHeaderScroll} contentContainerStyle={styles.content}>
         {!data && loading && <ActivityIndicator accessibilityLabel={t.actions.loading} color={colors.primary} />}
         {!!error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
-        {!data && !loading && <TouchableOpacity accessibilityRole="button" style={farmPageStyles.secondaryButton} onPress={() => void load()}>
+        {!data && !loading && <TouchableOpacity accessibilityRole="button" style={farmPageStyles.secondaryButton} onPress={() => void load(true)}>
           <Text style={farmPageStyles.secondaryButtonText}>{t.settings.retryBilling}</Text>
         </TouchableOpacity>}
         {data && summary && <>

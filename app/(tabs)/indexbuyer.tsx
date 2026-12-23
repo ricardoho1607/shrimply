@@ -1,7 +1,7 @@
 // app/(tabs)/indexbuyer.tsx - Buyer home page for monitoring suppliers
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { collection, getDocs, query, where } from 'firebase/firestore';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { collection, getDocs, limit, query, where } from 'firebase/firestore';
+import { memo, useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -15,6 +15,7 @@ import {
   TouchableOpacity,
   View
 } from 'react-native';
+import { useShallow } from 'zustand/react/shallow';
 import { AppAlert as Alert } from '../../components/alerts/appAlert';
 import FarmMessageDialog from '../../components/alerts/FarmMessageDialog';
 import { db } from '../../config/firebase';
@@ -62,15 +63,22 @@ const buildPublicCompanyMetrics = (companyId: string, data: Record<string, any>)
   distance: 0,
 });
 
-const DetailItem = ({ 
-  iconName, 
-  label, 
-  value 
-}: { 
-  iconName?: string; 
-  label?: string; 
-  value?: string; 
-}) => {
+const getDOCColor = (doc: number): string => {
+  if (doc < 30) return '#0d2137';
+  if (doc < 60) return '#315f57';
+  if (doc < 90) return '#dbe7df';
+  return '#0d2137';
+};
+
+const DetailItem = memo(function DetailItem({
+  iconName,
+  label,
+  value
+}: {
+  iconName?: string;
+  label?: string;
+  value?: string;
+}) {
   if (!iconName && !label && !value) return <View style={styles.detailItem} />;
   return (
     <View style={styles.detailItem}>
@@ -83,7 +91,172 @@ const DetailItem = ({
       <Text style={styles.detailValue}>{value || ''}</Text>
     </View>
   );
-};
+});
+
+const CompanyCard = memo(function CompanyCard({
+  company,
+  metrics,
+  onDelete,
+  onContact,
+}: {
+  company: MonitoredCompany;
+  metrics?: CompanyMetrics;
+  onDelete: (company: MonitoredCompany) => void;
+  onContact: (phone: string) => void;
+}) {
+  const contactPhone = metrics?.contactPhone || company.contactPhone;
+  const dialablePhone = typeof contactPhone === 'string' ? contactPhone.replace(/[\s().-]/g, '') : '';
+
+  return (
+    <View style={styles.companyCard}>
+      <View style={styles.companyHeader}>
+        <View style={styles.companyNameContainer}>
+          <Text style={styles.companyName}>{company.companyName}</Text>
+          <View style={styles.locationContainer}>
+            <Ionicons name="location-outline" size={12} color={farmSurfaceColors.secondaryText} />
+            <Text style={styles.locationText}>{company.location}</Text>
+          </View>
+          {company.farmType && (
+            <Text style={styles.farmTypeText}>{company.farmType}</Text>
+          )}
+        </View>
+        <View style={styles.headerRight}>
+          {metrics && metrics.averageDOC !== undefined && metrics.averageDOC > 0 && (
+            <View style={[styles.docBadge, { backgroundColor: getDOCColor(metrics.averageDOC) }]}>
+              <Text style={[styles.docText, metrics.averageDOC >= 60 && metrics.averageDOC < 90 && styles.docTextOnLight]}>
+                AVG DOC {metrics.averageDOC}
+              </Text>
+            </View>
+          )}
+          <TouchableOpacity
+            style={styles.deleteButton}
+            onPress={() => onDelete(company)}
+            accessibilityRole="button"
+            accessibilityLabel={`Remove ${company.companyName}`}
+          >
+            <Ionicons name="trash-outline" size={18} color={farmSurfaceColors.danger} />
+          </TouchableOpacity>
+        </View>
+      </View>
+
+      <View style={styles.companyDetails}>
+        <View style={styles.detailRow}>
+          <DetailItem
+            iconName="water-outline"
+            label="Ponds"
+            value={metrics?.totalPonds?.toString() || '0'}
+          />
+          <DetailItem
+            iconName="resize-outline"
+            label="Avg Size"
+            value={metrics && metrics.averageSize && metrics.averageSize > 0 ? `${metrics.averageSize} pcs/kg` : 'N/A'}
+          />
+        </View>
+        <View style={styles.detailRow}>
+          <DetailItem
+            iconName="scale-outline"
+            label="Avg Biomass"
+            value={metrics && metrics.averageBiomass && metrics.averageBiomass > 0 ? `${metrics.averageBiomass.toFixed(1)} kg` : 'N/A'}
+          />
+          <DetailItem
+            iconName="calendar-outline"
+            label="Avg DOC"
+            value={metrics && metrics.averageDOC && metrics.averageDOC > 0 ? metrics.averageDOC.toString() : 'N/A'}
+          />
+        </View>
+        <View style={styles.detailRow}>
+          <DetailItem
+            iconName="business-outline"
+            label="Size"
+            value={company.businessSize || 'N/A'}
+          />
+          <DetailItem
+            iconName="call-outline"
+            label="Phone"
+            value={contactPhone || 'N/A'}
+          />
+        </View>
+      </View>
+
+      {dialablePhone && /^\+?\d+$/.test(dialablePhone) && (
+        <View style={styles.actionsContainer}>
+          <TouchableOpacity
+            style={styles.actionButton}
+            onPress={() => onContact(dialablePhone)}
+            accessibilityRole="button"
+            accessibilityLabel={`Contact ${company.companyName}`}
+          >
+            <Ionicons name="call-outline" size={16} color={farmSurfaceColors.onPrimary} />
+            <Text style={styles.actionButtonText}>Contact</Text>
+          </TouchableOpacity>
+        </View>
+      )}
+    </View>
+  );
+});
+
+const SearchResultCard = memo(function SearchResultCard({
+  company,
+  onAdd,
+}: {
+  company: CompanyMetrics;
+  onAdd: (company: MonitoredCompany) => void;
+}) {
+  return (
+    <View style={styles.searchResultCard}>
+      <View style={styles.searchResultHeader}>
+        <View style={styles.searchResultInfo}>
+          <Text style={styles.searchResultName}>{company.companyName}</Text>
+          <View style={styles.locationContainer}>
+            <Ionicons name="location-outline" size={12} color={farmSurfaceColors.secondaryText} />
+            <Text style={styles.locationText}>{company.location}</Text>
+          </View>
+          {company.farmType && (
+            <Text style={styles.farmTypeText}>{company.farmType}</Text>
+          )}
+        </View>
+        <TouchableOpacity
+          style={styles.addButton}
+          accessibilityRole="button"
+          accessibilityLabel={`Add ${company.companyName}`}
+          onPress={() => {
+            const monitoredCompany: MonitoredCompany = {
+              id: company.id,
+              companyName: company.companyName,
+              location: company.location,
+              farmType: company.farmType,
+              businessSize: company.businessSize,
+              contactPhone: company.contactPhone,
+              dateAdded: new Date().toISOString()
+            };
+            onAdd(monitoredCompany);
+          }}
+        >
+          <Ionicons name="add-circle" size={32} color={farmSurfaceColors.secondaryText} />
+        </TouchableOpacity>
+      </View>
+      <View style={styles.searchResultStats}>
+        <Text style={styles.searchResultStat}>
+          {company.totalPonds} pond{company.totalPonds !== 1 ? 's' : ''}
+        </Text>
+        {company.averageDOC !== undefined && company.averageDOC > 0 && (
+          <>
+            <Text style={styles.searchResultStat}>•</Text>
+            <Text style={styles.searchResultStat}>DOC {company.averageDOC}</Text>
+          </>
+        )}
+        {company.averageSize !== undefined && company.averageSize > 0 && (
+          <>
+            <Text style={styles.searchResultStat}>•</Text>
+            <Text style={styles.searchResultStat}>{company.averageSize} pcs/kg</Text>
+          </>
+        )}
+      </View>
+    </View>
+  );
+});
+
+const idKeyExtractor = (item: { id: string }) => item.id;
 
 export default function BuyerHomeScreen() {
   const { user, company } = useAuth();
@@ -93,7 +266,14 @@ export default function BuyerHomeScreen() {
     addMonitoredCompany,
     removeMonitoredCompany,
     switchUser
-  } = useBuyerStore();
+  } = useBuyerStore(
+    useShallow((state) => ({
+      monitoredCompanies: state.monitoredCompanies,
+      addMonitoredCompany: state.addMonitoredCompany,
+      removeMonitoredCompany: state.removeMonitoredCompany,
+      switchUser: state.switchUser,
+    })),
+  );
   
   const [availableCompanies, setAvailableCompanies] = useState<CompanyMetrics[]>([]);
   const [searchModalVisible, setSearchModalVisible] = useState(false);
@@ -124,25 +304,29 @@ export default function BuyerHomeScreen() {
     }
   }, []);
 
-  // Load metrics for all monitored companies when they change
+  // Load metrics for all monitored companies in parallel when they change
   useEffect(() => {
+    if (monitoredCompanies.length === 0) {
+      setCompanyMetrics(new Map());
+      return;
+    }
+    let active = true;
     const loadAllMetrics = async () => {
+      const results = await Promise.all(
+        monitoredCompanies.map(async (monitored) => {
+          const metrics = await fetchCompanyMetrics(monitored.id);
+          return [monitored.id, metrics] as const;
+        }),
+      );
+      if (!active) return;
       const metricsMap = new Map<string, CompanyMetrics>();
-      
-      for (const company of monitoredCompanies) {
-        const metrics = await fetchCompanyMetrics(company.id);
-        if (metrics) {
-          metricsMap.set(company.id, metrics);
-        }
+      for (const [id, metrics] of results) {
+        if (metrics) metricsMap.set(id, metrics);
       }
-      
       setCompanyMetrics(metricsMap);
     };
-    
-    if (monitoredCompanies.length > 0) {
-      console.log('Loading metrics for', monitoredCompanies.length, 'companies');
-      loadAllMetrics();
-    }
+    void loadAllMetrics();
+    return () => { active = false; };
   }, [monitoredCompanies, fetchCompanyMetrics]);
 
   // Fetch public companies from Firebase with their pond data
@@ -150,7 +334,7 @@ export default function BuyerHomeScreen() {
     setIsLoadingCompanies(true);
     try {
       const companiesRef = collection(db, 'publicCompanyProfiles');
-      const q = query(companiesRef, where('isPublicProfile', '==', true));
+      const q = query(companiesRef, where('isPublicProfile', '==', true), limit(50));
       const querySnapshot = await getDocs(q);
       
       const companies: CompanyMetrics[] = [];
@@ -179,21 +363,18 @@ export default function BuyerHomeScreen() {
   }, [searchModalVisible, fetchPublicCompanies]);
 
   // Filter search results based on query
+  const monitoredIds = useMemo(
+    () => new Set(monitoredCompanies.map((m) => m.id)),
+    [monitoredCompanies],
+  );
   const searchResults = useMemo(() => {
-    return availableCompanies.filter(company => {
-      const matchesQuery = company.companyName.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                          company.location.toLowerCase().includes(searchQuery.toLowerCase());
-      const notMonitored = !monitoredCompanies.find(m => m.id === company.id);
-      return matchesQuery && notMonitored;
+    const q = searchQuery.toLowerCase();
+    return availableCompanies.filter(c => {
+      const matchesQuery = c.companyName.toLowerCase().includes(q) ||
+                          c.location.toLowerCase().includes(q);
+      return matchesQuery && !monitoredIds.has(c.id);
     });
-  }, [searchQuery, availableCompanies, monitoredCompanies]);
-
-  const getDOCColor = useCallback((doc: number): string => {
-    if (doc < 30) return '#0d2137';
-    if (doc < 60) return '#315f57';
-    if (doc < 90) return '#dbe7df';
-    return '#0d2137';
-  }, []);
+  }, [searchQuery, availableCompanies, monitoredIds]);
 
   const handleAddCompany = useCallback(async (monitoredCompany: MonitoredCompany) => {
     if (!user?.uid) {
@@ -229,159 +410,26 @@ export default function BuyerHomeScreen() {
     setCompanyToDelete(null);
   }, []);
 
-  const contactSupplier = async (phone: string) => {
+  const contactSupplier = useCallback(async (phone: string) => {
     try {
       await Linking.openURL(`tel:${phone}`);
     } catch {
       Alert.alert('Unable to open the phone dialer', phone);
     }
-  };
+  }, []);
 
-  const CompanyCard = ({ company }: { company: MonitoredCompany }) => {
-    const metrics = companyMetrics.get(company.id);
-    const contactPhone = metrics?.contactPhone || company.contactPhone;
-    const dialablePhone = typeof contactPhone === 'string' ? contactPhone.replace(/[\s().-]/g, '') : '';
-    
-    return (
-      <View style={styles.companyCard}>
-        <View style={styles.companyHeader}>
-          <View style={styles.companyNameContainer}>
-            <Text style={styles.companyName}>{company.companyName}</Text>
-            <View style={styles.locationContainer}>
-              <Ionicons name="location-outline" size={12} color={farmSurfaceColors.secondaryText} />
-              <Text style={styles.locationText}>{company.location}</Text>
-            </View>
-            {company.farmType && (
-              <Text style={styles.farmTypeText}>{company.farmType}</Text>
-            )}
-          </View>
-          <View style={styles.headerRight}>
-            {metrics && metrics.averageDOC !== undefined && metrics.averageDOC > 0 && (
-              <View style={[styles.docBadge, { backgroundColor: getDOCColor(metrics.averageDOC) }]}>
-                <Text style={[styles.docText, metrics.averageDOC >= 60 && metrics.averageDOC < 90 && styles.docTextOnLight]}>
-                  AVG DOC {metrics.averageDOC}
-                </Text>
-              </View>
-            )}
-            <TouchableOpacity 
-              style={styles.deleteButton}
-              onPress={() => handleDeleteCompany(company)}
-              accessibilityRole="button"
-              accessibilityLabel={`Remove ${company.companyName}`}
-            >
-              <Ionicons name="trash-outline" size={18} color={farmSurfaceColors.danger} />
-            </TouchableOpacity>
-          </View>
-        </View>
+  const renderCompanyCard = useCallback(({ item }: { item: MonitoredCompany }) => (
+    <CompanyCard
+      company={item}
+      metrics={companyMetrics.get(item.id)}
+      onDelete={handleDeleteCompany}
+      onContact={(phone) => { void contactSupplier(phone); }}
+    />
+  ), [companyMetrics, handleDeleteCompany, contactSupplier]);
 
-        <View style={styles.companyDetails}>
-          <View style={styles.detailRow}>
-            <DetailItem 
-              iconName="water-outline" 
-              label="Ponds" 
-              value={metrics?.totalPonds?.toString() || '0'} 
-            />
-            <DetailItem 
-              iconName="resize-outline" 
-              label="Avg Size" 
-              value={metrics && metrics.averageSize && metrics.averageSize > 0 ? `${metrics.averageSize} pcs/kg` : 'N/A'} 
-            />
-          </View>
-          <View style={styles.detailRow}>
-            <DetailItem 
-              iconName="scale-outline" 
-              label="Avg Biomass" 
-              value={metrics && metrics.averageBiomass && metrics.averageBiomass > 0 ? `${metrics.averageBiomass.toFixed(1)} kg` : 'N/A'} 
-            />
-            <DetailItem 
-              iconName="calendar-outline" 
-              label="Avg DOC" 
-              value={metrics && metrics.averageDOC && metrics.averageDOC > 0 ? metrics.averageDOC.toString() : 'N/A'} 
-            />
-          </View>
-          <View style={styles.detailRow}>
-            <DetailItem 
-              iconName="business-outline" 
-              label="Size" 
-              value={company.businessSize || 'N/A'} 
-            />
-            <DetailItem 
-              iconName="call-outline" 
-              label="Phone" 
-              value={contactPhone || 'N/A'}
-            />
-          </View>
-        </View>
-
-        {dialablePhone && /^\+?\d+$/.test(dialablePhone) && (
-          <View style={styles.actionsContainer}>
-            <TouchableOpacity
-              style={styles.actionButton}
-              onPress={() => void contactSupplier(dialablePhone)}
-              accessibilityRole="button"
-              accessibilityLabel={`Contact ${company.companyName}`}
-            >
-              <Ionicons name="call-outline" size={16} color={farmSurfaceColors.onPrimary} />
-              <Text style={styles.actionButtonText}>Contact</Text>
-            </TouchableOpacity>
-          </View>
-        )}
-      </View>
-    );
-  };
-
-  const SearchResultCard = ({ company }: { company: CompanyMetrics }) => (
-    <View style={styles.searchResultCard}>
-      <View style={styles.searchResultHeader}>
-        <View style={styles.searchResultInfo}>
-          <Text style={styles.searchResultName}>{company.companyName}</Text>
-          <View style={styles.locationContainer}>
-            <Ionicons name="location-outline" size={12} color={farmSurfaceColors.secondaryText} />
-            <Text style={styles.locationText}>{company.location}</Text>
-          </View>
-          {company.farmType && (
-            <Text style={styles.farmTypeText}>{company.farmType}</Text>
-          )}
-        </View>
-        <TouchableOpacity 
-          style={styles.addButton}
-          accessibilityRole="button"
-          accessibilityLabel={`Add ${company.companyName}`}
-          onPress={() => {
-            const monitoredCompany: MonitoredCompany = {
-              id: company.id,
-              companyName: company.companyName,
-              location: company.location,
-              farmType: company.farmType,
-              businessSize: company.businessSize,
-              contactPhone: company.contactPhone,
-              dateAdded: new Date().toISOString()
-            };
-            handleAddCompany(monitoredCompany);
-          }}
-        >
-          <Ionicons name="add-circle" size={32} color={farmSurfaceColors.secondaryText} />
-        </TouchableOpacity>
-      </View>
-      <View style={styles.searchResultStats}>
-        <Text style={styles.searchResultStat}>
-          {company.totalPonds} pond{company.totalPonds !== 1 ? 's' : ''}
-        </Text>
-        {company.averageDOC !== undefined && company.averageDOC > 0 && (
-          <>
-            <Text style={styles.searchResultStat}>•</Text>
-            <Text style={styles.searchResultStat}>DOC {company.averageDOC}</Text>
-          </>
-        )}
-        {company.averageSize !== undefined && company.averageSize > 0 && (
-          <>
-            <Text style={styles.searchResultStat}>•</Text>
-            <Text style={styles.searchResultStat}>{company.averageSize} pcs/kg</Text>
-          </>
-        )}
-      </View>
-    </View>
-  );
+  const renderSearchResultCard = useCallback(({ item }: { item: CompanyMetrics }) => (
+    <SearchResultCard company={item} onAdd={handleAddCompany} />
+  ), [handleAddCompany]);
 
   return (
     <>
@@ -389,7 +437,7 @@ export default function BuyerHomeScreen() {
       <View style={styles.container}>
         <FlatList
           data={monitoredCompanies}
-          keyExtractor={(item) => item.id}
+          keyExtractor={idKeyExtractor}
           contentContainerStyle={styles.scrollContent}
           showsVerticalScrollIndicator={false}
           ListHeaderComponent={
@@ -417,7 +465,7 @@ export default function BuyerHomeScreen() {
               </Text>
             </View>
           }
-          renderItem={({ item }) => <CompanyCard company={item} />}
+          renderItem={renderCompanyCard}
         />
 
         <TouchableOpacity 
@@ -480,8 +528,8 @@ export default function BuyerHomeScreen() {
               ) : (
                 <FlatList
                   data={searchResults}
-                  keyExtractor={(item) => item.id}
-                  renderItem={({ item }) => <SearchResultCard company={item} />}
+                  keyExtractor={idKeyExtractor}
+                  renderItem={renderSearchResultCard}
                   style={styles.searchResultsList}
                   showsVerticalScrollIndicator={false}
                   ListEmptyComponent={

@@ -12,11 +12,9 @@ import { Stack, useLocalSearchParams } from 'expo-router';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import Swipeable, { type SwipeableMethods } from 'react-native-gesture-handler/ReanimatedSwipeable';
 import { usePondStore, FeedData, Pond, Sampling, type FeedingResponse } from './store/pondStore';
-import { Feed, useFeedAdditiveStore } from './store/feedAdditiveStore';
+import { useFeedAdditiveStore } from './store/feedAdditiveStore';
 import { useLanguage } from '../context/LanguageContext';
 import { useAuth } from '../context/AuthContext';
-import { collection, onSnapshot, orderBy, query } from 'firebase/firestore';
-import { db } from '@/config/firebase';
 import {
   DAILY_FEED_ERROR_CODES,
   getDailyFeedUsageTotal,
@@ -34,15 +32,30 @@ type FeedAllocationInput = { inventoryFeedId: string; quantityKg: string };
 
 export default function FeedHistoryScreen() {
   const { pondId, pondName } = useLocalSearchParams();
-  const cycles = usePondStore((state) => state.cycles);
-  const { ponds, updateSampling } = usePondStore(useShallow((state) => ({
+  const { cycles, ponds, updateSampling } = usePondStore(useShallow((state) => ({
+    cycles: state.cycles,
     ponds: state.ponds,
     updateSampling: state.updateSampling,
   })));
   const { user, company } = useAuth();
-  const { setCurrentCompanyId, reconcileDailyFeedAllocations, deleteDailyFeedRecord } = useFeedAdditiveStore();
+  const {
+    feeds: storeFeeds,
+    setCurrentCompanyId,
+    initializeForCompany,
+    reconcileDailyFeedAllocations,
+    deleteDailyFeedRecord,
+  } = useFeedAdditiveStore(useShallow((state) => ({
+    feeds: state.feeds,
+    setCurrentCompanyId: state.setCurrentCompanyId,
+    initializeForCompany: state.initializeForCompany,
+    reconcileDailyFeedAllocations: state.reconcileDailyFeedAllocations,
+    deleteDailyFeedRecord: state.deleteDailyFeedRecord,
+  })));
   const { t } = useLanguage();
-  const [inventoryFeeds, setInventoryFeeds] = useState<Feed[]>([]);
+  const inventoryFeeds = useMemo(
+    () => (user?.companyId ? [...storeFeeds].sort((a, b) => (a.feedName || '').localeCompare(b.feedName || '')) : []),
+    [storeFeeds, user?.companyId],
+  );
   const rationFeeds = useMemo(() => inventoryFeeds.filter(feed => !feed.archived && !isFeedSupplementMix(feed)), [inventoryFeeds]);
   const [editingRecord, setEditingRecord] = useState<FeedHistoryRecord | null>(null);
   const [deletingRecord, setDeletingRecord] = useState<FeedHistoryRecord | null>(null);
@@ -90,12 +103,6 @@ export default function FeedHistoryScreen() {
     weak: t.feed.feedingResponseWeak,
   };
 
-  const [inventoryCompanyId, setInventoryCompanyId] = useState(user?.companyId);
-  if (inventoryCompanyId !== user?.companyId) {
-    setInventoryCompanyId(user?.companyId);
-    setInventoryFeeds([]);
-  }
-
   useEffect(() => {
     if (!user?.companyId) {
       setCurrentCompanyId(null, company?.timeZone);
@@ -103,17 +110,8 @@ export default function FeedHistoryScreen() {
     }
 
     setCurrentCompanyId(user.companyId, company?.timeZone);
-    const feedsQuery = query(
-      collection(db, 'companies', user.companyId, 'feeds'),
-      orderBy('feedName', 'asc'),
-    );
-    return onSnapshot(feedsQuery, (snapshot) => {
-      setInventoryFeeds(snapshot.docs.map((feedDoc) => ({
-        id: feedDoc.id,
-        ...feedDoc.data(),
-      } as Feed)));
-    });
-  }, [company?.timeZone, setCurrentCompanyId, user?.companyId]);
+    return initializeForCompany(user.companyId, company?.timeZone);
+  }, [company?.timeZone, initializeForCompany, setCurrentCompanyId, user?.companyId]);
 
   const feedHistory = useMemo<FeedHistoryRecord[]>(() => (pond?.samplings || [])
     .filter((sampling: Sampling): sampling is Sampling & { feedData: FeedData } => Boolean(sampling.feedData))

@@ -13,7 +13,7 @@ import { useSaveOperation } from '../shared/useSaveOperation';
 import { isSourceLinkedFinance, isSupplierReturn, monetaryValue, outstandingPayment } from '../shared/financeIntegrity';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { useCallback, useState, useEffect, useMemo } from 'react';
+import { memo, useCallback, useState, useEffect, useMemo, useRef } from 'react';
 import { FlatList, View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, ActivityIndicator, Platform, StatusBar, useWindowDimensions } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { useAuth } from '../context/AuthContext';
@@ -21,6 +21,7 @@ import { useLanguage } from '../context/LanguageContext';
 import { useCurrency } from '../context/CurrencyContext';
 import { financeService, type Expense, type ExpenseInput } from './services/financeService';
 import { revenueService, type Revenue } from './services/revenueService';
+import { isWorkspaceOnline, loadOfflineCollectionWithMutations } from './services/offlineWorkspace';
 import { usePondStore } from './store/pondStore';
 import { useFeedAdditiveStore } from './store/feedAdditiveStore';
 import { getFarmDateKey, getFarmPeriodDateKeys, isDateKeyInRange } from '../shared/farmDate';
@@ -114,6 +115,87 @@ type FormData = {
   reference: string; linkedInventory: string; notes: string; cycleId: string;
 };
 
+type LedgerItemCardProps = {
+  item: Expense | Revenue;
+  original: Expense | Revenue;
+  type: 'expense' | 'revenue';
+  categoryText: string;
+  generalLabel: string;
+  editLabel: string;
+  deleteLabel: string;
+  balanceDueLabel: string;
+  canManageFinance: boolean;
+  allocationCopy: ReturnType<typeof getFinanceAllocationCopy>;
+  formatCurrency: (value: number) => string;
+  onRecordPayment: (original: Expense | Revenue, type: 'expense' | 'revenue', hasSupplierCredit: boolean) => void;
+  onEdit: (type: 'expense' | 'revenue', original: Expense | Revenue) => void;
+  onDelete: (type: 'expense' | 'revenue', original: Expense | Revenue) => void;
+};
+
+const LedgerItemCard = memo(function LedgerItemCard({
+  item,
+  original,
+  type,
+  categoryText,
+  generalLabel,
+  editLabel,
+  deleteLabel,
+  balanceDueLabel,
+  canManageFinance,
+  allocationCopy,
+  formatCurrency,
+  onRecordPayment,
+  onEdit,
+  onDelete,
+}: LedgerItemCardProps) {
+  const isSynced = isSourceLinkedFinance(original);
+  const hasSupplierCredit = type === 'expense' && Boolean((original as Expense).supplierReturnApplied);
+  const canRecordPayment = !isSupplierReturn(original) && (!hasSupplierCredit || outstandingPayment(original) > 0);
+
+  return (
+    <View style={styles.ledgerItem}>
+      <View style={styles.ledgerHeader}>
+        <View style={styles.ledgerLeft}>
+          <View style={styles.categoryPill}>
+            <Text style={styles.categoryPillText}>{categoryText}</Text>
+          </View>
+          <Text style={styles.ledgerItemName} numberOfLines={2}>{conciseFinanceDescription(item.item)}</Text>
+        </View>
+        <Text style={[styles.ledgerAmount, type === 'revenue' ? styles.revenueColor : styles.expenseColor]}>
+          {formatCurrency(item.amount)}
+        </Text>
+      </View>
+      <View style={styles.ledgerMeta}>
+        <Text style={styles.ledgerMetaText}>
+          <Ionicons name="calendar-outline" size={12} color="#95A5A6" /> {new Date(item.date).toLocaleDateString('id-ID')}
+        </Text>
+        <Text style={styles.ledgerMetaText}>
+          <Ionicons name="card-outline" size={12} color="#95A5A6" /> {item.paymentType}
+        </Text>
+        <Text style={styles.ledgerMetaText}>
+          <Ionicons name="repeat-outline" size={12} color="#95A5A6" /> {item.cycleName || ((item as Expense).pondAllocations?.length ? allocationCopy.production : generalLabel)}
+        </Text>
+      </View>
+      {'billAmount' in item && <Text style={styles.ledgerMetaText}>{allocationCopy.billTotal}: {formatCurrency(Number(item.billAmount))}</Text>}
+      {hasSupplierCredit && <Text style={styles.ledgerMetaText}>{balanceDueLabel} · {formatCurrency(outstandingPayment(original))}</Text>}
+      {type === 'expense' && <FinanceAllocationBreakdown rows={(item as Expense).pondAllocations || []} copy={allocationCopy} formatCurrency={formatCurrency} />}
+      {item.reference && !isSynced && <Text style={styles.ledgerReference}>Ref: {item.reference}</Text>}
+      <View style={styles.ledgerFooter}>
+        <Text style={styles.ledgerAddedBy}>{item.addedByName}</Text>
+        {canManageFinance && <View style={styles.ledgerActions}>
+          {canRecordPayment && (
+            <TouchableOpacity accessibilityRole="button" style={styles.recordPaymentButton} onPress={() => onRecordPayment(original, type, hasSupplierCredit)}>
+              <Text style={{ color: '#0F4C75' }}>Record payment</Text>
+            </TouchableOpacity>
+          )}
+          <FarmHeaderButton icon="create-outline" label={editLabel} disabled={isSynced} onPress={() => onEdit(type, original)} />
+          <FarmHeaderButton icon="trash-outline" label={deleteLabel} color={farmSurfaceColors.danger} disabled={isSynced} onPress={() => onDelete(type, original)} />
+        </View>}
+      </View>
+    </View>
+  );
+});
+
 export default function FinancePage() {
   const router = useRouter();
   const { user, company } = useAuth();
@@ -148,10 +230,14 @@ function FinanceWorkspace({ goBack }: { goBack: () => void }) {
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const monthCardWidth = Math.min(Platform.OS === 'android' ? 260 : 280, Math.max(160, width - 84));
-  const allocationCopy = getFinanceAllocationCopy(currentLanguage);
-  const categoryLabel = (category: string) => normalizeProductionExpenseCategory(category) === 'Utilities' ? (t.finance?.utilities || 'Utilities') : productionExpenseLabel(category, allocationCopy);
+  const allocationCopy = useMemo(() => getFinanceAllocationCopy(currentLanguage), [currentLanguage]);
+  const categoryLabel = useCallback((category: string) => (
+    normalizeProductionExpenseCategory(category) === 'Utilities'
+      ? (t.finance?.utilities || 'Utilities')
+      : productionExpenseLabel(category, allocationCopy)
+  ), [t.finance?.utilities, allocationCopy]);
   const { formatCurrency: displayCurrency, currencyConfig } = useCurrency();
-  const formatCurrency = (value: number) => Number.isFinite(value) ? displayCurrency(value) : 'N/A';
+  const formatCurrency = useCallback((value: number) => Number.isFinite(value) ? displayCurrency(value) : 'N/A', [displayCurrency]);
   const { cycles, ponds } = usePondStore(useShallow((state) => ({
     cycles: state.cycles,
     ponds: state.ponds,
@@ -231,14 +317,46 @@ function FinanceWorkspace({ goBack }: { goBack: () => void }) {
   const [plQuantities, setPlQuantities] = useState<Record<string, string | number>>({});
   const [fixedAllocationPonds, setFixedAllocationPonds] = useState<ExpensePond[] | null>(null);
   const allocationMethod = formType === 'expense' ? productionAllocationMethod(formData.category) : null;
-  const financePonds = ponds.map(pond => ({ ...pond, cycleName: pond.cycleName || cycles.find(cycle => cycle.id === pond.cycleId)?.cycleName }));
-  const activeAreaPonds = fixedAllocationPonds || getActiveExpensePonds(financePonds, cycles, formData.date, company?.timeZone);
-  const selectablePlPonds = [...getPlExpensePonds(financePonds, cycles, formData.date, company?.timeZone)];
-  fixedAllocationPonds?.forEach(pond => { const index = selectablePlPonds.findIndex(row => row.id === pond.id); if (index < 0) selectablePlPonds.push(pond); else selectablePlPonds[index] = pond; });
-  const plTargets = selectedPlIds.map(id => selectablePlPonds.find(pond => pond.id === id)).filter((pond): pond is ExpensePond => Boolean(pond));
+  const financePonds = useMemo(
+    () => ponds.map(pond => ({ ...pond, cycleName: pond.cycleName || cycles.find(cycle => cycle.id === pond.cycleId)?.cycleName })),
+    [ponds, cycles],
+  );
+  const activeAreaPonds = useMemo(
+    () => (showForm ? (fixedAllocationPonds || getActiveExpensePonds(financePonds, cycles, formData.date, company?.timeZone)) : []),
+    [showForm, fixedAllocationPonds, financePonds, cycles, formData.date, company?.timeZone],
+  );
+  const selectablePlPonds = useMemo(() => {
+    if (!showForm) return [];
+    const list = [...getPlExpensePonds(financePonds, cycles, formData.date, company?.timeZone)];
+    fixedAllocationPonds?.forEach(pond => {
+      const index = list.findIndex(row => row.id === pond.id);
+      if (index < 0) list.push(pond);
+      else list[index] = pond;
+    });
+    return list;
+  }, [showForm, financePonds, cycles, formData.date, company?.timeZone, fixedAllocationPonds]);
+  const plTargets = useMemo(() => {
+    if (!showForm || selectedPlIds.length === 0) return [];
+    const byId = new Map(selectablePlPonds.map(pond => [pond.id, pond]));
+    return selectedPlIds.map(id => byId.get(id)).filter((pond): pond is ExpensePond => Boolean(pond));
+  }, [showForm, selectedPlIds, selectablePlPonds]);
   const allocationDecimals = editingExpense?.allocationDecimalPlaces ?? currencyConfig.decimalPlaces;
-  const allocationPreview = buildProductionAllocation(Number(formData.amount), allocationMethod || 'active_pond_area', allocationMethod === 'pl_quantity' ? plTargets : activeAreaPonds, plQuantities, allocationDecimals);
-  if (allocationMethod === 'pl_quantity' && plTargets.length !== selectedPlIds.length) allocationPreview.error = 'noPonds';
+  const allocationPreview = useMemo(() => {
+    if (!showForm) {
+      return { allocations: [], totalBasis: 0, rate: 0, blockCount: 0, error: null } as ReturnType<typeof buildProductionAllocation>;
+    }
+    const preview = buildProductionAllocation(
+      Number(formData.amount),
+      allocationMethod || 'active_pond_area',
+      allocationMethod === 'pl_quantity' ? plTargets : activeAreaPonds,
+      plQuantities,
+      allocationDecimals,
+    );
+    if (allocationMethod === 'pl_quantity' && plTargets.length !== selectedPlIds.length) {
+      return { ...preview, error: 'noPonds' as const };
+    }
+    return preview;
+  }, [showForm, formData.amount, allocationMethod, plTargets, activeAreaPonds, plQuantities, allocationDecimals, selectedPlIds.length]);
 
   const canManageFinance = hasFarmPermission(user, 'manageFinance', company?.ownerId);
 
@@ -256,30 +374,56 @@ function FinanceWorkspace({ goBack }: { goBack: () => void }) {
     }
   };
 
-  const loadData = useCallback((isCurrent: () => boolean = () => true) => {
-    if (!companyId) return Promise.resolve();
-    return Promise.all([
-      financeService.getExpenses(companyId),
-      revenueService.getRevenues(companyId),
-    ]).then(([fetchedExpenses, fetchedRevenues]) => {
-      if (!isCurrent()) return;
-      setExpenses(fetchedExpenses);
-      setRevenues(fetchedRevenues);
-    }).catch(error => {
-      if (!isCurrent()) return;
-      console.error('Failed to load finance data:', error);
-      Alert.alert('Error', 'Failed to load finance data. Please try again.');
-    }).finally(() => {
-      if (isCurrent()) setLoading(false);
-    });
-  }, [companyId]);
+  const expensesSnapshotRef = useRef(false);
+  const revenuesSnapshotRef = useRef(false);
+  const initialExpensesRef = useRef(expenses);
+  const initialRevenuesRef = useRef(revenues);
+
+  useEffect(() => {
+    if (expenses !== initialExpensesRef.current) expensesSnapshotRef.current = true;
+    if (revenues !== initialRevenuesRef.current) revenuesSnapshotRef.current = true;
+    if (loading && expensesSnapshotRef.current && revenuesSnapshotRef.current) {
+      setLoading(false);
+    }
+  }, [expenses, revenues, loading]);
 
   useEffect(() => {
     if (!companyId) return;
     let active = true;
-    void loadData(() => active);
+    const userId = user?.uid;
+    if (userId) {
+      void Promise.all([
+        loadOfflineCollectionWithMutations<Expense>(userId, companyId, 'finance-expenses', ['companies', companyId, 'expenses']),
+        loadOfflineCollectionWithMutations<Revenue>(userId, companyId, 'finance-revenues', ['companies', companyId, 'revenues']),
+        isWorkspaceOnline(),
+      ]).then(([cachedExpenses, cachedRevenues, online]) => {
+        if (!active) return;
+        const normalizedExpenses = cachedExpenses
+          .filter(row => !row.voided)
+          .map(row => ({ ...row, amount: monetaryValue(row.amount) ?? Number.NaN }))
+          .sort((a, b) => (Number(b.timestamp) || 0) - (Number(a.timestamp) || 0));
+        const normalizedRevenues = cachedRevenues
+          .filter(row => !row.voided)
+          .map(row => ({ ...row, amount: monetaryValue(row.amount) ?? Number.NaN }))
+          .sort((a, b) => (Number(b.timestamp) || 0) - (Number(a.timestamp) || 0));
+        if (!expensesSnapshotRef.current && (normalizedExpenses.length > 0 || !online)) {
+          setExpenses(normalizedExpenses);
+        }
+        if (!revenuesSnapshotRef.current && (normalizedRevenues.length > 0 || !online)) {
+          setRevenues(normalizedRevenues);
+        }
+        if (normalizedExpenses.length > 0 || normalizedRevenues.length > 0 || !online) {
+          setLoading(false);
+        }
+      }).catch(error => {
+        console.error('Failed to hydrate offline finance cache:', error);
+      });
+    }
     const stopInventory = initializeInventory(companyId, timeZone);
-    const onLedgerError = (error: Error) => console.error('Finance listener:', error);
+    const onLedgerError = (error: Error) => {
+      console.error('Finance listener:', error);
+      if (active) setLoading(false);
+    };
     const stopExpenses = financeService.subscribe(companyId, setExpenses, onLedgerError);
     const stopRevenues = revenueService.subscribe(companyId, setRevenues, onLedgerError);
     return () => {
@@ -288,7 +432,7 @@ function FinanceWorkspace({ goBack }: { goBack: () => void }) {
       stopRevenues();
       stopInventory?.();
     };
-  }, [companyId, timeZone, initializeInventory, loadData]);
+  }, [companyId, timeZone, user?.uid, initializeInventory]);
 
   const handleSubmit = async () => {
     if (!canManageFinance) return;
@@ -356,7 +500,6 @@ function FinanceWorkspace({ goBack }: { goBack: () => void }) {
       save.complete();
       resetForm();
       setShowForm(false);
-      void loadData().catch(error => console.error('Saved, but refresh failed:', error));
     } catch (error: any) {
       console.error('Failed to save finance data:', error);
       Alert.alert('Error', 'Failed to save data. Please try again.');
@@ -366,7 +509,7 @@ function FinanceWorkspace({ goBack }: { goBack: () => void }) {
     }
   };
 
-  const handleEdit = (type: 'expense' | 'revenue', item: Expense | Revenue) => {
+  const handleEdit = useCallback((type: 'expense' | 'revenue', item: Expense | Revenue) => {
     if (!canManageFinance) return;
     if (isSourceLinkedFinance(item)) {
       Alert.alert(t.finance?.cannotEdit || 'Cannot Edit', t.finance?.cannotEditHarvest || 'This revenue was auto-synced from a harvest record and cannot be edited directly.');
@@ -393,9 +536,9 @@ function FinanceWorkspace({ goBack }: { goBack: () => void }) {
     else setEditingRevenue(item as Revenue);
     setFormType(type);
     setShowForm(true);
-  };
+  }, [canManageFinance, save, t.finance]);
 
-  const handleDelete = async (type: 'expense' | 'revenue', item: Expense | Revenue) => {
+  const handleDelete = useCallback(async (type: 'expense' | 'revenue', item: Expense | Revenue) => {
     if (isSourceLinkedFinance(item)) { Alert.alert('Linked entry', 'Correct or void this entry from its source record.'); return; }
     if (!canManageFinance) return;
     if (type === 'revenue' && item.reference?.startsWith('HARVEST-')) {
@@ -420,7 +563,6 @@ function FinanceWorkspace({ goBack }: { goBack: () => void }) {
               if (type === 'expense') await financeService.deleteExpense(company.id, item.id);
               else await revenueService.deleteRevenue(company.id, item.id);
               Alert.alert('Success', `${type === 'expense' ? t.finance?.expenses || 'Expense' : t.finance?.revenue || 'Revenue'} ${t.finance?.deleteSuccess || 'deleted successfully'}`);
-              await loadData();
             } catch (error: any) {
               console.error(`Failed to delete ${type}:`, error);
               Alert.alert('Error', `Failed to delete ${type}. Please try again.`);
@@ -429,7 +571,7 @@ function FinanceWorkspace({ goBack }: { goBack: () => void }) {
         },
       ]
     );
-  };
+  }, [canManageFinance, company?.id, t.finance]);
 
   const resetForm = (type = formType) => {
     setFormData({
@@ -457,12 +599,7 @@ function FinanceWorkspace({ goBack }: { goBack: () => void }) {
     setShowForm(false);
   };
 
-  const getCycleScopedData = <T extends { cycleId?: string; amount: number; pondAllocations?: ExpenseAllocationLink[] }>(data: T[]) => {
-    if (cycleScope === 'all') return data;
-    return scopeExpenseRecords(data, cycleScope, ponds);
-  };
-
-  const getFilteredData = <T extends { date: string; category?: string; cycleId?: string; amount: number; pondAllocations?: ExpenseAllocationLink[] }>(data: T[], useCategory = true) => {
+  const getFilteredData = useCallback(<T extends { date: string; category?: string; cycleId?: string; amount: number; pondAllocations?: ExpenseAllocationLink[] }>(data: T[], useCategory = true) => {
     const period = selectedPeriod === 'Today'
       ? 'today'
       : selectedPeriod === 'This Week'
@@ -471,32 +608,42 @@ function FinanceWorkspace({ goBack }: { goBack: () => void }) {
           ? 'month'
           : 'all';
     const { startDateKey, endDateKey } = getFarmPeriodDateKeys(period, new Date(), company?.timeZone);
-    
-    let filtered = getCycleScopedData(data).filter(item => {
-      if (selectedPeriod === 'All Time') return true;
-      return isDateKeyInRange(item.date, startDateKey, endDateKey, company?.timeZone);
-    });
+    const scoped = cycleScope === 'all' ? data : scopeExpenseRecords(data, cycleScope, ponds);
+
+    let filtered = selectedPeriod === 'All Time'
+      ? scoped
+      : scoped.filter(item => isDateKeyInRange(item.date, startDateKey, endDateKey, company?.timeZone));
 
     if (useCategory && filterCategory !== null) {
-      filtered = filtered.filter(item => normalizeProductionExpenseCategory(item.category || '') === normalizeProductionExpenseCategory(filterCategory));
+      const normalizedFilter = normalizeProductionExpenseCategory(filterCategory);
+      filtered = filtered.filter(item => normalizeProductionExpenseCategory(item.category || '') === normalizedFilter);
     }
     return filtered;
-  };
+  }, [selectedPeriod, company?.timeZone, cycleScope, ponds, filterCategory]);
 
-  const getFilteredExpenses = () => getFilteredData(expenses);
-  const getFilteredRevenues = () => getFilteredData(revenues, false);
+  const filteredExpenses = useMemo(() => getFilteredData(expenses), [getFilteredData, expenses]);
+  const filteredRevenues = useMemo(() => getFilteredData(revenues, false), [getFilteredData, revenues]);
+  const hasAnyRecords = expenses.length > 0 || revenues.length > 0;
+  const hasInvalidAmounts = useMemo(
+    () => hasAnyRecords && (expenses.some(row => monetaryValue(row.amount) === null) || revenues.some(row => monetaryValue(row.amount) === null)),
+    [hasAnyRecords, expenses, revenues],
+  );
+  const expensesById = useMemo(() => new Map(expenses.map(row => [row.id, row])), [expenses]);
 
-  const calculateTotals = (data: Expense[] | Revenue[], service: typeof financeService | typeof revenueService) => {
-    const total = data.some(row => monetaryValue(row.amount) === null) ? Number.NaN : service.calculateTotal(data);
-    const byCategory = service.getCategoryBreakdown(data);
-    const top = service === financeService 
-      ? (service as typeof financeService).getTopExpenses(data as Expense[], 3)
-      : (service as typeof revenueService).getTopRevenues(data as Revenue[], 3);
+  const expenseTotals = useMemo(() => {
+    const total = filteredExpenses.some(row => monetaryValue(row.amount) === null) ? Number.NaN : financeService.calculateTotal(filteredExpenses);
+    const byCategory = financeService.getCategoryBreakdown(filteredExpenses);
+    const top = financeService.getTopExpenses(filteredExpenses, 3);
     return { total, byCategory, top };
-  };
+  }, [filteredExpenses]);
 
-  const expenseTotals = calculateTotals(getFilteredExpenses(), financeService);
-  const revenueTotals = calculateTotals(getFilteredRevenues(), revenueService);
+  const revenueTotals = useMemo(() => {
+    const total = filteredRevenues.some(row => monetaryValue(row.amount) === null) ? Number.NaN : revenueService.calculateTotal(filteredRevenues);
+    const byCategory = revenueService.getCategoryBreakdown(filteredRevenues);
+    const top = revenueService.getTopRevenues(filteredRevenues, 3);
+    return { total, byCategory, top };
+  }, [filteredRevenues]);
+
   const profit = revenueTotals.total - expenseTotals.total;
 
   const profitLossData = useMemo(() => {
@@ -504,20 +651,40 @@ function FinanceWorkspace({ goBack }: { goBack: () => void }) {
     const scopedRevenues = cycleScope === 'all' ? revenues : revenues.filter(row => row.cycleId === cycleScope);
     if (scopedExpenses.length === 0 && scopedRevenues.length === 0) return null;
 
-    const allDates = [...scopedExpenses.map(e => e.date), ...scopedRevenues.map(r => r.date)];
-    if (allDates.length === 0) return null;
+    const revenueByMonth = new Map<string, number>();
+    const expenseByMonth = new Map<string, number>();
+    let earliestTime = Infinity;
 
-    const earliestDate = new Date(Math.min(...allDates.map(d => new Date(d).getTime())));
+    for (const r of scopedRevenues) {
+      const ts = new Date(r.date).getTime();
+      if (Number.isFinite(ts) && ts < earliestTime) earliestTime = ts;
+      const monthKey = typeof r.date === 'string' ? r.date.slice(0, 7) : '';
+      if (monthKey.length === 7) {
+        revenueByMonth.set(monthKey, (revenueByMonth.get(monthKey) || 0) + r.amount);
+      }
+    }
+
+    for (const e of scopedExpenses) {
+      const ts = new Date(e.date).getTime();
+      if (Number.isFinite(ts) && ts < earliestTime) earliestTime = ts;
+      const monthKey = typeof e.date === 'string' ? e.date.slice(0, 7) : '';
+      if (monthKey.length === 7) {
+        expenseByMonth.set(monthKey, (expenseByMonth.get(monthKey) || 0) + e.amount);
+      }
+    }
+
+    if (!Number.isFinite(earliestTime)) return null;
+
+    const earliestDate = new Date(earliestTime);
     const now = new Date();
     const months: { month: string; revenue: number; expense: number; profit: number }[] = [];
-    let currentDate = new Date(earliestDate.getFullYear(), earliestDate.getMonth(), 1);
+    const currentDate = new Date(earliestDate.getFullYear(), earliestDate.getMonth(), 1);
 
     while (currentDate <= now) {
       const monthKey = `${currentDate.getFullYear()}-${String(currentDate.getMonth() + 1).padStart(2, '0')}`;
       const monthLabel = currentDate.toLocaleDateString('en-US', { month: 'short', year: '2-digit' });
-
-      const monthRevenue = scopedRevenues.filter(r => r.date.startsWith(monthKey)).reduce((sum, r) => sum + r.amount, 0);
-      const monthExpense = scopedExpenses.filter(e => e.date.startsWith(monthKey)).reduce((sum, e) => sum + e.amount, 0);
+      const monthRevenue = revenueByMonth.get(monthKey) || 0;
+      const monthExpense = expenseByMonth.get(monthKey) || 0;
 
       months.push({ month: monthLabel, revenue: monthRevenue, expense: monthExpense, profit: monthRevenue - monthExpense });
       currentDate.setMonth(currentDate.getMonth() + 1);
@@ -525,12 +692,12 @@ function FinanceWorkspace({ goBack }: { goBack: () => void }) {
     return months;
   }, [expenses, revenues, cycleScope, ponds]);
 
-  const createPieChartData = (byCategory: Record<string, number>) =>
-    Object.entries(byCategory).map(([name, population]) => ({
+  const expensePieChartData = useMemo(
+    () => Object.entries(expenseTotals.byCategory).map(([name, population]) => ({
       name, population, color: COLORS[name] || '#dbe7df',
-    }));
-
-  const expensePieChartData = createPieChartData(expenseTotals.byCategory);
+    })),
+    [expenseTotals.byCategory],
+  );
 
   const savePayment = async () => {
     if (!company?.id || !paymentTarget || !canManageFinance || savingPayment) return;
@@ -541,56 +708,64 @@ function FinanceWorkspace({ goBack }: { goBack: () => void }) {
       if (paymentTarget.type === 'expense') await financeService.recordPayment(company.id, paymentTarget.item as Expense, payment);
       else await revenueService.recordPayment(company.id, paymentTarget.item as Revenue, payment);
       save.complete();
-      setPaymentTarget(null); void loadData().catch(error => console.error('Saved, but refresh failed:', error));
+      setPaymentTarget(null);
     } catch (error) { Alert.alert('Payment not saved', getUserErrorMessage(error, 'Try again')); }
     finally { save.release(); setSavingPayment(false); }
   };
 
-  const renderLedgerItem = (item: Expense | Revenue, type: 'expense' | 'revenue') => {
-    const original = type === 'expense' ? expenses.find(row => row.id === item.id) || item : item;
-    const isSynced = isSourceLinkedFinance(original);
-    const hasSupplierCredit = type === 'expense' && Boolean((original as Expense).supplierReturnApplied);
-    const canRecordPayment = !isSupplierReturn(original) && (!hasSupplierCredit || outstandingPayment(original) > 0);
-    
+  const handleOpenRecordPayment = useCallback((original: Expense | Revenue, type: 'expense' | 'revenue', hasSupplierCredit: boolean) => {
+    setPaymentTarget({ item: original, type });
+    setPaymentAmount(hasSupplierCredit ? String(outstandingPayment(original)) : '');
+    setPaymentDate(getFarmDateKey(new Date(), company?.timeZone));
+  }, [company?.timeZone]);
+
+  const ledgerData = useMemo<Array<Expense | Revenue>>(
+    () => (activeTab === 'expenses' ? filteredExpenses : activeTab === 'revenues' ? filteredRevenues : []),
+    [activeTab, filteredExpenses, filteredRevenues],
+  );
+
+  const ledgerKeyExtractor = useCallback((item: Expense | Revenue) => `${activeTab}:${item.id}`, [activeTab]);
+
+  const balanceDueLabel = currentLanguage === 'id' ? 'Sisa tagihan' : 'Balance due';
+
+  const renderLedgerRow = useCallback(({ item }: { item: Expense | Revenue }) => {
+    const type: 'expense' | 'revenue' = activeTab === 'revenues' ? 'revenue' : 'expense';
+    const original = type === 'expense' ? expensesById.get(item.id) || item : item;
     return (
-      <View key={item.id} style={styles.ledgerItem}>
-        <View style={styles.ledgerHeader}>
-          <View style={styles.ledgerLeft}>
-            <View style={styles.categoryPill}>
-              <Text style={styles.categoryPillText}>{categoryLabel(item.category)}</Text>
-            </View>
-            <Text style={styles.ledgerItemName} numberOfLines={2}>{conciseFinanceDescription(item.item)}</Text>
-          </View>
-          <Text style={[styles.ledgerAmount, type === 'revenue' ? styles.revenueColor : styles.expenseColor]}>
-            {formatCurrency(item.amount)}
-          </Text>
-        </View>
-        <View style={styles.ledgerMeta}>
-          <Text style={styles.ledgerMetaText}>
-            <Ionicons name="calendar-outline" size={12} color="#95A5A6" /> {new Date(item.date).toLocaleDateString('id-ID')}
-          </Text>
-          <Text style={styles.ledgerMetaText}>
-            <Ionicons name="card-outline" size={12} color="#95A5A6" /> {item.paymentType}
-          </Text>
-          <Text style={styles.ledgerMetaText}>
-            <Ionicons name="repeat-outline" size={12} color="#95A5A6" /> {item.cycleName || ((item as Expense).pondAllocations?.length ? allocationCopy.production : t.financeCycle.general)}
-          </Text>
-        </View>
-        {'billAmount' in item && <Text style={styles.ledgerMetaText}>{allocationCopy.billTotal}: {formatCurrency(Number(item.billAmount))}</Text>}
-        {hasSupplierCredit && <Text style={styles.ledgerMetaText}>{currentLanguage === 'id' ? 'Sisa tagihan' : 'Balance due'} · {formatCurrency(outstandingPayment(original))}</Text>}
-        {type === 'expense' && <FinanceAllocationBreakdown rows={(item as Expense).pondAllocations || []} copy={allocationCopy} formatCurrency={formatCurrency} />}
-        {item.reference && !isSynced && <Text style={styles.ledgerReference}>Ref: {item.reference}</Text>}
-        <View style={styles.ledgerFooter}>
-          <Text style={styles.ledgerAddedBy}>{item.addedByName}</Text>
-          {canManageFinance && <View style={styles.ledgerActions}>
-            {canRecordPayment && <TouchableOpacity accessibilityRole="button" style={styles.recordPaymentButton} onPress={() => { setPaymentTarget({ item: original, type }); setPaymentAmount(hasSupplierCredit ? String(outstandingPayment(original)) : ''); setPaymentDate(getFarmDateKey(new Date(), company?.timeZone)); }}><Text style={{ color: '#0F4C75' }}>Record payment</Text></TouchableOpacity>}
-            <FarmHeaderButton icon="create-outline" label={t.actions.edit} disabled={isSynced} onPress={() => handleEdit(type, original)} />
-            <FarmHeaderButton icon="trash-outline" label={t.actions.delete} color={farmSurfaceColors.danger} disabled={isSynced} onPress={() => handleDelete(type, original)} />
-          </View>}
-        </View>
+      <View style={styles.ledgerSection}>
+        <LedgerItemCard
+          item={item}
+          original={original}
+          type={type}
+          categoryText={categoryLabel(item.category)}
+          generalLabel={t.financeCycle.general}
+          editLabel={t.actions.edit}
+          deleteLabel={t.actions.delete}
+          balanceDueLabel={balanceDueLabel}
+          canManageFinance={canManageFinance}
+          allocationCopy={allocationCopy}
+          formatCurrency={formatCurrency}
+          onRecordPayment={handleOpenRecordPayment}
+          onEdit={handleEdit}
+          onDelete={handleDelete}
+        />
       </View>
     );
-  };
+  }, [
+    activeTab,
+    expensesById,
+    categoryLabel,
+    t.financeCycle.general,
+    t.actions.edit,
+    t.actions.delete,
+    balanceDueLabel,
+    canManageFinance,
+    allocationCopy,
+    formatCurrency,
+    handleOpenRecordPayment,
+    handleEdit,
+    handleDelete,
+  ]);
 
   return (
     <View style={styles.container}>
@@ -620,11 +795,13 @@ function FinanceWorkspace({ goBack }: { goBack: () => void }) {
       ) : (
         <View style={[styles.content, farmEdgeStyles.underHeaderScroll]}>
           <FlatList<Expense | Revenue>
-            data={activeTab === 'expenses' ? getFilteredExpenses() : activeTab === 'revenues' ? getFilteredRevenues() : []}
-            keyExtractor={item => `${activeTab}:${item.id}`}
-            renderItem={({ item }) => (
-              <View style={styles.ledgerSection}>{renderLedgerItem(item, activeTab === 'revenues' ? 'revenue' : 'expense')}</View>
-            )}
+            data={ledgerData}
+            keyExtractor={ledgerKeyExtractor}
+            renderItem={renderLedgerRow}
+            initialNumToRender={10}
+            maxToRenderPerBatch={10}
+            windowSize={7}
+            removeClippedSubviews={Platform.OS === 'android'}
             ListEmptyComponent={activeTab === 'overview' ? undefined : (
               <View style={styles.emptyState}>
                 <Text style={styles.emptyStateText}>{activeTab === 'expenses'
@@ -692,7 +869,7 @@ function FinanceWorkspace({ goBack }: { goBack: () => void }) {
                       {formatCurrency(Math.abs(profit))}
                     </Text>
                   </View>
-                  {[...expenses, ...revenues].some(row => monetaryValue(row.amount) === null) && <Text style={styles.balanceWarning}>Some amounts are invalid. Review entries before relying on totals.</Text>}
+                  {hasInvalidAmounts && <Text style={styles.balanceWarning}>Some amounts are invalid. Review entries before relying on totals.</Text>}
                 </View>
 
                 {activeTab === 'overview' && (

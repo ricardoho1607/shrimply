@@ -10,6 +10,7 @@ import { FARM_HEADER_OVERLAP, farmEdgeStyles } from './components/FarmEdgeGradie
 import { getCompanyPlanSummary, type CompanyPlanSummary } from './services/companyBilling';
 
 const WEB_BILLING_URL = 'https://www.shrimplytech.com/dashboard/settings?tab=billing';
+const BILLING_STALE_MS = 30_000;
 
 export default function BillingScreen() {
   const router = useRouter();
@@ -41,18 +42,23 @@ function CompanyBilling({ companyId }: { companyId: string }) {
   const [summary, setSummary] = useState<CompanyPlanSummary | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
   const reloadPlan = useRef<(() => void) | null>(null);
+  const lastFetchedAtRef = useRef(0);
 
   useFocusEffect(useCallback(() => {
     let active = true;
     let loading = false;
-    const load = async () => {
+    const load = async (force = false) => {
       if (loading) return;
+      if (!force && lastFetchedAtRef.current > 0 && Date.now() - lastFetchedAtRef.current < BILLING_STALE_MS) {
+        return;
+      }
       loading = true;
       try {
         const result = await getCompanyPlanSummary(companyId);
         if (active) {
           setSummary(result);
           setLoadFailed(false);
+          lastFetchedAtRef.current = Date.now();
         }
       } catch (error) {
         console.error('Failed to load billing:', error);
@@ -64,11 +70,11 @@ function CompanyBilling({ companyId }: { companyId: string }) {
 
     reloadPlan.current = () => {
       setLoadFailed(false);
-      void load();
+      void load(true);
     };
-    void load();
+    void load(false);
     const subscription = AppState.addEventListener('change', (state) => {
-      if (state === 'active') void load();
+      if (state === 'active') void load(false);
     });
     return () => {
       active = false;

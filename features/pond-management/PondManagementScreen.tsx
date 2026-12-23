@@ -1,5 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { lazy, Suspense, useRef } from 'react';
+import { lazy, Suspense, useCallback, useRef } from 'react';
 import {
   ActivityIndicator, FlatList,
   ScrollView, StatusBar,
@@ -68,6 +68,38 @@ export default function PondManagementScreen() {
     setMenuModalVisible,
   } = model;
   const logDate = useFarmDateKey(company?.timeZone);
+  const {
+    calculateMetrics,
+    openBaselineEditModal,
+    handleEndPondCycle,
+    handleDeletePond,
+  } = model;
+  const pondKeyExtractor = useCallback((item: Pond) => item.id, []);
+  const renderPondItem = useCallback(
+    ({ item }: { item: Pond }) => (
+      <PondCard
+        pond={item}
+        calculateMetrics={calculateMetrics}
+        router={router}
+        timeZone={company?.timeZone}
+        logDate={logDate}
+        canEditPonds={canEditPonds}
+        openBaselineEditModal={openBaselineEditModal}
+        handleEndPondCycle={handleEndPondCycle}
+        handleDeletePond={handleDeletePond}
+      />
+    ),
+    [
+      calculateMetrics,
+      router,
+      company?.timeZone,
+      logDate,
+      canEditPonds,
+      openBaselineEditModal,
+      handleEndPondCycle,
+      handleDeletePond,
+    ],
+  );
   const listBottomPadding = canEditPonds ? addPondButtonBottom + 70 : bottomTabSpace + 16;
   const dataEntryModal = <PondDataEntryModal {...model} />;
   const dashboardModeSwitch = <PondDashboardModeSwitch {...model} />;
@@ -251,18 +283,8 @@ export default function PondManagementScreen() {
           ref={pondList}
           style={farmEdgeStyles.underHeaderScroll}
           data={visiblePonds}
-          keyExtractor={(item) => item.id}
-          renderItem={({ item }) => <PondCard
-            pond={item}
-            calculateMetrics={model.calculateMetrics}
-            router={model.router}
-            timeZone={company?.timeZone}
-            logDate={logDate}
-            canEditPonds={model.canEditPonds}
-            openBaselineEditModal={model.openBaselineEditModal}
-            handleEndPondCycle={model.handleEndPondCycle}
-            handleDeletePond={model.handleDeletePond}
-          />}
+          keyExtractor={pondKeyExtractor}
+          renderItem={renderPondItem}
           contentContainerStyle={[styles.scrollContent, { paddingBottom: listBottomPadding }]}
           showsVerticalScrollIndicator={false}
           ListHeaderComponent={(

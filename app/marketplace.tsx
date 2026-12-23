@@ -5,6 +5,7 @@ import { FlatList, View, Text, ScrollView, TouchableOpacity, StyleSheet, StatusB
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useRouter } from 'expo-router';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useShallow } from 'zustand/react/shallow';
 import { useMarketplaceStore, type BuyerListing } from './store/marketplaceStore';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
@@ -299,7 +300,16 @@ const MarketplaceScreen = () => {
     getSellerResponsesForListing, 
     switchAccount, 
     loadAllListings 
-  } = useMarketplaceStore();
+  } = useMarketplaceStore(
+    useShallow((state) => ({
+      buyerListings: state.buyerListings,
+      getAllActiveListings: state.getAllActiveListings,
+      incrementViewCount: state.incrementViewCount,
+      getSellerResponsesForListing: state.getSellerResponsesForListing,
+      switchAccount: state.switchAccount,
+      loadAllListings: state.loadAllListings,
+    })),
+  );
   
   const [refreshing, setRefreshing] = useState(false);
   const [sortBy, setSortBy] = useState<'newest' | 'price' | 'distance'>('newest');

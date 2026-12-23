@@ -6,9 +6,10 @@ import { farmSurfaceColors } from '../../constants/Colors';
 import { AppAlert as Alert } from '../../components/alerts/appAlert';
 import { useSaveOperation } from '../../shared/useSaveOperation';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useEffect, useMemo, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useState } from 'react';
 import { FlatList, Image, Modal, Platform, Pressable, ScrollView, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useShallow } from 'zustand/react/shallow';
 import { CameraView, Camera } from 'expo-camera';
 import * as ImagePicker from 'expo-image-picker';
 import QRCode from 'react-native-qrcode-svg';
@@ -35,11 +36,150 @@ const assetManagementPermissionMessage = 'Only owners, co-owners, and technician
 const assetMaintenancePermissionMessage = 'Only owners, co-owners, technicians, and mechanics can log maintenance.';
 const assetDeletePermissionMessage = 'Only owners, co-owners, and technicians can delete assets.';
 
+type AssetCardLabels = {
+  maintCost: string;
+  assetQRCode: string;
+  deleteAsset: string;
+  inStorage: string;
+  overdue: string;
+  util: string;
+  transfer: string;
+  return: string;
+  log: string;
+};
+
+type AssetCardProps = {
+  asset: Asset;
+  utilization: number;
+  canManageAssets: boolean;
+  labels: AssetCardLabels;
+  onOpenModal: (type: ModalType, asset?: Asset) => void;
+  onDelete: (id: string) => void;
+};
+
+const AssetCard = memo(function AssetCard({
+  asset,
+  utilization,
+  canManageAssets,
+  labels,
+  onOpenModal,
+  onDelete,
+}: AssetCardProps) {
+  const isOverdue = asset.transferHistory.some(t =>
+    t.expectedReturn && !t.returned && new Date(t.expectedReturn) < new Date()
+  );
+
+  return (
+    <View style={styles.card}>
+      <TouchableOpacity onPress={() => onOpenModal('history', asset)} style={styles.cardHeader}>
+        <View style={styles.cardTitle}>
+          {asset.photos[0] && <Image source={{ uri: asset.photos[0] }} style={styles.assetImage} />}
+          <View style={styles.cardInfo}>
+            <Text style={styles.cardName}>{asset.name}</Text>
+            <Text style={styles.cardMeta}>{asset.category} {asset.serialNumber && `• SN: ${asset.serialNumber}`}</Text>
+            <Text style={styles.conditionText}>{asset.condition}</Text>
+            {asset.totalMaintenanceCost > 0 && (
+              <Text style={styles.costText}>{labels.maintCost}: ${asset.totalMaintenanceCost.toFixed(2)}</Text>
+            )}
+          </View>
+        </View>
+        <View style={styles.cardActions}>
+          <TouchableOpacity
+            onPress={(event) => { event.stopPropagation(); onOpenModal('qr-view', asset); }}
+            style={styles.iconButton}
+            accessibilityRole="button"
+            accessibilityLabel={labels.assetQRCode}
+          >
+            <Ionicons name="qr-code-outline" size={20} color={farmSurfaceColors.secondaryText} />
+          </TouchableOpacity>
+          {canManageAssets && (
+            <TouchableOpacity
+              onPress={(event) => { event.stopPropagation(); onDelete(asset.id); }}
+              style={styles.iconButton}
+              accessibilityRole="button"
+              accessibilityLabel={labels.deleteAsset}
+            >
+              <Ionicons name="trash-outline" size={20} color={farmSurfaceColors.danger} />
+            </TouchableOpacity>
+          )}
+        </View>
+      </TouchableOpacity>
+
+      <View style={styles.holderSection}>
+        <Text style={styles.holderText}>{asset.currentHolder || labels.inStorage}</Text>
+        {isOverdue && <View style={styles.overdueTag}><Text style={styles.overdueText}>{labels.overdue}</Text></View>}
+        {utilization > 0 && (
+          <View style={styles.utilizationTag}>
+            <Text style={styles.utilizationText}>{utilization}% {labels.util}</Text>
+          </View>
+        )}
+      </View>
+
+      <View style={styles.actions}>
+        {canManageAssets && (
+          <TouchableOpacity style={styles.actionBtn} onPress={() => onOpenModal('transfer', asset)}>
+            <Text style={styles.actionText}>{labels.transfer}</Text>
+          </TouchableOpacity>
+        )}
+        {canManageAssets && asset.currentHolder && (
+          <TouchableOpacity style={styles.actionBtn} onPress={() => onOpenModal('return', asset)}>
+            <Text style={styles.actionText}>{labels.return}</Text>
+          </TouchableOpacity>
+        )}
+        <TouchableOpacity style={[styles.actionBtn, styles.actionBtnSec]} onPress={() => onOpenModal('maintenance', asset)}>
+          <Text style={[styles.actionText, styles.actionTextSec]}>{labels.log}</Text>
+        </TouchableOpacity>
+      </View>
+    </View>
+  );
+});
+
+type DashboardListItem =
+  | { kind: 'header'; id: string; title: string }
+  | { kind: 'asset'; id: string; asset: Asset }
+  | { kind: 'maintenanceToggle'; id: string };
+
+const assetKeyExtractor = (item: { id: string }) => item.id;
+
 export default function AssetInventoryScreen() {
   const router = useRouter();
   const { company, user } = useAuth();
   const { t } = useLanguage();
-  const store = useAssetStore();
+  const {
+    assets,
+    loading,
+    setCurrentCompanyId,
+    initializeForCompany,
+    cleanup,
+    addAsset,
+    transferAsset,
+    returnAsset,
+    addMaintenance,
+    deleteAsset,
+    scanQRCode,
+    getMaintenanceDue,
+    getAssetUtilization,
+    getMaintenanceFrequency,
+    getTotalMaintenanceCost,
+  } = useAssetStore(
+    useShallow((state) => ({
+      assets: state.assets,
+      loading: state.loading,
+      setCurrentCompanyId: state.setCurrentCompanyId,
+      initializeForCompany: state.initializeForCompany,
+      cleanup: state.cleanup,
+      addAsset: state.addAsset,
+      transferAsset: state.transferAsset,
+      returnAsset: state.returnAsset,
+      addMaintenance: state.addMaintenance,
+      deleteAsset: state.deleteAsset,
+      scanQRCode: state.scanQRCode,
+      getMaintenanceDue: state.getMaintenanceDue,
+      getAssetUtilization: state.getAssetUtilization,
+      getMaintenanceFrequency: state.getMaintenanceFrequency,
+      getTotalMaintenanceCost: state.getTotalMaintenanceCost,
+    })),
+  );
   const canManageAssets = hasFarmPermission(user, 'manageAssets', company?.ownerId);
   const canLogMaintenance = hasFarmPermission(user, 'logAssetMaintenance', company?.ownerId);
   const isMaintenanceOnly = canLogMaintenance && !canManageAssets;
@@ -65,11 +205,13 @@ export default function AssetInventoryScreen() {
   const [scanned, setScanned] = useState(false);
 
   useEffect(() => {
-    if (company?.id) {
-      store.setCurrentCompanyId(company.id);
-      store.initializeForCompany(company.id);
-    }
-  }, [company?.id]);
+    if (!company?.id) return;
+    setCurrentCompanyId(company.id);
+    void initializeForCompany(company.id);
+    return () => {
+      cleanup();
+    };
+  }, [company?.id, setCurrentCompanyId, initializeForCompany, cleanup]);
 
   useEffect(() => {
     if (modalType === 'qr-scan' && modalVisible) {
@@ -82,14 +224,15 @@ export default function AssetInventoryScreen() {
 
   const filteredAssets = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return store.assets.filter(a => 
+    return assets.filter(a => 
       (!categoryFilter || a.category === categoryFilter) && 
       (!q || a.name.toLowerCase().includes(q) || a.description.toLowerCase().includes(q) || a.serialNumber?.toLowerCase().includes(q))
     );
-  }, [store.assets, searchQuery, categoryFilter]);
+  }, [assets, searchQuery, categoryFilter]);
 
-  const needsMaintenance = useMemo(() => store.getMaintenanceDue(), [store.assets]);
-  const checkedOut = useMemo(() => store.assets.filter(a => a.currentHolder), [store.assets]);
+  const needsMaintenance = useMemo(() => getMaintenanceDue(), [assets, getMaintenanceDue]);
+  const checkedOut = useMemo(() => assets.filter(a => a.currentHolder), [assets]);
+  const totalMaintenanceCost = useMemo(() => getTotalMaintenanceCost(), [assets, getTotalMaintenanceCost]);
 
   const pickImage = async () => {
     const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
@@ -152,7 +295,7 @@ export default function AssetInventoryScreen() {
     
     if (!save.acquire()) return;
     try {
-      await store.addAsset({
+      await addAsset({
         name: formData.name, description: formData.description, category: formData.category as any,
         purchaseDate: formData.purchaseDate ? new Date(formData.purchaseDate) : new Date(),
         purchaseCost: formData.purchaseCost ? parseFloat(formData.purchaseCost) : undefined,
@@ -179,7 +322,7 @@ export default function AssetInventoryScreen() {
     
     if (!save.acquire()) return;
     try {
-      await store.transferAsset(selectedAsset.id, {
+      await transferAsset(selectedAsset.id, {
         from: selectedAsset.currentHolder || t.asset?.storage || 'Storage', to: formData.to,
         purpose: formData.purpose, expectedReturn: formData.expectedReturn ? new Date(formData.expectedReturn) : undefined,
         notes: formData.notes,
@@ -202,7 +345,7 @@ export default function AssetInventoryScreen() {
     
     if (!save.acquire()) return;
     try {
-      await store.returnAsset(selectedAsset.id);
+      await returnAsset(selectedAsset.id);
       Alert.alert(t.asset?.success || 'Success', t.asset?.returnToStorage || 'Asset returned to storage');
       save.complete();
       save.release();
@@ -250,7 +393,7 @@ export default function AssetInventoryScreen() {
         } catch {}
       }
 
-      await store.addMaintenance(selectedAsset.id, maintenanceRecord, save.id(`maintenance:${selectedAsset.id}`));
+      await addMaintenance(selectedAsset.id, maintenanceRecord, save.id(`maintenance:${selectedAsset.id}`));
       Alert.alert(t.asset?.success || 'Success', t.asset?.maintenanceAdded || 'Maintenance record added successfully');
       save.complete();
       save.release();
@@ -262,7 +405,7 @@ export default function AssetInventoryScreen() {
     finally { save.release(); }
   };
 
-  const handleDelete = (id: string) => {
+  const handleDelete = useCallback((id: string) => {
     if (!canManageAssets) return Alert.alert(t.asset?.error || 'Error', assetDeletePermissionMessage);
     Alert.alert(t.asset?.deleteAsset || 'Delete Asset', t.asset?.deleteConfirmation || 'Are you sure? This cannot be undone.', [
       { text: t.asset?.cancel || 'Cancel', style: 'cancel' },
@@ -270,7 +413,7 @@ export default function AssetInventoryScreen() {
         text: t.asset?.delete || 'Delete', style: 'destructive', 
         onPress: async () => {
           try {
-            await store.deleteAsset(id);
+            await deleteAsset(id);
             Alert.alert(t.asset?.success || 'Success', t.asset?.assetDeleted || 'Asset deleted');
           } catch (error) {
             console.error('Failed to delete asset:', error);
@@ -279,9 +422,9 @@ export default function AssetInventoryScreen() {
         }
       }
     ]);
-  };
+  }, [canManageAssets, deleteAsset, t.asset]);
 
-  const openModal = (type: ModalType, asset?: Asset) => {
+  const openModal = useCallback((type: ModalType, asset?: Asset) => {
     if (!save.reset()) return;
     if (!canManageAssets && ['add', 'transfer', 'return'].includes(type)) {
       Alert.alert(t.asset?.error || 'Error', assetManagementPermissionMessage);
@@ -299,13 +442,13 @@ export default function AssetInventoryScreen() {
       }
     }
     setModalVisible(true);
-  };
+  }, [save, canManageAssets, canLogMaintenance, t.asset]);
 
   const handleBarCodeScanned = ({ data }: { data: string }) => {
     if (scanned) return;
     setScanned(true);
     
-    const asset = store.scanQRCode(data);
+    const asset = scanQRCode(data);
     if (asset) {
       closeModal();
       setTimeout(() => {
@@ -320,77 +463,91 @@ export default function AssetInventoryScreen() {
     }
   };
 
-  const AssetCard = ({ asset }: { asset: Asset }) => {
-    const isOverdue = asset.transferHistory.some(t => 
-      t.expectedReturn && !t.returned && new Date(t.expectedReturn) < new Date()
-    );
-    const utilization = store.getAssetUtilization(asset.id);
+  const assetCardLabels = useMemo<AssetCardLabels>(() => ({
+    maintCost: t.asset?.maintCost || 'Maint. Cost',
+    assetQRCode: t.asset?.assetQRCode || 'Asset QR code',
+    deleteAsset: t.asset?.deleteAsset || t.actions.delete,
+    inStorage: t.asset?.inStorage || 'In Storage',
+    overdue: t.asset?.overdue || 'OVERDUE',
+    util: t.asset?.util || 'util',
+    transfer: t.asset?.transfer || 'Transfer',
+    return: t.asset?.return || 'Return',
+    log: t.asset?.log || 'Log',
+  }), [t.asset, t.actions.delete]);
 
-    return (
-      <View style={styles.card}>
-        <TouchableOpacity onPress={() => openModal('history', asset)} style={styles.cardHeader}>
-          <View style={styles.cardTitle}>
-            {asset.photos[0] && <Image source={{ uri: asset.photos[0] }} style={styles.assetImage} />}
-            <View style={styles.cardInfo}>
-              <Text style={styles.cardName}>{asset.name}</Text>
-              <Text style={styles.cardMeta}>{asset.category} {asset.serialNumber && `• SN: ${asset.serialNumber}`}</Text>
-              <Text style={styles.conditionText}>{asset.condition}</Text>
-              {asset.totalMaintenanceCost > 0 && (
-                <Text style={styles.costText}>{t.asset?.maintCost || 'Maint. Cost'}: ${asset.totalMaintenanceCost.toFixed(2)}</Text>
-              )}
-            </View>
-          </View>
-          <View style={styles.cardActions}>
-            <TouchableOpacity
-              onPress={(event) => { event.stopPropagation(); openModal('qr-view', asset); }}
-              style={styles.iconButton}
-              accessibilityRole="button"
-              accessibilityLabel={t.asset?.assetQRCode || 'Asset QR code'}
-            >
-              <Ionicons name="qr-code-outline" size={20} color={farmSurfaceColors.secondaryText} />
-            </TouchableOpacity>
-            {canManageAssets && (
-              <TouchableOpacity
-                onPress={(event) => { event.stopPropagation(); handleDelete(asset.id); }}
-                style={styles.iconButton}
-                accessibilityRole="button"
-                accessibilityLabel={t.asset?.deleteAsset || t.actions.delete}
-              >
-                <Ionicons name="trash-outline" size={20} color={farmSurfaceColors.danger} />
-              </TouchableOpacity>
-            )}
-          </View>
+  const renderAssetItem = useCallback(({ item }: { item: Asset }) => (
+    <AssetCard
+      asset={item}
+      utilization={getAssetUtilization(item.id)}
+      canManageAssets={canManageAssets}
+      labels={assetCardLabels}
+      onOpenModal={openModal}
+      onDelete={handleDelete}
+    />
+  ), [getAssetUtilization, canManageAssets, assetCardLabels, openModal, handleDelete]);
+
+  const dashboardItems = useMemo<DashboardListItem[]>(() => {
+    const items: DashboardListItem[] = [];
+    if (needsMaintenance.length > 0) {
+      items.push({
+        kind: 'header',
+        id: 'header:maintenance',
+        title: `${t.asset?.needsAttention || 'Needs Attention'} (${needsMaintenance.length})`,
+      });
+      const visibleMaintenance = needsMaintenance.slice(0, maintenanceListExpanded ? needsMaintenance.length : 2);
+      visibleMaintenance.forEach((asset) => {
+        items.push({ kind: 'asset', id: `maintenance:${asset.id}`, asset });
+      });
+      if (needsMaintenance.length > 2) {
+        items.push({ kind: 'maintenanceToggle', id: 'toggle:maintenance' });
+      }
+    }
+    if (checkedOut.length > 0) {
+      items.push({
+        kind: 'header',
+        id: 'header:checkedOut',
+        title: `${t.asset?.currentlyCheckedOut || 'Currently Checked Out'} (${checkedOut.length})`,
+      });
+      checkedOut.forEach((asset) => {
+        items.push({ kind: 'asset', id: `checkedOut:${asset.id}`, asset });
+      });
+    }
+    return items;
+  }, [needsMaintenance, maintenanceListExpanded, checkedOut, t.asset?.needsAttention, t.asset?.currentlyCheckedOut]);
+
+  const renderDashboardItem = useCallback(({ item }: { item: DashboardListItem }) => {
+    if (item.kind === 'header') {
+      return (
+        <View style={styles.sectionHeader}>
+          <Text style={styles.sectionTitle}>{item.title}</Text>
+        </View>
+      );
+    }
+    if (item.kind === 'maintenanceToggle') {
+      return (
+        <TouchableOpacity
+          style={[styles.maintenanceListToggle, { marginBottom: 12 }]}
+          onPress={() => setMaintenanceListExpanded((expanded) => !expanded)}
+          accessibilityRole="button"
+        >
+          <Text style={styles.maintenanceListToggleText}>
+            {maintenanceListExpanded ? t.inventory.showLess : t.inventory.showAllLowStock}
+          </Text>
+          <Ionicons name={maintenanceListExpanded ? 'chevron-up' : 'chevron-down'} size={16} color={farmSurfaceColors.text} />
         </TouchableOpacity>
-
-        <View style={styles.holderSection}>
-          <Text style={styles.holderText}>{asset.currentHolder || t.asset?.inStorage || 'In Storage'}</Text>
-          {isOverdue && <View style={styles.overdueTag}><Text style={styles.overdueText}>{t.asset?.overdue || 'OVERDUE'}</Text></View>}
-          {utilization > 0 && (
-            <View style={styles.utilizationTag}>
-              <Text style={styles.utilizationText}>{utilization}% {t.asset?.util || 'util'}</Text>
-            </View>
-          )}
-        </View>
-
-        <View style={styles.actions}>
-          {canManageAssets && (
-            <TouchableOpacity style={styles.actionBtn} onPress={() => openModal('transfer', asset)}>
-              <Text style={styles.actionText}>{t.asset?.transfer || 'Transfer'}</Text>
-            </TouchableOpacity>
-          )}
-          {canManageAssets && asset.currentHolder && (
-            <TouchableOpacity style={styles.actionBtn}
-              onPress={() => { setSelectedAsset(asset); openModal('return'); }}>
-              <Text style={styles.actionText}>{t.asset?.return || 'Return'}</Text>
-            </TouchableOpacity>
-          )}
-          <TouchableOpacity style={[styles.actionBtn, styles.actionBtnSec]} onPress={() => openModal('maintenance', asset)}>
-            <Text style={[styles.actionText, styles.actionTextSec]}>{t.asset?.log || 'Log'}</Text>
-          </TouchableOpacity>
-        </View>
-      </View>
+      );
+    }
+    return (
+      <AssetCard
+        asset={item.asset}
+        utilization={getAssetUtilization(item.asset.id)}
+        canManageAssets={canManageAssets}
+        labels={assetCardLabels}
+        onOpenModal={openModal}
+        onDelete={handleDelete}
+      />
     );
-  };
+  }, [maintenanceListExpanded, t.inventory.showLess, t.inventory.showAllLowStock, getAssetUtilization, canManageAssets, assetCardLabels, openModal, handleDelete]);
 
   const renderQRViewModal = () => {
     if (!selectedAsset) return null;
@@ -457,7 +614,7 @@ export default function AssetInventoryScreen() {
   const renderHistoryModal = () => {
     if (!selectedAsset) return null;
     const totalCost = selectedAsset.totalMaintenanceCost;
-    const frequency = store.getMaintenanceFrequency(selectedAsset.id);
+    const frequency = getMaintenanceFrequency(selectedAsset.id);
     
     return (
       <ScrollView style={styles.historyScroll} contentContainerStyle={styles.historyScrollContent}>
@@ -577,7 +734,7 @@ export default function AssetInventoryScreen() {
     </View>
   );
 
-  if (store.loading) {
+  if (loading) {
     return (
       <View style={styles.outerContainer}>
         <StatusBar barStyle="dark-content" />
@@ -651,15 +808,20 @@ export default function AssetInventoryScreen() {
           </View>
         )}
 
-        <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
-          {activeTab === 'dashboard' && (
-            <>
+        {activeTab === 'dashboard' ? (
+          <FlatList<DashboardListItem>
+            data={dashboardItems}
+            keyExtractor={assetKeyExtractor}
+            renderItem={renderDashboardItem}
+            contentContainerStyle={styles.scroll}
+            showsVerticalScrollIndicator={false}
+            ListHeaderComponent={(
               <View style={styles.metricsGrid}>
                 {[
-                  { label: t.asset?.totalAssets || 'Total Assets', value: store.assets.length },
+                  { label: t.asset?.totalAssets || 'Total Assets', value: assets.length },
                   { label: t.asset?.needsMaintenance || 'Needs Maintenance', value: needsMaintenance.length },
                   { label: t.asset?.checkedOut || 'Checked Out', value: checkedOut.length },
-                  { label: t.asset?.totalMaintenanceCost || 'Total Maint. Cost', value: `${store.getTotalMaintenanceCost().toFixed(0)}` },
+                  { label: t.asset?.totalMaintenanceCost || 'Total Maint. Cost', value: `${totalMaintenanceCost.toFixed(0)}` },
                 ].map((m, i) => (
                   <View key={i} style={styles.metricCard}>
                     <Text style={styles.metricLabel}>{m.label}</Text>
@@ -667,67 +829,29 @@ export default function AssetInventoryScreen() {
                   </View>
                 ))}
               </View>
-
-              {needsMaintenance.length > 0 && (
-                <View style={styles.section}>
-                  <View style={styles.sectionHeader}>
-                    <Text style={styles.sectionTitle}>{t.asset?.needsAttention || 'Needs Attention'} ({needsMaintenance.length})</Text>
-                  </View>
-                  <FlatList
-                    data={needsMaintenance.slice(0, maintenanceListExpanded ? needsMaintenance.length : 2)}
-                    keyExtractor={(item) => item.id}
-                    scrollEnabled={false}
-                    renderItem={({ item }) => <AssetCard asset={item} />}
-                  />
-                  {needsMaintenance.length > 2 && (
-                    <TouchableOpacity
-                      style={styles.maintenanceListToggle}
-                      onPress={() => setMaintenanceListExpanded((expanded) => !expanded)}
-                      accessibilityRole="button"
-                    >
-                      <Text style={styles.maintenanceListToggleText}>
-                        {maintenanceListExpanded ? t.inventory.showLess : t.inventory.showAllLowStock}
-                      </Text>
-                      <Ionicons name={maintenanceListExpanded ? 'chevron-up' : 'chevron-down'} size={16} color={farmSurfaceColors.text} />
-                    </TouchableOpacity>
-                  )}
-                </View>
-              )}
-
-              {checkedOut.length > 0 && (
-                <View style={styles.section}>
-                  <View style={styles.sectionHeader}>
-                    <Text style={styles.sectionTitle}>{t.asset?.currentlyCheckedOut || 'Currently Checked Out'} ({checkedOut.length})</Text>
-                  </View>
-                  <FlatList
-                    data={checkedOut}
-                    keyExtractor={(item) => item.id}
-                    scrollEnabled={false}
-                    renderItem={({ item }) => <AssetCard asset={item} />}
-                  />
-                </View>
-              )}
-            </>
-          )}
-
-          {activeTab === 'all' && (
-            filteredAssets.length === 0 ? (
+            )}
+          />
+        ) : (
+          <FlatList<Asset>
+            data={filteredAssets}
+            keyExtractor={assetKeyExtractor}
+            renderItem={renderAssetItem}
+            contentContainerStyle={styles.scroll}
+            showsVerticalScrollIndicator={false}
+            initialNumToRender={10}
+            maxToRenderPerBatch={10}
+            windowSize={7}
+            removeClippedSubviews={Platform.OS === 'android'}
+            ListEmptyComponent={(
               <View style={styles.empty}>
                 <Text style={styles.emptyTitle}>{t.asset?.noAssets || 'No Assets'}</Text>
                 <Text style={styles.emptySub}>
                   {searchQuery || categoryFilter ? t.asset?.noMatchingAssets || 'No assets match your filters' : t.asset?.addAssetsToStart || 'Add assets to start tracking'}
                 </Text>
               </View>
-            ) : (
-              <FlatList
-                data={filteredAssets}
-                keyExtractor={(item) => item.id}
-                scrollEnabled={false}
-                renderItem={({ item }) => <AssetCard asset={item} />}
-              />
-            )
-          )}
-        </ScrollView>
+            )}
+          />
+        )}
       </View>
 
       <Modal visible={categoryModalVisible} animationType="fade" transparent onRequestClose={() => setCategoryModalVisible(false)}>

@@ -1,5 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useMemo } from 'react';
+import { memo, useMemo } from 'react';
 import { Text, TouchableOpacity, View } from 'react-native';
 import { getPondPlSupplier, isPondCycleActive, type Pond } from '../../app/store/pondStore';
 import { useLanguage } from '../../context/LanguageContext';
@@ -36,7 +36,7 @@ function LogIndicator({ label, status, logged }: { label: string; status: string
   );
 }
 
-export function PondCard({ calculateMetrics, router, canEditPonds, openBaselineEditModal, handleEndPondCycle, handleDeletePond, pond, timeZone, logDate }: Props) {
+export const PondCard = memo(function PondCard({ calculateMetrics, router, canEditPonds, openBaselineEditModal, handleEndPondCycle, handleDeletePond, pond, timeZone, logDate }: Props) {
   const { currentLanguage, t } = useLanguage();
   const copy = pondDetailTranslations[currentLanguage];
   const { doc, currentPopulation } = useMemo(() => calculateMetrics(pond), [calculateMetrics, pond]);
@@ -134,4 +134,4 @@ export function PondCard({ calculateMetrics, router, canEditPonds, openBaselineE
       )}
     </View>
   );
-}
+});

@@ -4,9 +4,10 @@ import FarmPageHeader from './components/FarmPageHeader';
 import { AppAlert as Alert } from '../components/alerts/appAlert';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { memo, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, ScrollView, StatusBar, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useShallow } from 'zustand/react/shallow';
 import { useAuth } from '../context/AuthContext';
 import { useCurrency } from '../context/CurrencyContext';
 import { useLanguage } from '../context/LanguageContext';
@@ -40,6 +41,69 @@ const formatDate = (value?: string) => {
   return date.toLocaleDateString('en-US', { day: '2-digit', month: 'short', year: 'numeric' });
 };
 
+const MetricCard = memo(function MetricCard({
+  label,
+  value,
+  subtext,
+  tone = 'default',
+}: {
+  label: string;
+  value: string;
+  subtext?: string;
+  tone?: 'default' | 'good' | 'danger';
+}) {
+  return (
+    <View style={[styles.metricCard, tone === 'good' && styles.metricGood, tone === 'danger' && styles.metricDanger]}>
+      <Text style={styles.metricLabel}>{label}</Text>
+      <Text style={[styles.metricValue, tone === 'danger' && styles.dangerText]} numberOfLines={1}>{value}</Text>
+      {!!subtext && <Text style={styles.metricSubtext}>{subtext}</Text>}
+    </View>
+  );
+});
+
+const Section = memo(function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <View style={styles.section}>
+      <Text style={styles.sectionTitle}>{title}</Text>
+      {children}
+    </View>
+  );
+});
+
+const Detail = memo(function Detail({ label, value }: { label: string; value: string }) {
+  return (
+    <View style={styles.detailItem}>
+      <Text style={styles.detailLabel}>{label}</Text>
+      <Text style={styles.detailValue}>{value}</Text>
+    </View>
+  );
+});
+
+const CostRow = memo(function CostRow({
+  label,
+  value,
+  total,
+  formatCurrency,
+}: {
+  label: string;
+  value: number;
+  total: number;
+  formatCurrency: (amount: number) => string;
+}) {
+  const percentage = total > 0 ? Math.min(100, (value / total) * 100) : 0;
+  return (
+    <View style={styles.costRow}>
+      <View style={styles.costHeader}>
+        <Text style={styles.costLabel}>{label}</Text>
+        <Text style={styles.costValue}>{formatCurrency(value)}</Text>
+      </View>
+      <View style={styles.progressTrack}>
+        <View style={[styles.progressFill, { width: `${percentage}%` }]} />
+      </View>
+    </View>
+  );
+});
+
 export default function CycleReportScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -52,9 +116,6 @@ export default function CycleReportScreen() {
   const [expenses, setExpenses] = useState<Expense[]>([]);
   const [loadingFinance, setLoadingFinance] = useState(true);
   const [financeError, setFinanceError] = useState(false);
-  const inventoryLoading = useFeedAdditiveStore(state => state.loading);
-  const assetsLoading = useAssetStore(state => state.loading);
-  const assetsError = useAssetStore(state => state.error);
   const [exportingPdf, setExportingPdf] = useState(false);
   const [expandedPondIds, setExpandedPondIds] = useState<Set<string>>(() => new Set());
 
@@ -63,13 +124,42 @@ export default function CycleReportScreen() {
     ponds,
     harvestRecords,
     calculatePondMetricsWithHarvest,
-  } = usePondStore();
-  const feeds = useFeedAdditiveStore((state) => state.feeds);
-  const additives = useFeedAdditiveStore((state) => state.additives);
-  const initializeFeedInventory = useFeedAdditiveStore((state) => state.initializeForCompany);
-  const assets = useAssetStore((state) => state.assets);
-  const initializeAssets = useAssetStore((state) => state.initializeForCompany);
-  const cleanupAssets = useAssetStore((state) => state.cleanup);
+  } = usePondStore(
+    useShallow((state) => ({
+      cycles: state.cycles,
+      ponds: state.ponds,
+      harvestRecords: state.harvestRecords,
+      calculatePondMetricsWithHarvest: state.calculatePondMetricsWithHarvest,
+    })),
+  );
+  const {
+    feeds,
+    additives,
+    loading: inventoryLoading,
+    initializeForCompany: initializeFeedInventory,
+  } = useFeedAdditiveStore(
+    useShallow((state) => ({
+      feeds: state.feeds,
+      additives: state.additives,
+      loading: state.loading,
+      initializeForCompany: state.initializeForCompany,
+    })),
+  );
+  const {
+    assets,
+    loading: assetsLoading,
+    error: assetsError,
+    initializeForCompany: initializeAssets,
+    cleanup: cleanupAssets,
+  } = useAssetStore(
+    useShallow((state) => ({
+      assets: state.assets,
+      loading: state.loading,
+      error: state.error,
+      initializeForCompany: state.initializeForCompany,
+      cleanup: state.cleanup,
+    })),
+  );
 
   const hasFinanceAccess = hasFarmPermission(user, 'viewReports', company?.ownerId)
     && hasFarmPermission(user, 'viewFinance', company?.ownerId);
@@ -181,31 +271,6 @@ export default function CycleReportScreen() {
       return next;
     });
   };
-
-  const MetricCard = ({
-    label,
-    value,
-    subtext,
-    tone = 'default',
-  }: {
-    label: string;
-    value: string;
-    subtext?: string;
-    tone?: 'default' | 'good' | 'danger';
-  }) => (
-    <View style={[styles.metricCard, tone === 'good' && styles.metricGood, tone === 'danger' && styles.metricDanger]}>
-      <Text style={styles.metricLabel}>{label}</Text>
-      <Text style={[styles.metricValue, tone === 'danger' && styles.dangerText]} numberOfLines={1}>{value}</Text>
-      {!!subtext && <Text style={styles.metricSubtext}>{subtext}</Text>}
-    </View>
-  );
-
-  const Section = ({ title, children }: { title: string; children: React.ReactNode }) => (
-    <View style={styles.section}>
-      <Text style={styles.sectionTitle}>{title}</Text>
-      {children}
-    </View>
-  );
 
   const renderOverview = () => {
     if (!report) return null;
@@ -340,28 +405,6 @@ export default function CycleReportScreen() {
     );
   };
 
-  const Detail = ({ label, value }: { label: string; value: string }) => (
-    <View style={styles.detailItem}>
-      <Text style={styles.detailLabel}>{label}</Text>
-      <Text style={styles.detailValue}>{value}</Text>
-    </View>
-  );
-
-  const CostRow = ({ label, value, total }: { label: string; value: number; total: number }) => {
-    const percentage = total > 0 ? Math.min(100, (value / total) * 100) : 0;
-    return (
-      <View style={styles.costRow}>
-        <View style={styles.costHeader}>
-          <Text style={styles.costLabel}>{label}</Text>
-          <Text style={styles.costValue}>{formatCurrency(value)}</Text>
-        </View>
-        <View style={styles.progressTrack}>
-          <View style={[styles.progressFill, { width: `${percentage}%` }]} />
-        </View>
-      </View>
-    );
-  };
-
   const renderCosts = () => {
     if (!report) return null;
     const total = report.totals.costs.total;
@@ -370,10 +413,10 @@ export default function CycleReportScreen() {
         <Section title={t.cycleReport.sections.costBreakdown}>
           <Text>Maintenance includes Finance entries only. Post each asset maintenance cost once in Finance.</Text>
           <View style={styles.costCard}>
-            <CostRow label={t.cycleReport.costs.feed} value={report.totals.costs.feed} total={total} />
-            <CostRow label={t.cycleReport.costs.additives} value={report.totals.costs.additives} total={total} />
-            <CostRow label={t.cycleReport.costs.maintenance} value={report.totals.costs.maintenance} total={total} />
-            <CostRow label={t.cycleReport.costs.manualExpenses} value={report.totals.costs.manualExpenses} total={total} />
+            <CostRow label={t.cycleReport.costs.feed} value={report.totals.costs.feed} total={total} formatCurrency={formatCurrency} />
+            <CostRow label={t.cycleReport.costs.additives} value={report.totals.costs.additives} total={total} formatCurrency={formatCurrency} />
+            <CostRow label={t.cycleReport.costs.maintenance} value={report.totals.costs.maintenance} total={total} formatCurrency={formatCurrency} />
+            <CostRow label={t.cycleReport.costs.manualExpenses} value={report.totals.costs.manualExpenses} total={total} formatCurrency={formatCurrency} />
             <View style={styles.costTotalRow}>
               <Text style={styles.costTotalLabel}>{t.cycleReport.metrics.totalCost}</Text>
               <Text style={styles.costTotalValue}>{formatCurrency(total)}</Text>
