@@ -1,7 +1,7 @@
 "use client";
 
-import "@/app/globals.css";
-import { useMemo, useState } from "react";
+import "@/app/public-content.css";
+import { useCallback, useMemo, useRef, useState } from "react";
 import type { ChangeEvent, FormEvent } from "react";
 import Image from "@/components/ResourceImage";
 import Link from "next/link";
@@ -21,8 +21,25 @@ export default function ResourcesHub({ articles, locale = "en" }: ResourcesHubPr
 
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState(allCategory);
+  const [fullSearchIndex, setFullSearchIndex] = useState<Record<string, string> | null>(null);
+  const searchIndexRequestedRef = useRef(false);
+
+  const loadFullSearchIndex = useCallback(() => {
+    if (searchIndexRequestedRef.current) return;
+    searchIndexRequestedRef.current = true;
+    void fetch(`/search-index/${locale}.json`)
+      .then((response) => (response.ok ? response.json() : null))
+      .then((data: Record<string, string> | null) => {
+        if (data && typeof data === "object") setFullSearchIndex(data);
+        else searchIndexRequestedRef.current = false;
+      })
+      .catch(() => {
+        searchIndexRequestedRef.current = false;
+      });
+  }, [locale]);
 
   const handleSearchInput = (event: ChangeEvent<HTMLInputElement> | FormEvent<HTMLInputElement>) => {
+    loadFullSearchIndex();
     setQuery(event.currentTarget.value);
   };
 
@@ -41,11 +58,12 @@ export default function ResourcesHub({ articles, locale = "en" }: ResourcesHubPr
 
     return sortedArticles.filter(article => {
       const matchesCategory = category === allCategory || article.section === category;
-      const matchesQuery = !normalizedQuery || article.searchText.includes(normalizedQuery);
+      const searchableText = fullSearchIndex?.[article.slug] ?? article.searchText;
+      const matchesQuery = !normalizedQuery || searchableText.includes(normalizedQuery);
 
       return matchesCategory && matchesQuery;
     });
-  }, [sortedArticles, category, query, allCategory]);
+  }, [sortedArticles, category, query, allCategory, fullSearchIndex]);
 
   return (
     <section id="library" className="section" style={{ background: "var(--white)", paddingTop: "128px" }}>
@@ -64,6 +82,7 @@ export default function ResourcesHub({ articles, locale = "en" }: ResourcesHubPr
             type="search"
             aria-label={isId ? "Cari panduan" : isTh ? "ค้นหาคู่มือ" : isVi ? "Tìm cẩm nang" : "Search guides"}
             value={query}
+            onFocus={loadFullSearchIndex}
             onChange={handleSearchInput}
             onInput={handleSearchInput}
             placeholder={

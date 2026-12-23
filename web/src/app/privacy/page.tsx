@@ -1,4 +1,4 @@
-import '@/app/globals.css';
+import "@/app/public-content.css";
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import Navbar from '@/components/Navbar';

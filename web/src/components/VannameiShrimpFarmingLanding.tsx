@@ -1,4 +1,4 @@
-import "@/app/globals.css";
+import "@/app/public-content.css";
 import Link from "next/link";
 import { Zap, BarChart3, Droplets, Database } from "lucide-react";
 import ProductHero from "./landing/ProductHero";

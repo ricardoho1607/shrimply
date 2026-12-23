@@ -74,8 +74,15 @@ export default function EarnPage({ locale }: { locale: Locale }) {
           </div>
         </div>
         <div className="product-art">
-          <Image priority src="/assets/pond-referrals.webp" width={1152} height={864}
-            alt={id ? 'Teknisi menunjukkan Shrimply kepada pemilik tambak udang.' : 'A technician shares Shrimply with a shrimp farm owner by the ponds.'} />
+          <picture>
+            <source
+              type="image/webp"
+              srcSet="/assets/pond-referrals-480.webp 480w, /assets/pond-referrals-960.webp 960w, /assets/pond-referrals.webp 1152w"
+              sizes="(max-width: 800px) 100vw, 50vw"
+            />
+            <Image priority src="/assets/pond-referrals.webp" width={1152} height={864}
+              alt={id ? 'Teknisi menunjukkan Shrimply kepada pemilik tambak udang.' : 'A technician shares Shrimply with a shrimp farm owner by the ponds.'} />
+          </picture>
         </div>
       </section>
       <ol className={styles.steps}>

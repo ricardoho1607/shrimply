@@ -3,9 +3,9 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "predev": "node ../scripts/sync-web-pdf-generators.cjs",
+    "predev": "node ../scripts/sync-web-pdf-generators.cjs && node scripts/generate-resource-search-index.cjs",
     "dev": "next dev --webpack",
-    "prebuild": "npm run test:permissions && node ../scripts/sync-web-pdf-generators.cjs && node scripts/validate-public-env.cjs",
+    "prebuild": "npm run test:permissions && node ../scripts/sync-web-pdf-generators.cjs && node scripts/generate-resource-search-index.cjs && node scripts/validate-public-env.cjs",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",

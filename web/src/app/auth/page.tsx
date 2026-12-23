@@ -3,7 +3,7 @@ import { getUserErrorMessage } from '@/lib/userError';
 import './sign-in.css';
 import React, { Suspense, useEffect, useRef, useState } from 'react';
 import { LogIn, ArrowLeft, Eye, EyeOff, Lock, Mail, ShieldCheck } from 'lucide-react';
-import { useAuth } from '@/contexts/AuthContext';
+import { useAuth } from '@/contexts/authContextStore';
 import { useAuthLanguage } from '@/contexts/LanguageContext';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
@@ -173,6 +173,8 @@ export default function AuthPage() {
               height={253}
               alt="Shrimply"
               className="auth-logo"
+              priority
+              fetchPriority="high"
             />
             <div>
               <p className="auth-kicker">{t.auth.portalNote || 'Official Shrimply Portal'}</p>
@@ -208,6 +210,8 @@ export default function AuthPage() {
               height={253}
               alt="Shrimply"
               className="mobile-auth-logo"
+              priority
+              fetchPriority="high"
             />
           </div>
 

@@ -5,16 +5,15 @@ import { ResourceEditorialLink, ResourceReviewStatus } from "@/components/Resour
 import RecordResourceWithShrimply from "@/components/RecordResourceWithShrimply";
 import ResourceKeyTakeaways from "@/components/ResourceKeyTakeaways";
 import { bioflocRoundTankSlug } from "@/data/bioflocRoundTank";
-import "@/app/globals.css";
+import "@/app/public-content.css";
 import type { Metadata } from "next";
 import Image from "@/components/ResourceImage";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import Cursor from "@/components/Cursor";
+import DynamicResourceCalculator from "@/components/DynamicResourceCalculator";
 import FooterID from "@/components/FooterID";
 import NavbarID from "@/components/NavbarID";
-import StockingDensityCalculator from "@/components/StockingDensityCalculator";
-import ShrimpFeedCalculator from "@/components/ShrimpFeedCalculator";
 import { resourceLanguagePaths, canonicalUrl, seoMetadataID } from "@/config/seo";
 import { SITE_CONFIG } from "@/config/site";
 import { brackishWaterResource } from "@/data/vannameiBrackishWater";
@@ -309,7 +308,8 @@ export default async function ResourceArticlePageID({ params }: ResourcePageProp
       alt={article.image.alt}
       width={article.image.width}
       height={article.image.height}
-      loading={article.imageBeforeQuickAnswer ? "eager" : undefined}
+      priority
+      fetchPriority="high"
       style={{
         width: "100%",
         aspectRatio: article.slug === emsResourceSlug ? undefined : "16 / 9",
@@ -507,11 +507,7 @@ export default async function ResourceArticlePageID({ params }: ResourcePageProp
                         ) : null}
                         {section.calculator || section.heading.toLowerCase().includes("kalkulator") || section.heading.toLowerCase().includes("calculator") ? (
                           <div id="calculator" style={{ marginTop: "16px", scrollMarginTop: "100px" }}>
-                            {article.slug === "vannamei-feeding-rate" ? (
-                              <ShrimpFeedCalculator locale="id" />
-                            ) : (
-                              <StockingDensityCalculator locale="id" />
-                            )}
+                            <DynamicResourceCalculator kind={article.slug === "vannamei-feeding-rate" ? "feed" : "stocking"} locale="id" />
                           </div>
                         ) : null}
                       </div>

@@ -1,5 +1,3 @@
-"use client";
-
 import Link from 'next/link';
 import FooterToolsLinks from './FooterToolsLinks';
 import styles from './FooterTools.module.css';

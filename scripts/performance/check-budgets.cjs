@@ -14,7 +14,12 @@ function checkBudgets(root) {
   return [...PORTAL_ROUTES, ...PUBLIC_ROUTES].map(route => {
     const file = path.join(root, route === '/' ? 'index.html' : route.slice(1) + '.html');
     const html = fs.readFileSync(file, 'utf8');
-    const scripts = [...new Set([...html.matchAll(/<script[^>]+src="([^"]+)"/g)].map(m => m[1]).filter(src => src.startsWith('/_next/')))];
+    const scripts = [...new Set(
+      [...html.matchAll(/<script\b([^>]*)>/g)]
+        .filter(m => !/\bnoModule\b/i.test(m[1]))
+        .map(m => m[1].match(/\bsrc="([^"]+)"/)?.[1])
+        .filter(src => src && src.startsWith('/_next/')),
+    )];
     if (!scripts.length) throw Error(`No built JavaScript found for ${route}`);
     const jsBytes = scripts.reduce((sum, src) => sum + gzipSize(path.join(root, src)), 0);
     const isPublic = PUBLIC_ROUTES.includes(route);

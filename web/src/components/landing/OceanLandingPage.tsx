@@ -146,7 +146,14 @@ export default function OceanLandingPage({ locale = 'en' }: { locale?: LandingLo
           <p className="section-intro">{c.workflowIntro}</p>
         </div>
         <div className="field-guide">
-          <Image className="field-art" loading="lazy" fetchPriority="low" src="/assets/pond-rounds.webp" width={1050} height={1050} alt="" />
+          <picture style={{ display: 'block' }}>
+            <source
+              type="image/webp"
+              srcSet="/assets/pond-rounds-480.webp 480w, /assets/pond-rounds-960.webp 960w, /assets/pond-rounds.webp 1050w"
+              sizes="(max-width: 900px) 100vw, 48vw"
+            />
+            <Image className="field-art" loading="lazy" fetchPriority="low" src="/assets/pond-rounds.webp" width={1050} height={1050} alt="" />
+          </picture>
           <div>
             <div className="steps">
               {c.steps.map((step, index) => (

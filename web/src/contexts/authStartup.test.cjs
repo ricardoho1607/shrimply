@@ -6,7 +6,13 @@ const test = require('node:test');
 const ts = require('typescript');
 
 const authContext = fs.readFileSync(path.join(__dirname, 'AuthContext.tsx'), 'utf8');
-const firebaseClient = fs.readFileSync(path.join(__dirname, '../lib/firebase.ts'), 'utf8');
+const authContextStore = fs.readFileSync(path.join(__dirname, 'authContextStore.ts'), 'utf8');
+const firebaseClient = [
+  '../lib/firebaseApp.ts',
+  '../lib/firebaseAuth.ts',
+  '../lib/firebaseFirestore.ts',
+  '../lib/firebase.ts',
+].map((relativePath) => fs.readFileSync(path.join(__dirname, relativePath), 'utf8')).join('\n');
 const authPage = fs.readFileSync(path.join(__dirname, '../app/auth/page.tsx'), 'utf8');
 const authLayout = fs.readFileSync(path.join(__dirname, '../app/auth/layout.tsx'), 'utf8');
 const dashboardLayout = fs.readFileSync(path.join(__dirname, '../app/dashboard/layout.tsx'), 'utf8');
@@ -140,7 +146,7 @@ test('portal navigation retains one provider across auth, setup, and dashboard r
 });
 
 test('company hydration is reported separately from secure auth initialization', () => {
-  assert.match(authContext, /companyLoading:\s*boolean/);
+  assert.match(`${authContext}\n${authContextStore}`, /companyLoading:\s*boolean/);
   assert.match(authContext, /const companyLoading = !!user\?\.companyId && !companyResolved/);
   assert.match(authContext, /companyLoading,/);
   assert.match(authContext, /loading:\s*loading\s*\|\|\s*initializing,/);
@@ -396,6 +402,13 @@ function createAuthHarness(initialFirebaseUser = null, optionsOrRuntime = null) 
       return {
         getFunctions: () => ({}),
         httpsCallable: () => async () => ({ data: {} }),
+      };
+    }
+    if (id === './authContextStore') {
+      const AuthContext = mockReact.createContext(undefined);
+      return {
+        AuthContext,
+        useAuth: () => mockReact.useContext(AuthContext),
       };
     }
     if (id === '@/lib/webSessionCache') return { clearWebSessionCache() { cacheClearCount++; } };
@@ -745,7 +758,7 @@ async function runAuthPageTest(authContextState, nextAuthContextState = null, { 
   new Function('module', 'exports', 'require', compiledAuthPage)(authPageMod, authPageMod.exports, (id) => {
     if (id === 'react') return mockReact;
     if (id === 'lucide-react') return new Proxy({}, { get: () => () => null });
-    if (id === '@/contexts/AuthContext') {
+    if (id === '@/contexts/AuthContext' || id === '@/contexts/authContextStore') {
       return {
         useAuth: () => currentAuthState,
       };

@@ -11,10 +11,11 @@ test('performance gate accepts small builds and rejects oversized scripts and pu
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   fs.mkdirSync(path.join(root, '_next/static'), { recursive: true });
   const script = path.join(root, '_next/static/fixture.js'); fs.writeFileSync(script, 'console.log("fixture")');
+  const legacyPolyfill = path.join(root, '_next/static/legacy-polyfill.js'); fs.writeFileSync(legacyPolyfill, crypto.randomBytes(500000).toString('hex'));
   for (const route of [...PORTAL_ROUTES, ...PUBLIC_ROUTES]) {
     const file = path.join(root, route === '/' ? 'index.html' : route.slice(1) + '.html');
     fs.mkdirSync(path.dirname(file), { recursive: true });
-    fs.writeFileSync(file, '<script src="/_next/static/fixture.js"></script>');
+    fs.writeFileSync(file, '<script src="/_next/static/legacy-polyfill.js" noModule=""></script><script src="/_next/static/fixture.js"></script>');
   }
   assert.equal(checkBudgets(root).every(r => r.passed), true);
   fs.writeFileSync(script, crypto.randomBytes(800000).toString('hex'));

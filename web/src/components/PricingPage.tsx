@@ -1,6 +1,6 @@
 "use client";
 
-import "@/app/globals.css";
+import "@/app/public-content.css";
 import { useState } from 'react';
 import Link from 'next/link';
 import Navbar from './Navbar';

@@ -1,5 +1,5 @@
-import { getFunctions, httpsCallable } from 'firebase/functions';
-import { app, auth } from './firebase';
+import { app } from './firebaseApp';
+import { auth } from './firebaseAuth';
 
 const key = 'shrimply.pendingReferral';
 let memory = '';
@@ -43,6 +43,7 @@ export async function syncInvite() {
   memory = '';
   put(key, '');
   try {
+    const { getFunctions, httpsCallable } = await import('firebase/functions');
     await httpsCallable(getFunctions(app), 'saveReferralInvite')({ code, recipient: uid, signup });
   } catch (error) {
     if ((error as { code?: string }).code !== 'functions/invalid-argument') throw error;

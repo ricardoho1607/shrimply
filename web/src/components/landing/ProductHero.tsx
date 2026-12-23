@@ -52,7 +52,14 @@ export default function ProductHero({ path, locale, title, intro, children }: Pr
         </div>
       </div>
       <div className="ocean-home product-art">
-        <Image src={`/assets/pond-${scene}.webp`} width={1152} height={864} alt="" loading="eager" />
+        <picture>
+          <source
+            type="image/webp"
+            srcSet={`/assets/pond-${scene}-480.webp 480w, /assets/pond-${scene}-960.webp 960w, /assets/pond-${scene}.webp ${scene === 'rounds' ? 1050 : 1152}w`}
+            sizes="(max-width: 800px) 100vw, 50vw"
+          />
+          <Image src={`/assets/pond-${scene}.webp`} width={1152} height={864} alt="" loading="eager" fetchPriority="high" />
+        </picture>
         {showDemo && <PondDemo copy={copy} locale={locale} />}
       </div>
     </section>

@@ -12,7 +12,6 @@ const PROVIDER_ROUTES = [
   "/roleselection",
   "/setup",
   "/admin",
-  "/download",
 ] as const;
 
 const usesPortalProviders = (pathname: string) => PROVIDER_ROUTES.some(

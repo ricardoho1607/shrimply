@@ -1,16 +1,38 @@
 import type { Metadata, Viewport } from "next";
-import Script from "next/script";
+import { Cormorant_Garamond, Noto_Sans_Thai, Plus_Jakarta_Sans } from "next/font/google";
 import "./homepage-base.css";
 import "./select-arrows.css";
 import "@/components/landing/public-theme.css";
 import PublicTheme from "@/components/landing/PublicTheme";
 import { SITE_CONFIG } from "@/config/site";
+import GoogleAdsTag from "@/components/GoogleAdsTag";
 import MetaPixel from "@/components/MetaPixel";
 import PortalProviders from "@/components/PortalProviders";
-import { GOOGLE_TAG_ID } from "@/lib/googleTag";
 import SiteDocument from "./SiteDocument";
 
-const typographyStylesheet = "https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300..700;1,300..700&family=Noto+Sans+Thai:wght@100..900&family=Plus+Jakarta+Sans:ital,wght@0,200..800;1,200..800&display=swap";
+const plusJakartaSans = Plus_Jakarta_Sans({
+  subsets: ["latin"],
+  style: ["normal", "italic"],
+  variable: "--font-jakarta",
+  display: "swap",
+});
+
+const cormorantGaramond = Cormorant_Garamond({
+  subsets: ["latin"],
+  style: ["normal", "italic"],
+  variable: "--font-cormorant",
+  display: "swap",
+  preload: false,
+});
+
+const notoSansThai = Noto_Sans_Thai({
+  subsets: ["thai"],
+  variable: "--font-noto-thai",
+  display: "swap",
+  preload: false,
+});
+
+const fontClassName = `${plusJakartaSans.variable} ${cormorantGaramond.variable} ${notoSansThai.variable}`;
 
 export const viewport: Viewport = {
   width: "device-width",
@@ -98,24 +120,14 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <SiteDocument>
+    <SiteDocument className={fontClassName}>
       <body>
-        <link rel="stylesheet" href={typographyStylesheet} precedence="default" />
-        <Script id="google-tag-init" strategy="afterInteractive">
-          {`window.dataLayer = window.dataLayer || [];
-            window.gtag = function () { window.dataLayer.push(arguments); };
-            window.gtag('js', new Date());
-            window.gtag('config', '${GOOGLE_TAG_ID}');`}
-        </Script>
-        <Script
-          src={`https://www.googletagmanager.com/gtag/js?id=${GOOGLE_TAG_ID}`}
-          strategy="afterInteractive"
-        />
         <PortalProviders>
           <div className="main-container">
             <PublicTheme>{children}</PublicTheme>
           </div>
         </PortalProviders>
+        <GoogleAdsTag />
         <MetaPixel />
         <noscript
           dangerouslySetInnerHTML={{

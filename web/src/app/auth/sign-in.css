@@ -1,3 +1,24 @@
+:root {
+  --text-body: 14px;
+  --text-display: 48px;
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+  --leading-body: 20px;
+  --leading-display: 52px;
+  --tracking-heading: -0.02em;
+  --tracking-caps: 0.06em;
+  --control-lg: 48px;
+  --radius-control: 10px;
+  --primary: #0f4c75;
+  --primary-dim: #0f4c7514;
+  --accent: #3282b8;
+  --text-primary: #1b262c;
+  --text-muted: #64748b;
+  --text-faint: #1b262c4d;
+  --shell-border: #d5e2ec;
+}
+
 .auth-shell:where(.sign-in-page) {
   min-height: 100dvh;
   background:

@@ -1,4 +1,4 @@
-import "@/app/globals.css";
+import "@/app/public-content.css";
 import type { ReactNode } from "react";
 import { coreSeoPages_th, seoMetadataTH } from "@/config/seo";
 

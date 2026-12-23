@@ -10,8 +10,13 @@ test('only versioned static assets get immutable caching; release metadata and p
   const config = JSON.parse(fs.readFileSync(path.join(__dirname, '../vercel.json'), 'utf8'));
   const { text } = buildHeaders(config);
   const immutableBlocks = text.trim().split(/\n\n/).filter(block => block.includes('immutable'));
-  assert.equal(immutableBlocks.length, 1);
+  assert.equal(immutableBlocks.length, 2);
   assert.ok(immutableBlocks[0].startsWith('/_next/static/*\n'));
+  assert.ok(immutableBlocks[1].startsWith('/resources/optimized/*\n'));
+  assert.match(text, /\/assets\/\*\n  Cache-Control: public, max-age=604800, stale-while-revalidate=2592000/);
+  assert.match(text, /\/resources\/images\/\*\n  Cache-Control: public, max-age=604800, stale-while-revalidate=2592000/);
+  assert.match(text, /\/pdf\/\*\n  Cache-Control: public, max-age=604800, stale-while-revalidate=2592000/);
+  assert.match(text, /\/search-index\/\*\n  Cache-Control: public, max-age=3600, stale-while-revalidate=86400/);
   assert.match(text, /\/deployment\.json\n  Cache-Control: no-store/);
   assert.match(text, /\/dashboard\/\*\n  X-Robots-Tag: noindex/);
   assert.match(text, /\/auth\n  X-Robots-Tag: noindex/);

@@ -1,4 +1,4 @@
-import "@/app/globals.css";
+import "@/app/public-content.css";
 import "@/components/landing/ocean-home.css";
 import Link from "next/link";
 import Cursor from "@/components/Cursor";

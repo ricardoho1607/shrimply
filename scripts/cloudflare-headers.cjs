@@ -4,6 +4,11 @@ function buildHeaders(config) {
     ['/deployment.json', new Map([['Cache-Control', 'no-store']])],
     // Next gives these assets content/version identifiers; HTML and APIs stay fresh.
     ['/_next/static/*', new Map([['Cache-Control', 'public, max-age=31536000, immutable']])],
+    ['/resources/optimized/*', new Map([['Cache-Control', 'public, max-age=31536000, immutable']])],
+    ['/assets/*', new Map([['Cache-Control', 'public, max-age=604800, stale-while-revalidate=2592000']])],
+    ['/resources/images/*', new Map([['Cache-Control', 'public, max-age=604800, stale-while-revalidate=2592000']])],
+    ['/pdf/*', new Map([['Cache-Control', 'public, max-age=604800, stale-while-revalidate=2592000']])],
+    ['/search-index/*', new Map([['Cache-Control', 'public, max-age=3600, stale-while-revalidate=86400']])],
   ]);
   for (const rule of config.headers) {
     const patterns = rule.source.endsWith('/:path*')

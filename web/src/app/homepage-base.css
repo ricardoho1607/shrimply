@@ -19,13 +19,13 @@
   --muted: #6b8aa0;
   --deep: #0a1c2b;
   --ink: #071420;
-  --sans: 'Plus Jakarta Sans', 'Noto Sans Thai', sans-serif;
-  --serif: 'Cormorant Garamond', 'Noto Sans Thai', serif;
+  --sans: var(--font-jakarta), 'Plus Jakarta Sans', var(--font-noto-thai), 'Noto Sans Thai', sans-serif;
+  --serif: var(--font-cormorant), 'Cormorant Garamond', var(--font-noto-thai), 'Noto Sans Thai', serif;
   --jakarta: var(--sans);
 }
 
 html:lang(th) {
-  --sans: 'Noto Sans Thai', 'Plus Jakarta Sans', sans-serif;
+  --sans: var(--font-noto-thai), 'Noto Sans Thai', var(--font-jakarta), 'Plus Jakarta Sans', sans-serif;
   --serif: var(--sans);
 }
 

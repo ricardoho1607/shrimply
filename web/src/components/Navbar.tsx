@@ -121,7 +121,7 @@ export default function Navbar({ articlePaths }: { articlePaths?: PublicLanguage
         display: 'flex',
         justifyContent: 'space-between',
         alignItems: 'center',
-        transition: 'all 0.45s cubic-bezier(0.25, 1, 0.5, 1)',
+        transition: 'background-color 0.3s ease, box-shadow 0.3s ease',
         background: scrolled
           ? 'rgba(255, 255, 255, 0.92)'
           : 'linear-gradient(to bottom, rgba(255, 255, 255, 0.9) 0%, rgba(244, 248, 252, 0.6) 50%, transparent 100%)',
@@ -348,8 +348,8 @@ export default function Navbar({ articlePaths }: { articlePaths?: PublicLanguage
               14px
               calc(20px + var(--safe-area-left)) !important;
             min-height: calc(74px + var(--safe-area-top));
-            background: rgba(255, 255, 255, 0.94) !important;
-            backdrop-filter: blur(18px) !important;
+            background: rgba(255, 255, 255, 0.97) !important;
+            backdrop-filter: none !important;
             box-shadow: 0 1px 0 var(--slate) !important;
           }
 

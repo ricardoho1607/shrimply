@@ -450,7 +450,7 @@ nav.scrolled {
 
 /* --- Dashboard Unified Styles ---------------------------- */
 .glass { background: var(--glass-bg); backdrop-filter: var(--glass-blur); border: 1px solid var(--border); }
-.glass-card { background: var(--bg-card); backdrop-filter: blur(20px); border: 1px solid var(--border); border-radius: 20px; box-shadow: 0 10px 30px rgba(15, 76, 117, 0.08); transition: all 0.3s; }
+.glass-card { background: var(--bg-card); backdrop-filter: blur(20px); border: 1px solid var(--border); border-radius: 20px; box-shadow: 0 10px 30px rgba(15, 76, 117, 0.08); transition: border-color 0.3s, transform 0.3s, box-shadow 0.3s; }
 .glass-card:hover { border-color: var(--border-hover); transform: translateY(-3px); box-shadow: 0 16px 38px rgba(15, 76, 117, 0.12); }
 
 .dashboard-page {
@@ -3188,7 +3188,9 @@ nav.scrolled {
 
 .dashboard-saas .glass-card {
   border-radius: 16px;
+  backdrop-filter: none;
   box-shadow: 0 8px 24px rgba(15, 76, 117, 0.065);
+  transition: border-color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
 }
 
 .dashboard-saas .glass-card:hover {

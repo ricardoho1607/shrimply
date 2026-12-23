@@ -1,6 +1,6 @@
 /* Only public routes opt into these tokens. */
 .ocean-theme {
-  --display: Georgia, "Times New Roman", "Noto Sans Thai", serif;
+  --display: Georgia, "Times New Roman", var(--font-noto-thai), "Noto Sans Thai", serif;
   --serif: var(--display);
   --daylight: linear-gradient(#c5e5fa, #fffcf5 680px);
   --paper: #fffcf5; --action: #07569d; --ink: #082f4d; --muted: #466176;

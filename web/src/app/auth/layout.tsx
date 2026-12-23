@@ -1,4 +1,4 @@
-import "@/app/globals.css";
+import "./sign-in.css";
 import type { Metadata } from "next";
 import { Suspense, type ReactNode } from "react";
 

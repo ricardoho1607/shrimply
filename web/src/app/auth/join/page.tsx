@@ -4,7 +4,7 @@ import { getUserErrorMessage } from '@/lib/userError';
 
 import React, { useEffect, useState } from 'react';
 import { ArrowLeft, ArrowRight, Lock, Mail, ShieldCheck, User } from 'lucide-react';
-import { useAuth } from '@/contexts/AuthContext';
+import { useAuth } from '@/contexts/authContextStore';
 import { useAuthLanguage } from '@/contexts/LanguageContext';
 import Link from 'next/link';
 import Image from 'next/image';
@@ -91,6 +91,8 @@ export default function JoinPage() {
               height={253}
               alt="Shrimply"
               className="auth-logo"
+              priority
+              fetchPriority="high"
             />
             <div>
               <p className="auth-kicker">{t.auth.createAccount}</p>

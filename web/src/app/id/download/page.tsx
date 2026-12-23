@@ -1,4 +1,4 @@
-import "@/app/globals.css";
+import "@/app/public-content.css";
 import { canonicalUrl, coreSeoPages_id, seoMetadataID } from "@/config/seo";
 import { GOOGLE_PLAY_URL, SITE_CONFIG } from "@/config/site";
 import DownloadPageContentID from "./DownloadPageContentID";

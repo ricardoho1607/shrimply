@@ -3,9 +3,12 @@ const test = require('node:test');
 require('../../../scripts/register-typescript.cjs');
 const { loadTranslations, englishTranslations, isLanguage } = require('./loadTranslations.ts');
 
-test('English startup does not load the four unused language dictionaries', () => {
+test('English startup does not load the four unused language dictionaries or multi-locale shared modules', () => {
   assert.ok(englishTranslations.nav.ponds);
   for (const lang of ['id','th','zh','vi']) assert.equal(require.cache[require.resolve(`./${lang}.ts`)], undefined, lang);
+  for (const sharedMod of ['cycleFeatureTranslations', 'planktonOverwatchI18n', 'dailyOperationsI18n', 'pondDetailI18n', 'harvestGuardI18n']) {
+    assert.equal(require.cache[require.resolve(`../../../shared/${sharedMod}.ts`)], undefined, sharedMod);
+  }
   assert.equal(isLanguage('__proto__'), false);
   assert.equal(isLanguage('en'), true);
 });

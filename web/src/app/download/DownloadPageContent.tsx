@@ -6,11 +6,25 @@ import Footer from "@/components/Footer";
 import { trackMetaDownloadClick } from "@/components/MetaPixel";
 import Navbar from "@/components/Navbar";
 import { GOOGLE_PLAY_URL } from "@/config/site";
-import { useLanguage } from "@/contexts/LanguageContext";
+
+const copy = {
+  heroTitle: "Use Shrimply on your phone.",
+  heroBody: "iPhone users can add the secure Shrimply web app to their Home Screen. Android users can download the native Shrimply app from Google Play.",
+  androidSectionKicker: "Android app",
+  androidTestingTitle: "Available on Google Play",
+  androidTestingBody: "Download the native Shrimply app directly from Google Play on your Android device.",
+  downloadAndroid: "Download on Google Play",
+  installKicker: "iPhone installation",
+  iosAvailableTitle: "Available on iPhone today",
+  iosAvailableBody: "Open Shrimply in Safari and add it to your Home Screen. No App Store download is required.",
+  stepSafariTitle: "Open in Safari",
+  stepShareTitle: "Tap the Share button",
+  stepHomeTitle: "Add to Home Screen",
+  openWebApp: "Open Shrimply Web App",
+  sharedWorkspaceBody: "The iPhone web app and Android app use the same account and live farm records.",
+} as const;
 
 export default function DownloadPageContent() {
-  const { t } = useLanguage();
-  const copy = t.download;
 
   return (
     <main className="download-page">

@@ -1,4 +1,4 @@
-import "@/app/globals.css";
+import "@/app/public-content.css";
 import Link from "next/link";
 import { Cpu, Layers, Activity, RefreshCcwDot } from "lucide-react";
 import ProductHero from "./landing/ProductHero";

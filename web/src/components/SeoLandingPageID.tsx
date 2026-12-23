@@ -1,4 +1,4 @@
-import "@/app/globals.css";
+import "@/app/public-content.css";
 import ProductHero from "./landing/ProductHero";
 import FeatureExample from "@/components/FeatureExample";
 import Link from "next/link";
