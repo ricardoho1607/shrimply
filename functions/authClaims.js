@@ -7,8 +7,9 @@ const CLAIMS_VERSION = 1;
 const MAX_CLAIMS_BYTES = 950;
 const COMPANY_SYNC_CONCURRENCY = 8;
 
-// Optional explicit service account override for Auth claims triggers.
-// Requires roles/eventarc.eventReceiver + roles/run.invoker + Firebase Auth write permissions.
+// Existing Firebase Admin runtime identity with Firebase Auth write permissions,
+// plus roles/eventarc.eventReceiver and roles/run.invoker for Gen 2 Firestore triggers
+// (the default Compute identity stays read-only for Firebase Authentication).
 const AUTH_CLAIMS_SERVICE_ACCOUNT =
   "firebase-adminsdk-fbsvc@investashrimp-5d9e5.iam.gserviceaccount.com";
 
@@ -391,6 +392,7 @@ const syncUserAuthClaims = onDocumentWritten(
     document: "users/{uid}",
     region: "asia-southeast1",
     retry: true,
+    serviceAccount: AUTH_CLAIMS_SERVICE_ACCOUNT,
   },
   (event) => handleUserDocumentWritten(event),
 );
@@ -400,6 +402,7 @@ const syncCompanyAuthClaims = onDocumentWritten(
     document: "companies/{companyId}",
     region: "asia-southeast1",
     retry: true,
+    serviceAccount: AUTH_CLAIMS_SERVICE_ACCOUNT,
   },
   (event) => handleCompanyDocumentWritten(event),
 );
