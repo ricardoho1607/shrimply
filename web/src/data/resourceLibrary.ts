@@ -1,5 +1,6 @@
 import { article as vannameiStockingDensity } from "./en_articles/vannamei-stocking-density";
 import { article as vannameiGrowthChart } from "./en_articles/vannamei-growth-chart";
+import { article as shrimpSurvival } from "./en_articles/survival-rate-sr-udang-vaname";
 import { article as vannameiSampling } from "./en_articles/cara-sampling-udang-vaname";
 import { ehpImage, ehpSources } from "./ehpResource";
 import { whiteSpotImage, whiteSpotSources } from "./whiteSpotResource";
@@ -1106,6 +1107,7 @@ export const resourceArticles: ResourceArticle[] = [
     sources: [sources.faoRecords, sources.faoFeedRecords, sources.faoVannamei],
   },
   { ...vannameiGrowthChart, author: { ...defaultResourceAuthor, type: "Organization" }, reviewer: defaultTechnicalReviewer },
+  { ...shrimpSurvival, author: { ...defaultResourceAuthor, name: "Tim Operasional Teknis Shrimply", type: "Organization" } },
   { ...vannameiSampling, author: { ...defaultResourceAuthor, name: "Tim Operasional Teknis Shrimply", type: "Organization" } },
   {
     slug: "slow-shrimp-growth-adg-troubleshooting",
@@ -1966,6 +1968,7 @@ export const resourceArticles: ResourceArticle[] = [
         heading: "Use mortality to update decisions",
         body: [
           "After mortality is recorded, update population and biomass assumptions. Then review feeding and harvest plans. If the mortality pattern is abnormal, follow the farm's biosecurity and escalation process.",
+          "[How do you calculate survival rate (SR) in vannamei shrimp?](/resources/survival-rate-sr-udang-vaname)",
           "When you update estimated biomass after losses, review feed conversion too. Start with [How do I calculate vannamei shrimp FCR?](/resources/fcr-shrimp-farming)",
         ],
       },

@@ -45,7 +45,7 @@ export const article: ResourceArticle = {
         "Jumlahkan berat bersih semua kelompok dan jumlah ekornya. Pakai kedua total itu untuk menghitung ABW kolam mu.",
       ],
       noteLabel: "Perhatikan hal ini.",
-      note: "Jangan cuma menjala dekat kincir atau titik pakan. Jangan biarkan udang mu mengering di darat. Jumlah tangkapan jala saja belum cukup untuk menghitung tingkat kelangsungan hidup (SR).",
+      note: "Jangan cuma menjala dekat kincir atau titik pakan. Jangan biarkan udang mu mengering di darat. Jumlah tangkapan jala saja belum cukup untuk menghitung tingkat kelangsungan hidup (SR). [Bagaimana cara menghitung survival rate (SR) udang vaname?](/id/resources/survival-rate-sr-udang-vaname)",
     },
     {
       heading: "Bagaimana cara menghitung ABW, ADG, dan biomassa dari hasil sampling?",

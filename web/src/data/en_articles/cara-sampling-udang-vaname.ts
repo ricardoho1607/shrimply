@@ -43,7 +43,7 @@ export const article: ResourceArticle = {
         "Add up the net weights and the counts from all batches. Use both totals to calculate pond ABW.",
       ],
       noteLabel: "Avoid",
-      note: "taking shrimp only near paddlewheels or feed stations, letting them dry out on the bank or using the net count alone to estimate survival rate (SR).",
+      note: "taking shrimp only near paddlewheels or feed stations, letting them dry out on the bank or using the net count alone to estimate survival rate (SR). [How do you calculate survival rate (SR) in vannamei shrimp?](/resources/survival-rate-sr-udang-vaname)",
     },
     {
       heading: "How do you calculate ABW, ADG and biomass from a sample?",

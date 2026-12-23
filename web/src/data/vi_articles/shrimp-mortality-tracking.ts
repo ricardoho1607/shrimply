@@ -147,6 +147,7 @@ export const article: ResourceArticle = {
       heading: "Ứng dụng dữ liệu hao hụt để cập nhật sinh khối, thức ăn và kế hoạch xuất bán",
       body: [
         "Khi đã xác định được xu hướng hao hụt, bước hành động quan trọng nhất là tính toán lại số lượng tôm tồn trong ao theo công thức: Số lượng tôm thực tế = (Số giống thả ban đầu − Hao hụt tích lũy ghi nhận − Hệ số hao hụt ngầm) − Số lượng đã thu hoạch.",
+        "[Cách tính tỷ lệ sống (SR) của tôm thẻ chân trắng như thế nào?](/vi/resources/survival-rate-sr-udang-vaname)",
         "Kết hợp số lượng tôm tồn với trọng lượng bình quân (MBW) từ đợt chài mẫu mới nhất, tính toán sinh khối hiện có và điều chỉnh lượng thức ăn mỗi cữ theo [bảng tra tỷ lệ cho ăn tôm thẻ chân trắng](/vi/resources/vannamei-feeding-rate) để chấm dứt lãng phí thức ăn và giữ vững chỉ tiêu FCR.",
         "Việc cập nhật sinh khối chính xác cũng giúp người quản lý điều chỉnh lịch xuất bán, thương lượng giá cả theo cỡ tôm thực tế và bảo đảm dòng tiền ổn định theo đúng [kế hoạch vụ nuôi tôm](/vi/resources/shrimp-cycle-planning).",
       ],

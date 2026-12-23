@@ -45,7 +45,7 @@ export const article: ResourceArticle = {
         "Cộng trọng lượng tôm đã trừ bì và số con của tất cả các mẻ. Dùng hai số tổng này để tính ABW của ao.",
       ],
       noteLabel: "Lưu ý.",
-      note: "Đừng chỉ chài gần quạt nước hoặc chỗ cho ăn. Đừng để tôm khô trên bờ. Chỉ đếm số tôm trong chài thì chưa đủ để tính tỷ lệ sống (SR).",
+      note: "Đừng chỉ chài gần quạt nước hoặc chỗ cho ăn. Đừng để tôm khô trên bờ. Chỉ đếm số tôm trong chài thì chưa đủ để tính tỷ lệ sống (SR). [Cách tính tỷ lệ sống (SR) của tôm thẻ chân trắng như thế nào?](/vi/resources/survival-rate-sr-udang-vaname)",
     },
     {
       heading: "Tính ABW, ADG và sinh khối từ kết quả lấy mẫu như thế nào?",

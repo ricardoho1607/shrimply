@@ -145,6 +145,7 @@ export const article: ResourceArticle = {
       heading: "Menggunakan data mortalitas untuk merevisi estimasi populasi, pakan, dan panen",
       body: [
         "Setelah pola mortalitas teridentifikasi, langkah operasional terpenting adalah mengalibrasi ulang estimasi standing stock kolam. Perbarui populasi aktif dengan formula: Populasi Aktif = (Populasi Tebar Awal − Akumulasi Mortalitas Terkonfirmasi − Koreksi Kanibalisme Tersembunyi) − Total Ekor Panen Parsial.",
+        "[Bagaimana cara menghitung survival rate (SR) udang vaname?](/id/resources/survival-rate-sr-udang-vaname)",
         "Dengan populasi aktif yang baru dan data bobot rata-rata (MBW) dari sampling mingguan, hitung ulang standing biomass: Biomassa Aktif (kg) = (Populasi Aktif × MBW Terkini (gram)) / 1.000. Berdasarkan biomassa riil ini, hitung ulang alokasi ransum harian menggunakan acuan [Tabel & Kalkulator Feeding Rate Vannamei](/id/resources/vannamei-feeding-rate) untuk menghentikan pemborosan pakan.",
         "Revisi ini juga memungkinkan manajer tambak memperbarui proyeksi tonase panen, jadwal panen parsial, dan analisis margin laba siklus sesuai [panduan perencanaan siklus tambak udang](/id/resources/shrimp-cycle-planning), sehingga keputusan bisnis tetap berpijak pada data biologis yang nyata.",
       ],
