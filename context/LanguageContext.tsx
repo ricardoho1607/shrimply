@@ -2,7 +2,7 @@
 import { createContext, useContext, useState, useEffect, useCallback, useMemo, ReactNode } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getLocales } from 'expo-localization';
-import { translations, Language, Translations } from '../app/translations';
+import { getTranslations, isSupportedLanguage, Language, Translations } from '../app/translations';
 
 type LanguageContextType = {
   currentLanguage: Language;  // ✅ Changed from `language: string`
@@ -16,7 +16,7 @@ const defaultLanguage: Language = 'en';
 // Create context
 const LanguageContext = createContext<LanguageContextType>({
   currentLanguage: defaultLanguage,
-  t: translations.en,
+  t: getTranslations(defaultLanguage),
   isLanguageLoaded: true,
   setLanguage: async () => {},
 });
@@ -24,21 +24,23 @@ const LanguageContext = createContext<LanguageContextType>({
 // Provider component
 export const LanguageProvider = ({ children }: { children: ReactNode }) => {
   const [currentLanguage, setCurrentLanguage] = useState<Language>(defaultLanguage);
-  const [t, setT] = useState<Translations>(translations[defaultLanguage]);
+  const [t, setT] = useState<Translations>(() => getTranslations(defaultLanguage));
   const [isLanguageLoaded, setIsLanguageLoaded] = useState(false);
 
   useEffect(() => {
     (async () => {
       try {
         const storedLang = await AsyncStorage.getItem('@language');
-        if (storedLang && translations[storedLang as Language]) {
-          setCurrentLanguage(storedLang as Language);
-          setT(translations[storedLang as Language] as Translations);
+        if (isSupportedLanguage(storedLang)) {
+          if (storedLang !== defaultLanguage) {
+            setCurrentLanguage(storedLang);
+            setT(getTranslations(storedLang));
+          }
         } else {
-          const deviceLocale = getLocales()[0]?.languageCode as Language;
-          if (translations[deviceLocale]) {
+          const deviceLocale = getLocales()[0]?.languageCode;
+          if (isSupportedLanguage(deviceLocale) && deviceLocale !== defaultLanguage) {
             setCurrentLanguage(deviceLocale);
-            setT(translations[deviceLocale] as Translations);
+            setT(getTranslations(deviceLocale));
           }
         }
       } catch (error) {
@@ -50,9 +52,9 @@ export const LanguageProvider = ({ children }: { children: ReactNode }) => {
   }, []);
 
   const setLanguage = useCallback(async (lang: Language) => {
-    if (!translations[lang]) return;
+    if (!isSupportedLanguage(lang)) return;
     setCurrentLanguage(lang);
-    setT(translations[lang] as Translations);
+    setT(getTranslations(lang));
     try {
       await AsyncStorage.setItem('@language', lang);
     } catch (error) {

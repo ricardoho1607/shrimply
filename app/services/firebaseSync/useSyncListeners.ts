@@ -13,7 +13,8 @@ import {
 import {
   applyPendingHarvestChanges,
   applyPendingPondChanges,
-  sortPendingChanges
+  sortPendingChanges,
+  type OfflineMutation,
 } from '../../../shared/offlineWorkspace';
 import { createFirebaseSyncListenerOwner } from '../../hooks/firebaseSyncListenerOwner';
 import { FarmCycle, HarvestRecord, normalizePondLifecycle, PhysicalPond, Pond, usePondStore } from '../../store/pondStore';
@@ -22,11 +23,48 @@ import { listOfflineMutations } from '../offlineWorkspace';
 import { applyPendingEntityChanges, applyPendingPhysicalPondChanges } from './syncReconciliation';
 import type { SyncRuntime } from './syncTypes';
 import type { SyncQueue } from './useSyncQueue';
+interface CachedOfflineMutationsEntry {
+  mutations: OfflineMutation[];
+  hasDailyFeedIntents: boolean;
+}
+
+const offlineMutationsCache = new Map<string, CachedOfflineMutationsEntry>();
+
+const getOfflineMutationsCacheKey = (userId: string, companyId: string) => `${userId}:${companyId}`;
+
+export const invalidateOfflineMutationsCache = (userId?: string, companyId?: string): void => {
+  if (userId && companyId) {
+    offlineMutationsCache.delete(getOfflineMutationsCacheKey(userId, companyId));
+    return;
+  }
+  offlineMutationsCache.clear();
+};
+
+const getCachedOfflineMutations = async (
+  userId: string,
+  companyId: string,
+): Promise<OfflineMutation[]> => {
+  const cacheKey = getOfflineMutationsCacheKey(userId, companyId);
+  const cached = offlineMutationsCache.get(cacheKey);
+  if (cached && !cached.hasDailyFeedIntents) {
+    return cached.mutations;
+  }
+  const mutations = await listOfflineMutations(userId, companyId);
+  const hasDailyFeedIntents = mutations.some((mutation) => Boolean(mutation.dailyFeed));
+  offlineMutationsCache.set(cacheKey, { mutations, hasDailyFeedIntents });
+  return mutations;
+};
+
 export function useSyncListeners({ activeCompanyId, user, setSyncStatus }: SyncRuntime, { pendingChangesRef, pendingStorageReady }: SyncQueue) {
   const [listenerOwner] = useState(createFirebaseSyncListenerOwner);
   const initialLoadComplete = useRef(false);
   const setupRealtimeListeners = useCallback((userId: string, companyId: string) => {
     let active = true;
+    invalidateOfflineMutationsCache(userId, companyId);
+    let cyclesAuthoritative = false;
+    let physicalPondsAuthoritative = false;
+    let pondsAuthoritative = false;
+    let harvestAuthoritative = false;
     const newUnsubscribeCallbacks: (() => void)[] = [];
     const isActiveFarmIdentity = () => {
       const state = usePondStore.getState();
@@ -93,8 +131,13 @@ export function useSyncListeners({ activeCompanyId, user, setSyncStatus }: SyncR
               incomingCount: serverCycles.length,
               currentCount: currentState.cycles.length,
             })) return;
+            const nextCycles = applyPendingEntityChanges(serverCycles, pendingChangesRef.current, 'cycle');
+            const hasChanges = JSON.stringify(currentState.cycles) !== JSON.stringify(nextCycles);
+            const freshnessChanged = !snapshot.metadata.fromCache && !cyclesAuthoritative;
+            if (!hasChanges && !freshnessChanged) return;
+            if (!snapshot.metadata.fromCache) cyclesAuthoritative = true;
             usePondStore.setState({
-              cycles: applyPendingEntityChanges(serverCycles, pendingChangesRef.current, 'cycle'),
+              ...(hasChanges ? { cycles: nextCycles } : {}),
               farmCacheStatus: 'ready',
               lastFarmCacheUpdate: snapshot.metadata.fromCache
                 ? usePondStore.getState().lastFarmCacheUpdate
@@ -146,11 +189,16 @@ export function useSyncListeners({ activeCompanyId, user, setSyncStatus }: SyncR
               incomingCount: serverPhysicalPonds.length,
               currentCount: currentState.physicalPonds.length,
             })) return;
+            const nextPhysicalPonds = applyPendingPhysicalPondChanges(
+              serverPhysicalPonds,
+              pendingChangesRef.current
+            );
+            const hasChanges = JSON.stringify(currentState.physicalPonds) !== JSON.stringify(nextPhysicalPonds);
+            const freshnessChanged = !snapshot.metadata.fromCache && !physicalPondsAuthoritative;
+            if (!hasChanges && !freshnessChanged) return;
+            if (!snapshot.metadata.fromCache) physicalPondsAuthoritative = true;
             usePondStore.setState({
-              physicalPonds: applyPendingPhysicalPondChanges(
-                serverPhysicalPonds,
-                pendingChangesRef.current
-              ),
+              ...(hasChanges ? { physicalPonds: nextPhysicalPonds } : {}),
               farmCacheStatus: 'ready',
               lastFarmCacheUpdate: snapshot.metadata.fromCache
                 ? usePondStore.getState().lastFarmCacheUpdate
@@ -236,23 +284,27 @@ export function useSyncListeners({ activeCompanyId, user, setSyncStatus }: SyncR
               }));
             });
 
+            const currentPondsBeforeOverlay = usePondStore.getState().ponds;
+            if (!shouldApplyRemoteCollectionSnapshot({
+              fromCache: snapshot.metadata.fromCache,
+              incomingCount: serverPonds.length,
+              currentCount: currentPondsBeforeOverlay.length,
+            })) return;
+
             // Only update if this is the initial load or if we have actual changes
-            const mutations = await listOfflineMutations(userId, companyId);
+            const mutations = await getCachedOfflineMutations(userId, companyId);
             if (!isActiveFarmIdentity() || version !== pondSnapshotVersion) return;
             const intents = mutations.flatMap(mutation => mutation.dailyFeed ? [mutation.dailyFeed] : []);
             const mergedPonds = overlayDailyFeedIntents(applyPendingPondChanges(serverPonds, sortPendingChanges(pendingChangesRef.current)), intents)
               .map(normalizePondLifecycle);
             const currentPonds = usePondStore.getState().ponds;
-            if (!shouldApplyRemoteCollectionSnapshot({
-              fromCache: snapshot.metadata.fromCache,
-              incomingCount: serverPonds.length,
-              currentCount: currentPonds.length,
-            })) return;
             const hasChanges = !initialLoadComplete.current ||
               JSON.stringify(currentPonds) !== JSON.stringify(mergedPonds);
+            const freshnessChanged = !snapshot.metadata.fromCache && !pondsAuthoritative;
 
             if (hasChanges) {
               console.log(`Updating local store with ${serverPonds.length} ponds from server`);
+              if (!snapshot.metadata.fromCache) pondsAuthoritative = true;
               usePondStore.setState({
                 ponds: mergedPonds,
                 farmCacheStatus: 'ready',
@@ -261,8 +313,15 @@ export function useSyncListeners({ activeCompanyId, user, setSyncStatus }: SyncR
                   : Date.now(),
               });
               initialLoadComplete.current = true;
+              persistCurrentFarmSnapshot(snapshot.metadata.fromCache);
+            } else if (freshnessChanged) {
+              pondsAuthoritative = true;
+              usePondStore.setState({
+                farmCacheStatus: 'ready',
+                lastFarmCacheUpdate: Date.now(),
+              });
+              persistCurrentFarmSnapshot(false);
             }
-            persistCurrentFarmSnapshot(snapshot.metadata.fromCache);
 
             setSyncStatus(prev => ({ ...prev, lastSync: new Date(), error: pendingChangesRef.current.length ? prev.error : undefined }));
           } catch (error) {
@@ -308,8 +367,13 @@ export function useSyncListeners({ activeCompanyId, user, setSyncStatus }: SyncR
               currentCount: currentState.harvestRecords.length,
             })) return;
 
+            const nextHarvestRecords = applyPendingHarvestChanges(serverHarvestRecords, pendingChangesRef.current);
+            const hasChanges = JSON.stringify(currentState.harvestRecords) !== JSON.stringify(nextHarvestRecords);
+            const freshnessChanged = !snapshot.metadata.fromCache && !harvestAuthoritative;
+            if (!hasChanges && !freshnessChanged) return;
+            if (!snapshot.metadata.fromCache) harvestAuthoritative = true;
             usePondStore.setState({
-              harvestRecords: applyPendingHarvestChanges(serverHarvestRecords, pendingChangesRef.current),
+              ...(hasChanges ? { harvestRecords: nextHarvestRecords } : {}),
               farmCacheStatus: 'ready',
               lastFarmCacheUpdate: snapshot.metadata.fromCache
                 ? usePondStore.getState().lastFarmCacheUpdate
@@ -337,6 +401,7 @@ export function useSyncListeners({ activeCompanyId, user, setSyncStatus }: SyncR
     }
     return newUnsubscribeCallbacks.map(unsubscribe => () => {
       active = false;
+      invalidateOfflineMutationsCache(userId, companyId);
       unsubscribe();
     });
   }, [pendingChangesRef, setSyncStatus]);

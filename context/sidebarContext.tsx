@@ -1,6 +1,5 @@
 // context/SidebarContext.tsx
-import React, { createContext, useCallback, useContext, useState, ReactNode } from 'react';
-import { usePathname } from 'expo-router';
+import React, { createContext, useCallback, useContext, useMemo, useState, ReactNode } from 'react';
 import { Animated, Platform } from 'react-native';
 
 type SidebarSubmenu = 'tools' | 'reports' | 'inventory';
@@ -18,9 +17,8 @@ interface SidebarContextType {
 const SidebarContext = createContext<SidebarContextType | undefined>(undefined);
 
 export const SidebarProvider = ({ children }: { children: ReactNode }) => {
-  const pathname = usePathname();
   const [sidebarVisible, setSidebarVisible] = useState(false);
-  const [expandedSubmenu, setExpandedSubmenu] = useState<SidebarSubmenu | null>(() => pathname === '/feed-calculator' ? 'tools' : null);
+  const [expandedSubmenu, setExpandedSubmenu] = useState<SidebarSubmenu | null>(null);
   const [sidebarProgress] = useState(() => new Animated.Value(0));
 
   React.useEffect(() => {
@@ -38,26 +36,33 @@ export const SidebarProvider = ({ children }: { children: ReactNode }) => {
     setSidebarVisible(false);
   }, [sidebarProgress]);
 
-  const toggleSubmenu = (submenu: SidebarSubmenu) => {
+  const toggleSubmenu = useCallback((submenu: SidebarSubmenu) => {
     setExpandedSubmenu(current => current === submenu ? null : submenu);
-  };
+  }, []);
 
-  const toggleSidebar = () => {
+  const toggleSidebar = useCallback(() => {
     setSidebarVisible(prev => !prev);
-  };
+  }, []);
+
+  const value = useMemo<SidebarContextType>(() => ({
+    sidebarVisible,
+    setSidebarVisible,
+    closeSidebarForNavigation,
+    expandedSubmenu,
+    toggleSubmenu,
+    sidebarProgress,
+    toggleSidebar,
+  }), [
+    sidebarVisible,
+    closeSidebarForNavigation,
+    expandedSubmenu,
+    toggleSubmenu,
+    sidebarProgress,
+    toggleSidebar,
+  ]);
 
   return (
-    <SidebarContext.Provider
-      value={{
-        sidebarVisible,
-        setSidebarVisible,
-        closeSidebarForNavigation,
-        expandedSubmenu,
-        toggleSubmenu,
-        sidebarProgress,
-        toggleSidebar,
-      }}
-    >
+    <SidebarContext.Provider value={value}>
       {children}
     </SidebarContext.Provider>
   );

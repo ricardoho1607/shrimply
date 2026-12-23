@@ -1,4 +1,4 @@
-import { useId } from 'react';
+import { memo, useId } from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { farmSurfaceColors } from '../../constants/Colors';
@@ -6,7 +6,7 @@ import { farmSurfaceColors } from '../../constants/Colors';
 export const FARM_HEADER_OVERLAP = 36;
 const HEADER_FADE_HEIGHT = 24;
 
-export default function FarmEdgeGradient({ direction, style, color = farmSurfaceColors.background, header = false }: {
+function FarmEdgeGradient({ direction, style, color = farmSurfaceColors.background, header = false }: {
   direction: 'up' | 'down';
   style: StyleProp<ViewStyle>;
   color?: string;
@@ -39,6 +39,8 @@ export default function FarmEdgeGradient({ direction, style, color = farmSurface
     </View>
   );
 }
+
+export default memo(FarmEdgeGradient);
 
 const styles = StyleSheet.create({
   overlay: { position: 'absolute', left: 0, right: 0 },

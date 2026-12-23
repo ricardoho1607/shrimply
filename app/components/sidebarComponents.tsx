@@ -178,7 +178,7 @@ function DrawerFooter({ bottomInset, name, image, companyName }: {
   );
 }
 
-export const RegularSidebar: React.FC = () => {
+export const RegularSidebar: React.FC = React.memo(function RegularSidebar() {
   const scrollViewRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const scrollPositionRef = useRef(0);
   const insets = useSafeAreaInsets();
@@ -264,7 +264,7 @@ export const RegularSidebar: React.FC = () => {
       />
     </View>
   );
-};
+});
 
 export const BuyerSidebar: React.FC = () => {
   const navigateAndClose = useDrawerNavigation();

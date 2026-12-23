@@ -5,6 +5,7 @@ import { create } from 'zustand';
 import { collection, doc, query, where, onSnapshot, Timestamp } from 'firebase/firestore';
 import { auth, db } from '../../config/firebase';
 import NotificationService from '../services/notificationService';
+import { invalidateOfflineMutationsCache } from '../services/firebaseSync/useSyncListeners';
 import {
   createOfflineOperationId,
   loadOfflineCollectionWithMutations,
@@ -435,6 +436,17 @@ const checkLowStock = async (
   }
 };
 
+interface FeedAdditiveCompanyListener {
+  companyId: string;
+  userId: string | undefined;
+  refCount: number;
+  active: boolean;
+  unsubscribeFeeds: () => void;
+  unsubscribeAdditives: () => void;
+}
+
+let activeFeedAdditiveListener: FeedAdditiveCompanyListener | null = null;
+
 export const useFeedAdditiveStore = create<FeedAdditiveStore>((set, get) => ({
   feeds: [],
   additives: [],
@@ -445,13 +457,59 @@ export const useFeedAdditiveStore = create<FeedAdditiveStore>((set, get) => ({
   setCurrentCompanyId: (companyId, timeZone) => set({ currentCompanyId: companyId, currentTimeZone: resolveFarmTimeZone(timeZone) }),
 
   initializeForCompany: (companyId: string, timeZone?: string) => {
-    set({ currentCompanyId: companyId, currentTimeZone: resolveFarmTimeZone(timeZone), loading: true });
+    const userId = auth.currentUser?.uid;
+    const resolvedTimeZone = resolveFarmTimeZone(timeZone);
+
+    if (
+      activeFeedAdditiveListener
+      && activeFeedAdditiveListener.companyId === companyId
+      && activeFeedAdditiveListener.userId === userId
+      && activeFeedAdditiveListener.active
+    ) {
+      const listener = activeFeedAdditiveListener;
+      listener.refCount += 1;
+      if (get().currentCompanyId !== companyId || (timeZone && get().currentTimeZone !== resolvedTimeZone)) {
+        set({ currentCompanyId: companyId, currentTimeZone: resolvedTimeZone });
+      }
+      let released = false;
+      return () => {
+        if (released) return;
+        released = true;
+        if (activeFeedAdditiveListener !== listener) return;
+        listener.refCount = Math.max(0, listener.refCount - 1);
+        if (listener.refCount === 0) {
+          listener.active = false;
+          activeFeedAdditiveListener = null;
+          try { listener.unsubscribeFeeds(); } catch { /* ignore */ }
+          try { listener.unsubscribeAdditives(); } catch { /* ignore */ }
+        }
+      };
+    }
+
+    if (activeFeedAdditiveListener) {
+      const previous = activeFeedAdditiveListener;
+      previous.active = false;
+      activeFeedAdditiveListener = null;
+      try { previous.unsubscribeFeeds(); } catch { /* ignore */ }
+      try { previous.unsubscribeAdditives(); } catch { /* ignore */ }
+    }
+
+    set({ currentCompanyId: companyId, currentTimeZone: resolvedTimeZone, loading: true });
     let feedsLoaded = false;
     let additivesLoaded = false;
     let feedsSnapshotVersion = 0;
     let additivesSnapshotVersion = 0;
 
-    const userId = auth.currentUser?.uid;
+    const listener: FeedAdditiveCompanyListener = {
+      companyId,
+      userId,
+      refCount: 1,
+      active: true,
+      unsubscribeFeeds: () => undefined,
+      unsubscribeAdditives: () => undefined,
+    };
+    activeFeedAdditiveListener = listener;
+
     if (userId) {
       void Promise.all([
         loadOfflineCollectionWithMutations<Feed>(
@@ -467,7 +525,7 @@ export const useFeedAdditiveStore = create<FeedAdditiveStore>((set, get) => ({
           ['companies', companyId, 'additives'],
         ),
       ]).then(([cachedFeeds, cachedAdditives]) => {
-        if (get().currentCompanyId !== companyId) return;
+        if (!listener.active || get().currentCompanyId !== companyId) return;
         set({
           ...(cachedFeeds.length > 0 && feedsSnapshotVersion === 0 ? { feeds: cachedFeeds } : {}),
           ...(cachedAdditives.length > 0 && additivesSnapshotVersion === 0 ? { additives: cachedAdditives } : {}),
@@ -477,7 +535,8 @@ export const useFeedAdditiveStore = create<FeedAdditiveStore>((set, get) => ({
     }
 
     const feedsRef = query(collection(db, 'companies', companyId, 'feeds'), where('companyId', '==', companyId));
-    const unsubscribeFeeds = onSnapshot(feedsRef, { includeMetadataChanges: true }, (snapshot) => {
+    listener.unsubscribeFeeds = onSnapshot(feedsRef, { includeMetadataChanges: true }, (snapshot) => {
+      if (!listener.active) return;
       const remoteFeeds = snapshot.docs.map((d) => ({ id: d.id, ...(d.data() as any) })) as Feed[];
       if (snapshot.metadata.fromCache && remoteFeeds.length === 0) return;
       const snapshotVersion = ++feedsSnapshotVersion;
@@ -485,23 +544,25 @@ export const useFeedAdditiveStore = create<FeedAdditiveStore>((set, get) => ({
         const feeds = userId
           ? await overlayOfflineMutations(remoteFeeds, userId, companyId, ['companies', companyId, 'feeds'])
           : remoteFeeds;
-        if (get().currentCompanyId !== companyId || snapshotVersion !== feedsSnapshotVersion) return;
+        if (!listener.active || get().currentCompanyId !== companyId || snapshotVersion !== feedsSnapshotVersion) return;
         set({ feeds });
         if (userId) await persistOfflineCollection(userId, companyId, 'inventory-feeds', feeds);
         feedsLoaded = true;
         if (feedsLoaded && additivesLoaded) set({ loading: false });
       })().catch((error) => {
         console.error('Failed to apply pending feed changes:', error);
-        if (get().currentCompanyId === companyId && snapshotVersion === feedsSnapshotVersion) set({ feeds: remoteFeeds });
+        if (listener.active && get().currentCompanyId === companyId && snapshotVersion === feedsSnapshotVersion) set({ feeds: remoteFeeds });
       });
     }, (err) => {
+      if (!listener.active) return;
       console.error('feeds snapshot error', err);
       feedsLoaded = true;
       if (feedsLoaded && additivesLoaded) set({ loading: false });
     });
 
     const additivesRef = query(collection(db, 'companies', companyId, 'additives'), where('companyId', '==', companyId));
-    const unsubscribeAdditives = onSnapshot(additivesRef, { includeMetadataChanges: true }, (snapshot) => {
+    listener.unsubscribeAdditives = onSnapshot(additivesRef, { includeMetadataChanges: true }, (snapshot) => {
+      if (!listener.active) return;
       const remoteAdditives = snapshot.docs.map((d) => ({ id: d.id, ...(d.data() as any) })) as Additive[];
       if (snapshot.metadata.fromCache && remoteAdditives.length === 0) return;
       const snapshotVersion = ++additivesSnapshotVersion;
@@ -509,24 +570,34 @@ export const useFeedAdditiveStore = create<FeedAdditiveStore>((set, get) => ({
         const additives = userId
           ? await overlayOfflineMutations(remoteAdditives, userId, companyId, ['companies', companyId, 'additives'])
           : remoteAdditives;
-        if (get().currentCompanyId !== companyId || snapshotVersion !== additivesSnapshotVersion) return;
+        if (!listener.active || get().currentCompanyId !== companyId || snapshotVersion !== additivesSnapshotVersion) return;
         set({ additives });
         if (userId) await persistOfflineCollection(userId, companyId, 'inventory-additives', additives);
         additivesLoaded = true;
         if (feedsLoaded && additivesLoaded) set({ loading: false });
       })().catch((error) => {
         console.error('Failed to apply pending additive changes:', error);
-        if (get().currentCompanyId === companyId && snapshotVersion === additivesSnapshotVersion) set({ additives: remoteAdditives });
+        if (listener.active && get().currentCompanyId === companyId && snapshotVersion === additivesSnapshotVersion) set({ additives: remoteAdditives });
       });
     }, (err) => {
+      if (!listener.active) return;
       console.error('additives snapshot error', err);
       additivesLoaded = true;
       if (feedsLoaded && additivesLoaded) set({ loading: false });
     });
 
+    let released = false;
     return () => {
-      try { unsubscribeFeeds(); } catch (e) { /* ignore */ }
-      try { unsubscribeAdditives(); } catch (e) { /* ignore */ }
+      if (released) return;
+      released = true;
+      if (activeFeedAdditiveListener !== listener) return;
+      listener.refCount = Math.max(0, listener.refCount - 1);
+      if (listener.refCount === 0) {
+        listener.active = false;
+        activeFeedAdditiveListener = null;
+        try { listener.unsubscribeFeeds(); } catch { /* ignore */ }
+        try { listener.unsubscribeAdditives(); } catch { /* ignore */ }
+      }
     };
   },
 
@@ -799,6 +870,7 @@ export const useFeedAdditiveStore = create<FeedAdditiveStore>((set, get) => ({
       })),
       { pondId, date, allocations: next, previousFeedIds: feedIds, feedingResponse: feedingResponse ?? null },
     );
+    invalidateOfflineMutationsCache(auth.currentUser?.uid, currentCompanyId);
     set({ feeds });
     const lowStockItems = changes.flatMap(({ feed, feedId, quantityDelta }) => {
       const updatedFeed = feeds.find((item) => item.id === feedId);

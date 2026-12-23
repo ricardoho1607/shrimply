@@ -16,7 +16,7 @@ import {
   reload,
 } from 'firebase/auth';
 import {
-  doc, getDoc, setDoc, collection, query, where, getDocs, updateDoc,
+  doc, getDoc, setDoc, collection, query, where, limit, getDocs, updateDoc,
   serverTimestamp, onSnapshot, writeBatch
 } from 'firebase/firestore';
 import { getFunctions, httpsCallable } from 'firebase/functions';
@@ -267,6 +267,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [cachedFarmAvailable, setCachedFarmAvailable] = useState(false);
   const [farmStartupPreview, setFarmStartupPreview] = useState<FarmStartupPreview | null>(null);
   const previousCompanyRef = useRef<Company | null>(null);
+  const lastPersistedBootstrapUserRef = useRef<string | null>(null);
   const authGenerationRef = useRef(0);
   const timeZoneMigrationRef = useRef<Set<string>>(new Set());
   const publicMemberCountSyncRef = useRef<Map<string, number>>(new Map());
@@ -291,18 +292,29 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       if (companyDoc.exists()) {
         const companyData = { ...companyDoc.data(), id: companyDoc.id } as Company;
         usePondStore.getState().switchAccount(companyId, companyData.timeZone, userData.uid);
-        
-        if (JSON.stringify(previousCompanyRef.current) !== JSON.stringify(companyData)) {
+
+        const previousCompanyJson = previousCompanyRef.current ? JSON.stringify(previousCompanyRef.current) : null;
+        const nextCompanyJson = JSON.stringify(companyData);
+        const companyChanged = previousCompanyJson !== nextCompanyJson;
+        if (companyChanged) {
           previousCompanyRef.current = companyData;
           setCompany(companyData);
         }
 
-        void persistAuthBootstrap(
-          userData.uid,
-          companyId,
-          { ...userData },
-          { ...companyData },
-        ).catch((error) => console.error('[FarmCache] auth bootstrap persistence failed:', error));
+        const userSignature = `${userData.uid}:${companyId}:${JSON.stringify(userData)}`;
+        const userChanged = lastPersistedBootstrapUserRef.current !== null
+          && lastPersistedBootstrapUserRef.current !== userSignature;
+        if (companyChanged || userChanged) {
+          lastPersistedBootstrapUserRef.current = userSignature;
+          void persistAuthBootstrap(
+            userData.uid,
+            companyId,
+            { ...userData },
+            { ...companyData },
+          ).catch((error) => console.error('[FarmCache] auth bootstrap persistence failed:', error));
+        } else if (lastPersistedBootstrapUserRef.current === null) {
+          lastPersistedBootstrapUserRef.current = userSignature;
+        }
 
         const publicMemberCount = new Set([
           ...(Array.isArray(companyData.teamMembers) ? companyData.teamMembers : []),
@@ -367,6 +379,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           previousCompanyRef.current = null;
           setCompany(null);
         }
+        lastPersistedBootstrapUserRef.current = null;
         void Promise.all([
           removeFarmCache(userData.uid, companyId),
           removeAuthBootstrap(userData.uid, companyId),
@@ -385,6 +398,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           currentStore.clearData();
         }
         previousCompanyRef.current = null;
+        lastPersistedBootstrapUserRef.current = null;
         setCompany(null);
         setCachedFarmAvailable(false);
         setCompanyResolved(true);
@@ -778,6 +792,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       clearBuyerData();
       setUser(null);
       previousCompanyRef.current = null;
+      lastPersistedBootstrapUserRef.current = null;
       setCompany(null);
       setCachedFarmAvailable(false);
       setCompanyResolved(true);
@@ -929,7 +944,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const searchCompanies = useCallback(async (searchTerm: string): Promise<CompanySearchResult[]> => {
     if (!searchTerm.trim()) return [];
     try {
-      const companiesQuery = query(collection(db, 'publicCompanyProfiles'), where('isPublicProfile', '==', true));
+      const companiesQuery = query(
+        collection(db, 'publicCompanyProfiles'),
+        where('isPublicProfile', '==', true),
+        limit(50),
+      );
       const companiesSnapshot = await getDocs(companiesQuery);
       const results: CompanySearchResult[] = [];
 
@@ -1110,32 +1129,44 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       company.teamMembers.forEach(id => allMemberIds.add(id));
     }
 
-    for (const memberId of allMemberIds) {
-      try {
-        const memberDoc = await getDoc(doc(db, 'users', memberId));
-        if (memberDoc.exists()) {
+    const memberIds = Array.from(allMemberIds);
+    const memberDocsPromise = Promise.all(
+      memberIds.map(async (memberId): Promise<TeamMember | null> => {
+        try {
+          const memberDoc = await getDoc(doc(db, 'users', memberId));
+          if (!memberDoc.exists()) return null;
           const memberData = memberDoc.data() as User;
-          
+
           // Ensure owner role is correctly set even if missing in user doc
-          let role = memberData.role;
-          if (memberId === company.ownerId) {
-            role = 'owner';
-          }
-          
-          members.push({
+          const role = memberId === company.ownerId ? 'owner' : memberData.role;
+
+          return {
             id: memberData.id,
             email: memberData.email,
             name: memberData.name || memberData.email.split('@')[0],
             role: (role || 'technician') as TeamMember['role'], // Default to technician if role is missing and not owner
             status: 'active',
             joinedDate: memberData.joinedDate || '',
-            lastActive: memberData.lastActive
-          });
+            lastActive: memberData.lastActive,
+          };
+        } catch (error) {
+          console.error(`Error loading member ${memberId}:`, error);
+          return null;
         }
-      } catch (error) {
-        console.error(`Error loading member ${memberId}:`, error);
-      }
-    }
+      }),
+    );
+
+    const invitesPromise = isOwnerRole(user?.role) && auth.currentUser?.emailVerified
+      ? httpsCallable<
+          { operation: 'listCompanyInvites'; companyId: string },
+          { invites: { id: string; email: string; role: UserRole; status: string; createdAt: number | null }[] }
+        >(firebaseFunctions, 'acceptCompanyInvite')({ operation: 'listCompanyInvites', companyId: company.id })
+      : Promise.resolve(null);
+
+    const [loadedMembers, invitesResponse] = await Promise.all([memberDocsPromise, invitesPromise]);
+    loadedMembers.forEach((member) => {
+      if (member) members.push(member);
+    });
 
     if (isOwnerRole(user?.role) && company.pendingInvites && Array.isArray(company.pendingInvites)) {
       for (const invite of company.pendingInvites) {
@@ -1151,13 +1182,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         }
       }
     }
-    if (isOwnerRole(user?.role) && auth.currentUser?.emailVerified) {
-      const listInvites = httpsCallable<
-        { operation: 'listCompanyInvites'; companyId: string },
-        { invites: { id: string; email: string; role: UserRole; status: string; createdAt: number | null }[] }
-      >(firebaseFunctions, 'acceptCompanyInvite');
-      const response = await listInvites({ operation: 'listCompanyInvites', companyId: company.id });
-      response.data.invites.forEach((invite) => {
+    if (invitesResponse) {
+      invitesResponse.data.invites.forEach((invite) => {
         if (invite.status !== 'pending') return;
         members.push({
           id: `invite_${invite.id}`,
@@ -1194,20 +1220,23 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return '';
   }, [company]);
 
-  // All hooks must be called before the conditional return
-  // All hooks must be called before any conditional return
-  const value: AuthContextType = useMemo(() => {
-    // Company ownership is authoritative for farm companies, even if the user doc has a stale role.
-    const effectiveRole = getEffectiveUserRole(user, company);
-    const effectiveUser = user ? {
+  // Company ownership is authoritative for farm companies, even if the user doc has a stale role.
+  const effectiveRole = getEffectiveUserRole(user, company);
+  const effectiveUser = useMemo<User | null>(() => {
+    if (!user) return null;
+    if (user.role === effectiveRole) return user;
+    return {
       ...user,
       role: effectiveRole,
-    } : null;
+    };
+  }, [user, effectiveRole]);
 
+  // All hooks must be called before any conditional return
+  const value: AuthContextType = useMemo(() => {
     return {
       user: effectiveUser,
       company,
-      loading: loading || initializing || (emailVerified && !!user?.companyId && !companyResolved && !cachedFarmAvailable),
+      loading: loading || initializing || (emailVerified && !!effectiveUser?.companyId && !companyResolved && !cachedFarmAvailable),
       signIn,
       signUp,
       emailVerified,
@@ -1232,8 +1261,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       acceptInvite,
       refreshUserData,
       refreshCompanyData,
-      isAuthenticated: !!user,
-      needsRoleSelection: !!user && !effectiveRole,
+      isAuthenticated: !!effectiveUser,
+      needsRoleSelection: !!effectiveUser && !effectiveRole,
       needsSetup: !!effectiveUser && !!effectiveRole
         && !isUserOnboardingComplete(effectiveUser, company, companyResolved || cachedFarmAvailable),
       isBuyer: effectiveRole === 'buyer',
@@ -1244,7 +1273,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       getCompanyLocationData,
       getCompanyLocationString,
     };
-  }, [user, company, companyResolved, cachedFarmAvailable, farmStartupPreview, loading, initializing, emailVerified, currentLanguage, updateUserProfile, inviteTeamMember, requestToJoinCompany, searchCompanies,
+  }, [effectiveUser, effectiveRole, company, companyResolved, cachedFarmAvailable, farmStartupPreview, loading, initializing, emailVerified, currentLanguage, updateUserProfile, inviteTeamMember, requestToJoinCompany, searchCompanies,
        getJoinRequests, approveJoinRequest, rejectJoinRequest, removeMember, requestCompanyDeletion, approveCompanyDeletion, cancelCompanyDeletion, getTeamMembers, acceptInvite,
        refreshUserData, refreshCompanyData, getCompanyLocationData, getCompanyLocationString]);
 

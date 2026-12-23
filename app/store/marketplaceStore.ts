@@ -8,6 +8,7 @@ import {
   deleteDoc, 
   query, 
   where, 
+  limit,
   getDocs,
   serverTimestamp,
   increment
@@ -96,6 +97,13 @@ interface MarketplaceState {
 
 const LISTINGS_COLLECTION = 'marketplace_listings';
 const RESPONSES_COLLECTION = 'marketplace_responses';
+const MARKETPLACE_QUERY_LIMIT = 100;
+
+const isListingActive = (listing: BuyerListing, now: Date): boolean => {
+  if (listing.status === 'expired') return false;
+  const expiryDate = new Date(listing.expiryDate);
+  return Number.isFinite(expiryDate.getTime()) && expiryDate > now;
+};
 
 export const useMarketplaceStore = create<MarketplaceState>((set, get) => ({
   currentCompanyId: null,
@@ -219,10 +227,9 @@ export const useMarketplaceStore = create<MarketplaceState>((set, get) => ({
   getActiveBuyerListings: () => {
     const now = new Date();
     const companyId = get().currentCompanyId;
-    return get().buyerListings.filter((listing) => {
-      const expiryDate = new Date(listing.expiryDate);
-      return expiryDate > now && listing.companyId === companyId;
-    });
+    return get().buyerListings.filter((listing) => (
+      isListingActive(listing, now) && listing.companyId === companyId
+    ));
   },
 
   // Updated to filter by country
@@ -230,13 +237,9 @@ export const useMarketplaceStore = create<MarketplaceState>((set, get) => ({
     const now = new Date();
     const userCountry = get().currentCountry;
     
-    return get().buyerListings.filter((listing) => {
-      const expiryDate = new Date(listing.expiryDate);
-      const isActive = expiryDate > now;
-      const isSameCountry = listing.country === userCountry;
-      
-      return isActive && isSameCountry;
-    });
+    return get().buyerListings.filter((listing) => (
+      isListingActive(listing, now) && listing.country === userCountry
+    ));
   },
 
   getBuyerListingById: (listingId: string) => {
@@ -318,7 +321,8 @@ export const useMarketplaceStore = create<MarketplaceState>((set, get) => ({
       // Load responses for this company
       const responsesQuery = query(
         collection(db, RESPONSES_COLLECTION),
-        where('sellerId', '==', companyId)
+        where('sellerId', '==', companyId),
+        limit(MARKETPLACE_QUERY_LIMIT),
       );
       const responsesSnapshot = await getDocs(responsesQuery);
       
@@ -337,13 +341,22 @@ export const useMarketplaceStore = create<MarketplaceState>((set, get) => ({
   loadAllListings: async () => {
     try {
       const userCountry = get().currentCountry;
+      const companyId = get().currentCompanyId;
+      const now = new Date();
       if (!userCountry) {
-        console.warn('No country set, loading all listings');
-        const listingsSnapshot = await getDocs(collection(db, LISTINGS_COLLECTION));
-        const listings: BuyerListing[] = listingsSnapshot.docs.map((docSnap) => ({
-          id: docSnap.id,
-          ...docSnap.data(),
-        } as BuyerListing));
+        console.warn('No country set, loading active listings');
+        const listingsQuery = query(
+          collection(db, LISTINGS_COLLECTION),
+          where('status', '==', 'active'),
+          limit(MARKETPLACE_QUERY_LIMIT),
+        );
+        const listingsSnapshot = await getDocs(listingsQuery);
+        const listings: BuyerListing[] = listingsSnapshot.docs
+          .map((docSnap) => ({
+            id: docSnap.id,
+            ...docSnap.data(),
+          } as BuyerListing))
+          .filter((listing) => listing.companyId === companyId || isListingActive(listing, now));
         set({ buyerListings: listings });
         return;
       }
@@ -351,14 +364,17 @@ export const useMarketplaceStore = create<MarketplaceState>((set, get) => ({
       // Query only listings from the user's country
       const listingsQuery = query(
         collection(db, LISTINGS_COLLECTION),
-        where('country', '==', userCountry)
+        where('country', '==', userCountry),
+        limit(MARKETPLACE_QUERY_LIMIT),
       );
       const listingsSnapshot = await getDocs(listingsQuery);
       
-      const listings: BuyerListing[] = listingsSnapshot.docs.map((docSnap) => ({
-        id: docSnap.id,
-        ...docSnap.data(),
-      } as BuyerListing));
+      const listings: BuyerListing[] = listingsSnapshot.docs
+        .map((docSnap) => ({
+          id: docSnap.id,
+          ...docSnap.data(),
+        } as BuyerListing))
+        .filter((listing) => listing.companyId === companyId || isListingActive(listing, now));
 
       set({ buyerListings: listings });
       console.log(`Loaded ${listings.length} listings for country: ${userCountry}`);

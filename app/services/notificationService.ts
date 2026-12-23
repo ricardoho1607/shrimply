@@ -10,7 +10,50 @@ import {
 } from 'firebase/firestore';
 import { getOrsonNotificationPriority } from '../../shared/orsonNotification';
 
+export interface RecentUnreadNotificationIds {
+  feedLowStockIds: Set<string>;
+  assetOverdueIds: Set<string>;
+}
+
 export class NotificationService {
+  /**
+   * Fetch recent (last 24h) unread notification item IDs in a single batched query.
+   */
+  static async getRecentUnreadNotificationItemIds(
+    companyId: string,
+  ): Promise<RecentUnreadNotificationIds | null> {
+    try {
+      const oneDayAgo = new Date();
+      oneDayAgo.setDate(oneDayAgo.getDate() - 1);
+
+      const notificationsRef = collection(db, 'notifications');
+      const q = query(
+        notificationsRef,
+        where('companyId', '==', companyId),
+        where('read', '==', false),
+      );
+      const snapshot = await getDocs(q);
+      const feedLowStockIds = new Set<string>();
+      const assetOverdueIds = new Set<string>();
+
+      snapshot.docs.forEach((docSnap) => {
+        const data = docSnap.data();
+        const timestamp = data.timestamp?.toDate?.();
+        if (!timestamp || timestamp <= oneDayAgo) return;
+        if (data.type === 'feed_low_stock' && typeof data.data?.itemId === 'string') {
+          feedLowStockIds.add(data.data.itemId);
+        } else if (data.type === 'asset_overdue' && typeof data.data?.assetId === 'string') {
+          assetOverdueIds.add(data.data.assetId);
+        }
+      });
+
+      return { feedLowStockIds, assetOverdueIds };
+    } catch (error) {
+      console.error('Error batch-checking existing notifications:', error);
+      return null;
+    }
+  }
+
   /**
    * Create low stock alert notification for feed/additives
    */
@@ -21,17 +64,20 @@ export class NotificationService {
     currentStock: number,
     reorderLevel: number,
     unit: string,
-    itemId: string
+    itemId: string,
+    recentUnreadItemIds?: Set<string>,
   ) {
     try {
       console.log('📦 Creating low stock notification for:', itemName);
       
       // Check if there's already an unread notification for this item in the last 24 hours
-      const shouldCreate = await this.shouldCreateNotification(
-        companyId,
-        'feed_low_stock',
-        itemId
-      );
+      const shouldCreate = recentUnreadItemIds
+        ? !recentUnreadItemIds.has(itemId)
+        : await this.shouldCreateNotification(
+            companyId,
+            'feed_low_stock',
+            itemId
+          );
       
       if (!shouldCreate) {
         console.log('⏭️ Skipping duplicate low stock notification');
@@ -56,6 +102,7 @@ export class NotificationService {
           unit,
         },
       });
+      recentUnreadItemIds?.add(itemId);
       
       console.log(`✅ Created low stock notification for ${itemName}`);
     } catch (error) {
@@ -125,17 +172,20 @@ export class NotificationService {
     assetId: string,
     holder: string,
     expectedReturn: Date,
-    daysOverdue: number
+    daysOverdue: number,
+    recentUnreadAssetIds?: Set<string>,
   ) {
     try {
       console.log('⏰ Creating overdue asset notification for:', assetName);
       
       // Check if there's already an unread notification for this asset in the last 24 hours
-      const shouldCreate = await this.shouldCreateNotification(
-        companyId,
-        'asset_overdue',
-        assetId
-      );
+      const shouldCreate = recentUnreadAssetIds
+        ? !recentUnreadAssetIds.has(assetId)
+        : await this.shouldCreateNotification(
+            companyId,
+            'asset_overdue',
+            assetId
+          );
       
       if (!shouldCreate) {
         console.log('⏭️ Skipping duplicate overdue asset notification');
@@ -159,6 +209,7 @@ export class NotificationService {
           daysOverdue,
         },
       });
+      recentUnreadAssetIds?.add(assetId);
       
       console.log(`✅ Created overdue asset notification for ${assetName}`);
     } catch (error) {

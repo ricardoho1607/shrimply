@@ -1,4 +1,4 @@
-import { useEffect, useMemo, type ReactNode } from 'react';
+import { memo, useEffect, useMemo, type ReactNode } from 'react';
 import { useSegments } from 'expo-router';
 import { Animated, BackHandler, Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { farmSurfaceColors } from '../../constants/Colors';
@@ -6,17 +6,18 @@ import { useLanguage } from '../../context/LanguageContext';
 import { useSidebar } from '../../context/sidebarContext';
 import FarmEdgeGradient, { farmEdgeStyles } from './FarmEdgeGradient';
 
+const NonTabsBottomEdge = memo(function NonTabsBottomEdge() {
+  const segments = useSegments() as string[];
+  if (segments.includes('(tabs)')) return null;
+  return <FarmEdgeGradient direction="up" style={farmEdgeStyles.pageBottom} />;
+});
+
 export default function MobileSidebarLayout({ sidebar, children }: { sidebar: ReactNode; children: ReactNode }) {
   const { t } = useLanguage();
-  const segments = useSegments() as string[];
   const { sidebarVisible, setSidebarVisible, sidebarProgress } = useSidebar();
   const { width } = useWindowDimensions();
   const sidebarWidth = Math.min(300, Math.round(width * 0.78));
   const pageOffset = useMemo(() => Animated.multiply(sidebarProgress, sidebarWidth), [sidebarProgress, sidebarWidth]);
-  const pageRadius = useMemo(() => sidebarProgress.interpolate({
-    inputRange: [0, 1],
-    outputRange: [0, 24],
-  }), [sidebarProgress]);
 
   useEffect(() => {
     if (!sidebarVisible) return;
@@ -50,7 +51,7 @@ export default function MobileSidebarLayout({ sidebar, children }: { sidebar: Re
         {sidebar}
       </View>
 
-      <Animated.View style={[styles.page, { borderRadius: pageRadius, transform: [{ translateX: pageOffset }] }]}>
+      <Animated.View style={[styles.page, { borderRadius: sidebarVisible ? 24 : 0, transform: [{ translateX: pageOffset }] }]}>
         <View
           style={styles.content}
           pointerEvents={sidebarVisible ? 'none' : 'auto'}
@@ -59,9 +60,7 @@ export default function MobileSidebarLayout({ sidebar, children }: { sidebar: Re
           importantForAccessibility={sidebarVisible ? 'no-hide-descendants' : 'auto'}
         >
           {children}
-          {!segments.includes('(tabs)') && (
-            <FarmEdgeGradient direction="up" style={farmEdgeStyles.pageBottom} />
-          )}
+          <NonTabsBottomEdge />
         </View>
         {sidebarVisible && (
           <Pressable

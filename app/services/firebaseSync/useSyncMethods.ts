@@ -1,5 +1,5 @@
 import { type HarvestOperation } from '../../../shared/harvestOperation';
-import { useCallback } from 'react';
+import { useCallback, useMemo } from 'react';
 import {
   createOfflineOperationId
 } from '../../../shared/offlineWorkspace';
@@ -83,8 +83,13 @@ export function useSyncMethods({ addPendingChange, addPendingChanges, pendingCha
     }
   }, [syncStatus.isOnline, syncStatus.isSyncing, pendingChanges.length, syncPendingChanges]);
 
-  return {
-    syncStatus: { ...syncStatus, pendingChanges: pendingChanges.length },
+  const resolvedSyncStatus = useMemo(
+    () => ({ ...syncStatus, pendingChanges: pendingChanges.length }),
+    [syncStatus, pendingChanges.length],
+  );
+
+  return useMemo(() => ({
+    syncStatus: resolvedSyncStatus,
     pendingChanges,
     syncLifecycleChanges,
     syncPond,
@@ -95,6 +100,18 @@ export function useSyncMethods({ addPendingChange, addPendingChanges, pendingCha
     syncHarvestOperation,
     syncCycle,
     triggerManualSync,
-    hasPendingChanges: pendingChanges.length > 0
-  };
+    hasPendingChanges: pendingChanges.length > 0,
+  }), [
+    resolvedSyncStatus,
+    pendingChanges,
+    syncLifecycleChanges,
+    syncPond,
+    syncPhysicalPond,
+    syncSampling,
+    syncMortality,
+    syncHarvestRecord,
+    syncHarvestOperation,
+    syncCycle,
+    triggerManualSync,
+  ]);
 };

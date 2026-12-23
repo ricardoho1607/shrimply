@@ -178,6 +178,9 @@ const checkOverdueAssets = async (companyId: string, assets: Asset[]) => {
 };
 
 let assetInitializationVersion = 0;
+let activeAssetCompanyId: string | null = null;
+let activeAssetUserId: string | undefined = undefined;
+let activeAssetRefCount = 0;
 
 const persistAssetCache = async (companyId: string, assets: Asset[]): Promise<void> => {
   const userId = auth.currentUser?.uid;
@@ -311,10 +314,29 @@ export const useAssetStore = create<AssetStore>((set, get) => ({
   setCurrentCompanyId: (id) => set({ currentCompanyId: id }),
 
   initializeForCompany: async (companyId) => {
+    const userId = auth.currentUser?.uid;
+    if (
+      activeAssetCompanyId === companyId
+      && activeAssetUserId === userId
+      && activeAssetRefCount > 0
+    ) {
+      activeAssetRefCount += 1;
+      return;
+    }
+
+    // Unsubscribe from previous listener if switching company or user
+    const previousUnsubscribe = get().unsubscribe;
+    if (previousUnsubscribe) {
+      previousUnsubscribe();
+      set({ unsubscribe: null });
+    }
+
+    activeAssetCompanyId = companyId;
+    activeAssetUserId = userId;
+    activeAssetRefCount = 1;
     const initializationVersion = ++assetInitializationVersion;
     set({ loading: true, error: null });
-    
-    const userId = auth.currentUser?.uid;
+
     if (userId) {
       const cachedAssets = await loadOfflineCollectionWithMutations<Record<string, unknown> & { id: string }>(
         userId,
@@ -333,17 +355,11 @@ export const useAssetStore = create<AssetStore>((set, get) => ({
     }
 
     if (initializationVersion !== assetInitializationVersion) return;
-    
-    // Unsubscribe from previous listener if exists
-    const { unsubscribe } = get();
-    if (unsubscribe) {
-      unsubscribe();
-    }
-    
+
     try {
       const assetsRef = collection(db, 'assets');
       const q = query(assetsRef, where('companyId', '==', companyId));
-      
+
       // Set up real-time listener
       const unsubscribeFn = onSnapshot(
         q,
@@ -376,9 +392,18 @@ export const useAssetStore = create<AssetStore>((set, get) => ({
           set({ error: 'Failed to sync assets', loading: false });
         }
       );
-      
+
+      if (initializationVersion !== assetInitializationVersion) {
+        unsubscribeFn();
+        return;
+      }
       set({ unsubscribe: unsubscribeFn });
     } catch (error) {
+      if (initializationVersion === assetInitializationVersion) {
+        activeAssetRefCount = 0;
+        activeAssetCompanyId = null;
+        activeAssetUserId = undefined;
+      }
       console.error('❌ Error initializing assets:', error);
       set({ error: 'Failed to load assets', loading: false });
       throw error;
@@ -727,6 +752,13 @@ export const useAssetStore = create<AssetStore>((set, get) => ({
   },
 
   cleanup: () => {
+    if (activeAssetRefCount > 1) {
+      activeAssetRefCount -= 1;
+      return;
+    }
+    activeAssetRefCount = 0;
+    activeAssetCompanyId = null;
+    activeAssetUserId = undefined;
     assetInitializationVersion += 1;
     const { unsubscribe } = get();
     if (unsubscribe) {

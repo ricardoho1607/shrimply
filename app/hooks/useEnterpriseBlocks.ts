@@ -1,28 +1,22 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import {
-  collection,
-  doc,
-  onSnapshot,
-  orderBy,
-  query,
-  Timestamp,
-  where,
-} from 'firebase/firestore';
+import { useCallback, useEffect, useMemo } from 'react';
+import { collection, doc, Timestamp } from 'firebase/firestore';
 import { db } from '@/config/firebase';
 import {
   createOfflineOperationId,
-  loadOfflineCollectionWithMutations,
-  overlayOfflineMutations,
   persistOfflineCollection,
   requestOfflineMutationFlush,
   saveDurableMutation,
 } from '../services/offlineWorkspace';
 import {
-  getEnterpriseTechnicianLabel,
   sortFarmBlocks,
   type EnterpriseTechnician,
   type FarmBlock,
 } from '../../shared/enterpriseBlocks';
+import {
+  EMPTY_BLOCKS,
+  EMPTY_TECHNICIANS,
+  useEnterpriseBlocksStore,
+} from '../store/enterpriseBlocksStore';
 
 interface CreateBlockInput {
   name: string;
@@ -41,121 +35,33 @@ interface AssignBlockTechnicianInput {
 }
 
 export const useEnterpriseBlocks = (companyId?: string, userId?: string) => {
-  const [blocks, setBlocks] = useState<FarmBlock[]>([]);
-  const [technicians, setTechnicians] = useState<EnterpriseTechnician[]>([]);
-  const [loading, setLoading] = useState(Boolean(companyId));
-  const [error, setError] = useState<string | null>(null);
+  const slice = useEnterpriseBlocksStore((state) => (companyId ? state.byCompany[companyId] : undefined));
+  const subscribeBlocks = useEnterpriseBlocksStore((state) => state.subscribeBlocks);
+  const subscribeTechnicians = useEnterpriseBlocksStore((state) => state.subscribeTechnicians);
+  const setCompanyBlocks = useEnterpriseBlocksStore((state) => state.setCompanyBlocks);
 
-  const [subscriptionScope, setSubscriptionScope] = useState({ companyId, userId });
-  if (subscriptionScope.companyId !== companyId || subscriptionScope.userId !== userId) {
-    setSubscriptionScope({ companyId, userId });
-    setBlocks([]); setTechnicians([]); setLoading(Boolean(companyId)); setError(null);
-  }
   useEffect(() => {
     if (!companyId) return undefined;
-    let active = true;
-    let blocksSnapshotVersion = 0;
-    let techniciansSnapshotVersion = 0;
-    if (userId) {
-      void Promise.all([
-        loadOfflineCollectionWithMutations<FarmBlock>(
-          userId,
-          companyId,
-          'enterprise-blocks',
-          ['companies', companyId, 'blocks'],
-        ),
-        loadOfflineCollectionWithMutations<EnterpriseTechnician & { id: string }>(
-          userId,
-          companyId,
-          'enterprise-technicians',
-          ['users'],
-        ),
-      ]).then(([cachedBlocks, cachedTechnicians]) => {
-        if (!active) return;
-        if (cachedBlocks.length > 0 && blocksSnapshotVersion === 0) setBlocks(sortFarmBlocks(cachedBlocks));
-        if (cachedTechnicians.length > 0 && techniciansSnapshotVersion === 0) setTechnicians(cachedTechnicians);
-        setLoading(false);
-      }).catch((cacheError) => {
-        if (!active) return;
-        console.error('Unable to load cached enterprise data:', cacheError);
-        setLoading(false);
-      });
-    }
-    const blocksQuery = query(
-      collection(db, 'companies', companyId, 'blocks'),
-      orderBy('createdAt', 'asc'),
-    );
-    const techniciansQuery = query(
-      collection(db, 'users'),
-      where('companyId', '==', companyId),
-    );
-
-    const unsubscribeBlocks = onSnapshot(blocksQuery, { includeMetadataChanges: true }, (snapshot) => {
-      const remoteBlocks = sortFarmBlocks(snapshot.docs.map((blockDoc) => ({
-        id: blockDoc.id,
-        ...blockDoc.data(),
-      } as FarmBlock)));
-      if (snapshot.metadata.fromCache && remoteBlocks.length === 0) {
-        setLoading(false);
-        return;
-      }
-      const snapshotVersion = ++blocksSnapshotVersion;
-      void (async () => {
-        const nextBlocks = userId
-          ? await overlayOfflineMutations(remoteBlocks, userId, companyId, ['companies', companyId, 'blocks'])
-          : remoteBlocks;
-        if (!active || snapshotVersion !== blocksSnapshotVersion) return;
-        setBlocks(sortFarmBlocks(nextBlocks));
-        if (userId) await persistOfflineCollection(userId, companyId, 'enterprise-blocks', nextBlocks);
-        setLoading(false);
-      })().catch((overlayError) => {
-        if (!active) return;
-        console.error('Unable to apply pending block changes:', overlayError);
-        if (snapshotVersion === blocksSnapshotVersion) setBlocks(remoteBlocks);
-        setLoading(false);
-      });
-    }, (snapshotError) => {
-      console.error('Error loading enterprise blocks:', snapshotError);
-      setError('Unable to load farm blocks.');
-      setLoading(false);
-    });
-
-    const unsubscribeTechnicians = onSnapshot(techniciansQuery, { includeMetadataChanges: true }, (snapshot) => {
-      const team = snapshot.docs
-        .map((userDoc) => ({ id: userDoc.id, ...userDoc.data() } as Record<string, unknown> & { id: string }))
-        .filter((member) => member.role === 'technician')
-        .map((member) => ({
-          id: member.id,
-          uid: member.id,
-          name: typeof member.name === 'string' ? member.name.trim() : '',
-          email: typeof member.email === 'string' ? member.email : '',
-        }))
-        .sort((first, second) => getEnterpriseTechnicianLabel(first.name, first.email, '')
-          .localeCompare(getEnterpriseTechnicianLabel(second.name, second.email, '')));
-      if (snapshot.metadata.fromCache && team.length === 0) return;
-      techniciansSnapshotVersion += 1;
-      setTechnicians(team);
-      if (userId && (!snapshot.metadata.fromCache || team.length > 0)) {
-        void persistOfflineCollection(userId, companyId, 'enterprise-technicians', team);
-      }
-    }, (snapshotError) => {
-      console.error('Error loading enterprise technicians:', snapshotError);
-      setError('Farm blocks loaded, but technicians could not be loaded.');
-    });
-
+    const unsubscribeBlocks = subscribeBlocks(companyId, userId);
+    const unsubscribeTechnicians = subscribeTechnicians(companyId, userId);
     return () => {
-      active = false;
       unsubscribeBlocks();
       unsubscribeTechnicians();
     };
-  }, [companyId, userId]);
+  }, [companyId, userId, subscribeBlocks, subscribeTechnicians]);
+
+  const blocks = companyId ? (slice?.blocks ?? EMPTY_BLOCKS) : EMPTY_BLOCKS;
+  const technicians = companyId ? (slice?.technicians ?? EMPTY_TECHNICIANS) : EMPTY_TECHNICIANS;
+  const loading = companyId ? (slice ? slice.loading : true) : false;
+  const error = companyId ? (slice?.error ?? null) : null;
 
   const createBlock = useCallback(async ({ name, technician }: CreateBlockInput) => {
     const normalizedName = name.trim();
     if (!companyId || !userId || !normalizedName) {
       throw new Error('Block name and company access are required.');
     }
-    if (blocks.some((block) => block.name.trim().toLowerCase() === normalizedName.toLowerCase())) {
+    const currentBlocks = useEnterpriseBlocksStore.getState().byCompany[companyId]?.blocks ?? EMPTY_BLOCKS;
+    if (currentBlocks.some((block) => block.name.trim().toLowerCase() === normalizedName.toLowerCase())) {
       throw new Error('A block with this name already exists.');
     }
 
@@ -185,18 +91,20 @@ export const useEnterpriseBlocks = (companyId?: string, userId?: string) => {
       createOnly: true,
       serverTimestampFields: ['createdAt', 'updatedAt'],
     }, { deferFlush: true });
-    const nextBlocks = sortFarmBlocks([...blocks, block]);
-    setBlocks(nextBlocks);
+    const latestBlocks = useEnterpriseBlocksStore.getState().byCompany[companyId]?.blocks ?? EMPTY_BLOCKS;
+    const nextBlocks = sortFarmBlocks([...latestBlocks.filter((item) => item.id !== block.id), block]);
+    setCompanyBlocks(companyId, nextBlocks);
     await persistOfflineCollection(userId, companyId, 'enterprise-blocks', nextBlocks);
     requestOfflineMutationFlush(userId, companyId);
-  }, [blocks, companyId, userId]);
+  }, [companyId, setCompanyBlocks, userId]);
 
   const updateBlock = useCallback(async ({ blockId, name, technician }: UpdateBlockInput) => {
     const normalizedName = name.trim();
     if (!companyId || !userId || !normalizedName) {
       throw new Error('Block name and company access are required.');
     }
-    const duplicate = blocks.some(
+    const currentBlocks = useEnterpriseBlocksStore.getState().byCompany[companyId]?.blocks ?? EMPTY_BLOCKS;
+    const duplicate = currentBlocks.some(
       (b) => b.id !== blockId && b.name.trim().toLowerCase() === normalizedName.toLowerCase(),
     );
     if (duplicate) {
@@ -223,11 +131,12 @@ export const useEnterpriseBlocks = (companyId?: string, userId?: string) => {
       merge: true,
       serverTimestampFields: ['updatedAt'],
     }, { deferFlush: true });
-    const nextBlocks = sortFarmBlocks(blocks.map((block) => block.id === blockId ? { ...block, ...patch } : block));
-    setBlocks(nextBlocks);
+    const latestBlocks = useEnterpriseBlocksStore.getState().byCompany[companyId]?.blocks ?? EMPTY_BLOCKS;
+    const nextBlocks = sortFarmBlocks(latestBlocks.map((block) => block.id === blockId ? { ...block, ...patch } : block));
+    setCompanyBlocks(companyId, nextBlocks);
     await persistOfflineCollection(userId, companyId, 'enterprise-blocks', nextBlocks);
     requestOfflineMutationFlush(userId, companyId);
-  }, [blocks, companyId, userId]);
+  }, [companyId, setCompanyBlocks, userId]);
 
   const deleteBlock = useCallback(async (blockId: string) => {
     if (!companyId || !userId || !blockId) {
@@ -241,15 +150,19 @@ export const useEnterpriseBlocks = (companyId?: string, userId?: string) => {
       kind: 'delete',
       path: ['companies', companyId, 'blocks', blockId],
     }, { deferFlush: true });
-    const nextBlocks = blocks.filter((block) => block.id !== blockId);
-    setBlocks(nextBlocks);
+    const latestBlocks = useEnterpriseBlocksStore.getState().byCompany[companyId]?.blocks ?? EMPTY_BLOCKS;
+    const nextBlocks = latestBlocks.filter((block) => block.id !== blockId);
+    setCompanyBlocks(companyId, nextBlocks);
     await persistOfflineCollection(userId, companyId, 'enterprise-blocks', nextBlocks);
     requestOfflineMutationFlush(userId, companyId);
-  }, [blocks, companyId, userId]);
+  }, [companyId, setCompanyBlocks, userId]);
 
   const assignBlockTechnician = useCallback(async ({ blockId, technician }: AssignBlockTechnicianInput) => {
-    const block = blocks.find((candidate) => candidate.id === blockId);
-    const approvedTechnician = technicians.find((candidate) => candidate.uid === technician.uid);
+    const currentSlice = companyId ? useEnterpriseBlocksStore.getState().byCompany[companyId] : undefined;
+    const currentBlocks = currentSlice?.blocks ?? EMPTY_BLOCKS;
+    const currentTechnicians = currentSlice?.technicians ?? EMPTY_TECHNICIANS;
+    const block = currentBlocks.find((candidate) => candidate.id === blockId);
+    const approvedTechnician = currentTechnicians.find((candidate) => candidate.uid === technician.uid);
     if (!companyId || !userId || !block || !approvedTechnician) {
       throw new Error('A valid block and approved technician are required.');
     }
@@ -273,11 +186,12 @@ export const useEnterpriseBlocks = (companyId?: string, userId?: string) => {
       merge: true,
       serverTimestampFields: ['updatedAt'],
     }, { deferFlush: true });
-    const nextBlocks = sortFarmBlocks(blocks.map((candidate) => candidate.id === blockId ? { ...candidate, ...patch } : candidate));
-    setBlocks(nextBlocks);
+    const latestBlocks = useEnterpriseBlocksStore.getState().byCompany[companyId]?.blocks ?? EMPTY_BLOCKS;
+    const nextBlocks = sortFarmBlocks(latestBlocks.map((candidate) => candidate.id === blockId ? { ...candidate, ...patch } : candidate));
+    setCompanyBlocks(companyId, nextBlocks);
     await persistOfflineCollection(userId, companyId, 'enterprise-blocks', nextBlocks);
     requestOfflineMutationFlush(userId, companyId);
-  }, [blocks, companyId, technicians, userId]);
+  }, [companyId, setCompanyBlocks, userId]);
 
   const blocksAssignedToUser = useMemo(
     () => blocks.filter((block) => block.assignedTechnicianId === userId),

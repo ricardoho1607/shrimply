@@ -1,25 +1,17 @@
-import { useEffect, useState } from 'react';
-import { collection, onSnapshot, query, where } from 'firebase/firestore';
-import { db } from '@/config/firebase';
-import { getCompanyTechnicians, type CompanyTechnician } from '../../shared/cycleTechnicianAssignment';
+import { useEffect } from 'react';
+import type { CompanyTechnician } from '../../shared/cycleTechnicianAssignment';
+import { EMPTY_TECHNICIANS, useEnterpriseBlocksStore } from '../store/enterpriseBlocksStore';
 
-export const useCompanyTechnicians = (companyId?: string | null, userId?: string) => {
-  const scope = JSON.stringify([companyId, userId]);
-  const [state, setState] = useState({ scope, technicians: [] as CompanyTechnician[] });
+export const useCompanyTechnicians = (companyId?: string | null, userId?: string): { technicians: CompanyTechnician[] } => {
+  const technicians = useEnterpriseBlocksStore((state) => (
+    companyId ? (state.byCompany[companyId]?.technicians ?? EMPTY_TECHNICIANS) : EMPTY_TECHNICIANS
+  ));
+  const subscribeTechnicians = useEnterpriseBlocksStore((state) => state.subscribeTechnicians);
 
   useEffect(() => {
-    if (!companyId) return;
-    let active = true;
-    const unsubscribe = onSnapshot(query(collection(db, 'users'), where('companyId', '==', companyId)), (snapshot) => {
-      if (!active) return;
-      setState({ scope, technicians: getCompanyTechnicians(snapshot.docs.map((member) => ({ ...member.data(), id: member.id })), companyId) });
-    }, (error) => {
-      if (!active) return;
-      console.error('Unable to load company technicians:', error);
-      setState({ scope, technicians: [] });
-    });
-    return () => { active = false; unsubscribe(); };
-  }, [companyId, scope]);
+    if (!companyId) return undefined;
+    return subscribeTechnicians(companyId, userId);
+  }, [companyId, userId, subscribeTechnicians]);
 
-  return { technicians: companyId && state.scope === scope ? state.technicians : [] };
+  return { technicians };
 };

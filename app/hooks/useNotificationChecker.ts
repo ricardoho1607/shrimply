@@ -195,68 +195,86 @@ export const runNotificationChecks = async (
   shouldContinue: () => boolean = () => true,
 ) => {
   const now = new Date();
+  const overdueAssets: { assetName: string; assetId: string; holder: string; expectedDate: Date; daysOverdue: number }[] = [];
 
-  // Check overdue assets
   for (const asset of assets) {
-    if (!shouldContinue()) return;
     if (!asset.currentHolder) continue;
-
-    const activeTransfers = asset.transferHistory.filter((t: any) => !t.returned);
-
+    const activeTransfers = (asset.transferHistory || []).filter((t: any) => !t.returned);
     for (const transfer of activeTransfers) {
-      if (!shouldContinue()) return;
       if (!transfer.expectedReturn) continue;
-
       const expectedDate = transfer.expectedReturn instanceof Date
         ? transfer.expectedReturn
         : new Date(transfer.expectedReturn);
-
       if (expectedDate < now) {
         const daysOverdue = Math.floor(
           (now.getTime() - expectedDate.getTime()) / (1000 * 60 * 60 * 24)
         );
-
-        await NotificationService.createOverdueAssetNotification(
-          companyId,
-          asset.name,
-          asset.id,
-          transfer.to,
+        overdueAssets.push({
+          assetName: asset.name,
+          assetId: asset.id,
+          holder: transfer.to,
           expectedDate,
-          daysOverdue
-        );
+          daysOverdue,
+        });
       }
     }
   }
 
-  // Check low stock feeds
-  for (const feed of feeds) {
-    if (!shouldContinue()) return;
-    if (feed.reorderLevel && feed.reorderLevel > 0 && feed.totalStock <= feed.reorderLevel) {
-      await NotificationService.createLowStockNotification(
-        companyId,
-        feed.feedName,
-        'feed',
-        feed.totalStock,
-        feed.reorderLevel,
-        feed.unit || 'kg',
-        feed.id
-      );
-    }
+  const lowStockFeeds = feeds.filter(
+    (feed) => feed.reorderLevel && feed.reorderLevel > 0 && feed.totalStock <= feed.reorderLevel,
+  );
+  const lowStockAdditives = additives.filter(
+    (additive) => additive.reorderLevel && additive.reorderLevel > 0 && additive.totalStock <= additive.reorderLevel,
+  );
+
+  if (overdueAssets.length === 0 && lowStockFeeds.length === 0 && lowStockAdditives.length === 0) {
+    return;
   }
 
-  // Check low stock additives
-  for (const additive of additives) {
+  if (!shouldContinue()) return;
+
+  // Batch the 24h unread notification lookup once per fallback run instead of querying per item.
+  const recentUnread = await NotificationService.getRecentUnreadNotificationItemIds(companyId);
+  if (!shouldContinue()) return;
+
+  for (const overdue of overdueAssets) {
     if (!shouldContinue()) return;
-    if (additive.reorderLevel && additive.reorderLevel > 0 && additive.totalStock <= additive.reorderLevel) {
-      await NotificationService.createLowStockNotification(
-        companyId,
-        additive.additiveName,
-        'additive',
-        additive.totalStock,
-        additive.reorderLevel,
-        additive.unit || 'kg',
-        additive.id
-      );
-    }
+    await NotificationService.createOverdueAssetNotification(
+      companyId,
+      overdue.assetName,
+      overdue.assetId,
+      overdue.holder,
+      overdue.expectedDate,
+      overdue.daysOverdue,
+      recentUnread?.assetOverdueIds,
+    );
+  }
+
+  for (const feed of lowStockFeeds) {
+    if (!shouldContinue()) return;
+    await NotificationService.createLowStockNotification(
+      companyId,
+      feed.feedName,
+      'feed',
+      feed.totalStock,
+      feed.reorderLevel,
+      feed.unit || 'kg',
+      feed.id,
+      recentUnread?.feedLowStockIds,
+    );
+  }
+
+  for (const additive of lowStockAdditives) {
+    if (!shouldContinue()) return;
+    await NotificationService.createLowStockNotification(
+      companyId,
+      additive.additiveName,
+      'additive',
+      additive.totalStock,
+      additive.reorderLevel,
+      additive.unit || 'kg',
+      additive.id,
+      recentUnread?.feedLowStockIds,
+    );
   }
 };

@@ -11,7 +11,12 @@ interface ProtectedStorageEnvelope {
   ciphertext: string;
 }
 
+const sharedTextEncoder = typeof TextEncoder !== 'undefined' ? new TextEncoder() : null;
+
 export const utf8ToBytes = (value: string): Uint8Array => {
+  if (sharedTextEncoder) {
+    return sharedTextEncoder.encode(value);
+  }
   const bytes: number[] = [];
   for (let index = 0; index < value.length; index += 1) {
     let codePoint = value.charCodeAt(index);

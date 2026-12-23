@@ -40,7 +40,6 @@
     "test:sop:gemini": "node scripts/sop/verify-gemini.cjs"
   },
   "dependencies": {
-    "@expo-google-fonts/libre-baskerville": "^0.4.2",
     "@expo/vector-icons": "^15.0.3",
     "@noble/ciphers": "^2.3.0",
     "@react-native-async-storage/async-storage": "2.2.0",

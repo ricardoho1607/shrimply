@@ -22,19 +22,36 @@ const getElapsedSeconds = (fromMs: number | null, toMs: number) => {
 export const useMobileActivityTracker = () => {
   const { user, company, isAuthenticated, needsRoleSelection, needsSetup, isBuyer } = useAuth();
   const sessionRef = useRef<DocumentReference | null>(null);
+  const sessionOwnerRef = useRef<{ companyId: string; userId: string } | null>(null);
   const lastFlushMsRef = useRef<number | null>(null);
   const sessionDurationSecondsRef = useRef(0);
   const heartbeatRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const appIsActiveRef = useRef(AppState.currentState === 'active');
+
+  const userId = user?.uid ?? null;
+  const companyId = company?.id ?? null;
+
+  const metadataRef = useRef({
+    userName: user?.name,
+    userEmail: user?.email,
+    userRole: user?.role ?? null,
+    companyTimeZone: company?.timeZone,
+  });
+  metadataRef.current = {
+    userName: user?.name,
+    userEmail: user?.email,
+    userRole: user?.role ?? null,
+    companyTimeZone: company?.timeZone,
+  };
 
   const canTrack = Boolean(Platform.OS !== 'web'
     && isAuthenticated
     && !needsRoleSelection
     && !needsSetup
     && !isBuyer
-    && user?.uid
-    && company?.id
-    && user.role !== 'buyer');
+    && userId
+    && companyId
+    && user?.role !== 'buyer');
 
   const clearHeartbeat = useCallback(() => {
     if (heartbeatRef.current) {
@@ -43,13 +60,10 @@ export const useMobileActivityTracker = () => {
     }
   }, []);
 
-  const getDailySummaryRef = useCallback((date = new Date()) => {
-    if (!company?.id || !user?.uid) return null;
-    return doc(db, 'companies', company.id, 'userActivityDaily', `${getFarmDateKey(date, company.timeZone)}_${user.uid}`);
-  }, [company, user]);
-
   const flushSession = useCallback(async (endSession = false) => {
-    if (!sessionRef.current || !company?.id || !user?.uid) return;
+    const activeSessionRef = sessionRef.current;
+    const owner = sessionOwnerRef.current;
+    if (!activeSessionRef || !owner) return;
 
     const nowMs = Date.now();
     const elapsedSeconds = getElapsedSeconds(lastFlushMsRef.current, nowMs);
@@ -67,19 +81,21 @@ export const useMobileActivityTracker = () => {
     };
 
     const writes = [
-      setDoc(sessionRef.current, sessionUpdate, { merge: true }),
+      setDoc(activeSessionRef, sessionUpdate, { merge: true }),
     ];
 
-    const dailySummaryRef = getDailySummaryRef(new Date(nowMs));
-    if (dailySummaryRef && elapsedSeconds > 0) {
+    const { userName, userEmail, userRole, companyTimeZone } = metadataRef.current;
+    const dateKey = getFarmDateKey(new Date(nowMs), companyTimeZone);
+    const dailySummaryRef = doc(db, 'companies', owner.companyId, 'userActivityDaily', `${dateKey}_${owner.userId}`);
+    if (elapsedSeconds > 0) {
       writes.push(setDoc(dailySummaryRef, {
-        companyId: company.id,
-        userId: user.uid,
-        userName: user.name || user.email?.split('@')[0] || 'User',
-        userEmail: user.email || '',
-        role: user.role ?? null,
+        companyId: owner.companyId,
+        userId: owner.userId,
+        userName: userName || userEmail?.split('@')[0] || 'User',
+        userEmail: userEmail || '',
+        role: userRole,
         platform: 'mobile',
-        dateKey: getFarmDateKey(new Date(nowMs), company.timeZone),
+        dateKey,
         totalSeconds: increment(elapsedSeconds),
         lastSeenAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
@@ -91,7 +107,7 @@ export const useMobileActivityTracker = () => {
     } catch (error) {
       console.log('Activity tracking update failed:', error);
     }
-  }, [getDailySummaryRef, company, user]);
+  }, []);
 
   const endCurrentSession = useCallback(async () => {
     clearHeartbeat();
@@ -101,74 +117,78 @@ export const useMobileActivityTracker = () => {
     await flushSession(true);
     if (sessionRef.current === activeSessionRef) {
       sessionRef.current = null;
+      sessionOwnerRef.current = null;
       lastFlushMsRef.current = null;
       sessionDurationSecondsRef.current = 0;
     }
   }, [clearHeartbeat, flushSession]);
 
-  const startSession = useCallback(async () => {
-    if (!canTrack || !company?.id || !user?.uid || sessionRef.current) return;
-
-    const now = new Date();
-    const sessionDocRef = doc(collection(db, 'companies', company.id, 'userActivitySessions'));
-    const dailySummaryRef = getDailySummaryRef(now);
-    if (!dailySummaryRef) return;
-
-    const userName = user.name || user.email?.split('@')[0] || 'User';
-    const baseActivityData = {
-      companyId: company.id,
-      userId: user.uid,
-      userName,
-      userEmail: user.email || '',
-      role: user.role ?? null,
-      platform: 'mobile',
-    };
-
-    try {
-      await Promise.all([
-        setDoc(sessionDocRef, {
-          ...baseActivityData,
-          status: 'active',
-          startedAt: serverTimestamp(),
-          lastSeenAt: serverTimestamp(),
-          endedAt: null,
-          durationSeconds: 0,
-          createdAt: serverTimestamp(),
-          updatedAt: serverTimestamp(),
-        }),
-        setDoc(dailySummaryRef, {
-          ...baseActivityData,
-          dateKey: getFarmDateKey(now, company.timeZone),
-          totalSeconds: increment(0),
-          sessionCount: increment(1),
-          lastSeenAt: serverTimestamp(),
-          updatedAt: serverTimestamp(),
-        }, { merge: true }),
-      ]);
-
-      sessionRef.current = sessionDocRef;
-      lastFlushMsRef.current = Date.now();
-      sessionDurationSecondsRef.current = 0;
-
-      if (!appIsActiveRef.current) {
-        await endCurrentSession();
-        return;
-      }
-
-      clearHeartbeat();
-      heartbeatRef.current = setInterval(() => {
-        void flushSession(false);
-      }, HEARTBEAT_MS);
-    } catch (error) {
-      console.log('Activity tracking start failed:', error);
-    }
-  }, [canTrack, clearHeartbeat, endCurrentSession, flushSession, getDailySummaryRef, company, user]);
-
   useEffect(() => {
-    if (!canTrack) {
+    if (!canTrack || !companyId || !userId) {
       void endCurrentSession();
       return;
     }
+
+    let cancelled = false;
+    const startSession = async () => {
+      if (cancelled || sessionRef.current) return;
+
+      const now = new Date();
+      const sessionDocRef = doc(collection(db, 'companies', companyId, 'userActivitySessions'));
+      const { userName, userEmail, userRole, companyTimeZone } = metadataRef.current;
+      const dateKey = getFarmDateKey(now, companyTimeZone);
+      const dailySummaryRef = doc(db, 'companies', companyId, 'userActivityDaily', `${dateKey}_${userId}`);
+
+      const resolvedName = userName || userEmail?.split('@')[0] || 'User';
+      const baseActivityData = {
+        companyId,
+        userId,
+        userName: resolvedName,
+        userEmail: userEmail || '',
+        role: userRole,
+        platform: 'mobile',
+      };
+
+      try {
+        await Promise.all([
+          setDoc(sessionDocRef, {
+            ...baseActivityData,
+            status: 'active',
+            startedAt: serverTimestamp(),
+            lastSeenAt: serverTimestamp(),
+            endedAt: null,
+            durationSeconds: 0,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          }),
+          setDoc(dailySummaryRef, {
+            ...baseActivityData,
+            dateKey,
+            totalSeconds: increment(0),
+            sessionCount: increment(1),
+            lastSeenAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          }, { merge: true }),
+        ]);
+
+        sessionRef.current = sessionDocRef;
+        sessionOwnerRef.current = { companyId, userId };
+        lastFlushMsRef.current = Date.now();
+        sessionDurationSecondsRef.current = 0;
+
+        if (cancelled || !appIsActiveRef.current) {
+          await endCurrentSession();
+          return;
+        }
+
+        clearHeartbeat();
+        heartbeatRef.current = setInterval(() => {
+          void flushSession(false);
+        }, HEARTBEAT_MS);
+      } catch (error) {
+        console.log('Activity tracking start failed:', error);
+      }
+    };
 
     appIsActiveRef.current = AppState.currentState === 'active';
     if (AppState.currentState === 'active') {
@@ -191,8 +211,9 @@ export const useMobileActivityTracker = () => {
     const subscription = AppState.addEventListener('change', handleAppStateChange);
 
     return () => {
+      cancelled = true;
       subscription.remove();
       void endCurrentSession();
     };
-  }, [canTrack, endCurrentSession, startSession]);
+  }, [canTrack, userId, companyId, clearHeartbeat, endCurrentSession, flushSession]);
 };

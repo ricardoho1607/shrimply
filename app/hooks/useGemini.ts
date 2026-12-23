@@ -9,12 +9,15 @@ import { doc, getDoc } from 'firebase/firestore';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import app, { db } from '@/config/firebase';
 import { buildOrsonAnalysis } from '../../orson/pipeline';
+import { extractDailyRecords14d } from '../../orson/metrics';
+import { buildMortalityTrace } from '../../orson/mortalityDiagnostic';
 import { friendlyOrsonRequestError } from '../../orson/requestError';
 import {
   type OrsonAiFunction,
   isOrsonDailyLimitError,
 } from '../../orson/aiUsage';
 import {
+  buildOrsonPromptPackage,
   buildOrsonRequestPrompt,
   isInitialOrsonMetricDefinition,
   cleanOrsonResponse,
@@ -119,6 +122,34 @@ const getRemoteOrsonLimit = (error: any): {
     limit: Number(details.limit),
     used: Number(details.used),
   };
+};
+
+const applyMortalityContextToAnalysis = (
+  baseAnalysis: OrsonAnalysis,
+  mortalityContext: OrsonMortalityDiagnosticContext,
+  userMessage: string,
+  conversationHistory: OrsonConversationMessage[],
+  now: Date,
+): OrsonAnalysis => {
+  const pond = baseAnalysis.normalizedPonds.find((item) => item.id === mortalityContext.pondId) ?? null;
+  const selectedMetric = pond
+    ? baseAnalysis.metrics.find((item) => item.pondId === pond.id) ?? null
+    : null;
+  if (!pond || !selectedMetric) return baseAnalysis;
+  const mortalityTrace = buildMortalityTrace(pond, selectedMetric, now, mortalityContext);
+  const promptPackage = buildOrsonPromptPackage({
+    userMessage,
+    metrics: baseAnalysis.metrics,
+    reports: baseAnalysis.reports,
+    outlooks: baseAnalysis.outlooks,
+    conversationHistory,
+    mortalityTrace,
+    lookupRecords: (pondId: string | null, pondName: string) => {
+      const target = baseAnalysis.normalizedPonds.find((item) => (pondId ? item.id === pondId : item.pondName === pondName));
+      return target ? extractDailyRecords14d(target, target.asOfDate, 14, true) : [];
+    },
+  });
+  return { ...baseAnalysis, promptPackage };
 };
 
 const buildLocalOrsonFallback = (analysis: OrsonAnalysis | null): string => {
@@ -231,8 +262,9 @@ export const useGemini = () => {
       }
 
       const analysisStartedAt = Date.now();
+      const analysisNow = new Date();
       assertCurrent();
-      analysis = buildOrsonAnalysis(skipPondAnalysis ? [] : allPonds, userMessage, new Date(), calibration, undefined, options.timeZone, conversationHistory);
+      analysis = buildOrsonAnalysis(skipPondAnalysis ? [] : allPonds, userMessage, analysisNow, calibration, undefined, options.timeZone, conversationHistory);
       if (!explicitAction && analysis.diagnosticRequest.requested && analysis.diagnosticRequest.status !== 'selected') {
         setLoading(false);
         return analysis.diagnosticRequest.status === 'ambiguous'
@@ -269,16 +301,16 @@ export const useGemini = () => {
             ORSON_RESPONSE_TIMEOUT_MS,
             'Orson diagnostic context timed out.',
           );
-          analysis = buildOrsonAnalysis(allPonds, userMessage, new Date(), calibration, contextResult.data, options.timeZone, conversationHistory);
+          analysis = applyMortalityContextToAnalysis(
+            analysis,
+            contextResult.data,
+            userMessage,
+            conversationHistory,
+            analysisNow,
+          );
         } catch (contextError) {
           console.warn('Orson mortality context could not be loaded; using pond records only.', contextError);
-          analysis = buildOrsonAnalysis(allPonds, userMessage, new Date(), calibration, {
-            pondId: diagnosticPondId,
-            labHistory: [],
-            treatments: [],
-            harvests: [],
-            unavailableSources: ['lab history', 'treatment history', 'harvest history'],
-          }, options.timeZone, conversationHistory);
+          // Reuse the initial analysis, which already built the mortality trace with default unavailable sources.
         }
       }
       assertCurrent();

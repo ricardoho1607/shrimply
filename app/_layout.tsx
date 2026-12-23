@@ -10,7 +10,7 @@ import { LanguageProvider, useLanguage } from '../context/LanguageContext';
 import { CurrencyProvider } from '../context/CurrencyContext';
 import { LanguageCurrencySync } from '../context/LanguageCurrencySync';
 import { SidebarProvider } from '../context/sidebarContext';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Platform, Text, useWindowDimensions, View } from 'react-native';
 import StartupLogo from '../components/StartupLogo';
 import { RegularSidebar, BuyerSidebar, StaticSidebar, StaticBuyerSidebar } from './components/sidebarComponents';
@@ -61,19 +61,13 @@ if (__DEV__) {
   };
 }
 
-function RootLayoutNav() {
-  const { user, loading, isAuthenticated, emailVerified, needsRoleSelection, needsSetup, isBuyer, farmStartupPreview } = useAuth();
-  const { t } = useLanguage();
+function AuthNavigationGuard() {
+  const { user, loading, isAuthenticated, emailVerified, needsRoleSelection, needsSetup, isBuyer } = useAuth();
   const segments = useSegments() as string[];
-  const pathname = usePathname();
   const params = useGlobalSearchParams<{ edit?: string }>();
   const router = useRouter();
   const rootNavigationState = useRootNavigationState();
   const homePath = user?.role === 'consultant' ? '/consultants' : isBuyer ? '/indexbuyer' : '/';
-
-  useNotificationChecker();
-  useMobileActivityTracker();
-  useSopPush();
 
   useEffect(() => {
     if (loading || !rootNavigationState?.key) return;
@@ -143,86 +137,124 @@ function RootLayoutNav() {
     }
   }, [isAuthenticated, emailVerified, needsRoleSelection, needsSetup, segments, loading, router, rootNavigationState?.key, user?.role, homePath, params.edit]);
 
+  return null;
+}
+
+function StartupLoadingGate({ farmStartupPreview }: { farmStartupPreview: ReturnType<typeof useAuth>['farmStartupPreview'] }) {
+  const pathname = usePathname();
+  if (Platform.OS !== 'web' && pathname === '/' && farmStartupPreview) {
+    return <FarmStartupPreviewView preview={farmStartupPreview} />;
+  }
+  return (
+    <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: farmSurfaceColors.background }}>
+      <ActivityIndicator size="large" color={farmSurfaceColors.primary} />
+      <Text style={{ marginTop: 10, fontSize: 16, color: farmSurfaceColors.text }}>
+        Loading...
+      </Text>
+    </View>
+  );
+}
+
+function RootLayoutNav() {
+  const { user, loading, isBuyer, farmStartupPreview } = useAuth();
+  const { t } = useLanguage();
+  const router = useRouter();
+  const homePath = user?.role === 'consultant' ? '/consultants' : isBuyer ? '/indexbuyer' : '/';
+
+  useNotificationChecker();
+  useMobileActivityTracker();
+  useSopPush();
+
   const { width } = useWindowDimensions();
   const isLargeScreen = Platform.OS === 'web' && width > 1024;
 
-  if (loading) {
-    if (Platform.OS !== 'web' && pathname === '/' && farmStartupPreview) {
-      return <FarmStartupPreviewView preview={farmStartupPreview} />;
-    }
-    return (
-      <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: farmSurfaceColors.background }}>
-        <ActivityIndicator size="large" color={farmSurfaceColors.primary} />
-        <Text style={{ marginTop: 10, fontSize: 16, color: farmSurfaceColors.text }}>
-          {loading ? 'Loading...' : 'Signing in...'}
-        </Text>
-      </View>
-    );
-  }
-
-  const detailScreenOptions: NativeStackNavigationOptions = {
+  const detailScreenOptions = useMemo<NativeStackNavigationOptions>(() => ({
     presentation: 'card',
     headerShown: true,
     header: (props) => <FarmStackPageHeader {...props} backLabel={t.actions.back} onBackFallback={() => router.replace(homePath)} />,
-  };
+  }), [t.actions.back, router, homePath]);
+
+  const pondDetailsOptions = useMemo<NativeStackNavigationOptions>(
+    () => ({ ...detailScreenOptions, title: t.shrimp.pondDetails }),
+    [detailScreenOptions, t.shrimp.pondDetails],
+  );
+  const waterQualityHistoryOptions = useMemo<NativeStackNavigationOptions>(
+    () => ({ ...detailScreenOptions, title: t.shrimp.waterQualityHistory }),
+    [detailScreenOptions, t.shrimp.waterQualityHistory],
+  );
+  const feedHistoryOptions = useMemo<NativeStackNavigationOptions>(
+    () => ({ ...detailScreenOptions, title: t.shrimp.feedHistory }),
+    [detailScreenOptions, t.shrimp.feedHistory],
+  );
+  const harvestDetailsOptions = useMemo<NativeStackNavigationOptions>(
+    () => ({ ...detailScreenOptions, title: t.shrimp.harvestDetails }),
+    [detailScreenOptions, t.shrimp.harvestDetails],
+  );
+
+  if (loading) {
+    return <StartupLoadingGate farmStartupPreview={farmStartupPreview} />;
+  }
 
   const content = (
-    <Stack screenOptions={{ headerShown: false }}>
-      <Stack.Screen name="(tabs)" />
-      {/* ... other screens ... */}
-      <Stack.Screen name="auth" />
-      <Stack.Screen name="verify-email" />
-      <Stack.Screen name="roleselection" />
-      <Stack.Screen name="company-setup" />
-      <Stack.Screen name="company-setup2" />
-      <Stack.Screen name="settings" options={{
-        presentation: 'card',
-        animation: 'slide_from_bottom',
-        animationDuration: 240,
-      }} />
-      <Stack.Screen name="billing" options={{ presentation: 'card' }} />
-      <Stack.Screen name="referrals" options={{ presentation: 'card' }} />
-      <Stack.Screen name="privacy-policy" options={{ presentation: 'card' }} />
-      <Stack.Screen name="feed-calculator" options={{ presentation: 'card' }} />
-      <Stack.Screen
-        name="AIChat"
-        options={{
+    <>
+      <AuthNavigationGuard />
+      <Stack screenOptions={{ headerShown: false }}>
+        <Stack.Screen name="(tabs)" />
+        {/* ... other screens ... */}
+        <Stack.Screen name="auth" />
+        <Stack.Screen name="verify-email" />
+        <Stack.Screen name="roleselection" />
+        <Stack.Screen name="company-setup" />
+        <Stack.Screen name="company-setup2" />
+        <Stack.Screen name="settings" options={{
           presentation: 'card',
-          animation: 'slide_from_right',
-          headerShown: false,
-        }}
-      />
-      <Stack.Screen
-        name="ponddetails"
-        options={{ ...detailScreenOptions, title: t.shrimp.pondDetails }}
-      />
-      <Stack.Screen
-        name="water-quality-history"
-        options={{ ...detailScreenOptions, title: t.shrimp.waterQualityHistory }}
-      />
-      <Stack.Screen
-        name="feed-history"
-        options={{ ...detailScreenOptions, title: t.shrimp.feedHistory }}
-      />
-      <Stack.Screen
-        name="harvestdetails"
-        options={{ ...detailScreenOptions, title: t.shrimp.harvestDetails }}
-      />
-      <Stack.Screen
-        name="cycle-report"
-        options={{
-          presentation: 'card',
-          headerShown: false,
-        }}
-      />
-      <Stack.Screen
-        name="companydetails"
-        options={{
-          presentation: 'card',
-          headerShown: false,
-        }}
-      />
-    </Stack>
+          animation: 'slide_from_bottom',
+          animationDuration: 240,
+        }} />
+        <Stack.Screen name="billing" options={{ presentation: 'card' }} />
+        <Stack.Screen name="referrals" options={{ presentation: 'card' }} />
+        <Stack.Screen name="privacy-policy" options={{ presentation: 'card' }} />
+        <Stack.Screen name="feed-calculator" options={{ presentation: 'card' }} />
+        <Stack.Screen
+          name="AIChat"
+          options={{
+            presentation: 'card',
+            animation: 'slide_from_right',
+            headerShown: false,
+          }}
+        />
+        <Stack.Screen
+          name="ponddetails"
+          options={pondDetailsOptions}
+        />
+        <Stack.Screen
+          name="water-quality-history"
+          options={waterQualityHistoryOptions}
+        />
+        <Stack.Screen
+          name="feed-history"
+          options={feedHistoryOptions}
+        />
+        <Stack.Screen
+          name="harvestdetails"
+          options={harvestDetailsOptions}
+        />
+        <Stack.Screen
+          name="cycle-report"
+          options={{
+            presentation: 'card',
+            headerShown: false,
+          }}
+        />
+        <Stack.Screen
+          name="companydetails"
+          options={{
+            presentation: 'card',
+            headerShown: false,
+          }}
+        />
+      </Stack>
+    </>
   );
 
   if (isLargeScreen) {

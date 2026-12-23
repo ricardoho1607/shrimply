@@ -13,7 +13,15 @@ export default {
       url: 'https://u.expo.dev/8a20b603-ee9c-44cc-8797-1865788511db',
       checkAutomatically: 'NEVER',
     },
-    assetBundlePatterns: ['**/*'],
+    assetBundlePatterns: [
+      'assets/images/Shrimply2Logo.png',
+      'assets/images/ShrimplyLogo.png',
+      'assets/images/shrimply-drawer-logo.png',
+      'assets/images/shrimply-startup.gif',
+      'assets/images/shrimply-startup.png',
+      'assets/pdf/**',
+      'node_modules/**',
+    ],
 
     ios: {
       supportsTablet: true,

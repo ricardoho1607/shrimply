@@ -1,6 +1,6 @@
 // context/CurrencyContext.tsx
 // context/CurrencyContext.tsx
-import { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, ReactNode } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Language } from '@/translations';
 
@@ -117,6 +117,8 @@ export const CurrencyProvider = ({ children }: { children: ReactNode }) => {
   const [autoSyncEnabled, setAutoSyncEnabledState] = useState(true);
   const [currencyConfig, setCurrencyConfig] = useState<CurrencyConfig>(CURRENCIES[defaultCurrency]);
   const [isCurrencyLoaded, setIsCurrencyLoaded] = useState(false);
+  const currentCurrencyRef = useRef<Currency>(defaultCurrency);
+  currentCurrencyRef.current = currentCurrency;
 
   // Load currency settings from storage on mount
   useEffect(() => {
@@ -129,6 +131,7 @@ export const CurrencyProvider = ({ children }: { children: ReactNode }) => {
 
         if (storedCurrency && CURRENCIES[storedCurrency as Currency]) {
           const currency = storedCurrency as Currency;
+          currentCurrencyRef.current = currency;
           setCurrentCurrency(currency);
           setCurrencyConfig(CURRENCIES[currency]);
         }
@@ -144,14 +147,15 @@ export const CurrencyProvider = ({ children }: { children: ReactNode }) => {
     })();
   }, []);
 
-  const applyCurrency = async (currency: Currency) => {
+  const applyCurrency = useCallback(async (currency: Currency) => {
+    currentCurrencyRef.current = currency;
     setCurrentCurrency(currency);
     setCurrencyConfig(CURRENCIES[currency]);
     await AsyncStorage.setItem('@currency', currency);
-  };
+  }, []);
 
   // Set currency
-  const setCurrency = async (currency: Currency) => {
+  const setCurrency = useCallback(async (currency: Currency) => {
     if (!CURRENCIES[currency]) return;
 
     try {
@@ -161,32 +165,33 @@ export const CurrencyProvider = ({ children }: { children: ReactNode }) => {
     } catch (error) {
       console.error('Failed to save currency to storage:', error);
     }
-  };
+  }, [applyCurrency]);
 
   // Set auto-sync enabled
-  const setAutoSyncEnabled = async (enabled: boolean) => {
+  const setAutoSyncEnabled = useCallback(async (enabled: boolean) => {
     setAutoSyncEnabledState(enabled);
     try {
       await AsyncStorage.setItem('@currencyAutoSync', enabled.toString());
     } catch (error) {
       console.error('Failed to save auto-sync setting to storage:', error);
     }
-  };
+  }, []);
 
   // Sync currency with language (called when language changes)
-  const syncCurrencyWithLanguage = async (language: Language) => {
+  const syncCurrencyWithLanguage = useCallback(async (language: Language) => {
     if (!autoSyncEnabled) return;
 
     const newCurrency = LANGUAGE_TO_CURRENCY[language] || defaultCurrency;
+    if (newCurrency === currentCurrencyRef.current) return;
     try {
       await applyCurrency(newCurrency);
     } catch (error) {
       console.error('Failed to sync currency with language:', error);
     }
-  };
+  }, [applyCurrency, autoSyncEnabled]);
 
   // Format currency with proper separators and symbol
-  const formatCurrency = (
+  const formatCurrency = useCallback((
     amount: number,
     options: { showSymbol?: boolean; showCode?: boolean } = { showSymbol: true, showCode: false }
   ): string => {
@@ -218,21 +223,30 @@ export const CurrencyProvider = ({ children }: { children: ReactNode }) => {
     } else {
       return formattedAmount;
     }
-  };
+  }, [currentCurrency]);
+
+  const value = useMemo<CurrencyContextType>(() => ({
+    currentCurrency,
+    currencyConfig,
+    setCurrency,
+    formatCurrency,
+    autoSyncEnabled,
+    setAutoSyncEnabled,
+    syncCurrencyWithLanguage,
+    isCurrencyLoaded,
+  }), [
+    currentCurrency,
+    currencyConfig,
+    setCurrency,
+    formatCurrency,
+    autoSyncEnabled,
+    setAutoSyncEnabled,
+    syncCurrencyWithLanguage,
+    isCurrencyLoaded,
+  ]);
 
   return (
-    <CurrencyContext.Provider
-      value={{
-        currentCurrency,
-        currencyConfig,
-        setCurrency,
-        formatCurrency,
-        autoSyncEnabled,
-        setAutoSyncEnabled,
-        syncCurrencyWithLanguage,
-        isCurrencyLoaded,
-      }}
-    >
+    <CurrencyContext.Provider value={value}>
       {children}
     </CurrencyContext.Provider>
   );

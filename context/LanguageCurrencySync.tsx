@@ -11,9 +11,8 @@ export const LanguageCurrencySync = ({ children }: { children: React.ReactNode }
   useEffect(() => {
     if (!isLanguageLoaded || !isCurrencyLoaded) return;
     // Sync currency when language changes
-    syncCurrencyWithLanguage(currentLanguage);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentLanguage, isLanguageLoaded, isCurrencyLoaded]);
+    void syncCurrencyWithLanguage(currentLanguage);
+  }, [currentLanguage, isLanguageLoaded, isCurrencyLoaded, syncCurrencyWithLanguage]);
 
   return <>{children}</>;
 };
