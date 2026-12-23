@@ -6,6 +6,7 @@ import { collection, onSnapshot, query, where, orderBy, limit } from "firebase/f
 import { getFunctions } from "firebase/functions";
 import { callSopFunction } from "../../../shared/sop/callable";
 import { db } from '@/lib/firebase';
+import { callRegionalCallable } from '@/lib/regionalCallable';
 import { useAuth } from "@/contexts/AuthContext";
 import {
   emptySopWorkspace,
@@ -55,7 +56,14 @@ export function useSopWorkspace(): SopClient {
   const key = `shrimply:sop:${uid}:${companyId}`;
   const call = useCallback(
     async (name: string, payload: Record<string, unknown>) =>
-      callSopFunction(getFunctions(db.app), name, payload),
+      name === "getSopWorkspace"
+        ? (
+            await callRegionalCallable<
+              Record<string, unknown>,
+              Record<string, unknown>
+            >(db.app, name, payload)
+          ).data
+        : callSopFunction(getFunctions(db.app), name, payload),
     [],
   );
   const refresh = useCallback(async (forceFull = true) => {

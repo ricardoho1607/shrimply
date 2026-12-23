@@ -157,7 +157,7 @@ function createHookHarness(hookPath, options = {}) {
     }
     if (name === 'firebase/functions') {
       return {
-        getFunctions: () => ({}),
+        getFunctions: (_app, region = 'us-central1') => ({ region }),
         httpsCallable: (functions, callableName) => {
           if (callableName === 'recordOrsonPrediction') {
             return (payload) => {
@@ -165,14 +165,15 @@ function createHookHarness(hookPath, options = {}) {
               return recordPredictionHandler(payload);
             };
           }
-          if (callableName === 'generateOrsonResponse') {
+          if (callableName === 'generateOrsonResponse' || callableName === 'generateOrsonResponseSingapore') {
             const callable = (payload) => {
-              generateResponseCalls.push(payload);
-              return generateResponseHandler(payload);
+              generateResponseCalls.push({ region: functions?.region || 'us-central1', name: callableName, payload });
+              return generateResponseHandler(payload, { region: functions?.region || 'us-central1', name: callableName });
             };
             if (supportsStreaming) {
               callable.stream = async (req) => {
-                const dataPromise = generateResponseHandler(req);
+                generateResponseCalls.push({ region: functions?.region || 'us-central1', name: callableName, payload: req, streamed: true });
+                const dataPromise = generateResponseHandler(req, { region: functions?.region || 'us-central1', name: callableName });
                 return {
                   stream: (async function* () {
                     const resp = await dataPromise;
@@ -477,4 +478,91 @@ test('mobile emitProgressiveText emits completed text immediately without fake 8
   assert.ok(elapsed < 200, `Completed text was emitted immediately (${elapsed}ms) without fake progressive delays (previously ~1920ms)`);
   assert.equal(partials.length, 1, 'onPartialResponse called exactly once with complete text, no duplicate final callback');
   assert.equal(partials[0], longText.trim());
+});
+
+test('Orson streaming defaults to Singapore and falls back to Iowa only on pre-stream failures', async () => {
+  for (const hookPath of ['../web/src/hooks/useGemini.ts', '../app/hooks/useGemini.ts']) {
+    const harness = createHookHarness(hookPath);
+    harness.setGenerateResponseHandler((_payload, meta) => {
+      if (meta.name === 'generateOrsonResponseSingapore') {
+        return Promise.reject(Object.assign(new Error('not deployed'), { code: 'functions/not-found' }));
+      }
+      return Promise.resolve({ data: { text: 'Iowa fallback reply.', finishReason: 'STOP' } });
+    });
+
+    const hook = harness.getHook();
+    const text = await hook.sendMessage('How is pond 1?', [mockPond], { companyId: 'company-1' });
+    assert.equal(text, 'Iowa fallback reply.');
+    assert.deepEqual(
+      harness.getGenerateResponseCalls().map(call => [call.region, call.name]),
+      [
+        ['asia-southeast1', 'generateOrsonResponseSingapore'],
+        ['us-central1', 'generateOrsonResponse'],
+      ],
+    );
+  }
+});
+
+test('Orson streaming never double-sends to Iowa once streaming chunks have started', async () => {
+  for (const hookPath of ['../web/src/hooks/useGemini.ts', '../app/hooks/useGemini.ts']) {
+    const fullPath = path.resolve(__dirname, hookPath);
+    const localRequire = createRequire(fullPath);
+    const compiled = ts.transpileModule(fs.readFileSync(fullPath, 'utf8'), {
+      compilerOptions: {
+        module: ts.ModuleKind.CommonJS,
+        jsx: ts.JsxEmit.React,
+        esModuleInterop: true,
+        target: ts.ScriptTarget.ES2022,
+      },
+    }).outputText;
+
+    const called = [];
+    const states = [];
+    let cursor = 0;
+    const mockedRequire = (name) => {
+      if (name === 'react') {
+        return {
+          useState: (init) => { const idx = cursor++; if (!(idx in states)) states[idx] = typeof init === 'function' ? init() : init; return [states[idx], (v) => { states[idx] = typeof v === 'function' ? v(states[idx]) : v; }]; },
+          useRef: (init) => { const idx = cursor++; if (!(idx in states)) states[idx] = { current: init }; return states[idx]; },
+          useEffect: () => {},
+        };
+      }
+      if (name === 'firebase/auth') return { getAuth: () => ({ currentUser: { uid: 'user-1' } }) };
+      if (name === '@/contexts/AuthContext' || name === '../../context/AuthContext') return { useAuth: () => ({ user: { uid: 'user-1', companyId: 'company-1' }, company: { id: 'company-1' }, loading: false }) };
+      if (name === 'firebase/firestore') return { doc: () => ({}), getDoc: async () => ({ exists: () => false, data: () => ({}) }) };
+      if (name === '@/lib/firebase' || name === '@/config/firebase') return { app: {}, db: {} };
+      if (name === '@/lib/asyncUtils') return { withTimeout: (p) => p };
+      if (name === '@react-native-async-storage/async-storage') return { getItem: async () => null, setItem: async () => {} };
+      if (name === '@/lib/orsonAiUsage' || name === '../../orson/aiUsage') return { isOrsonDailyLimitError: () => false };
+      if (name === 'firebase/functions') {
+        return {
+          getFunctions: (_app, region = 'us-central1') => ({ region }),
+          httpsCallable: (fn, callableName) => {
+            const callable = async () => ({ data: {} });
+            callable.stream = async () => {
+              called.push([fn.region, callableName]);
+              const err = Object.assign(new Error('stream dropped'), { code: 'functions/unavailable' });
+              return {
+                stream: (async function* () {
+                  yield { type: 'text_delta', text: 'Partial chunk from Singapore' };
+                  throw err;
+                })(),
+                data: Promise.reject(err),
+              };
+            };
+            return callable;
+          },
+        };
+      }
+      return localRequire(name);
+    };
+    const loaded = { exports: {} };
+    new Function('require', 'module', 'exports', compiled)(mockedRequire, loaded, loaded.exports);
+    const hook = loaded.exports.useGemini();
+    await assert.rejects(
+      hook.sendMessage('How is pond 1?', [mockPond], { companyId: 'company-1' }),
+      (err) => err instanceof OrsonIncompleteResponseError,
+    );
+    assert.deepEqual(called, [['asia-southeast1', 'generateOrsonResponseSingapore']]);
+  }
 });

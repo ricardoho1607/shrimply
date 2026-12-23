@@ -7,6 +7,7 @@ import { requireCompleteOrsonResponse, OrsonIncompleteResponseError, type OrsonR
 import { getFunctions, httpsCallable } from 'firebase/functions';
 import { doc, getDoc } from 'firebase/firestore';
 import { app, db } from '@/lib/firebase';
+import { isOrsonRegionalFallbackError, SINGAPORE_REGION } from '../lib/regionalCallable';
 import { withTimeout } from '@/lib/asyncUtils';
 import { friendlyOrsonRequestError } from '../../../orson/requestError';
 import { buildOrsonAnalysis } from '../../../orson/pipeline';
@@ -318,6 +319,11 @@ export const useGemini = () => {
         OrsonResponse,
         OrsonTextStreamChunk
       >(functions, 'generateOrsonResponse', { timeout: ORSON_MODEL_TIMEOUT_MS });
+      const generateOrsonResponseSingapore = httpsCallable<
+        { agentOperationIds?: string[]; agentVersion?: number; companyId?: string; systemInstruction?: string; prompt: string; userMessage: string; questionRoute: string; mode: 'standard' | 'pond_diagnostic' | 'mortality_diagnostic'; aiFunction: OrsonAiFunction; timelineHint?: ReturnType<typeof buildOrsonTimelineHint> },
+        OrsonResponse,
+        OrsonTextStreamChunk
+      >(getFunctions(app, SINGAPORE_REGION), 'generateOrsonResponseSingapore', { timeout: ORSON_MODEL_TIMEOUT_MS });
 
       const timelineHint = (options.aiFunction ?? 'chat') === 'chat' && !farmAction
         ? buildOrsonTimelineHint(userMessage, analysis.promptPackage.questionFocus)
@@ -339,19 +345,41 @@ export const useGemini = () => {
           aiFunction: options.aiFunction ?? 'chat',
       };
       let firstChunkMs: number | null = null;
-      const resultData = await consumeOrsonCallableStream({
-        callable: generateOrsonResponse,
+      let receivedStreamEvent = false;
+      const streamOptions = {
         request: requestPayload,
         timeoutMs: ORSON_CLIENT_TIMEOUT_MS,
         signal: session.signal,
-          onActivity: activity => { assertCurrent(); options.onActivity?.(activity); },
-          onOperation: operation => { assertCurrent(); options.onOperation?.(operation); },
-        onPartialResponse: (partialText) => {
+        onActivity: (activity: OrsonActivity) => { receivedStreamEvent = true; assertCurrent(); options.onActivity?.(activity); },
+        onOperation: (operation: OrsonOperation) => { receivedStreamEvent = true; assertCurrent(); options.onOperation?.(operation); },
+        onPartialResponse: (partialText: string) => {
+          receivedStreamEvent = true;
           assertCurrent();
           if (firstChunkMs === null) firstChunkMs = Date.now() - requestStartedAt;
           options.onPartialResponse?.(cleanOrsonResponse(partialText));
         },
-      });
+      };
+      let resultData: OrsonResponse;
+      try {
+        resultData = await consumeOrsonCallableStream({
+          callable: generateOrsonResponseSingapore,
+          ...streamOptions,
+        });
+      } catch (streamError) {
+        if (
+          receivedStreamEvent ||
+          streamError instanceof OrsonIncompleteResponseError ||
+          streamError instanceof OrsonSessionChangedError ||
+          !isOrsonRegionalFallbackError(streamError)
+        ) {
+          throw streamError;
+        }
+        assertCurrent();
+        resultData = await consumeOrsonCallableStream({
+          callable: generateOrsonResponse,
+          ...streamOptions,
+        });
+      }
       if (latestRequestId.current !== requestId) return 'A newer question is already being answered.';
 
       assertCurrent();

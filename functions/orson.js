@@ -779,7 +779,17 @@ const isPureNewFarmEntry = (text) => {
   return hasNewEntryIntent;
 };
 
-exports.generateOrsonResponse = onCall({ timeoutSeconds: 150, memory: "512MiB", minInstances: 0, secrets: [geminiApiKeySecret, openaiApiKeySecret] }, async (request, callableResponse) => {
+exports.generateOrsonResponse = onCall(
+  { timeoutSeconds: 150, memory: "512MiB", minInstances: 0, secrets: [geminiApiKeySecret, openaiApiKeySecret] },
+  generateOrsonResponseHandler,
+);
+
+exports.generateOrsonResponseSingapore = onCall(
+  { region: "asia-southeast1", timeoutSeconds: 150, memory: "512MiB", minInstances: 0, secrets: [geminiApiKeySecret, openaiApiKeySecret] },
+  generateOrsonResponseHandler,
+);
+
+async function generateOrsonResponseHandler(request, callableResponse) {
   const requestStartedAt = Date.now();
   const uid = request.auth?.uid;
   const companyId = typeof request.data?.companyId === "string" ? request.data.companyId.trim() : "";
@@ -1157,7 +1167,7 @@ exports.generateOrsonResponse = onCall({ timeoutSeconds: 150, memory: "512MiB", 
     });
     throw new HttpsError("internal", "Orson could not generate a response right now.");
   }
-});
+}
 
 const parseJsonFromModelText = (text) => {
   const trimmed = String(text || "").trim();
@@ -2932,7 +2942,7 @@ const createPlanktonOverwatchNotification = async (db, companyId, snapshot) => {
 
 exports.processConfirmedLabReport = onDocumentWritten({
   document: "companies/{companyId}/labReports/{labReportId}",
-  region: "us-central1",
+  region: "asia-southeast1",
   secrets: [geminiApiKeySecret],
 }, async (event) => {
   const afterSnap = event.data?.after;
@@ -3274,7 +3284,10 @@ const diseaseAlertPriority = (distance, severity) => {
  * This must run server-side because clients should not read all company locations
  * or write notifications into other companies.
  */
-exports.notifyNearbyFarmsOnDiseaseReport = onDocumentCreated("diseaseReports/{reportId}", async (event) => {
+exports.notifyNearbyFarmsOnDiseaseReport = onDocumentCreated({
+  document: "diseaseReports/{reportId}",
+  region: "asia-southeast1",
+}, async (event) => {
   const report = event.data?.data() || {};
   const { reportId } = event.params;
 
@@ -3458,7 +3471,10 @@ const processOperationalPlanktonOverwatch = async ({ db, companyId, pondId, pond
  * Orson AI Proactive Consultant
  * Triggers when a pond document receives new sampling, water-quality, or feed records.
  */
-exports.orsonProactiveConsultant = onDocumentUpdated("companies/{companyId}/ponds/{pondId}", async (event) => {
+exports.orsonProactiveConsultant = onDocumentUpdated({
+  document: "companies/{companyId}/ponds/{pondId}",
+  region: "asia-southeast1",
+}, async (event) => {
   const beforeData = event.data.before.data() || {};
   const afterData = event.data.after.data() || {};
   if (onlyOverwatchPondFieldsChanged(beforeData, afterData)) return null;
@@ -3512,7 +3528,7 @@ exports.orsonDailySupervisor = onSchedule({
   concurrency: 1,
   maxInstances: 1,
   timeZone: "UTC",
-  region: "us-central1",
+  region: "asia-southeast1",
 }, async () => {
   const db = admin.firestore();
   const summary = await runScheduledDailySupervisor({
@@ -3577,7 +3593,7 @@ const onlyRevisionCompanyFieldsChanged = (before, after) => {
 
 // Update private schedule state only when a farm is created or changes time zone.
 exports.onOrsonDailyScheduleCompanyChange = onDocumentWritten({
-  document: 'companies/{companyId}', region: 'us-central1', retry: true,
+  document: 'companies/{companyId}', region: 'asia-southeast1', retry: true,
 }, async event => {
   const before = event.data?.before.data(), eventAfter = event.data?.after.data();
   if (onlyRevisionCompanyFieldsChanged(before, eventAfter)) return;

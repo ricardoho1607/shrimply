@@ -4,9 +4,18 @@ const fs = require('node:fs');
 const path = require('node:path');
 const ts = require('typescript');
 const overviewRequestPath = path.join(__dirname, '../lib/webPondOverviewRequest.ts');
+const regionalCallablePath = path.join(__dirname, '../lib/regionalCallable.ts');
 function overviewRequestModule(firebase, navigator) {
   const mod = { exports: {} };
   const code = ts.transpileModule(fs.readFileSync(overviewRequestPath, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
+  new Function('require', 'exports', 'module', 'navigator', code)(name => {
+    assert.equal(name, 'firebase/functions'); return firebase;
+  }, mod.exports, mod, navigator);
+  return mod.exports;
+}
+function regionalCallableModule(firebase, navigator) {
+  const mod = { exports: {} };
+  const code = ts.transpileModule(fs.readFileSync(regionalCallablePath, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
   new Function('require', 'exports', 'module', 'navigator', code)(name => {
     assert.equal(name, 'firebase/functions'); return firebase;
   }, mod.exports, mod, navigator);
@@ -45,6 +54,7 @@ function harness(file, hookName, initialArgs, shared = {}) {
     },
   };
   if (hookName === 'useWebPondOverview') modules['@/lib/webPondOverviewRequest'] = overviewRequestModule(modules['firebase/functions'], network);
+  if (hookName === 'useWebFinanceView') modules['@/lib/regionalCallable'] = regionalCallableModule(modules['firebase/functions'], network);
   const mod = { exports: {} };
   const code = ts.transpileModule(fs.readFileSync(path.join(__dirname, file), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
   new Function('require', 'exports', 'module', 'setTimeout', 'clearTimeout', code)(name => {
@@ -196,7 +206,9 @@ test('late offline fallback cannot overwrite a successful refresh', async t => {
   const shared = {}; const h = harness('useWebFinanceView.ts', 'useWebFinanceView', ['all', 'expenses', '', true], shared); t.after(h.cleanup);
   let resolve; shared.read = () => new Promise(done => { resolve = done; });
   const offline = Object.assign(new Error('Offline'), { code: 'functions/unavailable' });
+  h.network.onLine = false;
   h.response(Promise.reject(offline)); await h.settle();
+  h.network.onLine = true;
   h.response({ data: view(['new']) }); await h.client.refresh(); await h.settle();
   resolve(view(['old'])); await h.settle(); assert.equal(h.client.records[0].id, 'new'); assert.equal(h.client.saved, false);
 });
@@ -371,4 +383,35 @@ test('overview client cannot keep waiting past ten seconds or start fallback aft
   await Promise.resolve();
   await Promise.resolve();
   assert.deepEqual(calls, [{ region: 'asia-southeast1', name: 'getWebPondOverviewSingapore' }]);
+});
+
+test('finance view defaults to Singapore and falls back to Iowa on regional errors when online', async t => {
+  const h = harness('useWebFinanceView.ts', 'useWebFinanceView', ['all', 'expenses', '', true]);
+  t.after(h.cleanup);
+  await h.settle();
+  assert.equal(h.calls[0].region, 'asia-southeast1');
+  assert.equal(h.calls[0].name, 'getWebFinanceViewSingapore');
+  assert.equal(h.calls[0].timeout, 540000);
+
+  for (const code of ['functions/not-found', 'functions/unavailable', 'functions/deadline-exceeded', 'functions/internal']) {
+    const start = h.calls.length;
+    h.response({ then(_, reject) { reject(failure(code)); } }, { data: view([code]) });
+    await h.client.refresh();
+    await h.settle();
+    assert.deepEqual(
+      h.calls.slice(start).map(call => [call.region, call.name]),
+      [['asia-southeast1', 'getWebFinanceViewSingapore'], ['us-central1', 'getWebFinanceView']],
+      code,
+    );
+    assert.equal(h.client.records[0].id, code);
+  }
+
+  const deniedStart = h.calls.length;
+  h.response({ then(_, reject) { reject(failure('functions/permission-denied')); } });
+  await h.client.refresh();
+  await h.settle();
+  assert.deepEqual(
+    h.calls.slice(deniedStart).map(call => [call.region, call.name]),
+    [['asia-southeast1', 'getWebFinanceViewSingapore']],
+  );
 });

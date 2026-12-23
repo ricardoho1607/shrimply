@@ -61,32 +61,37 @@ const service = ({
       return generated.text;
     },
   });
+const consultantWorkspaceHandler = async (request) => {
+  if (!request.auth?.uid)
+    throw new HttpsError("unauthenticated", "Sign in first.");
+  if (request.data?.action === "insights")
+    throw new HttpsError(
+      "invalid-argument",
+      "Use the consultant insights endpoint.",
+    );
+  const action = request.data?.action;
+  const slow = ["invite", "request", "accept", "approve"].includes(action);
+  await enforceFixedWindowLimits({
+    db: admin.firestore(),
+    admin,
+    limits: [
+      {
+        namespace: slow ? "consultantInvites" : "consultantWorkspace",
+        scope: request.auth.uid,
+        limit: slow ? 20 : 120,
+        windowMs: slow ? 3600000 : 60000,
+      },
+    ],
+  });
+  return service().handle(request);
+};
 exports.consultantWorkspace = onCall(
   { timeoutSeconds: 180, memory: "512MiB" },
-  async (request) => {
-    if (!request.auth?.uid)
-      throw new HttpsError("unauthenticated", "Sign in first.");
-    if (request.data?.action === "insights")
-      throw new HttpsError(
-        "invalid-argument",
-        "Use the consultant insights endpoint.",
-      );
-    const action = request.data?.action;
-    const slow = ["invite", "request", "accept", "approve"].includes(action);
-    await enforceFixedWindowLimits({
-      db: admin.firestore(),
-      admin,
-      limits: [
-        {
-          namespace: slow ? "consultantInvites" : "consultantWorkspace",
-          scope: request.auth.uid,
-          limit: slow ? 20 : 120,
-          windowMs: slow ? 3600000 : 60000,
-        },
-      ],
-    });
-    return service().handle(request);
-  },
+  consultantWorkspaceHandler,
+);
+exports.consultantWorkspaceSingapore = onCall(
+  { region: "asia-southeast1", timeoutSeconds: 180, memory: "512MiB" },
+  consultantWorkspaceHandler,
 );
 exports.createConsultantInsights = (dependencies) =>
   onCall(

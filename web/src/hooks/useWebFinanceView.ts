@@ -1,8 +1,8 @@
 'use client';
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { getFunctions, httpsCallable } from 'firebase/functions';
 import { app, auth } from '@/lib/firebase';
+import { callRegionalCallable } from '@/lib/regionalCallable';
 import { readWebView, saveWebView, removeWebView, isWebViewConnectionError } from '@/lib/webViewCache';
 import { clearWebSessionCache, readWebSession, requestWebSession, subscribeWebSession, webSessionGeneration, writeWebSession } from '@/lib/webSessionCache';
 import { useAuth } from '@/contexts/AuthContext';
@@ -44,7 +44,8 @@ export function useWebFinanceView<T extends FinanceRecord, P>(cycle: string, tab
     if (!identity || !companyId || !uid) return;
     const captured = key, number = ++requestNumber.current, generation = webSessionGeneration('finance');
     try {
-      const get = httpsCallable<Record<string, unknown>, View<T, P>>(getFunctions(app), 'getWebFinanceView', { timeout: 540000 });
+      const get = (payload: Record<string, unknown>) =>
+        callRegionalCallable<Record<string, unknown>, View<T, P>>(app, 'getWebFinanceView', payload, { timeout: 540000 });
       const query = { companyId, scope: cycle, type, search, ...(changed ? { changed } : {}) };
       const choices = readWebSession<P[]>(choicesKey);
       const includePonds = !cursor && !choices;

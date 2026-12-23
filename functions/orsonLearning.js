@@ -752,7 +752,7 @@ module.exports = ({ admin, assertCompanyMemberForCallable }) => {
   });
 
   const orsonPondCycleLearning = onDocumentUpdated(
-    { document: "companies/{companyId}/ponds/{pondId}", timeoutSeconds: 300, memory: "512MiB" },
+    { document: "companies/{companyId}/ponds/{pondId}", region: "asia-southeast1", timeoutSeconds: 300, memory: "512MiB" },
     async (event) => {
       const before = event.data?.before.data() || {};
       const after = event.data?.after.data() || {};
@@ -777,7 +777,7 @@ module.exports = ({ admin, assertCompanyMemberForCallable }) => {
   );
 
   const orsonFarmCycleLearning = onDocumentUpdated(
-    { document: "companies/{companyId}/cycles/{cycleId}", timeoutSeconds: 540, memory: "1GiB" },
+    { document: "companies/{companyId}/cycles/{cycleId}", region: "asia-southeast1", timeoutSeconds: 540, memory: "1GiB" },
     async (event) => {
       const before = event.data?.before.data() || {};
       const after = event.data?.after.data() || {};

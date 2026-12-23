@@ -170,7 +170,7 @@ const assertCompanyOwner = async (request) => {
   return { db, uid, companyId, company, user: userSnap.exists ? userSnap.data() : null };
 };
 
-exports.initializeCompanyPlan = onDocumentCreated('companies/{companyId}', async (event) => {
+exports.initializeCompanyPlan = onDocumentCreated({ document: 'companies/{companyId}', region: 'asia-southeast1' }, async (event) => {
   const companyId = event.params.companyId;
   const company = event.data?.data() || {};
   const companyRef = admin.firestore().collection('companies').doc(companyId);
@@ -209,7 +209,7 @@ exports.initializeCompanyPlan = onDocumentCreated('companies/{companyId}', async
   });
 });
 
-exports.getCompanyBillingSummary = onCall(async (request) => {
+const companyBillingSummaryHandler = async (request) => {
   const uid = request.auth?.uid;
   const companyId = typeof request.data?.companyId === 'string' ? request.data.companyId.trim() : '';
   const db = admin.firestore();
@@ -249,7 +249,10 @@ exports.getCompanyBillingSummary = onCall(async (request) => {
       return { orderId: snapshot.id, planName: getPlan(payment.planId).name, amount: payment.amount, status: payment.status, activated: Boolean(payment.activatedAt), createdAt: timestampOrNull(payment.createdAt) };
     }) : [],
   };
-});
+};
+
+exports.getCompanyBillingSummary = onCall(companyBillingSummaryHandler);
+exports.getCompanyBillingSummarySingapore = onCall({ region: 'asia-southeast1' }, companyBillingSummaryHandler);
 
 exports.createCompanyPhysicalPond = onCall(async (request) => {
   const uid = request.auth?.uid;
@@ -340,7 +343,7 @@ exports.createCompanyPhysicalPond = onCall(async (request) => {
   return { id: pondRef.id, pondName, pondArea, created };
 });
 
-exports.trackPhysicalPondDeletion = onDocumentDeleted('companies/{companyId}/physicalPonds/{pondId}', async (event) => {
+exports.trackPhysicalPondDeletion = onDocumentDeleted({ document: 'companies/{companyId}/physicalPonds/{pondId}', region: 'asia-southeast1' }, async (event) => {
   const companyId = event.params.companyId;
   const companyRef = admin.firestore().collection('companies').doc(companyId);
   const usageRef = companyRef.collection('planUsage').doc('current');
@@ -617,7 +620,7 @@ exports.scheduleCompanyPlanChange = onCall(async (request) => {
   return { status: 'scheduled', planId: targetPlanId, effectiveAt: new Date(periodEndMs).toISOString() };
 });
 
-exports.expireCompanyPlans = onSchedule({ schedule: 'every day 01:15', timeZone: 'UTC' }, async () => {
+exports.expireCompanyPlans = onSchedule({ schedule: 'every day 01:15', timeZone: 'UTC', region: 'asia-southeast1' }, async () => {
   const db = admin.firestore();
   const now = admin.firestore.Timestamp.now();
   // Bound work per run; each candidate is revalidated transactionally.

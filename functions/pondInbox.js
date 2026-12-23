@@ -184,7 +184,7 @@ const onlyOverwatchPondFieldsChanged = (before, after) => {
 };
 
 const onPondInboxChange = onDocumentWritten({
-  document: 'companies/{companyId}/ponds/{pondId}', region: 'us-central1', retry: true,
+  document: 'companies/{companyId}/ponds/{pondId}', region: 'asia-southeast1', retry: true,
 }, event => {
   const before = event.data?.before.data(), after = event.data?.after.data();
   if (onlyOverwatchPondFieldsChanged(before, after)) return null;

@@ -8,6 +8,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Check, CreditCard, Loader2, Sparkles } from 'lucide-react';
 import { getFunctions, httpsCallable } from 'firebase/functions';
 import { app } from '@/lib/firebase';
+import { callRegionalCallable } from '@/lib/regionalCallable';
 import BillingOrderReview, { reviewPrice } from './BillingOrderReview';
 import { syncInvite } from '@/lib/referralInvite';
 
@@ -70,12 +71,12 @@ export default function CompanyBillingPanel({ companyId }: { companyId: string }
     if (!quiet) setLoading(true);
     setError('');
     try {
-      const callable = httpsCallable<{ companyId: string }, BillingSummary>(
-        getFunctions(app),
-        'getCompanyBillingSummary',
-      );
       await syncInvite();
-      const result = await callable({ companyId });
+      const result = await callRegionalCallable<{ companyId: string }, BillingSummary>(
+        app,
+        'getCompanyBillingSummary',
+        { companyId },
+      );
       setSummary(result.data);
     } catch (loadError) {
       setError(getUserErrorMessage(loadError, 'Could not load billing details.'));

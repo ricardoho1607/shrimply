@@ -21,6 +21,7 @@ import {
   type FarmTab,
 } from "../../../../../shared/useConsultantFarms";
 import { app } from "@/lib/firebase";
+import { callRegionalCallable } from "@/lib/regionalCallable";
 import { useConsultantSampling } from "../../../../../shared/useConsultantSampling";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useAuth } from "@/contexts/AuthContext";
@@ -51,11 +52,19 @@ const call: ConsultantCall = async <T,>(
   action: string,
   data: Record<string, unknown> = {},
 ) => {
-  const result = await httpsCallable<Record<string, unknown>, T>(
-    getFunctions(app),
-    action === "insights" ? "consultantInsights" : "consultantWorkspace",
-    { timeout: 180000 },
-  )({ action, ...data });
+  const result =
+    action === "insights"
+      ? await httpsCallable<Record<string, unknown>, T>(
+          getFunctions(app),
+          "consultantInsights",
+          { timeout: 180000 },
+        )({ action, ...data })
+      : await callRegionalCallable<Record<string, unknown>, T>(
+          app,
+          "consultantWorkspace",
+          { action, ...data },
+          { timeout: 180000 },
+        );
   return result.data;
 };
 const isActive = () =>

@@ -6,7 +6,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { usePondAlerts } from '@/hooks/usePondAlerts';
 import { useAuth } from '@/contexts/AuthContext';
 import { app, auth } from '@/lib/firebase';
-import { getFunctions, httpsCallable } from 'firebase/functions';
+import { callRegionalCallable } from '@/lib/regionalCallable';
 import { signOut } from 'firebase/auth';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
@@ -250,8 +250,7 @@ function DashboardLayoutShell({ children }: { children: React.ReactNode }) {
     if (requestedPlanCompanyRef.current === companyId) return;
     requestedPlanCompanyRef.current = companyId;
     let cancelled = false;
-    const getSummary = httpsCallable<{ companyId: string }, { entitlements: { planName: string } }>(getFunctions(app), 'getCompanyBillingSummary');
-    void getSummary({ companyId }).then((result) => {
+    void callRegionalCallable<{ companyId: string }, { entitlements: { planName: string } }>(app, 'getCompanyBillingSummary', { companyId }).then((result) => {
       const name = result.data.entitlements.planName;
       companyPlanCacheRef.current.set(companyId, { name });
       if (!cancelled) {

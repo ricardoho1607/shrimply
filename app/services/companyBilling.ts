@@ -1,5 +1,5 @@
-import { getFunctions, httpsCallable } from 'firebase/functions';
 import firebaseApp from '../../config/firebase';
+import { callRegionalCallable } from './regionalCallable';
 
 export interface CompanyPlanSummary {
   entitlements: {
@@ -13,10 +13,10 @@ export interface CompanyPlanSummary {
 }
 
 export async function getCompanyPlanSummary(companyId: string): Promise<CompanyPlanSummary> {
-  const getSummary = httpsCallable<{ companyId: string }, CompanyPlanSummary>(
-    getFunctions(firebaseApp),
+  const result = await callRegionalCallable<{ companyId: string }, CompanyPlanSummary>(
+    firebaseApp,
     'getCompanyBillingSummary',
+    { companyId },
   );
-  const result = await getSummary({ companyId });
   return result.data;
 }

@@ -35,7 +35,7 @@ test('lifetime companies see unlimited usage and no purchase, renewal or downgra
   let stateIndex = 0;
   const Billing = component('CompanyBillingPanel.tsx', {
     react: { ...React, useEffect: () => {}, useCallback: fn => fn, useState: initial => [stateIndex++ === 0 ? summary : initial === true ? false : initial, () => {}] },
-    '@/lib/referralInvite': { syncInvite() {} }, '@/lib/firebase': { app: {} }, 'firebase/functions': {}, './BillingOrderReview': () => null,
+    '@/lib/referralInvite': { syncInvite() {} }, '@/lib/firebase': { app: {} }, '@/lib/regionalCallable': {}, 'firebase/functions': {}, './BillingOrderReview': () => null,
   });
   const html = renderToStaticMarkup(React.createElement(Billing, { companyId: 'company' }));
   assert.match(html, /Lifetime free/);

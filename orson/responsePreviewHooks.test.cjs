@@ -129,13 +129,13 @@ for (const kind of ['mobile', 'web']) {
     const h = setup(kind, { lookup: true }); t.after(() => h.cleanup());
     const result = await h.send();
     assert.match(result, /2026-09-02.*3\.2 mg\/L/);
-    assert.equal(h.calls.filter(call => call.name === 'generateOrsonResponse').length, 0);
+    assert.equal(h.calls.filter(call => call.name.startsWith('generateOrsonResponse')).length, 0);
     assert.equal(h.events.includes('preview'), false);
   });
   test(`${kind}: saved preview arrives before the model finishes, without extra requests or saved preview text`, async t => {
     const h = setup(kind); t.after(() => h.cleanup());
     const pending = h.send();
-    await tickUntil(() => h.calls.some(call => call.name === 'generateOrsonResponse'));
+    await tickUntil(() => h.calls.some(call => call.name.startsWith('generateOrsonResponse')));
     assert.equal(h.events[0], 'preview');
     assert.equal(h.calls.length, 1);
     assert.equal(h.reads.length, 1, 'same initial/final cache key must reuse the single lookup');
@@ -151,12 +151,12 @@ for (const kind of ['mobile', 'web']) {
     const pending = h.send();
     await tickUntil(() => h.calls.some(call => call.name === 'getOrsonMortalityContext'));
     assert.deepEqual(h.events, ['preview', 'getOrsonMortalityContext']);
-    assert.equal(h.calls.filter(call => call.name === 'generateOrsonResponse').length, 0);
+    assert.equal(h.calls.filter(call => call.name.startsWith('generateOrsonResponse')).length, 0);
     h.context.resolve({ pondId: 'p1', labHistory: [], treatments: [], harvests: [] });
-    await tickUntil(() => h.calls.some(call => call.name === 'generateOrsonResponse'));
+    await tickUntil(() => h.calls.some(call => call.name.startsWith('generateOrsonResponse')));
     h.model.resolve(finalResponse); await pending;
     assert.equal(h.events.filter(event => event === 'preview').length, 1);
-    assert.equal(h.calls.filter(call => call.name === 'generateOrsonResponse').length, 1);
+    assert.equal(h.calls.filter(call => call.name.startsWith('generateOrsonResponse')).length, 1);
   });
 
   test(`${kind}: exact and cache hits avoid previews and model calls`, async t => {

@@ -40,6 +40,7 @@ function harness() {
       if (name === '@/lib/firebase') return { db: { app: {} } };
       if (name === '@/lib/firebaseStorage') return { storage: {} };
       if (name === '@/contexts/AuthContext') return { useAuth: () => auth };
+      if (name === '@/lib/regionalCallable') return { callRegionalCallable: async (_app, fnName, data) => ({ data: await callable(null, fnName, data) }) };
       if (name.includes('sop/callable')) return { callSopFunction: callable };
       if (name === '@/lib/sopOfflineFiles') return { resolveSopFiles: async () => [], removeSopFiles: async () => {} };
       return localRequire(name);

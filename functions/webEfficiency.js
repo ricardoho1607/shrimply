@@ -136,20 +136,21 @@ async function financeView(request) {
   });
 }
 exports.getWebFinanceView = onCall({ region: 'us-central1', timeoutSeconds: 540, memory: '512MiB' }, financeView);
+exports.getWebFinanceViewSingapore = onCall({ region: 'asia-southeast1', timeoutSeconds: 540, memory: '512MiB' }, financeView);
 
 for (const [collection, type] of [['expenses', 'expense'], ['revenues', 'income']]) {
   exports[`onWeb${collection === 'expenses' ? 'Expense' : 'Revenue'}Change`] = onDocumentWritten(
-    { document: `companies/{companyId}/${collection}/{recordId}`, region: 'us-central1', retry: true }, async event => {
+    { document: `companies/{companyId}/${collection}/{recordId}`, region: 'asia-southeast1', retry: true }, async event => {
       await index().sync(event.params.companyId, type, event.params.recordId);
       await notify(event.params.companyId, 'finance');
     });
 }
-exports.onWebPondChange = onDocumentWritten({ document: 'companies/{companyId}/ponds/{pondId}', region: 'us-central1', retry: true }, async event => {
+exports.onWebPondChange = onDocumentWritten({ document: 'companies/{companyId}/ponds/{pondId}', region: 'asia-southeast1', retry: true }, async event => {
   const before = event.data?.before.data(), after = event.data?.after.data();
   if (onlyOverwatchPondFieldsChanged(before, after)) return;
   if (before?.cycleId !== after?.cycleId || before?.pondCycleId !== after?.pondCycleId) await index().invalidate(event.params.companyId);
   await notify(event.params.companyId, 'pond', before, after);
 });
-exports.onWebHarvestChange = onDocumentWritten({ document: 'companies/{companyId}/harvestRecords/{recordId}', region: 'us-central1', retry: true }, event => notify(event.params.companyId, 'harvest'));
+exports.onWebHarvestChange = onDocumentWritten({ document: 'companies/{companyId}/harvestRecords/{recordId}', region: 'asia-southeast1', retry: true }, event => notify(event.params.companyId, 'harvest'));
 
 if (process.env.NODE_ENV === 'test') exports.__test = { financeView, loadPonds, choices, buildOverview, revisionChanges };

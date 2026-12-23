@@ -8,6 +8,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import NetInfo from '@react-native-community/netinfo';
 import { getFunctions, httpsCallable } from 'firebase/functions';
 import app, { auth } from '../config/firebase';
+import { callRegionalCallable } from './services/regionalCallable';
 import { useAgentOperations } from '../orson/useAgentOperations';
 import { linkOperationToReply, unlinkedDraftOperationIds, upsertReplyWithOperations } from '../orson/conversationOperations';
 import { useOrsonWait } from '../orson/useOrsonWait';
@@ -419,6 +420,9 @@ function AIChatSession({ identity }: { identity: string }) {
   const agentTransport = useCallback(async (name: string, data: Record<string, unknown>) => {
     const connection = await NetInfo.fetch();
     if (auth.currentUser?.uid !== user?.uid || connection.isConnected === false) throw new Error('Reconnect and sign in to use farm actions.');
+    if (name === 'executeOrsonAction' || name === 'confirmOrsonOperation') {
+      return (await callRegionalCallable(app, name, data, { timeout: 150000 })).data;
+    }
     return (await httpsCallable(getFunctions(app), name, { timeout: 150000 })(data)).data;
   }, [user]);
   const agent = useAgentOperations(company!.id, user!.uid, agentTransport, AsyncStorage, loading);

@@ -265,7 +265,7 @@ module.exports = ({ admin, assertCompanyMemberForCallable }) => {
     refreshOperationalSummaries: onSchedule({
       schedule: "0 4 * * *",
       timeZone: "UTC",
-      region: "us-central1",
+      region: "asia-southeast1",
       timeoutSeconds: 540,
       memory: "512MiB",
     }, async () => {

@@ -1,6 +1,7 @@
 import { AppState } from "react-native";
 import { getFunctions, httpsCallable } from "firebase/functions";
 import app from "../../config/firebase";
+import { callRegionalCallable } from "../../app/services/regionalCallable";
 import { useAuth } from "../../context/AuthContext";
 import { useLanguage } from "../../context/LanguageContext";
 import {
@@ -13,11 +14,18 @@ const call: ConsultantCall = async <T>(
   data: Record<string, unknown> = {},
 ) =>
   (
-    await httpsCallable<Record<string, unknown>, T>(
-      getFunctions(app),
-      action === "insights" ? "consultantInsights" : "consultantWorkspace",
-      { timeout: 180000 },
-    )({ action, ...data })
+    action === "insights"
+      ? await httpsCallable<Record<string, unknown>, T>(
+          getFunctions(app),
+          "consultantInsights",
+          { timeout: 180000 },
+        )({ action, ...data })
+      : await callRegionalCallable<Record<string, unknown>, T>(
+          app,
+          "consultantWorkspace",
+          { action, ...data },
+          { timeout: 180000 },
+        )
   ).data;
 const isActive = () => AppState.currentState === "active";
 

@@ -38,12 +38,14 @@ lazyModule(() => require("./teamAccess"), [
 ]);
 lazyModule(() => require("./consultants"), [
   "consultantWorkspace",
+  "consultantWorkspaceSingapore",
   "refreshConsultantPond",
 ]);
 lazyModule(() => require("./orson"), [
   "getOrsonMortalityContext",
   "consultantInsights",
   "generateOrsonResponse",
+  "generateOrsonResponseSingapore",
   "extractLabReportFromPdf",
   "deleteConfirmedLabReport",
   "processConfirmedLabReport",
@@ -92,6 +94,7 @@ lazyModule(() => require("./pondInbox"), [
 lazyModule(() => require("./billing"), [
   "initializeCompanyPlan",
   "getCompanyBillingSummary",
+  "getCompanyBillingSummarySingapore",
   "createCompanyPhysicalPond",
   "trackPhysicalPondDeletion",
   "createMidtransPlanPayment",
@@ -111,7 +114,9 @@ lazyModule(() => require("./diseasePrivacy"), [
 ]);
 lazyModule(() => require("./orsonAgent"), [
   "executeOrsonAction",
+  "executeOrsonActionSingapore",
   "confirmOrsonOperation",
+  "confirmOrsonOperationSingapore",
   "getOrsonOperation",
   "getOrsonAgentCatalog",
   "extractFarmDocument",
@@ -127,6 +132,7 @@ lazyModule(() => require("./founderDashboard"), [
 lazyModule(() => require("./sop"), [
   "getSopHistory",
   "getSopWorkspace",
+  "getSopWorkspaceSingapore",
   "previewSopPondChange",
   "checkSopStageGate",
   "sopCommand",
@@ -154,6 +160,7 @@ lazyModule(() => require("./webEfficiency"), [
   "getWebPondOverview",
   "getWebPondOverviewSingapore",
   "getWebFinanceView",
+  "getWebFinanceViewSingapore",
   "onWebExpenseChange",
   "onWebRevenueChange",
   "onWebPondChange",

@@ -16,8 +16,7 @@ import { LabEntryMode, LabPdfUsage, LabPondResult, LabReport, LabReportType, Pon
 
 import { ADAPTIVE_SOPS_ENABLED } from '@/lib/sopFeature';
 import { db } from '@/lib/firebase';
-import { getFunctions } from 'firebase/functions';
-import { callSopFunction } from '../../../../../shared/sop/callable';
+import { callRegionalCallable } from '@/lib/regionalCallable';
 import { assertWaterTaskPond, waterTaskContext, type WaterTaskContext } from '../../../../../shared/sop/farmerWorkflow';
 import type { SopTask } from '../../../../../shared/sop/contracts';
 import { initializeWaterDraft, isDailyWaterRecord } from './waterFormState';
@@ -156,9 +155,11 @@ export function useWaterQualityState() {
     void (async () => {
       try {
         if (!canEditWater) throw new Error('You do not have permission to record pond readings. Ask your manager.');
-        const result = await callSopFunction(getFunctions(db.app), 'getSopWorkspace', {
-          companyId, taskUpdates: true, taskIds: [taskId],
-        }) as unknown as {items: SopTask[]};
+        const result = (await callRegionalCallable<Record<string, unknown>, { items: SopTask[] }>(
+          db.app,
+          'getSopWorkspace',
+          { companyId, taskUpdates: true, taskIds: [taskId] },
+        )).data;
         if (cancelled) return;
         const task = result.items.find(item => item.id === taskId);
         if (!task) throw new Error('This task is unavailable. Return to your tasks and refresh.');

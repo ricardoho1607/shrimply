@@ -18,7 +18,7 @@ exports.getSopHistory = onCall(async (request) =>
     request.data?.cursor,
   ),
 );
-exports.getSopWorkspace = onCall({ timeoutSeconds: 120 }, async (request) => {
+const sopWorkspaceHandler = async (request) => {
   if (request.data?.taskUpdates === true)
     return require("./taskUpdates").taskUpdates(admin.firestore(), request.auth?.uid,
       request.data?.companyId, request.data?.taskIds);
@@ -32,7 +32,12 @@ exports.getSopWorkspace = onCall({ timeoutSeconds: 120 }, async (request) => {
     request.auth?.token?.platformOwner === true ||
     request.auth?.token?.platformRole === "owner",
 });
-});
+};
+exports.getSopWorkspace = onCall({ timeoutSeconds: 120 }, sopWorkspaceHandler);
+exports.getSopWorkspaceSingapore = onCall(
+  { region: "asia-southeast1", timeoutSeconds: 120, memory: "512MiB" },
+  sopWorkspaceHandler,
+);
 exports.previewSopPondChange = onCall(async (request) =>
   require("./guards").previewPondChange(
     admin.firestore(),
@@ -86,6 +91,7 @@ exports.deleteSop = onCall(
 exports.runSopScheduler = onSchedule(
   {
     schedule: "every 1 minutes",
+    region: "asia-southeast1",
     timeoutSeconds: 540,
     memory: "512MiB",
     maxInstances: 1,

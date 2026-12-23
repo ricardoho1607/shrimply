@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { collection, onSnapshot } from 'firebase/firestore';
 import { app, auth, db } from '@/lib/firebase';
+import { callRegionalCallable } from '@/lib/regionalCallable';
 import { getFunctions, httpsCallable } from 'firebase/functions';
 import AgentCards from '@/components/orson/AgentCards';
 import AgentInputTools from '@/components/orson/AgentInputTools';
@@ -168,6 +169,9 @@ function OrsonChat({ identity, companyId, uid }: { identity: string; companyId: 
   const waitingLabel = useOrsonWait(loading && !streamingReplyId, currentLanguage);
   const agentTransport = useCallback(async (name: string, data: Record<string, unknown>) => {
     if (auth.currentUser?.uid !== uid || !navigator.onLine) throw new Error('Reconnect and sign in to use farm actions.');
+    if (name === 'executeOrsonAction' || name === 'confirmOrsonOperation') {
+      return (await callRegionalCallable(app, name, data, { timeout: 150000 })).data;
+    }
     return (await httpsCallable(getFunctions(app), name, { timeout: 150000 })(data)).data;
   }, [uid]);
   const agent = useAgentOperations(companyId, uid, agentTransport, typeof window === 'undefined' ? undefined : window.localStorage, loading);

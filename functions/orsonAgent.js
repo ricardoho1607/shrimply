@@ -45,19 +45,29 @@ async function rate(request, limit = 30) {
   });
   return auth;
 }
+const executeOrsonActionHandler = async (request) => {
+  await rate(request);
+  return service().prepare(args(request));
+};
+const confirmOrsonOperationHandler = async (request) => {
+  await rate(request);
+  return service().confirm(args(request));
+};
 exports.executeOrsonAction = onCall(
   { timeoutSeconds: 120 },
-  async (request) => {
-    await rate(request);
-    return service().prepare(args(request));
-  },
+  executeOrsonActionHandler,
+);
+exports.executeOrsonActionSingapore = onCall(
+  { region: "asia-southeast1", timeoutSeconds: 120, memory: "512MiB" },
+  executeOrsonActionHandler,
 );
 exports.confirmOrsonOperation = onCall(
   { timeoutSeconds: 120 },
-  async (request) => {
-    await rate(request);
-    return service().confirm(args(request));
-  },
+  confirmOrsonOperationHandler,
+);
+exports.confirmOrsonOperationSingapore = onCall(
+  { region: "asia-southeast1", timeoutSeconds: 120, memory: "512MiB" },
+  confirmOrsonOperationHandler,
 );
 exports.getOrsonOperation = onCall(async (request) => {
   await rate(request);
@@ -171,7 +181,9 @@ exports.extractFarmDocument = onCall(
     }
   },
 );
-exports.cleanupOrsonUploads = onSchedule("every 24 hours", async () => {
+exports.cleanupOrsonUploads = onSchedule(
+  { schedule: "every 24 hours", region: "asia-southeast1" },
+  async () => {
   const bucket = admin.storage().bucket();
   // Paginate; do not load the bucket into memory. Only delete abandoned agent uploads.
   const cursorRef = admin.firestore().doc("system/orsonUploadCleanup");

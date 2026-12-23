@@ -116,6 +116,7 @@ const setup = (kind = 'web', farm = {}) => {
     if (name === 'next/link') return { __esModule: true, default: 'a' };
     if (name === '@/lib/appDialogs') return { confirmAppAction: async () => true, showAppAlert() {} };
     if (name === '@/lib/firebase') return { auth, db: {} };
+    if (name === '@/lib/regionalCallable') return { callRegionalCallable: async () => ({ data: {} }) };
     if (name === 'firebase/auth') return { onAuthStateChanged: (_, callback) => { callback(auth.currentUser); return () => {}; } };
     if (name === 'firebase/firestore') return {
       collection: (_, ...parts) => parts, doc: (_, ...parts) => parts,

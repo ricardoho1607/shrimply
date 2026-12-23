@@ -8,6 +8,7 @@ import { getFunctions, httpsCallable } from 'firebase/functions';
 import { doc, getDoc } from 'firebase/firestore';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import app, { db } from '@/config/firebase';
+import { isOrsonRegionalFallbackError, SINGAPORE_REGION } from '../services/regionalCallable';
 import { buildOrsonAnalysis } from '../../orson/pipeline';
 import { extractDailyRecords14d } from '../../orson/metrics';
 import { buildMortalityTrace } from '../../orson/mortalityDiagnostic';
@@ -366,6 +367,11 @@ export const useGemini = () => {
         OrsonResponse,
         OrsonTextStreamChunk
       >(functions, 'generateOrsonResponse', { timeout: ORSON_MODEL_TIMEOUT_MS });
+      const generateOrsonResponseSingapore = httpsCallable<
+        { agentOperationIds?: string[]; agentVersion?: number; companyId?: string; systemInstruction?: string; prompt: string; userMessage: string; questionRoute: string; mode: 'standard' | 'pond_diagnostic' | 'mortality_diagnostic'; aiFunction: OrsonAiFunction; timelineHint?: ReturnType<typeof buildOrsonTimelineHint> },
+        OrsonResponse,
+        OrsonTextStreamChunk
+      >(getFunctions(app, SINGAPORE_REGION), 'generateOrsonResponseSingapore', { timeout: ORSON_MODEL_TIMEOUT_MS });
 
       const timelineHint = (options.aiFunction ?? 'chat') === 'chat' && !farmAction
         ? buildOrsonTimelineHint(userMessage, analysis.promptPackage.questionFocus)
@@ -386,30 +392,75 @@ export const useGemini = () => {
           mode: analysis.promptPackage.questionFocus.analysisMode,
           aiFunction: options.aiFunction ?? 'chat',
       };
-      const callableSupportsStreaming = typeof (generateOrsonResponse as unknown as { stream?: unknown }).stream === 'function';
+      const callableSupportsStreaming = typeof (generateOrsonResponseSingapore as unknown as { stream?: unknown }).stream === 'function';
+      const fallbackSupportsStreaming = typeof (generateOrsonResponse as unknown as { stream?: unknown }).stream === 'function';
       let resultData: OrsonResponse;
       let firstChunkMs: number | null = null;
       if (callableSupportsStreaming) {
-        resultData = await consumeOrsonCallableStream({
-          callable: generateOrsonResponse,
+        let receivedStreamEvent = false;
+        const streamOptions = {
           request: requestPayload,
           timeoutMs: ORSON_CLIENT_TIMEOUT_MS,
           signal: session.signal,
-          onActivity: activity => { assertCurrent(); options.onActivity?.(activity); },
-          onOperation: operation => { assertCurrent(); options.onOperation?.(operation); },
-          onPartialResponse: (partialText) => {
+          onActivity: (activity: OrsonActivity) => { receivedStreamEvent = true; assertCurrent(); options.onActivity?.(activity); },
+          onOperation: (operation: OrsonOperation) => { receivedStreamEvent = true; assertCurrent(); options.onOperation?.(operation); },
+          onPartialResponse: (partialText: string) => {
+            receivedStreamEvent = true;
             assertCurrent();
             const text = cleanOrsonResponse(partialText);
             if (firstChunkMs === null && text.trim()) firstChunkMs = Date.now() - requestStartedAt;
             options.onPartialResponse?.(text);
           },
-        });
+        };
+        try {
+          resultData = await consumeOrsonCallableStream({
+            callable: generateOrsonResponseSingapore,
+            ...streamOptions,
+          });
+        } catch (streamError) {
+          if (
+            receivedStreamEvent ||
+            streamError instanceof OrsonIncompleteResponseError ||
+            streamError instanceof OrsonSessionChangedError ||
+            !isOrsonRegionalFallbackError(streamError)
+          ) {
+            throw streamError;
+          }
+          assertCurrent();
+          if (fallbackSupportsStreaming) {
+            resultData = await consumeOrsonCallableStream({
+              callable: generateOrsonResponse,
+              ...streamOptions,
+            });
+          } else {
+            const fallbackResult = await withOrsonTimeout(
+              generateOrsonResponse(requestPayload),
+              ORSON_CLIENT_TIMEOUT_MS,
+              'Orson is taking too long to respond. Please try again.',
+            );
+            resultData = fallbackResult.data;
+            const fallbackText = cleanOrsonResponse(requireCompleteOrsonResponse(resultData));
+            if (fallbackText.trim()) firstChunkMs = Date.now() - requestStartedAt;
+            await emitProgressiveText(fallbackText, options.onPartialResponse, assertCurrent);
+          }
+        }
       } else {
-        const result = await withOrsonTimeout(
-          generateOrsonResponse(requestPayload),
-          ORSON_CLIENT_TIMEOUT_MS,
-          'Orson is taking too long to respond. Please try again.',
-        );
+        let result;
+        try {
+          result = await withOrsonTimeout(
+            generateOrsonResponseSingapore(requestPayload),
+            ORSON_CLIENT_TIMEOUT_MS,
+            'Orson is taking too long to respond. Please try again.',
+          );
+        } catch (regionalError) {
+          if (!isOrsonRegionalFallbackError(regionalError)) throw regionalError;
+          assertCurrent();
+          result = await withOrsonTimeout(
+            generateOrsonResponse(requestPayload),
+            ORSON_CLIENT_TIMEOUT_MS,
+            'Orson is taking too long to respond. Please try again.',
+          );
+        }
         resultData = result.data;
         const fallbackText = cleanOrsonResponse(requireCompleteOrsonResponse(resultData));
         if (fallbackText.trim()) firstChunkMs = Date.now() - requestStartedAt;

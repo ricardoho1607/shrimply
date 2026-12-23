@@ -10,6 +10,7 @@ import { getFunctions } from "firebase/functions";
 import { callSopFunction } from "../../shared/sop/callable";
 import { ref, uploadBytes, getBytes } from "firebase/storage";
 import { db, storage } from "@/config/firebase";
+import { callRegionalCallable } from "../services/regionalCallable";
 import { useAuth } from "../../context/AuthContext";
 import {
   emptySopWorkspace,
@@ -54,7 +55,14 @@ export function useSopWorkspace(): SopClient {
     .join(",");
   const call = useCallback(
     async (name: string, data: Record<string, unknown>) =>
-      callSopFunction(getFunctions(db.app), name, data),
+      name === "getSopWorkspace"
+        ? (
+            await callRegionalCallable<
+              Record<string, unknown>,
+              Record<string, unknown>
+            >(db.app, name, data)
+          ).data
+        : callSopFunction(getFunctions(db.app), name, data),
     [],
   );
   const refresh = useCallback(async (forceFull = true) => {

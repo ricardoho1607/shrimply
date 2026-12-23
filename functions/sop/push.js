@@ -318,7 +318,7 @@ async function deliverSopPush(
   return { processed: pending.size };
 }
 exports.deliverSopNotifications = onSchedule(
-  { schedule: "every 5 minutes", timeoutSeconds: 120, maxInstances: 1 },
+  { schedule: "every 5 minutes", region: "asia-southeast1", timeoutSeconds: 120, maxInstances: 1 },
   () => deliverSopPush(admin.firestore()),
 );
 exports.deliverSopPush = deliverSopPush;
