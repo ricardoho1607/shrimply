@@ -62,6 +62,7 @@ export const article: ResourceArticle = {
       body: [
         "Cut or pause feed, maximise aeration, siphon bottom sludge, and exchange 10–20% of the water.",
         "Retest ammonia and nitrite after acting.",
+        "If you also see dark gills, check what could be causing them. [How do you treat black gill in vannamei shrimp?](/resources/penyakit-insang-hitam-udang-vaname)",
       ],
       ordered: true,
       items: [

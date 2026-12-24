@@ -62,6 +62,7 @@ export const article: ResourceArticle = {
       body: [
         "Giảm hoặc tạm ngừng cho ăn, tăng sục khí tối đa, hút bùn đáy và thay 10–20% nước.",
         "Đo lại amoniac và nitrit sau khi xử lý.",
+        "Nếu mang tôm cũng sẫm màu, bạn nên kiểm tra nguyên nhân. [Làm sao để xử lý bệnh đen mang ở tôm thẻ chân trắng?](/vi/resources/penyakit-insang-hitam-udang-vaname)",
       ],
       ordered: true,
       items: [

@@ -14,6 +14,7 @@ import { article as tdsd } from "./en_articles/penyakit-tdsd-udang-vaname";
 import { article as myo } from "./en_articles/penyakit-myo-imnv-udang-vaname";
 import { article as aeration } from "./en_articles/kincir-air-aerasi-tambak-udang-vaname";
 import { article as planktonDrop } from "./en_articles/plankton-drop-tambak-udang-vaname";
+import { article as blackGill } from "./en_articles/penyakit-insang-hitam-udang-vaname";
 import { article as shrimpSurfacing } from "./en_articles/udang-vaname-naik-ke-permukaan";
 import { article as partialHarvest } from "./en_articles/panen-parsial-udang-vaname";
 import { article as vannameiBrackishWater } from "./en_articles/udang-vaname-air-payau-salinitas-rendah";
@@ -385,6 +386,7 @@ export const resourceArticles: ResourceArticle[] = [
           "Check DO and pH before dawn and in the afternoon at the same spots and depths. Photosynthesis can give you a high afternoon DO reading that then falls all night. Check temperature, salinity and other parameters at least weekly and when your shrimp behave differently. Test TAN and nitrite at least twice a week in intensive grow-out, and more often if either rises.",
           "If dark green water suddenly clears and pre-dawn DO falls, see this guide. [How do you handle a plankton crash in a shrimp pond?](/resources/plankton-drop-tambak-udang-vaname)",
           "If shrimp swim along the bank at dawn, check DO and ammonia. See this guide. [Why do vannamei shrimp rise to the surface and swim along pond edges in the morning?](/resources/udang-vaname-naik-ke-permukaan)",
+          "If you also see dark gills, check what could be causing them. [How do you treat black gill in vannamei shrimp?](/resources/penyakit-insang-hitam-udang-vaname)",
           "To check the water before the grow-out cycle starts, follow the guide [How do you prepare a vannamei shrimp pond before stocking?](/resources/persiapan-tambak-udang-vaname)",
           "Before stocking, check the water and [choose healthy vannamei postlarvae](/resources/cara-memilih-benur-vaname). If this is your first cycle, use the [beginner grow-out guide](/resources/cara-budidaya-udang-vaname-pemula).",
         ],
@@ -2708,6 +2710,7 @@ export const resourceArticles: ResourceArticle[] = [
   { ...tdsd, author: { ...defaultResourceAuthor, type: "Organization" } },
   { ...myo, author: { ...defaultResourceAuthor, type: "Organization" } },
   { ...planktonDrop, author: { ...defaultResourceAuthor, name: "Tim Operasional Teknis Shrimply", type: "Organization" } },
+  { ...blackGill, author: { ...defaultResourceAuthor, name: "Tim Operasional Teknis Shrimply", type: "Organization" } },
   { ...shrimpSurfacing, author: { ...defaultResourceAuthor, name: "Tim Operasional Teknis Shrimply", type: "Organization" } },
   { ...aeration, author: { ...defaultResourceAuthor, type: "Organization" } },
   { ...partialHarvest, author: { ...defaultResourceAuthor, name: "Tim Operasional Teknis Shrimply", type: "Organization" } },

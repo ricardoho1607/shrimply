@@ -64,6 +64,7 @@ export const article: ResourceArticle = {
       body: [
         "Kurangi atau hentikan pakan sementara, maksimalkan aerasi, sipon lumpur dasar, dan ganti air 10–20%.",
         "Cek ulang amonia dan nitrit setelah tindakan.",
+        "Kalau insang udang mu juga terlihat gelap, cek penyebabnya. [Bagaimana cara mengatasi penyakit insang hitam pada udang vaname?](/id/resources/penyakit-insang-hitam-udang-vaname)",
       ],
       ordered: true,
       items: [
