@@ -133,6 +133,46 @@ test('detached listeners ignore late snapshots, including returning to the same 
   f.queueHooks.unmount();
 });
 
+test('warm farm cache attaches updatedAt delta listeners and merges changed ponds without losing untouched cached ponds', async () => {
+  const f = fixture(); await f.queueHooks.settle();
+  const now = Date.now();
+  f.store.setState({
+    farmCacheStatus: 'ready',
+    lastFarmCacheUpdate: now - 5 * 60 * 1000,
+    ponds: [
+      { id: 'pond-1', pondName: 'Pond 1', samplings: [] },
+      { id: 'pond-2', pondName: 'Pond 2', samplings: [] },
+    ],
+    physicalPonds: [{ id: 'pp-1', pondName: 'Pond 1' }],
+    cycles: [{ id: 'c-1', cycleName: 'Cycle 1' }],
+  });
+  const h = hooks(), queries = [], listeners = [];
+  const { useSyncListeners } = loadModule(folder + 'useSyncListeners.ts', {
+    ...f.common, react: h.react, '@/config/firebase': { db: {} },
+    'firebase/firestore': {
+      collection: (_db, ...parts) => ({ path: parts.join('/') }),
+      query: (target, ...constraints) => { const q = { path: target.path, constraints }; queries.push(q); return q; },
+      orderBy: (...args) => ({ orderBy: args }),
+      where: (...args) => ({ where: args }),
+      Timestamp: { fromMillis: (ms) => ({ ms }) },
+      onSnapshot: (target, _options, onNext) => { listeners.push({ target, onNext }); return () => {}; },
+    },
+  }, f.globals);
+  h.mount(() => useSyncListeners(f.runtime, f.queue));
+  const pondsQuery = queries.find(q => q.path.endsWith('/ponds'));
+  assert.ok(pondsQuery.constraints.some(c => c.where && c.where[0] === 'updatedAt' && c.where[1] === '>='));
+  const pondsListener = listeners.find(l => l.target.path.endsWith('/ponds'));
+  await pondsListener.onNext({
+    metadata: { fromCache: false },
+    forEach: fn => fn({ id: 'pond-2', data: () => ({ pondName: 'Pond 2 Updated', samplings: [] }) }),
+  });
+  assert.equal(f.state.ponds.length, 2);
+  assert.equal(f.state.ponds.find(p => p.id === 'pond-1').pondName, 'Pond 1');
+  assert.equal(f.state.ponds.find(p => p.id === 'pond-2').pondName, 'Pond 2 Updated');
+  h.unmount();
+  f.queueHooks.unmount();
+});
+
 function mountRetry(f, commit) {
   const h = hooks(); let network;
   const { useSyncRetry } = loadModule(folder + 'useSyncRetry.ts', {

@@ -115,16 +115,16 @@ export default function FinancialReportsPage() {
   const [exportLoading, setExportLoading] = useState(false);
   const [openingInventory, setOpeningInventory] = useState(0);
   const [closingInventory, setClosingInventory] = useState(0);
-  const { expenses: rawExpenses, revenues: rawRevenues, loading: financeLoading } = useFinanceRecords<Expense, Revenue>(true, { enabled: canViewFinance });
-  const { data: cycles, loading: cyclesLoading } = useCompanyCycles<FinanceCycle>('asc', canViewFinance);
-  const { data: feeds, loading: feedsLoading } = useCompanyFeeds<InventoryItem>(canViewFinance);
-  const { data: additives, loading: additivesLoading } = useCompanyAdditives<InventoryItem>(canViewFinance);
+  const { expenses: rawExpenses, revenues: rawRevenues, loading: financeLoading } = useFinanceRecords<Expense, Revenue>(true, { enabled: canViewFinance, live: false });
+  const { data: cycles, loading: cyclesLoading } = useCompanyCycles<FinanceCycle>('asc', { enabled: canViewFinance, live: false });
+  const { data: feeds, loading: feedsLoading } = useCompanyFeeds<InventoryItem>({ enabled: canViewFinance, live: false });
+  const { data: additives, loading: additivesLoading } = useCompanyAdditives<InventoryItem>({ enabled: canViewFinance, live: false });
   const {
     data: ponds,
     loading: pondsLoading,
     harvestRecords: harvests,
     harvestsLoading,
-  } = useCompanyPonds<CogsPond, CogsHarvest>('desc', { enabled: canViewFinance });
+  } = useCompanyPonds<CogsPond, CogsHarvest>('desc', { enabled: canViewFinance, live: false });
   const invalidMoneyCount = [...rawExpenses, ...rawRevenues].filter(row => monetaryValue(row.amount) === null).length;
   const expenses = useMemo(() => rawExpenses.map(row => ({ ...row, amount: monetaryValue(row.amount) ?? Number.NaN })), [rawExpenses]);
   const revenues = useMemo(() => rawRevenues.map(row => ({ ...row, amount: monetaryValue(row.amount) ?? Number.NaN })), [rawRevenues]);

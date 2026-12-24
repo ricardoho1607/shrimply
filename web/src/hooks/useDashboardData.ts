@@ -24,6 +24,24 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useScopedSnapshot } from './useScopedSnapshot';
 import { isOperationalSummaryFresh } from '../../../shared/operationalSummary';
 
+type OnceCacheEntry = {
+  docs: QueryDocumentSnapshot<DocumentData>[];
+  fetchedAt: number;
+};
+
+const ONCE_CACHE_TTL_MS = 5 * 60 * 1000;
+const onceQueryCache = new Map<string, OnceCacheEntry>();
+const onceInFlight = new Map<string, Promise<QueryDocumentSnapshot<DocumentData>[]>>();
+let lastOnceCacheScope: string | null = null;
+
+function ensureOnceCacheScope(scope: string | null) {
+  if (lastOnceCacheScope !== scope) {
+    onceQueryCache.clear();
+    onceInFlight.clear();
+    lastOnceCacheScope = scope;
+  }
+}
+
 type SnapshotState<T> = {
   data: T[];
   loading: boolean;
@@ -74,11 +92,50 @@ export function useDebouncedValue<T>(value: T, delay = 180) {
   return debouncedValue;
 }
 
-function useQueryDocuments(scope: string | null, reference: Query | null) {
+function useQueryDocuments(
+  scope: string | null,
+  reference: Query | null,
+  options: { live?: boolean; cacheKey?: string } = {},
+) {
+  const live = options.live ?? true;
+  const cacheKey = options.cacheKey || null;
   const subscribe = useCallback((next: (data: QueryDocumentSnapshot<DocumentData>[]) => void, fail: (error: Error) => void) => {
     if (!reference) return () => {};
-    return onSnapshot(reference, snapshot => next(snapshot.docs), fail);
-  }, [reference]);
+    if (live) return onSnapshot(reference, snapshot => next(snapshot.docs), fail);
+    let active = true;
+    ensureOnceCacheScope(scope);
+    const key = scope && cacheKey ? `${scope}:${cacheKey}` : null;
+    if (key) {
+      const cached = onceQueryCache.get(key);
+      if (cached && Date.now() - cached.fetchedAt < ONCE_CACHE_TTL_MS) {
+        queueMicrotask(() => { if (active) next(cached.docs); });
+        return () => { active = false; };
+      }
+      const pending = onceInFlight.get(key);
+      if (pending) {
+        void pending.then(docs => { if (active) next(docs); }, error => { if (active) fail(error as Error); });
+        return () => { active = false; };
+      }
+    }
+    const request = getDocs(reference).then(
+      snapshot => {
+        if (key) {
+          onceInFlight.delete(key);
+          if (lastOnceCacheScope === scope) {
+            onceQueryCache.set(key, { docs: snapshot.docs, fetchedAt: Date.now() });
+          }
+        }
+        return snapshot.docs;
+      },
+      error => {
+        if (key) onceInFlight.delete(key);
+        throw error;
+      },
+    );
+    if (key) onceInFlight.set(key, request);
+    void request.then(docs => { if (active) next(docs); }, error => { if (active) fail(error as Error); });
+    return () => { active = false; };
+  }, [reference, live, scope, cacheKey]);
   return useScopedSnapshot(reference ? scope : null, subscribe, EMPTY_DOCUMENTS);
 }
 
@@ -86,26 +143,30 @@ function useCompanySubcollection<T>(
   collectionName: string,
   constraints: QueryConstraint[] = EMPTY_CONSTRAINTS,
   enabled = true,
+  live = true,
+  cacheTag = '',
 ): SnapshotState<T> & ReturnType<typeof useCompanyId> {
   const dashboardContext = useCompanyId();
   const { companyId, scope } = dashboardContext;
   const reference = useMemo(() => companyId && enabled
     ? query(collection(db, 'companies', companyId, collectionName), ...constraints)
     : null, [companyId, collectionName, constraints, enabled]);
-  const state = useQueryDocuments(scope, reference);
+  const cacheKey = `${collectionName}:${cacheTag}`;
+  const state = useQueryDocuments(scope, reference, { live, cacheKey });
   const data = useMemo(() => state.data.map(item => ({ ...item.data(), id: item.id } as T)), [state.data]);
   return { ...state, data, ...dashboardContext };
 }
 
 export function useCompanyPonds<T, THarvest = HarvestRecordForReadiness>(
   sort: 'asc' | 'desc' = 'desc',
-  enabledOrOptions: boolean | { enabled?: boolean; includeHarvests?: boolean } = true,
+  enabledOrOptions: boolean | { enabled?: boolean; includeHarvests?: boolean; live?: boolean } = true,
 ) {
   const enabled = typeof enabledOrOptions === 'boolean' ? enabledOrOptions : (enabledOrOptions.enabled ?? true);
   const includeHarvests = typeof enabledOrOptions === 'boolean' ? true : (enabledOrOptions.includeHarvests ?? true);
+  const live = typeof enabledOrOptions === 'boolean' ? true : (enabledOrOptions.live ?? true);
   const constraints = useMemo(() => [orderBy('createdAt', sort)], [sort]);
-  const state = useCompanySubcollection<T>('ponds', constraints, enabled);
-  const harvests = useCompanyHarvestRecords<HarvestRecordForReadiness>('desc', enabled && includeHarvests);
+  const state = useCompanySubcollection<T>('ponds', constraints, enabled, live, sort);
+  const harvests = useCompanyHarvestRecords<HarvestRecordForReadiness>('desc', { enabled: enabled && includeHarvests, live });
   const data = useMemo(() => {
     if (!includeHarvests) return state.data;
     return state.data.map(pond => !harvests.loading && !harvests.error
@@ -126,27 +187,46 @@ export function useCompanyPhysicalPonds<T>(sort: 'asc' | 'desc' = 'asc') {
   return useCompanySubcollection<T>('physicalPonds', constraints);
 }
 
-export function useCompanyBlocks<T>(sort: 'asc' | 'desc' = 'asc', enabled = true) {
+export function useCompanyBlocks<T>(
+  sort: 'asc' | 'desc' = 'asc',
+  enabledOrOptions: boolean | { enabled?: boolean; live?: boolean } = true,
+) {
+  const enabled = typeof enabledOrOptions === 'boolean' ? enabledOrOptions : (enabledOrOptions.enabled ?? true);
+  const live = typeof enabledOrOptions === 'boolean' ? true : (enabledOrOptions.live ?? true);
   const constraints = useMemo(() => [orderBy('createdAt', sort)], [sort]);
-  return useCompanySubcollection<T>('blocks', constraints, enabled);
+  return useCompanySubcollection<T>('blocks', constraints, enabled, live, sort);
 }
 
-export function useCompanyCycles<T>(sort: 'asc' | 'desc' = 'asc', enabled = true) {
+export function useCompanyCycles<T>(
+  sort: 'asc' | 'desc' = 'asc',
+  enabledOrOptions: boolean | { enabled?: boolean; live?: boolean } = true,
+) {
+  const enabled = typeof enabledOrOptions === 'boolean' ? enabledOrOptions : (enabledOrOptions.enabled ?? true);
+  const live = typeof enabledOrOptions === 'boolean' ? true : (enabledOrOptions.live ?? true);
   const constraints = useMemo(() => [orderBy('createdAt', sort)], [sort]);
-  return useCompanySubcollection<T>('cycles', constraints, enabled);
+  return useCompanySubcollection<T>('cycles', constraints, enabled, live, sort);
 }
 
-export function useCompanyFeeds<T>(enabled = true) {
-  return useCompanySubcollection<T>('feeds', EMPTY_CONSTRAINTS, enabled);
+export function useCompanyFeeds<T>(enabledOrOptions: boolean | { enabled?: boolean; live?: boolean } = true) {
+  const enabled = typeof enabledOrOptions === 'boolean' ? enabledOrOptions : (enabledOrOptions.enabled ?? true);
+  const live = typeof enabledOrOptions === 'boolean' ? true : (enabledOrOptions.live ?? true);
+  return useCompanySubcollection<T>('feeds', EMPTY_CONSTRAINTS, enabled, live);
 }
 
-export function useCompanyAdditives<T>(enabled = true) {
-  return useCompanySubcollection<T>('additives', EMPTY_CONSTRAINTS, enabled);
+export function useCompanyAdditives<T>(enabledOrOptions: boolean | { enabled?: boolean; live?: boolean } = true) {
+  const enabled = typeof enabledOrOptions === 'boolean' ? enabledOrOptions : (enabledOrOptions.enabled ?? true);
+  const live = typeof enabledOrOptions === 'boolean' ? true : (enabledOrOptions.live ?? true);
+  return useCompanySubcollection<T>('additives', EMPTY_CONSTRAINTS, enabled, live);
 }
 
-export function useCompanyHarvestRecords<T>(sort: 'asc' | 'desc' = 'desc', enabled = true) {
+export function useCompanyHarvestRecords<T>(
+  sort: 'asc' | 'desc' = 'desc',
+  enabledOrOptions: boolean | { enabled?: boolean; live?: boolean } = true,
+) {
+  const enabled = typeof enabledOrOptions === 'boolean' ? enabledOrOptions : (enabledOrOptions.enabled ?? true);
+  const live = typeof enabledOrOptions === 'boolean' ? true : (enabledOrOptions.live ?? true);
   const constraints = useMemo(() => [orderBy('date', sort)], [sort]);
-  const state = useCompanySubcollection<T>('harvestRecords', constraints, enabled);
+  const state = useCompanySubcollection<T>('harvestRecords', constraints, enabled, live, sort);
   const data = useMemo(() => state.data.filter(item => !(item as { voided?: boolean }).voided), [state.data]);
   return { ...state, data };
 }
@@ -166,11 +246,13 @@ export function useCompanyLabPdfUsage(enabled = true) {
   return useScopedSnapshot(enabled ? scope : null, subscribe, EMPTY_DOCUMENT);
 }
 
-export function useCompanyAssets<T>(enabled = true) {
+export function useCompanyAssets<T>(enabledOrOptions: boolean | { enabled?: boolean; live?: boolean } = true) {
+  const enabled = typeof enabledOrOptions === 'boolean' ? enabledOrOptions : (enabledOrOptions.enabled ?? true);
+  const live = typeof enabledOrOptions === 'boolean' ? true : (enabledOrOptions.live ?? true);
   const { companyId, scope } = useCompanyId();
   const reference = useMemo(() => companyId && enabled
     ? query(collection(db, 'assets'), where('companyId', '==', companyId)) : null, [companyId, enabled]);
-  const state = useQueryDocuments(scope, reference);
+  const state = useQueryDocuments(scope, reference, { live, cacheKey: 'assets' });
   const data = useMemo(() => state.data.map(item => ({ ...item.data(), id: item.id } as T)), [state.data]);
   return { ...state, data, companyId };
 }
@@ -184,8 +266,8 @@ export function useCompanyMembers<T>() {
   return { ...state, data, companyId };
 }
 
-function useFinanceCollection<T>(collectionName: string, type: 'expense' | 'income', includeVoided: boolean, enabled = true) {
-  const state = useCompanySubcollection<DocumentData>(collectionName, EMPTY_CONSTRAINTS, enabled);
+function useFinanceCollection<T>(collectionName: string, type: 'expense' | 'income', includeVoided: boolean, enabled = true, live = true) {
+  const state = useCompanySubcollection<DocumentData>(collectionName, EMPTY_CONSTRAINTS, enabled, live);
   const data = useMemo(() => state.data
     .filter(item => includeVoided || !item.voided)
     // Sort locally so legacy entries without timestamp are not silently omitted.
@@ -196,13 +278,14 @@ function useFinanceCollection<T>(collectionName: string, type: 'expense' | 'inco
 
 export function useFinanceRecords<TExpense, TRevenue>(
   includeVoided = false,
-  options: boolean | { enabled?: boolean; includeExpenses?: boolean; includeRevenues?: boolean } = true,
+  options: boolean | { enabled?: boolean; includeExpenses?: boolean; includeRevenues?: boolean; live?: boolean } = true,
 ) {
   const enabled = typeof options === 'boolean' ? options : (options.enabled ?? true);
   const includeExpenses = typeof options === 'boolean' ? true : (options.includeExpenses ?? true);
   const includeRevenues = typeof options === 'boolean' ? true : (options.includeRevenues ?? true);
-  const expenses = useFinanceCollection<TExpense>('expenses', 'expense', includeVoided, enabled && includeExpenses);
-  const revenues = useFinanceCollection<TRevenue>('revenues', 'income', includeVoided, enabled && includeRevenues);
+  const live = typeof options === 'boolean' ? true : (options.live ?? true);
+  const expenses = useFinanceCollection<TExpense>('expenses', 'expense', includeVoided, enabled && includeExpenses, live);
+  const revenues = useFinanceCollection<TRevenue>('revenues', 'income', includeVoided, enabled && includeRevenues, live);
   return {
     expenses: expenses.data, revenues: revenues.data,
     loading: expenses.loading || revenues.loading,
@@ -337,14 +420,15 @@ export function useMonitoredCompanies<T>() {
 }
 
 export function useInventoryFeeds<TFeed, TAdditive, TPond>(
-  options: boolean | { enabled?: boolean; includePonds?: boolean } = true,
+  options: boolean | { enabled?: boolean; includePonds?: boolean; live?: boolean } = true,
 ) {
   const enabled = typeof options === 'boolean' ? options : (options.enabled ?? true);
   const includePonds = typeof options === 'boolean' ? true : (options.includePonds ?? true);
-  const feeds = useCompanyFeeds<DocumentData>(enabled);
-  const additives = useCompanyAdditives<DocumentData>(enabled);
+  const live = typeof options === 'boolean' ? true : (options.live ?? true);
+  const feeds = useCompanyFeeds<DocumentData>({ enabled, live });
+  const additives = useCompanyAdditives<DocumentData>({ enabled, live });
   const constraints = useMemo(() => [orderBy('pondName', 'asc')], []);
-  const ponds = useCompanySubcollection<TPond>('ponds', constraints, enabled && includePonds);
+  const ponds = useCompanySubcollection<TPond>('ponds', constraints, enabled && includePonds, live, 'pondName');
   const feedData = useMemo(() => feeds.data.map(item => ({ ...item, itemName: item.feedName } as TFeed)), [feeds.data]);
   const additiveData = useMemo(() => additives.data.map(item => ({ ...item, itemName: item.additiveName } as TAdditive)), [additives.data]);
   return { feeds: feedData, additives: additiveData, ponds: ponds.data,

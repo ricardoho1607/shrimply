@@ -49,13 +49,118 @@ const notify = async (companyId, source, before, after) => {
   }
 };
 
-async function loadPonds(companyId, overview = false, timeZone, uid) {
+const POND_OVERVIEW_VERSION = 1;
+const POND_OVERVIEW_MAX_AGE_MS = 15 * 60 * 1000;
+const POND_OVERVIEW_MAX_BYTES = 700_000;
+const pondOverviewRef = companyId => db().doc(`companies/${companyId}/webReadModels/pondOverview`);
+
+async function readPondOverview(companyId, timeZone, uid, now = new Date()) {
+  const date = getFarmDateKey(now, timeZone);
+  const operationalDate = getFarmOperationalDateKey(now, timeZone);
+  const ref = pondOverviewRef(companyId);
+  const cached = await ref.get();
+  const data = cached.exists ? cached.data() : null;
+  if (
+    data
+    && data.version === POND_OVERVIEW_VERSION
+    && data.ready === true
+    && data.timeZone === (timeZone || 'UTC')
+    && data.date === date
+    && data.operationalDate === operationalDate
+    && Number.isFinite(data.computedAtMs)
+    && now.getTime() - data.computedAtMs < POND_OVERVIEW_MAX_AGE_MS
+    && Array.isArray(data.order)
+    && data.ponds
+    && typeof data.ponds === 'object'
+  ) {
+    return data.order.map(id => data.ponds[id]).filter(Boolean);
+  }
+  const ponds = await loadPonds(companyId, true, timeZone, uid, now);
+  const byId = Object.fromEntries(ponds.map(pond => [pond.id, pond]));
+  const order = ponds.map(pond => pond.id);
+  const payload = clean({
+    version: POND_OVERVIEW_VERSION,
+    ready: true,
+    timeZone: timeZone || 'UTC',
+    date,
+    operationalDate,
+    computedAtMs: now.getTime(),
+    order,
+    ponds: byId,
+  });
+  const bytes = Buffer.byteLength(JSON.stringify(payload), 'utf8');
+  if (bytes < POND_OVERVIEW_MAX_BYTES) {
+    await ref.set(payload).catch(error => {
+      console.warn('[webEfficiency] Failed to persist pondOverview read model:', error?.message || error);
+    });
+  } else {
+    await ref.set({ version: POND_OVERVIEW_VERSION, ready: false, computedAtMs: now.getTime() }).catch(() => {});
+  }
+  return ponds;
+}
+
+async function syncPondOverviewEntry(companyId, pondId, afterPond, now = new Date()) {
+  const ref = pondOverviewRef(companyId);
+  await db().runTransaction(async transaction => {
+    const snap = await transaction.get(ref);
+    if (!snap.exists) return;
+    const data = snap.data();
+    if (!data?.ready || data.version !== POND_OVERVIEW_VERSION) return;
+    const timeZone = data.timeZone || 'UTC';
+    const date = getFarmDateKey(now, timeZone);
+    const operationalDate = getFarmOperationalDateKey(now, timeZone);
+    if (data.date !== date || data.operationalDate !== operationalDate) {
+      transaction.update(ref, { ready: false });
+      return;
+    }
+    const nextPonds = { ...(data.ponds || {}) };
+    const nextOrder = Array.isArray(data.order) ? [...data.order] : Object.keys(nextPonds);
+    if (!afterPond) {
+      delete nextPonds[pondId];
+      const idx = nextOrder.indexOf(pondId);
+      if (idx >= 0) nextOrder.splice(idx, 1);
+    } else {
+      const priorEntry = nextPonds[pondId];
+      const hydrated = {
+        ...afterPond,
+        id: pondId,
+        ...(Array.isArray(priorEntry?.finalHarvestDates) ? { finalHarvestDates: priorEntry.finalHarvestDates } : {}),
+      };
+      nextPonds[pondId] = clean(buildOverview(hydrated, timeZone, now, { companyId, pondId, version: now.getTime() }));
+      if (!nextOrder.includes(pondId)) nextOrder.push(pondId);
+    }
+    const payload = {
+      version: POND_OVERVIEW_VERSION,
+      ready: true,
+      timeZone,
+      date,
+      operationalDate,
+      computedAtMs: now.getTime(),
+      order: nextOrder,
+      ponds: nextPonds,
+    };
+    if (Buffer.byteLength(JSON.stringify(payload), 'utf8') >= POND_OVERVIEW_MAX_BYTES) {
+      transaction.update(ref, { ready: false });
+    } else {
+      transaction.set(ref, payload);
+    }
+  });
+}
+
+async function invalidatePondOverview(companyId) {
+  const ref = pondOverviewRef(companyId);
+  await ref.update({ ready: false }).catch(error => {
+    if (error.code !== 5 && error.code !== 'not-found') throw error;
+  });
+}
+
+async function loadPonds(companyId, overview = false, timeZone, uid, now = new Date()) {
   const source = db().collection(`companies/${companyId}/ponds`).orderBy('createdAt', overview ? 'asc' : 'desc');
   const [ponds, harvests] = await Promise.all([
     (overview ? source : source.select(...POND_FIELDS)).get(),
     db().collection(`companies/${companyId}/harvestRecords`).select('date', 'voided', 'cycleId', 'ponds').get(),
   ]);
-  const attachHarvestDates = indexFinalHarvests(asRows(harvests)), now = new Date();
+  const attachHarvestDates = indexFinalHarvests(asRows(harvests));
   return ponds.docs.map(doc => {
     const pond = attachHarvestDates({ ...doc.data(), id: doc.id });
     return overview ? buildOverview(pond, timeZone, now, { companyId, uid, version: doc.updateTime }) : choices(pond);
@@ -107,7 +212,7 @@ async function pondOverview(request) {
   const companyId = request.data?.companyId;
   const userSnap = request._guardedAccess?.uid === request.auth?.uid ? request._guardedAccess.userSnap : undefined;
   const company = await assertCompanyMemberForCallable(db(), request.auth?.uid, companyId, 'viewFarm', { userSnap });
-  return clean({ ponds: await loadPonds(companyId, true, company.timeZone, request.auth.uid) });
+  return clean({ ponds: await readPondOverview(companyId, company.timeZone, request.auth.uid) });
 }
 exports.getWebPondOverview = onCall({ region: 'us-central1', timeoutSeconds: 120, memory: '512MiB' }, pondOverview);
 exports.getWebPondOverviewSingapore = onCall({ region: 'asia-southeast1', timeoutSeconds: 120, memory: '512MiB' }, pondOverview);
@@ -156,12 +261,20 @@ for (const [collection, type] of [['expenses', 'expense'], ['revenues', 'income'
       await notify(event.params.companyId, 'finance');
     });
 }
-exports.onWebPondChange = onDocumentWritten({ document: 'companies/{companyId}/ponds/{pondId}', region: 'asia-southeast1', retry: true }, async event => {
-  const before = event.data?.before.data(), after = event.data?.after.data();
+async function handleWebPondChange(event) {
+  const before = event.data?.before?.data(), after = event.data?.after?.data();
   if (onlyOverwatchPondFieldsChanged(before, after)) return;
-  if (before?.cycleId !== after?.cycleId || before?.pondCycleId !== after?.pondCycleId) await index().invalidate(event.params.companyId);
-  await notify(event.params.companyId, 'pond', before, after);
+  const { companyId, pondId } = event.params;
+  if (before?.cycleId !== after?.cycleId || before?.pondCycleId !== after?.pondCycleId) await index().invalidate(companyId);
+  if (pondId) await syncPondOverviewEntry(companyId, pondId, after || null);
+  else await invalidatePondOverview(companyId);
+  await notify(companyId, 'pond', before, after);
+}
+exports.handleWebPondChange = handleWebPondChange;
+exports.onWebPondChange = onDocumentWritten({ document: 'companies/{companyId}/ponds/{pondId}', region: 'asia-southeast1', retry: true }, handleWebPondChange);
+exports.onWebHarvestChange = onDocumentWritten({ document: 'companies/{companyId}/harvestRecords/{recordId}', region: 'asia-southeast1', retry: true }, async event => {
+  await invalidatePondOverview(event.params.companyId);
+  await notify(event.params.companyId, 'harvest');
 });
-exports.onWebHarvestChange = onDocumentWritten({ document: 'companies/{companyId}/harvestRecords/{recordId}', region: 'asia-southeast1', retry: true }, event => notify(event.params.companyId, 'harvest'));
 
-if (process.env.NODE_ENV === 'test') exports.__test = { financeView, loadPonds, choices, buildOverview, revisionChanges };
+if (process.env.NODE_ENV === 'test') exports.__test = { financeView, loadPonds, readPondOverview, syncPondOverviewEntry, invalidatePondOverview, choices, buildOverview, revisionChanges };

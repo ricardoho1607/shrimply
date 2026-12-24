@@ -35,7 +35,7 @@ if (!process.env.FIRESTORE_EMULATOR_HOST) {
     process.env.GCLOUD_PROJECT = projectId;
     app = initializeApp({ projectId });
     db = getFirestore(app);
-    trigger = require('./index').onPondInboxChange;
+    trigger = require('./pondInbox').onPondInboxChange;
     env = await initializeTestEnvironment({ projectId, firestore: {
       rules: fs.readFileSync(path.resolve(__dirname, '../firestore.rules'), 'utf8'),
     } });

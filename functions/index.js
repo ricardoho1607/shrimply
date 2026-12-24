@@ -39,7 +39,6 @@ lazyModule(() => require("./teamAccess"), [
 lazyModule(() => require("./consultants"), [
   "consultantWorkspace",
   "consultantWorkspaceSingapore",
-  "refreshConsultantPond",
 ]);
 lazyModule(() => require("./orson"), [
   "getOrsonMortalityContext",
@@ -50,7 +49,6 @@ lazyModule(() => require("./orson"), [
   "deleteConfirmedLabReport",
   "processConfirmedLabReport",
   "notifyNearbyFarmsOnDiseaseReport",
-  "orsonProactiveConsultant",
   "orsonDailySupervisor",
   "onOrsonDailyScheduleCompanyChange",
 ]);
@@ -65,7 +63,6 @@ lazyModule(
   }),
   [
     "recordOrsonPrediction",
-    "orsonPondCycleLearning",
     "orsonFarmCycleLearning",
   ],
 );
@@ -88,8 +85,8 @@ lazyModule(
     "onNotificationOperationalChange",
   ],
 );
-lazyModule(() => require("./pondInbox"), [
-  "onPondInboxChange",
+lazyModule(() => require("./pondRouter"), [
+  "onPondDocumentWritten",
 ]);
 lazyModule(() => require("./billing"), [
   "initializeCompanyPlan",
@@ -135,7 +132,6 @@ lazyModule(() => require("./webEfficiency"), [
   "getWebFinanceViewSingapore",
   "onWebExpenseChange",
   "onWebRevenueChange",
-  "onWebPondChange",
   "onWebHarvestChange",
 ]);
 lazyModule(() => require("./inventoryHistory"), [

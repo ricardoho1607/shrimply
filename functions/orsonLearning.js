@@ -751,29 +751,32 @@ module.exports = ({ admin, assertCompanyMemberForCallable }) => {
     return { predictionId, created, deduplicated: !created };
   });
 
+  const handleOrsonPondCycleLearning = async (event) => {
+    if (!event.data?.before?.exists || !event.data?.after?.exists) return null;
+    const before = event.data?.before.data() || {};
+    const after = event.data?.after.data() || {};
+    if (after.cycleStatus !== "ended") return null;
+    const becameEnded = before.cycleStatus !== "ended";
+    const actualChanged = actualSourceSignature(before) !== actualSourceSignature(after);
+    if (!becameEnded && !actualChanged) return null;
+
+    const { companyId, pondId } = event.params;
+    const db = admin.firestore();
+    const cycleId = safeString(after.cycleId, 160);
+    let cycleClosed = false;
+    if (cycleId) {
+      const cycleSnap = await db.collection("companies").doc(companyId).collection("cycles").doc(cycleId).get();
+      cycleClosed = Boolean(cycleSnap.exists && cycleSnap.data()?.status === "closed");
+      if (cycleClosed && becameEnded) return { outcomeUpdated: false, calibrationDeferredToCycle: true };
+    }
+    await processSinglePond(db, companyId, pondId, after);
+    const calibration = await recalibrateCompany(db, companyId, `pond:${pondId}`);
+    return { outcomeUpdated: true, lateClosedCycleUpdate: cycleClosed, calibration };
+  };
+
   const orsonPondCycleLearning = onDocumentUpdated(
     { document: "companies/{companyId}/ponds/{pondId}", region: "asia-southeast1", timeoutSeconds: 300, memory: "512MiB" },
-    async (event) => {
-      const before = event.data?.before.data() || {};
-      const after = event.data?.after.data() || {};
-      if (after.cycleStatus !== "ended") return null;
-      const becameEnded = before.cycleStatus !== "ended";
-      const actualChanged = actualSourceSignature(before) !== actualSourceSignature(after);
-      if (!becameEnded && !actualChanged) return null;
-
-      const { companyId, pondId } = event.params;
-      const db = admin.firestore();
-      const cycleId = safeString(after.cycleId, 160);
-      let cycleClosed = false;
-      if (cycleId) {
-        const cycleSnap = await db.collection("companies").doc(companyId).collection("cycles").doc(cycleId).get();
-        cycleClosed = Boolean(cycleSnap.exists && cycleSnap.data()?.status === "closed");
-        if (cycleClosed && becameEnded) return { outcomeUpdated: false, calibrationDeferredToCycle: true };
-      }
-      await processSinglePond(db, companyId, pondId, after);
-      const calibration = await recalibrateCompany(db, companyId, `pond:${pondId}`);
-      return { outcomeUpdated: true, lateClosedCycleUpdate: cycleClosed, calibration };
-    },
+    handleOrsonPondCycleLearning,
   );
 
   const orsonFarmCycleLearning = onDocumentUpdated(
@@ -790,6 +793,7 @@ module.exports = ({ admin, assertCompanyMemberForCallable }) => {
   return {
     recordOrsonPrediction,
     orsonPondCycleLearning,
+    handleOrsonPondCycleLearning,
     orsonFarmCycleLearning,
   };
 };

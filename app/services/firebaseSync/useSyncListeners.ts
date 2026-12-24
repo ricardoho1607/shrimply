@@ -3,10 +3,17 @@ import {
   collection,
   onSnapshot,
   orderBy,
-  query
+  query,
+  Timestamp,
+  where,
 } from 'firebase/firestore';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { overlayDailyFeedIntents } from '../../../shared/dailyFeedTransaction';
+import {
+  getIncrementalSyncCursorMs,
+  getTimestampSortMs,
+  mergeIncrementalCollection,
+} from '../../../shared/incrementalSync';
 import {
   shouldApplyRemoteCollectionSnapshot
 } from '../../../shared/offlineSnapshotPolicy';
@@ -81,8 +88,37 @@ export function useSyncListeners({ activeCompanyId, user, setSyncStatus }: SyncR
       );
     };
     try {
-      // Listen to ponds collection
-      const cyclesQuery = query(collection(db, 'companies', companyId, 'cycles'));
+      const initialState = usePondStore.getState();
+      const canUseDeltaPrimitives = typeof where === 'function' && typeof Timestamp?.fromMillis === 'function';
+      const isWarmCache = canUseDeltaPrimitives
+        && initialState.currentCompanyId === companyId
+        && initialState.farmCacheUserId === userId;
+      const cyclesDeltaCursor = isWarmCache
+        ? getIncrementalSyncCursorMs({
+            farmCacheStatus: initialState.farmCacheStatus,
+            lastFarmCacheUpdate: initialState.lastFarmCacheUpdate,
+            cachedCount: initialState.cycles.length,
+          })
+        : null;
+      const physicalPondsDeltaCursor = isWarmCache
+        ? getIncrementalSyncCursorMs({
+            farmCacheStatus: initialState.farmCacheStatus,
+            lastFarmCacheUpdate: initialState.lastFarmCacheUpdate,
+            cachedCount: initialState.physicalPonds.length,
+          })
+        : null;
+      const pondsDeltaCursor = isWarmCache
+        ? getIncrementalSyncCursorMs({
+            farmCacheStatus: initialState.farmCacheStatus,
+            lastFarmCacheUpdate: initialState.lastFarmCacheUpdate,
+            cachedCount: initialState.ponds.length,
+          })
+        : null;
+
+      // Listen to cycles collection (delta-only when local farm cache is warm < 12h)
+      const cyclesQuery = cyclesDeltaCursor !== null
+        ? query(collection(db, 'companies', companyId, 'cycles'), where('updatedAt', '>=', Timestamp.fromMillis(cyclesDeltaCursor)))
+        : query(collection(db, 'companies', companyId, 'cycles'));
 
       const unsubscribeCycles = onSnapshot(cyclesQuery, { includeMetadataChanges: true },
         (snapshot) => {
@@ -112,7 +148,7 @@ export function useSyncListeners({ activeCompanyId, user, setSyncStatus }: SyncR
                 updatedBy: data.updatedBy,
               });
             });
-            serverCycles.sort((a, b) => {
+            const sortCycles = (a: FarmCycle, b: FarmCycle) => {
               const getTime = (cycle: FarmCycle) => {
                 const createdAt = cycle.createdAt?.toDate?.() || (cycle.createdAt?.seconds ? new Date(cycle.createdAt.seconds * 1000) : undefined);
                 return new Date(
@@ -124,14 +160,17 @@ export function useSyncListeners({ activeCompanyId, user, setSyncStatus }: SyncR
                 ).getTime();
               };
               return getTime(a) - getTime(b);
-            });
+            };
             const currentState = usePondStore.getState();
-            if (!shouldApplyRemoteCollectionSnapshot({
+            const mergedServerCycles = cyclesDeltaCursor !== null
+              ? mergeIncrementalCollection(currentState.cycles, serverCycles, sortCycles)
+              : [...serverCycles].sort(sortCycles);
+            if (cyclesDeltaCursor === null && !shouldApplyRemoteCollectionSnapshot({
               fromCache: snapshot.metadata.fromCache,
-              incomingCount: serverCycles.length,
+              incomingCount: mergedServerCycles.length,
               currentCount: currentState.cycles.length,
             })) return;
-            const nextCycles = applyPendingEntityChanges(serverCycles, pendingChangesRef.current, 'cycle');
+            const nextCycles = applyPendingEntityChanges(mergedServerCycles, pendingChangesRef.current, 'cycle');
             const hasChanges = JSON.stringify(currentState.cycles) !== JSON.stringify(nextCycles);
             const freshnessChanged = !snapshot.metadata.fromCache && !cyclesAuthoritative;
             if (!hasChanges && !freshnessChanged) return;
@@ -157,10 +196,15 @@ export function useSyncListeners({ activeCompanyId, user, setSyncStatus }: SyncR
       newUnsubscribeCallbacks.push(unsubscribeCycles);
       if (__DEV__) console.log('[FirebaseSync] cycles listener attached');
 
-      const physicalPondsQuery = query(
-        collection(db, 'companies', companyId, 'physicalPonds'),
-        orderBy('createdAt', 'asc')
-      );
+      const physicalPondsQuery = physicalPondsDeltaCursor !== null
+        ? query(
+            collection(db, 'companies', companyId, 'physicalPonds'),
+            where('updatedAt', '>=', Timestamp.fromMillis(physicalPondsDeltaCursor)),
+          )
+        : query(
+            collection(db, 'companies', companyId, 'physicalPonds'),
+            orderBy('createdAt', 'asc'),
+          );
 
       const unsubscribePhysicalPonds = onSnapshot(physicalPondsQuery, { includeMetadataChanges: true },
         (snapshot) => {
@@ -184,13 +228,20 @@ export function useSyncListeners({ activeCompanyId, user, setSyncStatus }: SyncR
               });
             });
             const currentState = usePondStore.getState();
-            if (!shouldApplyRemoteCollectionSnapshot({
+            const mergedPhysicalPonds = physicalPondsDeltaCursor !== null
+              ? mergeIncrementalCollection(
+                  currentState.physicalPonds,
+                  serverPhysicalPonds,
+                  (a, b) => getTimestampSortMs(a.createdAt) - getTimestampSortMs(b.createdAt),
+                )
+              : serverPhysicalPonds;
+            if (physicalPondsDeltaCursor === null && !shouldApplyRemoteCollectionSnapshot({
               fromCache: snapshot.metadata.fromCache,
-              incomingCount: serverPhysicalPonds.length,
+              incomingCount: mergedPhysicalPonds.length,
               currentCount: currentState.physicalPonds.length,
             })) return;
             const nextPhysicalPonds = applyPendingPhysicalPondChanges(
-              serverPhysicalPonds,
+              mergedPhysicalPonds,
               pendingChangesRef.current
             );
             const hasChanges = JSON.stringify(currentState.physicalPonds) !== JSON.stringify(nextPhysicalPonds);
@@ -218,10 +269,15 @@ export function useSyncListeners({ activeCompanyId, user, setSyncStatus }: SyncR
       newUnsubscribeCallbacks.push(unsubscribePhysicalPonds);
       if (__DEV__) console.log('[FirebaseSync] physicalPonds listener attached');
 
-      const pondsQuery = query(
-        collection(db, 'companies', companyId, 'ponds'),
-        orderBy('createdAt', 'asc')
-      );
+      const pondsQuery = pondsDeltaCursor !== null
+        ? query(
+            collection(db, 'companies', companyId, 'ponds'),
+            where('updatedAt', '>=', Timestamp.fromMillis(pondsDeltaCursor)),
+          )
+        : query(
+            collection(db, 'companies', companyId, 'ponds'),
+            orderBy('createdAt', 'asc'),
+          );
 
       let pondSnapshotVersion = 0;
       const unsubscribePonds = onSnapshot(pondsQuery, { includeMetadataChanges: true },
@@ -285,9 +341,12 @@ export function useSyncListeners({ activeCompanyId, user, setSyncStatus }: SyncR
             });
 
             const currentPondsBeforeOverlay = usePondStore.getState().ponds;
-            if (!shouldApplyRemoteCollectionSnapshot({
+            const basePonds = pondsDeltaCursor !== null
+              ? mergeIncrementalCollection(currentPondsBeforeOverlay, serverPonds)
+              : serverPonds;
+            if (pondsDeltaCursor === null && !shouldApplyRemoteCollectionSnapshot({
               fromCache: snapshot.metadata.fromCache,
-              incomingCount: serverPonds.length,
+              incomingCount: basePonds.length,
               currentCount: currentPondsBeforeOverlay.length,
             })) return;
 
@@ -295,7 +354,7 @@ export function useSyncListeners({ activeCompanyId, user, setSyncStatus }: SyncR
             const mutations = await getCachedOfflineMutations(userId, companyId);
             if (!isActiveFarmIdentity() || version !== pondSnapshotVersion) return;
             const intents = mutations.flatMap(mutation => mutation.dailyFeed ? [mutation.dailyFeed] : []);
-            const mergedPonds = overlayDailyFeedIntents(applyPendingPondChanges(serverPonds, sortPendingChanges(pendingChangesRef.current)), intents)
+            const mergedPonds = overlayDailyFeedIntents(applyPendingPondChanges(basePonds, sortPendingChanges(pendingChangesRef.current)), intents)
               .map(normalizePondLifecycle);
             const currentPonds = usePondStore.getState().ponds;
             const hasChanges = !initialLoadComplete.current ||

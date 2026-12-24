@@ -258,3 +258,24 @@ for (const [hook, count] of [['useCompanyPonds', 2], ['useCompanyBlocks', 1], ['
     f.unmount();
   });
 }
+
+test('live:false mode fetches once via getDocs with zero onSnapshot listeners and isolates cache across company switch', async () => {
+  const f = fixture('useCompanyPonds', 'desc', { enabled: true, includeHarvests: false, live: false });
+  f.render(); await f.flush();
+  assert.equal(f.listeners.length, 0);
+  assert.equal(f.pendingReads.length, 1);
+  f.pendingReads[0].resolve(f.snapshot(['p-1', 'p-2']));
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(f.render().data.map(row => row.id), ['p-1', 'p-2']);
+
+  // Switching company clears cached results and issues a new scoped getDocs.
+  f.switchCompany('b');
+  assert.deepEqual(f.render().data, []);
+  await f.flush();
+  assert.equal(f.listeners.length, 0);
+  assert.equal(f.pendingReads.length, 2);
+  f.pendingReads[1].resolve(f.snapshot(['b-1']));
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(f.render().data.map(row => row.id), ['b-1']);
+  f.unmount();
+});

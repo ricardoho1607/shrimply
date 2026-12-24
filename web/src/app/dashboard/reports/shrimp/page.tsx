@@ -323,11 +323,11 @@ function ShrimpReportsContent() {
     harvestRecords: harvests,
     harvestsLoading,
     harvestsError,
-  } = useCompanyPonds<Pond, ReportHarvest & { id: string }>('desc', { enabled: canViewReports });
+  } = useCompanyPonds<Pond, ReportHarvest & { id: string }>('desc', { enabled: canViewReports, live: false });
   const [exportLoading, setExportLoading] = useState(false);
   const { user, company } = useCompanyId();
-  const { data: cycles } = useCompanyCycles<FarmCycle>('asc', canViewReports);
-  const { data: farmBlocks } = useCompanyBlocks<FarmBlock>('asc', canViewReports);
+  const { data: cycles } = useCompanyCycles<FarmCycle>('asc', { enabled: canViewReports, live: false });
+  const { data: farmBlocks } = useCompanyBlocks<FarmBlock>('asc', { enabled: canViewReports, live: false });
   const [cycleScope, setCycleScope] = useState('active');
   const [selectedPondIds, setSelectedPondIds] = useState<string[] | null>(null);
   const [draftPondIds, setDraftPondIds] = useState<string[]>([]);

@@ -111,8 +111,8 @@ function ProjectionWorkspace() {
   const [selectedPondId, setSelectedPondId] = useState<string | null>(null);
   const { user, company } = useAuth();
   const operationalToday = useFarmDateKey(company?.timeZone, FARM_OPERATIONAL_DAY_ROLLOVER_HOUR);
-  const { data: ponds, loading } = useCompanyPonds<Pond>('desc', { includeHarvests: false });
-  const { data: cycles } = useCompanyCycles<FarmCycle>('asc');
+  const { data: ponds, loading } = useCompanyPonds<Pond>('desc', { includeHarvests: false, live: false });
+  const { data: cycles } = useCompanyCycles<FarmCycle>('asc', { live: false });
   const [calibrationState, setCalibrationState] = useState<{
     companyId: string;
     profile: OrsonCalibrationProfile;
@@ -169,11 +169,11 @@ function ProjectionWorkspace() {
     .filter((tier) => Number.isFinite(tier.pricePerKg) && tier.pricePerKg > 0), [savedMarketPrices]);
 
   const needsCostData = Boolean(selectedPond) && priceLadder.length > 0;
-  const { data: feeds } = useCompanyFeeds<InventoryItemWithUsage>(needsCostData);
-  const { data: additives } = useCompanyAdditives<InventoryItemWithUsage>(needsCostData);
+  const { data: feeds } = useCompanyFeeds<InventoryItemWithUsage>({ enabled: needsCostData, live: false });
+  const { data: additives } = useCompanyAdditives<InventoryItemWithUsage>({ enabled: needsCostData, live: false });
   const { expenses, error: expensesError } = useFinanceRecords<ExpenseCostLike, { id: string }>(
     true,
-    { enabled: needsCostData, includeExpenses: true, includeRevenues: false },
+    { enabled: needsCostData, includeExpenses: true, includeRevenues: false, live: false },
   );
   const financeDataWarning = expensesError
     ? 'General expenses could not be loaded. Review the result before using it.'

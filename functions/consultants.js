@@ -128,12 +128,14 @@ function onlyOverwatchPondFieldsChanged(before, after) {
   return true;
 }
 
+const handleRefreshConsultantPond = (event) => {
+  const before = event.data?.before?.data();
+  const after = event.data?.after?.data();
+  if (onlyOverwatchPondFieldsChanged(before, after)) return null;
+  return service().refreshPond(event.params.companyId, event.params.pondId);
+};
+exports.handleRefreshConsultantPond = handleRefreshConsultantPond;
 exports.refreshConsultantPond = onDocumentWritten(
   { document: "companies/{companyId}/ponds/{pondId}", retry: true },
-  (event) => {
-    const before = event.data?.before.data();
-    const after = event.data?.after.data();
-    if (onlyOverwatchPondFieldsChanged(before, after)) return null;
-    return service().refreshPond(event.params.companyId, event.params.pondId);
-  },
+  handleRefreshConsultantPond,
 );

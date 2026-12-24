@@ -183,13 +183,15 @@ const onlyOverwatchPondFieldsChanged = (before, after) => {
   return true;
 };
 
-const onPondInboxChange = onDocumentWritten({
-  document: 'companies/{companyId}/ponds/{pondId}', region: 'asia-southeast1', retry: true,
-}, event => {
-  const before = event.data?.before.data(), after = event.data?.after.data();
+const handlePondInboxChange = event => {
+  const before = event.data?.before?.data(), after = event.data?.after?.data();
   if (onlyOverwatchPondFieldsChanged(before, after)) return null;
   if (!changedPondInputs(before, after)) return null;
   return syncPondInbox(admin.firestore(), event.params);
-});
+};
 
-module.exports = { onPondInboxChange, syncPondInbox, nextPondInbox, changedPondInputs };
+const onPondInboxChange = onDocumentWritten({
+  document: 'companies/{companyId}/ponds/{pondId}', region: 'asia-southeast1', retry: true,
+}, handlePondInboxChange);
+
+module.exports = { onPondInboxChange, handlePondInboxChange, syncPondInbox, nextPondInbox, changedPondInputs };

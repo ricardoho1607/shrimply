@@ -3540,10 +3540,8 @@ const processOperationalPlanktonOverwatch = async ({ db, companyId, pondId, pond
  * Orson AI Proactive Consultant
  * Triggers when a pond document receives new sampling, water-quality, or feed records.
  */
-exports.orsonProactiveConsultant = onDocumentUpdated({
-  document: "companies/{companyId}/ponds/{pondId}",
-  region: "asia-southeast1",
-}, async (event) => {
+const handleOrsonProactiveConsultant = async (event) => {
+  if (!event.data?.before?.exists || !event.data?.after?.exists) return null;
   const beforeData = event.data.before.data() || {};
   const afterData = event.data.after.data() || {};
   if (onlyOverwatchPondFieldsChanged(beforeData, afterData)) return null;
@@ -3584,7 +3582,13 @@ exports.orsonProactiveConsultant = onDocumentUpdated({
     asOfDate: new Date(),
     options: { timeZone },
   });
-});
+};
+
+exports.handleOrsonProactiveConsultant = handleOrsonProactiveConsultant;
+exports.orsonProactiveConsultant = onDocumentUpdated({
+  document: "companies/{companyId}/ponds/{pondId}",
+  region: "asia-southeast1",
+}, handleOrsonProactiveConsultant);
 
 /**
  * Orson Daily Supervisor

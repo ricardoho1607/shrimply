@@ -62,7 +62,7 @@ function CycleReportsContent() {
     && hasPermission('viewFinance');
   const canExportReports = hasPermission('exportReports');
 
-  const { data: cycles, loading: cyclesLoading, error: cyclesError } = useCompanyCycles<CycleReportCycle>('desc', hasFinanceAccess);
+  const { data: cycles, loading: cyclesLoading, error: cyclesError } = useCompanyCycles<CycleReportCycle>('desc', { enabled: hasFinanceAccess, live: false });
   const {
     data: ponds,
     loading: pondsLoading,
@@ -70,18 +70,18 @@ function CycleReportsContent() {
     harvestRecords,
     harvestsLoading: harvestLoading,
     harvestsError: harvestError,
-  } = useCompanyPonds<CycleReportPondSource, CycleReportHarvestRecord>('desc', { enabled: hasFinanceAccess });
+  } = useCompanyPonds<CycleReportPondSource, CycleReportHarvestRecord>('desc', { enabled: hasFinanceAccess, live: false });
   const needsSelectedCycleData = hasFinanceAccess && Boolean(selectedCycleId);
   const { feeds, additives, loading: inventoryLoading, error: inventoryError } = useInventoryFeeds<
     CycleReportInventoryItem,
     CycleReportInventoryItem,
     CycleReportPondSource
-  >({ enabled: needsSelectedCycleData, includePonds: false });
+  >({ enabled: needsSelectedCycleData, includePonds: false, live: false });
   const { expenses, loading: financeLoading, error: financeError } = useFinanceRecords<CycleReportExpense, { id: string }>(
     false,
-    { enabled: needsSelectedCycleData, includeExpenses: true, includeRevenues: false },
+    { enabled: needsSelectedCycleData, includeExpenses: true, includeRevenues: false, live: false },
   );
-  const { data: assets, loading: assetsLoading, error: assetsError } = useCompanyAssets<CycleReportAsset>(needsSelectedCycleData);
+  const { data: assets, loading: assetsLoading, error: assetsError } = useCompanyAssets<CycleReportAsset>({ enabled: needsSelectedCycleData, live: false });
   const [pondChoice, setPondChoice] = useState<{ cycleId: string; ids: string[] } | null>(null);
   const [activeTab, setActiveTab] = useState<TabKey>('overview');
   const [exportLoading, setExportLoading] = useState(false);
