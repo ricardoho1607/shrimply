@@ -1,5 +1,4 @@
 import AppAlertHost from '../components/alerts/AppAlertHost';
-import { useSopPush } from './hooks/useSopPush';
 // app/_layout.tsx
 import { Stack, useGlobalSearchParams, usePathname, useRootNavigationState, useRouter, useSegments, type NativeStackNavigationOptions } from 'expo-router';
 import * as Sentry from '@sentry/react-native';
@@ -163,7 +162,6 @@ function RootLayoutNav() {
 
   useNotificationChecker();
   useMobileActivityTracker();
-  useSopPush();
 
   const { width } = useWindowDimensions();
   const isLargeScreen = Platform.OS === 'web' && width > 1024;

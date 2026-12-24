@@ -1,10 +1,8 @@
 import { useShallow } from 'zustand/react/shallow';
-import { getUserErrorMessage } from '../../shared/userError';
 import { AppAlert as Alert } from '../../components/alerts/appAlert';
 import { filterPondRecordsForUser } from '../../shared/pondAssignments';
 import { useFarmDateKey } from '../hooks/useFarmDateKey';
-import { waterReadingText } from '../../shared/sop/waterReadingCopy';
-import { parseObservationTimes } from '../../shared/sop/observationTimes';
+import { waterReadingText } from '../../shared/waterReadingCopy';
 import { labMeasurementLabel, validateLabRow } from '../../functions/shared/labMeasurementContract';
 import React, { useState, useMemo, useCallback, useRef } from "react";
 import { FlatList, StyleSheet, Text, View, TouchableOpacity, TextInput, ScrollView, StatusBar, Platform, KeyboardAvoidingView, ActivityIndicator, Linking } from 'react-native';
@@ -35,10 +33,6 @@ import {
   requestOfflineMutationFlush,
   saveDurableMutation,
 } from '../services/offlineWorkspace';
-
-const SopObservationTimes = React.lazy(() =>
-  import('../components/SopObservationTimes').then(module => ({ default: module.SopObservationTimes }))
-);
 
 interface MobileLabReport {
   id: string;
@@ -223,7 +217,6 @@ export default function WaterQualityScreen() {
     ponds: state.ponds,
     addWaterQuality: state.addWaterQuality,
   })));
-  const [sopTimes, setSopTimes] = useState<Record<string,string>>({});
   const canEditPonds = hasFarmPermission(user, 'recordPondData', company?.ownerId);
   const canManageLabReports = hasFarmPermission(user, 'manageLabReports', company?.ownerId);
   const enterpriseOwnerView = isEnterpriseOwner(company?.businessSize, user?.role);
@@ -432,10 +425,7 @@ export default function WaterQualityScreen() {
       return;
     }
 
-    let observedAtByField: Record<string,string>;
-    try { observedAtByField = parseObservationTimes(sopTimes); } catch (error) { Alert.alert('Observation time', getUserErrorMessage(error, 'Invalid observation time')); submitLockRef.current = false; setIsSubmitting(false); return; }
     addWaterQuality(pond.id, {
-      observedAtByField,
       phMorning: values.phMorning.trim(), phEvening: values.phEvening.trim(),
       doMorning: values.doMorning.trim(), doEvening: values.doEvening.trim(),
       transparency: values.transparency.trim(), salinity: values.salinity.trim(),
@@ -451,14 +441,13 @@ export default function WaterQualityScreen() {
     setValues(createEmptyWaterQualityValues());
     setSelectedPondId(null);
     setIsModalVisible(false);
-  }, [canEditPonds, selectedPondId, activePonds, values, sopTimes, addWaterQuality, t, user?.email, user?.name]);
+  }, [canEditPonds, selectedPondId, activePonds, values, addWaterQuality, t, user?.email, user?.name]);
 
   const handlePondSelection = useCallback((pondId: string) => {
     setSelectedPondId(pondId);
     const today = getFarmDateKey(new Date(), company?.timeZone);
     const pond = activePonds.find(p => p.id === pondId);
     const todayWQRecord = pond?.samplings.find(s => s.date === today && hasWaterQualityData(s));
-    setSopTimes(todayWQRecord?.observedAtByField || {});
     setValues(todayWQRecord ? {
       phMorning: todayWQRecord.phMorning || "", phEvening: todayWQRecord.phEvening || "",
       doMorning: todayWQRecord.doMorning || "", doEvening: todayWQRecord.doEvening || "",
@@ -1211,9 +1200,6 @@ export default function WaterQualityScreen() {
                 keyboardShouldPersistTaps="handled"
                 nestedScrollEnabled={true}
               >
-                <React.Suspense fallback={<ActivityIndicator />}>
-                  <SopObservationTimes values={{...values}} times={sopTimes} onChange={setSopTimes} />
-                </React.Suspense>
                 <View style={styles.inputContainer}>
                   <Text style={styles.inputLabel}>{t.waterQuality.selectPond}</Text>
                   <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.pondSelector}>

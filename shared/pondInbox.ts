@@ -3,7 +3,7 @@ import { localizeAlert } from './enterpriseHealthCopy';
 import { dedupeOrsonNotifications, getOrsonNotificationSourceDate } from './orsonNotification';
 import { evaluateMeasurementFreshness, type OrsonEvidenceDomain } from './orsonEvidence';
 import { hasFarmPermission, isFarmStaffRole } from './permissions';
-import { makeUiText } from './sop/waterReadingCopy';
+import { makeUiText } from './waterReadingCopy';
 
 const text = makeUiText(`
 Critical|Kritis|Nguy cấp|วิกฤต|危急

@@ -1,5 +1,5 @@
 import type { EnterpriseWarning } from './enterpriseBlocks';
-import { makeUiText } from './sop/waterReadingCopy';
+import { makeUiText } from './waterReadingCopy';
 
 // Shared by native and web. Keep reported measurements, units and sample dates unchanged.
 // Columns are English, Indonesian, Vietnamese, Thai and Simplified Chinese.

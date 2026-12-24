@@ -1,8 +1,8 @@
 # Adaptive SOPs and To-do
 
-Implemented on `codex/adaptive-sops`.
+Adaptive SOPs have been retired. See the [retirement record](adaptive-sops-status.md) for production and release details. The descriptions and commands below document the former implementation.
 
-**Current status:** use [the release and acceptance ledger](adaptive-sops-status.md). This page describes architecture and retains historical implementation checkpoints. The initial no-deployment statements and test counts below are historical, not the current release state. Later work included a production release, branch previews, and additional local fixes; these must be tracked separately.
+## Historical implementation
 
 Scheduling labels: the legacy `manual` trigger creates one task at each selected stage; the UI now says “Once at each selected stage.” It does not mean an owner must manually create a task. Manual evidence remains separate from scheduling.
 
@@ -12,7 +12,7 @@ Runtime reconciliation processes at most 100 active tasks per adoption page and 
 
 ## Product and data boundaries
 
-Mobile `/sops` and `/todo` match web `/dashboard/sops` and `/dashboard/todo`. Existing pond dashboard layout is preserved. Existing operational records remain authoritative; SOP evaluation never operates equipment, records a treatment, or deducts inventory.
+The Expo app has retired Adaptive SOPs. Old `/sops` and `/todo` links redirect to the main tabs. The web routes `/dashboard/sops` and `/dashboard/todo` still use the web rollout flag. Existing operational records remain authoritative. SOP evaluation never operates equipment, records a treatment, or deducts inventory.
 
 Staff draft procedures. Current company owners and managers approve immutable versions, publish selected guidance, activate attributed private copies, review changes, approve exceptions, and sign off critical recovery. Company execution records, attachments, evidence and notifications stay private. Community publications require approved farm access, contain selected guidance only, and count distinct adopting companies. Retirement/unlisting preserves versions and history.
 
@@ -34,7 +34,7 @@ Navigation and principal builder/task controls share English, Indonesian, Vietna
 | Draft/import/translation and constrained narrative evaluations | `functions/sop/ai.js`, `narrative.js` |
 | Private/public guidance copies and paginated withdrawal fan-out | `functions/sop/guidanceFiles.js`, `withdrawal.js` |
 | Recipient delivery leases, receipts, retries and quiet hours | `functions/sop/push.js` |
-| Mobile pages, scoped realtime/offline workspace and native push | `app/components/SopScreen.tsx`, `app/hooks/useSopWorkspace.ts`, `useSopPush.ts` |
+| Mobile redirects and replay of previously queued evidence | `app/sops.tsx`, `app/todo.tsx`, `app/services/offlineWorkspace.ts` |
 | Web pages, scoped realtime workspace and IndexedDB files | `web/src/app/dashboard/sops/`, `todo/`, `web/src/hooks/useSopWorkspace.ts`, `web/src/lib/sopOfflineFiles.ts` |
 | Rules, protected indexes and private attachment access | `firestore.rules`, `firestore.indexes.json`, `storage.rules` |
 
@@ -46,7 +46,7 @@ Supported evidence includes water quality, sampling, daily feeding totals, morta
 
 New `waterObservations` are committed atomically with the existing daily water record. A new measurement time creates a separate real observation; a same-time edit revises that reading. Previous failed readings therefore remain available after same-day recovery. Firestore rules verify each observation against its committed parent, scope, cycle, value, unit and basis. Date-only recorded harvest/treatment events may schedule work from recording time, labelled separately from exact observed events.
 
-The existing offline queue is reused on mobile. Web evidence and local attachments use identity-scoped durable storage. Evidence retains a stable submission ID and explicit performed time. Server receipt remains separate. Uploads are acknowledged before local files are removed; retries cannot duplicate a submission. Activation, migration, exceptions and authoritative closure remain online-only. Historical escalations are retained when delayed evidence arrives. Farms that have never activated an SOP skip the additional online guidance gates.
+Older mobile versions may have queued evidence and attachments. Keep support for replaying those entries until old queues have drained. New mobile builds omit the SOP push module and use separate runtime IDs so they cannot load older updates that require it. Web evidence and local attachments use identity-scoped durable storage. Evidence retains a stable submission ID and explicit performed time. Server receipt remains separate. Uploads are acknowledged before local files are removed. Retries cannot duplicate a submission. Activation, migration, exceptions and authoritative closure remain online-only. Historical escalations are retained when delayed evidence arrives. Farms that have never activated an SOP skip the additional online guidance gates.
 
 Bounded limits are explicit: an adoption has at most 200 targets; migrations preview/process at most 150 unresolved tasks per batch and report remaining work. Large task/library histories have protected pagination. Capacity errors reject work rather than silently omitting it.
 

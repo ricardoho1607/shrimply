@@ -7,7 +7,7 @@ function fixture(save = async () => true) {
  const cycle = { id: 'cycle', cycleName: 'Current', status: 'active' };
  const callback = loadCallback('features/pond-management/usePondManagementPondActions.ts', 'handleAddCycle', {
   getUserErrorMessage: require("../../shared/userError.ts").getUserErrorMessage,
-  currentCompanyId: "farm", assertSopStageGate: async () => {},
+  currentCompanyId: "farm",
   submitLockRef: lock, setIsSubmitting: value => { submitting = value; },
   canManagePonds: true, canManageFarmCycle: true, isEnterpriseFarm: false,
   formData: { cyclePondId: 'physical', cycleId: 'cycle', density: '10', supplier: 'Hatchery', plValue: '10', cycleStartMode: 'new', docStart: new Date('2026-10-01') },

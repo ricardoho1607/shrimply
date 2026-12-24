@@ -41,11 +41,6 @@ function compile(name) {
   } else { fs.mkdirSync(path.dirname(destination), { recursive: true }); fs.writeFileSync(destination, output); }
 }
 [
-  "sop/contracts",
-  "sop/registry",
-  "sop/engine",
-  "sop/translation",
-  "sop/timing",
   "dailyFeedTransaction",
   "financeIntegrity",
   "inventoryHistoryEdit",

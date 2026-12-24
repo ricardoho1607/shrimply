@@ -1,7 +1,6 @@
 import { useCallback } from 'react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import type { Language } from '@/translations';
-import { sopCopy } from '../../../shared/sop/copy';
 
 const INDONESIAN_DASHBOARD_COPY: Record<string, string> = {
   'Recorded balance': 'Saldo tercatat',
@@ -802,14 +801,9 @@ export const getDashboardCopy = (language: Language) => (
   englishText: string,
   values?: Record<string, string | number>,
 ) => {
-  const workflows = sopCopy(language);
-  const text = FINANCE_COPY[language]?.[englishText] || (englishText === 'SOPs'
-    ? workflows.sops
-    : englishText === 'To-do'
-      ? workflows.todo
-      : language === 'id'
-        ? INDONESIAN_DASHBOARD_COPY[englishText] || englishText
-        : englishText);
+  const text = FINANCE_COPY[language]?.[englishText] || (language === 'id'
+    ? INDONESIAN_DASHBOARD_COPY[englishText] || englishText
+    : englishText);
   return interpolate(text, values);
 };
 

@@ -81,3 +81,46 @@ test('a nitrite-only record, including zero, remains visible in water history', 
   assert.equal(model.exports.hasWaterQualityHistory({nitriteMgL: '0.2'}), true);
   assert.equal(model.exports.hasWaterQualityHistory({nitriteMgL: ''}), false);
 });
+
+test('saving a daily correction keeps existing observation times and test-kit details without a task service', async () => {
+  const { loadModule } = require('../../../../../scripts/test-module.cjs');
+  const reading = {
+    date: '2026-10-13', mbw: 0, feed: 0, mortality: 0, phMorning: '8',
+    observedAtByField: { phMorning: '2026-10-13T01:00:00Z' },
+    nitriteMgL: '0', nitriteBasis: 'NO2-N', ammoniaBasis: 'TAN-N',
+  };
+  const pond = { id: 'pond-a', pondName: 'A', samplings: [reading] };
+  const writes = [];
+  const { useWaterQualityActions } = loadModule('web/src/app/dashboard/water/useWaterQualityActions.ts', {
+    react: { useMemo: fn => fn(), useRef: current => ({ current }), useState: value => [value, () => {}] },
+    '@/lib/firebase': { db: {} },
+    '@/lib/appDialogs': { showAppAlert: assert.fail },
+    '@/lib/userError': { getUserErrorMessage: error => error.message },
+    '@/lib/manualLabColumns': { getManualLabColumns: () => [] },
+    '@/lib/saveData': { prepareSaveData: data => data },
+    'firebase/functions': { getFunctions: assert.fail, httpsCallable: assert.fail },
+    'firebase/firestore': {
+      doc: (_, ...parts) => parts.join('/'),
+      serverTimestamp: () => 0,
+      runTransaction: (_, run) => run({
+        get: async () => ({ exists: () => true, data: () => pond }),
+        update: (path, data) => writes.push({ path, data }),
+      }),
+    },
+  });
+  const actions = useWaterQualityActions({
+    companyId: 'farm', user: { uid: 'tech' }, accessiblePonds: [pond], canEditWater: true,
+    formData: { ...initializeWaterDraft(pond.id, reading.date, pond.samplings), phMorning: '8.2' },
+    save: { acquire: () => true, release: () => {} }, setModalOpen: () => {},
+    labForm: {}, labReports: [], labPdfUsage: {}, searchTerm: '', copy: key => key,
+  });
+  await actions.handleAddWQ({ preventDefault() {} });
+  assert.equal(writes.length, 1);
+  assert.equal(writes[0].path, 'companies/farm/ponds/pond-a');
+  const { samplings } = writes[0].data;
+  assert.equal(samplings.length, 1);
+  assert.equal(samplings[0].phMorning, '8.2');
+  for (const field of ['observedAtByField', 'nitriteMgL', 'nitriteBasis', 'ammoniaBasis']) {
+    assert.deepEqual(samplings[0][field], reading[field]);
+  }
+});

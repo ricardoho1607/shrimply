@@ -5,7 +5,6 @@ const { test, before, after, beforeEach, mock } = require('node:test');
 const { initializeTestEnvironment, assertFails, assertSucceeds } = require('@firebase/rules-unit-testing');
 const { doc, setDoc, updateDoc, deleteDoc, deleteField, writeBatch, serverTimestamp } = require('firebase/firestore');
 const { initializeApp, deleteApp } = require('firebase-admin/app');
-const { createSopService } = require('./sop/service');
 
 const projectId = 'demo-shrimply-security-boundaries';
 let env, app, db, handlers;
@@ -147,22 +146,4 @@ test('asset manager cannot reparent or remove tenant identity; same-company upda
   await assertFails(updateDoc(ref, { companyId: deleteField() }));
   await assertFails(setDoc(ref, { companyId: 'foreign', name: 'Injected' }));
   await assertSucceeds(updateDoc(ref, { name: 'Maintained Pump', currentHolder: 'tech' }));
-});
-
-test('only platform moderators can unlist, while own withdrawal and reporting remain allowed', async () => {
-  const service = createSopService(db);
-  await db.doc('communitySops/foreign').set({ companyId: 'other', status: 'published' });
-  await db.doc('communitySops/own').set({ companyId: 'farm', status: 'published' });
-  const command = (action, publicationId, extra = {}) => service.command('owner', {
-    companyId: 'farm', operationId: `${action}-${publicationId}-${extra.platformAdmin || false}`,
-    action, publicationId, reason: 'Review', ...extra,
-  });
-  await assert.rejects(command('unlist', 'foreign'), { code: 'permission-denied' });
-  await assert.rejects(command('unlist', 'own'), { code: 'permission-denied' });
-  await assert.rejects(command('withdraw', 'foreign'), { code: 'permission-denied' });
-  await command('report', 'foreign');
-  await command('withdraw', 'own');
-  await command('unlist', 'foreign', { platformAdmin: true });
-  assert.equal((await db.doc('communitySops/foreign').get()).data().status, 'unlisted');
-  assert.equal((await db.doc('communitySops/own').get()).data().status, 'withdrawn');
 });

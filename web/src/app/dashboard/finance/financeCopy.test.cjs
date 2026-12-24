@@ -8,7 +8,6 @@ const source = fs.readFileSync(path.resolve(__dirname, '../../../hooks/useDashbo
 const output = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText;
 const moduleExports = {};
 new Function('exports', 'require', output)(moduleExports, (name) => {
-  if (name === '../../../shared/sop/copy') return { sopCopy: () => ({}) };
   return {};
 });
 const { getDashboardCopy, getFinanceBalanceMessage } = moduleExports;

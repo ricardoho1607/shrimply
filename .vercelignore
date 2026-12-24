@@ -27,6 +27,3 @@ tmp
 !functions/shared/orsonDomain
 functions/shared/orsonDomain/*
 !functions/shared/orsonDomain/financeIntegrity.js
-
-!functions/shared/orsonDomain/sop
-!functions/shared/orsonDomain/sop/**

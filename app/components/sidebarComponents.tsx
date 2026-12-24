@@ -1,7 +1,5 @@
 import FarmEdgeGradient, { farmEdgeStyles } from './FarmEdgeGradient';
 import { AppAlert as Alert } from '../../components/alerts/appAlert';
-import { ADAPTIVE_SOPS_ENABLED } from "../services/sopFeature";
-import {sopCopy} from '../../shared/sop/copy';
 // app/components/SidebarComponents.tsx
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { usePathname, useRouter, type Href } from 'expo-router';
@@ -218,8 +216,6 @@ export const RegularSidebar: React.FC = React.memo(function RegularSidebar() {
       >
         <DrawerHeader />
         <Text style={[styles.drawerSection, styles.drawerFirstSection]}>{sections.services}</Text>
-        {ADAPTIVE_SOPS_ENABLED && <DrawerMenuItem icon="document-text-outline" text={sopCopy(currentLanguage).sops} onPress={() => navigateAndClose('/sops')} />}
-        {ADAPTIVE_SOPS_ENABLED && <DrawerMenuItem icon="checkmark-circle-outline" text={sopCopy(currentLanguage).todo} onPress={() => navigateAndClose('/todo')} />}
         {canUseOrson && <DrawerMenuItem icon="orson-ai" text={t.sidebar.aiAssistant} onPress={() => navigateAndClose('/AIChat')} />}
         {canUseOrson && hasFinanceAccess && <DrawerMenuItem icon="harvest-projections" text={t.financialReports?.harvestProjection || 'Harvest Projections'} onPress={() => navigateAndClose('/harvest-projection')} />}
         <DrawerMenuItem icon="notifications" badge={unreadCount} text={t.sidebar.notifications} onPress={() => navigateAndClose('/notifications')} />
@@ -356,8 +352,6 @@ export const StaticSidebar: React.FC = () => {
       <ScrollView style={styles.scrollContent} showsVerticalScrollIndicator={false}>
         <View style={styles.menuContainer}>
           <MenuButton icon="home" text={t.nav.home} onPress={() => navigateTo('/')} active />
-          {ADAPTIVE_SOPS_ENABLED && (<MenuButton icon="document-text-outline" text={sopCopy(currentLanguage).sops} onPress={() => navigateTo('/sops')} />)}
-          {ADAPTIVE_SOPS_ENABLED && (<MenuButton icon="checkmark-circle-outline" text={sopCopy(currentLanguage).todo} onPress={() => navigateTo('/todo')} />)}
           {canUseOrson && <MenuButton icon="orson-ai" text="Orson AI" onPress={() => navigateTo('/AIChat')} />}
           {canUseOrson && hasFinanceAccess && <MenuButton icon="harvest-projections" text={t.financialReports?.harvestProjection || 'Harvest Projections'} onPress={() => navigateTo('/harvest-projection')} />}
           <ToolsMenu onOpenCalculator={() => router.navigate('/feed-calculator')} />

@@ -4,7 +4,7 @@ const { initializeApp, deleteApp } = require('firebase-admin/app');
 const { getFirestore } = require('firebase-admin/firestore');
 const { initializeTestEnvironment } = require('@firebase/rules-unit-testing');
 const projectId = 'demo-shrimply-ai-safety';
-let app, db, env, verified = true, unverifiedActor = null, providerCalls = 0, assist, clock;
+let app, db, env, verified = true, unverifiedActor = null, providerCalls = 0, clock;
 const originalNow = Date.now;
 before(async () => {
   assert.match(process.env.FIRESTORE_EMULATOR_HOST || '', /^(127\.0\.0\.1|localhost):/);
@@ -19,9 +19,6 @@ before(async () => {
     providerCalls++; return { response: { text: () => '{}' } };
   } }));
   mock.method(Date, 'now', () => clock);
-  const model = require('./sop/model');
-  mock.method(model, 'generateSopJson', async () => { providerCalls++; throw new Error('local model stub'); });
-  assist = require('./sop/ai').assistSop;
   env = await initializeTestEnvironment({ projectId });
 });
 after(async () => { mock.restoreAll(); await env?.cleanup(); await deleteApp(app); });
@@ -70,20 +67,6 @@ test('unverified accounts, emergency pause, and invalid configuration fail close
   await assert.rejects(reserve(), { code: 'failed-precondition' });
   assert.equal((await db.collection('securityRateLimits').get()).size, 0);
 });
-test('SOP draft uses the shared budget before model dispatch; cached translation remains free', async () => {
-  process.env.AI_USER_DAILY_SAFETY_LIMIT = '1';
-  const request = data => ({ auth: { uid: 'owner', token: { email_verified: true } }, data: { companyId: 'a', ...data } });
-  await assert.rejects(assist.run(request({ mode: 'draft', text: 'Farm observation procedure' })), /local model stub/);
-  await assert.rejects(assist.run(request({ mode: 'draft', text: 'Another procedure' })), { code: 'resource-exhausted' });
-  assert.equal(providerCalls, 1);
-  const { hash } = require('./sop/evidence');
-  await db.doc('companies/a/sops/sop').set({ revision: 1 });
-  const cache = { language: 'id', translation: 'cached result' };
-  await db.doc(`companies/a/sopTranslations/${hash(['sop', 1, 'id', 'document-v2'])}`).set(cache);
-  assert.deepEqual(await assist.run(request({ mode: 'translate', sopId: 'sop', language: 'id' })), cache);
-  assert.equal(providerCalls, 1);
-});
-
 test('lab trigger checks its writer rather than borrowing the verified owner identity', async () => {
   await db.doc('users/tech').set({ companyId: 'a', role: 'technician' });
   await db.doc('companies/a').update({ teamMembers: ['owner', 'tech'] });

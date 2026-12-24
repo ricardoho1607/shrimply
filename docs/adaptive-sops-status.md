@@ -1,6 +1,12 @@
 # Adaptive SOP release and acceptance ledger
 
-Updated 13 October 2026. This is the current status entry point. Historical handovers describe their own checkpoint only. Live saved records remain authoritative for assignments, cycles, adoptions, and task results.
+## Retirement, 25 December 2026
+
+All 25 Adaptive SOP functions were removed from Firebase project `investashrimp-5d9e5`. Both regions were checked for remaining jobs, triggers and services. The other 81 functions remain. Existing records, attachments, indexes and access rules were left in place. At retirement the only adoption was paused and both stocking gates allowed stocking.
+
+The mobile and web changes are local until released. Old mobile links redirect to the main tabs. The updated mobile queue keeps unsent evidence on the device without trying to send it. Older clients can no longer submit SOP evidence. Use the updated Functions source for future deployments to avoid restoring the retired functions.
+
+## Historical notes from 13 October 2026
 
 ## Revision and environments
 

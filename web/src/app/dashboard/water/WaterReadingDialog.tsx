@@ -1,21 +1,14 @@
 "use client";
-import { lazy, Suspense } from "react";
 import { useLanguage } from "@/contexts/LanguageContext";
-import { ADAPTIVE_SOPS_ENABLED } from "@/lib/sopFeature";
-import { waterReadingText } from "../../../../../shared/sop/waterReadingCopy";
+import { waterReadingText } from "../../../../../shared/waterReadingCopy";
 import {
   X
 } from 'lucide-react';
 
 import type { WaterQualityViewModel } from './useWaterQuality';
-const WaterTaskFields = lazy(() => import('./WaterTaskFields'));
-const SopObservationTimes = lazy(() => import('@/components/SopObservationTimes').then(module => ({ default: module.SopObservationTimes })));
 
 type Props = Pick<WaterQualityViewModel,
-  'sopTask' | 'sopTaskError'
-  | 'isModalOpen'
-  | 'sopTimes'
-  | 'setSopTimes'
+  'isModalOpen'
   | 'copy'
   | 'setModalOpen'
   | 'savePending'
@@ -26,10 +19,9 @@ type Props = Pick<WaterQualityViewModel,
   | 'setFormData'
   | 't'
   | 'waterSubmitting'>;
-export function WaterReadingDialog({ sopTask, sopTaskError, sopTimes, setSopTimes, isModalOpen, copy, setModalOpen, savePending, handleAddWQ, formData, selectWaterRecord, accessiblePonds, setFormData, t, waterSubmitting }: Props) {
+export function WaterReadingDialog({ isModalOpen, copy, setModalOpen, savePending, handleAddWQ, formData, selectWaterRecord, accessiblePonds, setFormData, t, waterSubmitting }: Props) {
   const { currentLanguage } = useLanguage();
   const ui = (text: string) => waterReadingText(text, currentLanguage);
-  const numericTask = !!sopTask && !['weatherEvent', 'sludgeLoad', 'surfaceScum', 'shrimpBehaviour'].includes(sopTask.field);
   return (<>{isModalOpen && (
     <div className="responsive-modal-overlay water-log-overlay">
       <div className="glass-card responsive-modal animate-fade-up water-log-modal">
@@ -45,18 +37,11 @@ export function WaterReadingDialog({ sopTask, sopTaskError, sopTimes, setSopTime
 
         <form onSubmit={handleAddWQ} className="water-log-form"><fieldset disabled={savePending} style={{ display: 'contents' }}>
           <div className="responsive-modal-body water-log-form-grid">
-            {sopTaskError && <p role="alert" style={{gridColumn:'1 / -1'}}>{copy(sopTaskError)}</p>}
-            {sopTask && <WaterTaskFields {...{ sopTask, formData, setFormData, sopTimes, setSopTimes }} />}
-            <details open={!numericTask} style={{gridColumn:'1 / -1'}}>
-              <summary hidden={!sopTask}>{ui('Other readings (optional)')}</summary>
-              <div className="water-log-form-grid">
-            {ADAPTIVE_SOPS_ENABLED && <Suspense fallback={null}><SopObservationTimes key={`${formData.pondId}:${formData.date}`} values={formData} times={sopTimes} onChange={setSopTimes} /></Suspense>}
             <div style={{ display: 'flex', flexDirection: 'column', gap: '7px', gridColumn: 'span 2' }}>
               <label className="form-label">{copy('Target Pond')}</label>
               <select
                 required
                 aria-label={copy('Target Pond')}
-                disabled={!!sopTask}
                 value={formData.pondId}
                 onChange={e => selectWaterRecord(e.target.value, formData.date)}
                 className="form-input"
@@ -68,7 +53,7 @@ export function WaterReadingDialog({ sopTask, sopTaskError, sopTimes, setSopTime
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: '7px' }}>
               <label className="form-label">{copy('Date')}</label>
-              <input type="date" required aria-label={copy('Date')} disabled={!!sopTask} value={formData.date} onChange={e => selectWaterRecord(formData.pondId, e.target.value)} className="form-input" />
+              <input type="date" required aria-label={copy('Date')} value={formData.date} onChange={e => selectWaterRecord(formData.pondId, e.target.value)} className="form-input" />
             </div>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: '7px' }}>
@@ -147,27 +132,9 @@ export function WaterReadingDialog({ sopTask, sopTaskError, sopTimes, setSopTime
             </div>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: '7px' }}>
-              <label className="form-label">{ADAPTIVE_SOPS_ENABLED ? copy('Ammonia (mg/L)') : copy('Ammonia (TAN) (mg/L)')}</label>
+              <label className="form-label">{copy('Ammonia (TAN) (mg/L)')}</label>
               <input type="number" min="0" step="0.01" placeholder="N/A" value={formData.ammonia} onChange={e => setFormData({ ...formData, ammonia: e.target.value })} className="form-input" />
             </div>
-
-            {ADAPTIVE_SOPS_ENABLED && <>
-              <label className="form-label">{ui('Ammonia test-kit unit')}
-                <select className="form-input" value={formData.ammoniaBasis} onChange={e => setFormData({...formData, ammoniaBasis: e.target.value})}>
-                  <option value="">{ui('Check the test-kit label')}</option>
-                  <option value="TAN-N">TAN-N</option><option value="NH3-N">NH3-N</option><option value="NH3">NH3</option>
-                </select>
-              </label>
-              <label className="form-label">{ui('Nitrite (mg/L)')}
-                <input type="number" min="0" step="any" className="form-input" value={formData.nitriteMgL} onChange={e => setFormData({...formData, nitriteMgL: e.target.value})} />
-              </label>
-              <label className="form-label">{ui('Nitrite test-kit unit')}
-                <select className="form-input" value={formData.nitriteBasis} onChange={e => setFormData({...formData, nitriteBasis: e.target.value})}>
-                  <option value="">{ui('Check the test-kit label')}</option>
-                  <option value="NO2-N">NO2-N</option><option value="NO2">NO2</option>
-                </select>
-              </label>
-            </>}
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: '7px' }}>
               <label className="form-label">{copy('Water Exchange (%)')}</label>
@@ -241,8 +208,6 @@ export function WaterReadingDialog({ sopTask, sopTaskError, sopTimes, setSopTime
                 className="form-input"
               />
             </div>
-              </div>
-            </details>
           </div>
 
           <div className="responsive-modal-footer water-log-footer">

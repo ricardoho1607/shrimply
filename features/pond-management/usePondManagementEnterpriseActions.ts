@@ -1,5 +1,4 @@
 import { AppAlert as Alert } from '../../components/alerts/appAlert';
-import { assertSopStageGate } from "../../app/services/sopGuards";
 import { useCallback } from 'react';
 
 import { getPhysicalPondKey, isPondCycleActive, usePondStore, type FarmCycle, type PhysicalPond } from "../../app/store/pondStore";
@@ -144,8 +143,6 @@ export function usePondManagementEnterpriseActions(context: Context) {
       baselineCumulativeFeed?: number;
     }[];
   }) => {
-    if (company?.id && input.cycleStartMode !== "midcycle")
-      for (const entry of input.ponds) await assertSopStageGate(company.id, entry.pond.id, "stocking");
     const state = usePondStore.getState();
     const currentCycle = input.cycle ? state.cycles.find((cycle) => cycle.id === input.cycle?.id) : undefined;
     if (input.cycle && (!currentCycle || !isEnterpriseCycleOpen(currentCycle))) {

@@ -8,7 +8,7 @@ export default {
     icon: './assets/images/app-icon.png',
     scheme: 'shrimply',
     userInterfaceStyle: 'automatic',
-    runtimeVersion: '3.3.1-sdk58',
+    runtimeVersion: '3.3.1-sdk58-no-sop',
     updates: {
       url: 'https://u.expo.dev/8a20b603-ee9c-44cc-8797-1865788511db',
       checkAutomatically: 'NEVER',
@@ -37,7 +37,7 @@ export default {
 
     android: {
       package: 'com.shrimply.tech.investashrimp',
-      runtimeVersion: '3.3.1-sdk58-google-sign-in',
+      runtimeVersion: '3.3.1-sdk58-google-sign-in-no-sop',
       googleServicesFile: process.env.GOOGLE_SERVICES_JSON || './google-services.json',
       adaptiveIcon: {
         foregroundImage: './assets/images/adaptive-icon.png',

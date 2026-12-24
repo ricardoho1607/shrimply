@@ -72,7 +72,6 @@ test('mobile persists a four-pond plan and leaves the old cycle untouched', asyn
   const state = { cycles: [oldCycle], physicalPonds, ponds };
   const save = loadCallback('features/pond-management/usePondManagementEnterpriseActions.ts', 'handleSaveEnterpriseProductionCycle', {
     ...domain, ...setup, ...dates, company: { id: 'farm', timeZone: 'UTC' }, usePondStore: { getState: () => state },
-    assertSopStageGate: async () => {},
     addFarmCycle: async (data) => { writes.push({ type: 'cycle', data }); return { id: 'new', ...data }; },
     updateFarmCycle: async () => assert.fail('Must not update old cycle'),
     addPond: async (data) => { writes.push({ type: 'pond', data }); return true; },
