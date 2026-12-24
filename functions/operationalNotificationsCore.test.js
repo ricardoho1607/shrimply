@@ -44,3 +44,68 @@ test("uses stable daily notification ids and defensive stock checks", () => {
   assert.equal(isLowStock({ totalStock: 0, reorderLevel: 0 }), false);
   assert.equal(isLowStock({ totalStock: 0, reorderLevel: 5, inventoryKind: "treatmentMix" }), false);
 });
+
+test("refreshActiveOperationalSummaries queries only active company summaries and skips non-dashboard docs", async () => {
+  const { refreshActiveOperationalSummaries } = require("./operationalNotifications");
+  const refreshedCompanies = [];
+  const queries = [];
+  const fakeDb = {
+    collectionGroup(name) {
+      assert.equal(name, "summaries");
+      const state = {};
+      return {
+        where(field, op, value) { state.where = [field, op, value]; return this; },
+        orderBy(field, dir) { state.orderBy = [field, dir]; return this; },
+        limit(n) { state.limit = n; return this; },
+        startAfter(doc) { state.startAfter = doc; return this; },
+        async get() {
+          queries.push({ ...state });
+          return {
+            empty: false,
+            docs: [
+              { id: "dashboard", ref: { parent: { parent: { id: "active-farm-1" } } } },
+              { id: "other", ref: { parent: { parent: { id: "ignored-doc" } } } },
+              { id: "dashboard", ref: { parent: { parent: { id: "active-farm-2" } } } },
+            ],
+          };
+        },
+      };
+    },
+    collection(name) {
+      if (name === "companies") {
+        return {
+          doc(companyId) {
+            refreshedCompanies.push(companyId);
+            return {
+              collection() {
+                return { async get() { return { docs: [] }; } };
+              },
+            };
+          },
+        };
+      }
+      if (name === "assets" || name === "notifications") {
+        const chain = {
+          where() { return chain; },
+          count() { return { async get() { return { data: () => ({ count: 0 }) }; } }; },
+          async get() { return { docs: [], size: 0 }; },
+        };
+        return chain;
+      }
+      throw new Error(`Unexpected collection ${name}`);
+    },
+    doc() {
+      return { async set() {} };
+    },
+  };
+
+  const now = new Date("2026-12-25T04:00:00Z");
+  const result = await refreshActiveOperationalSummaries(fakeDb, now);
+  assert.equal(result.refreshedCount, 2);
+  assert.deepEqual(result.failures, []);
+  assert.deepEqual(refreshedCompanies.sort(), ["active-farm-1", "active-farm-2"]);
+  assert.equal(queries.length, 1);
+  assert.equal(queries[0].where[0], "operationalUpdatedAt");
+  assert.equal(queries[0].where[1], ">=");
+  assert.equal(now.getTime() - queries[0].where[2].getTime(), 14 * 24 * 60 * 60 * 1000);
+});

@@ -6,6 +6,7 @@ import { callRegionalCallable } from '@/lib/regionalCallable';
 import { readWebView, saveWebView, removeWebView, isWebViewConnectionError } from '@/lib/webViewCache';
 import { clearWebSessionCache, readWebSession, requestWebSession, subscribeWebSession, webSessionGeneration, writeWebSession } from '@/lib/webSessionCache';
 import { useAuth } from '@/contexts/AuthContext';
+import { useWebRevisions, type WebRevisions } from './useWebRevisions';
 
 type FinanceRecord = { id: string; type: 'expense' | 'income' };
 type Summary = { totalExpense: number | null; totalIncome: number | null; profit: number | null;
@@ -18,7 +19,7 @@ export function useWebFinanceView<T extends FinanceRecord, P>(cycle: string, tab
   const identity = enabled && !user?.founderAccessSuspended && uid && companyId && companyId === user?.companyId
     ? JSON.stringify([uid, companyId, user?.role, user?.permissionOverrides, user?.founderAccessSuspended, company?.ownerId, company?.teamMembers]) : null;
   const type = tab === 'overview' ? 'overview' : tab === 'income' ? 'income' : 'expense';
-  const revisions = company as unknown as { webDataRevision?: number; webFinanceRevision?: number; webPondChoicesRevision?: number };
+  const revisions = useWebRevisions(companyId, company as unknown as WebRevisions, Boolean(identity));
   const financeRevision = revisions?.webFinanceRevision ?? revisions?.webDataRevision ?? 0;
   const choicesRevision = revisions?.webPondChoicesRevision ?? revisions?.webDataRevision ?? 0;
   const queryKey = JSON.stringify([identity, cycle, type, search]);

@@ -44,7 +44,7 @@ function harness(file, hookName, initialArgs, shared = {}) {
   if (!sessionModule.loaded) { new Function('exports', 'module', 'window', sessionCode)(sessionModule.exports, sessionModule, {}); sessionModule.loaded = true; }
   const snapshots = shared.snapshots ||= new Map();
   const modules = { '../../../shared/permissions': require('../../../shared/permissions.ts'), react, '@/lib/webSessionCache': sessionModule.exports, '@/lib/webViewCache': { readWebView: async key => shared.read ? shared.read(key) : cache.get(key) || null, readWebViewSnapshot: async key => shared.readSnapshot ? shared.readSnapshot(key) : snapshots.get(key) || null, saveWebView: async (key, value, valid, signInTime) => { if (valid && !valid()) return; cache.set(key, value); snapshots.set(key, { signInTime, savedAt: Date.now(), value }); }, removeWebView: async key => { cache.delete(key); snapshots.delete(key); }, isWebViewConnectionError: error => error.code === 'functions/unavailable' }, '@/lib/firebase': { app: {}, auth }, '@/contexts/AuthContext': { useAuth: () => context },
-    './useFarmDateKey': { useFarmDateKey: (_, hour) => hour ? operationalDay : day }, '../../../shared/farmDate': { FARM_OPERATIONAL_DAY_ROLLOVER_HOUR: 3 },
+    './useFarmDateKey': { useFarmDateKey: (_, hour) => hour ? operationalDay : day }, './useWebRevisions': { useWebRevisions: (_, legacy) => shared.revisions || legacy || {} }, '../../../shared/farmDate': { FARM_OPERATIONAL_DAY_ROLLOVER_HOUR: 3 },
     'firebase/functions': {
       getFunctions: (_, region = 'us-central1') => ({ region }),
       httpsCallable: ({ region }, name, options) => async data => {

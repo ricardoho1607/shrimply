@@ -33,10 +33,21 @@ function revisionChanges(source, before, after) {
   return { webDataRevision: 1, webPondRevision: Number(pond),
     webFinanceRevision: Number(source === 'finance'), webPondChoicesRevision: Number(pondChoices) };
 }
-const notify = (companyId, source, before, after) => db().doc(`companies/${companyId}`).update(
-  Object.fromEntries(Object.entries(revisionChanges(source, before, after))
-    .map(([field, amount]) => [field, admin.firestore.FieldValue.increment(amount)])))
-  .catch(error => { if (error.code !== 5 && error.code !== 'not-found') throw error; });
+const notify = async (companyId, source, before, after) => {
+  const increments = Object.fromEntries(
+    Object.entries(revisionChanges(source, before, after))
+      .map(([field, amount]) => [field, admin.firestore.FieldValue.increment(amount)]),
+  );
+  const revisionsRef = db().doc(`companies/${companyId}/meta/revisions`);
+  try {
+    await revisionsRef.update(increments);
+  } catch (error) {
+    if (error.code !== 5 && error.code !== 'not-found') throw error;
+    const companySnap = await db().doc(`companies/${companyId}`).get();
+    if (!companySnap.exists) return;
+    await revisionsRef.set(increments, { merge: true });
+  }
+};
 
 async function loadPonds(companyId, overview = false, timeZone, uid) {
   const source = db().collection(`companies/${companyId}/ponds`).orderBy('createdAt', overview ? 'asc' : 'desc');

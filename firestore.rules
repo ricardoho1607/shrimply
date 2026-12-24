@@ -1115,6 +1115,11 @@ service cloud.firestore {
         allow write: if false;
       }
 
+      match /meta/revisions {
+        allow read: if currentSessionAllowed() && (isFounderAdmin() || isCompanyMember(companyId));
+        allow write: if false;
+      }
+
       // Unlike company-wide notifications, pond observations require viewFarm.
       // Only the server controls the alert, its identity and severity.
       match /pondAlerts/{pondId} {

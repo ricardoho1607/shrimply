@@ -110,7 +110,6 @@ lazyModule(() => require("./referrals"), [
 ]);
 lazyModule(() => require("./diseasePrivacy"), [
   "publishPublicDiseaseAlert",
-  "normalizeNotificationTimestamp",
 ]);
 lazyModule(() => require("./orsonAgent"), [
   "executeOrsonAction",

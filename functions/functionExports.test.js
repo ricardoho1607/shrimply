@@ -43,7 +43,6 @@ const EXPECTED_FUNCTION_EXPORTS = [
   "listCompanyInvites",
   "manageReferralPayout",
   "midtransBillingWebhook",
-  "normalizeNotificationTimestamp",
   "notifyNearbyFarmsOnDiseaseReport",
   "onAdditiveOperationalChange",
   "onAssetOperationalChange",

@@ -78,7 +78,7 @@ async function handler(request, response) {
 }
 
 exports.founderDashboardApi = onRequest({ serviceAccount: FOUNDER_SERVICE_ACCOUNT, region: 'us-central1', timeoutSeconds: 120, memory: '512MiB', maxInstances: 2, invoker: 'public' }, handler);
-exports.reconcileFounderAccess = onSchedule({ serviceAccount: FOUNDER_SERVICE_ACCOUNT, schedule: 'every 5 minutes', region: 'us-central1', timeoutSeconds: 120, maxInstances: 1 }, async () => {
+exports.reconcileFounderAccess = onSchedule({ serviceAccount: FOUNDER_SERVICE_ACCOUNT, schedule: 'every 60 minutes', region: 'us-central1', timeoutSeconds: 120, maxInstances: 1 }, async () => {
   await reconcile(admin.firestore(), admin.auth());
   generation++; cached = undefined;
 });

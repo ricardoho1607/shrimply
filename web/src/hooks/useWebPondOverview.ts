@@ -7,6 +7,7 @@ import { readWebViewSnapshot, saveWebView, removeWebView, isWebViewConnectionErr
 import { clearWebSessionCache, readWebSession, requestWebSession, subscribeWebSession, webSessionGeneration, writeWebSession } from '@/lib/webSessionCache';
 import { useAuth } from '@/contexts/AuthContext';
 import { useFarmDateKey } from './useFarmDateKey';
+import { useWebRevisions, type WebRevisions } from './useWebRevisions';
 import { FARM_OPERATIONAL_DAY_ROLLOVER_HOUR } from '../../../shared/farmDate';
 import { hasFarmPermission } from '../../../shared/permissions';
 
@@ -17,7 +18,7 @@ export function useWebPondOverview<T>(enabled = true) {
   const identity = enabled && !user?.founderAccessSuspended && user?.uid && company && company.id === user.companyId
     ? JSON.stringify([user.uid, company.id, user.role, user.permissionOverrides, user.founderAccessSuspended, company.ownerId, company.teamMembers, company.businessSize, company.timeZone]) : null;
   const scope = useMemo(() => identity ? { identity } : null, [identity]);
-  const revisions = company as unknown as { webDataRevision?: number; webPondRevision?: number };
+  const revisions = useWebRevisions(company?.id, company as unknown as WebRevisions, Boolean(identity));
   const revision = revisions?.webPondRevision ?? revisions?.webDataRevision ?? 0;
   const sessionKey = JSON.stringify(["ponds", identity, revision, calendarDay, operationalDay]);
   const [retryNumber, setRetryNumber] = useState(0);

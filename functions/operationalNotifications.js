@@ -12,6 +12,8 @@ const {
 
 const OPERATIONAL_SUMMARY_VERSION = 1;
 const SUMMARY_DOCUMENT_PATH = "summaries/dashboard";
+const ACTIVE_COMPANY_REFRESH_WINDOW_MS = 14 * 24 * 60 * 60 * 1000;
+const ACTIVE_SUMMARY_PAGE_SIZE = 200;
 
 const asDocumentData = (snapshot) => snapshot?.exists ? { id: snapshot.id, ...(snapshot.data() || {}) } : null;
 
@@ -153,6 +155,53 @@ const refreshCompanyOperationalSummary = async (db, companyId, now = new Date())
   };
 };
 
+const refreshActiveOperationalSummaries = async (
+  db,
+  now = new Date(),
+  { activeWindowMs = ACTIVE_COMPANY_REFRESH_WINDOW_MS, pageSize = ACTIVE_SUMMARY_PAGE_SIZE, concurrency = 8 } = {},
+) => {
+  const cutoff = new Date(now.getTime() - activeWindowMs);
+  const failures = [];
+  let refreshedCount = 0;
+  let cursor = null;
+
+  while (true) {
+    let query = db
+      .collectionGroup("summaries")
+      .where("operationalUpdatedAt", ">=", cutoff)
+      .orderBy("operationalUpdatedAt", "asc")
+      .limit(pageSize);
+    if (cursor) query = query.startAfter(cursor);
+    const snapshot = await query.get();
+    if (snapshot.empty) break;
+
+    const companyIds = Array.from(new Set(
+      snapshot.docs
+        .filter((summaryDoc) => summaryDoc.id === "dashboard" && summaryDoc.ref?.parent?.parent?.id)
+        .map((summaryDoc) => summaryDoc.ref.parent.parent.id),
+    ));
+
+    let index = 0;
+    await Promise.all(Array.from({ length: Math.min(concurrency, companyIds.length) }, async () => {
+      while (index < companyIds.length) {
+        const companyId = companyIds[index++];
+        try {
+          await refreshCompanyOperationalSummary(db, companyId, now);
+          refreshedCount += 1;
+        } catch (error) {
+          console.error(`Operational summary refresh failed for ${companyId}:`, error);
+          failures.push(companyId);
+        }
+      }
+    }));
+
+    if (snapshot.docs.length < pageSize) break;
+    cursor = snapshot.docs[snapshot.docs.length - 1];
+  }
+
+  return { refreshedCount, failures };
+};
+
 module.exports = ({ admin, assertCompanyMemberForCallable }) => {
   const getDb = () => admin.firestore();
   const fieldIncrement = (delta) => admin.firestore.FieldValue.increment(delta);
@@ -270,21 +319,7 @@ module.exports = ({ admin, assertCompanyMemberForCallable }) => {
       memory: "512MiB",
     }, async () => {
       const db = getDb();
-      const companies = await db.collection("companies").get();
-      const failures = [];
-      const concurrency = 8;
-      let cursor = 0;
-      await Promise.all(Array.from({ length: Math.min(concurrency, companies.docs.length) }, async () => {
-        while (cursor < companies.docs.length) {
-          const company = companies.docs[cursor++];
-          try {
-            await refreshCompanyOperationalSummary(db, company.id);
-          } catch (error) {
-            console.error(`Operational summary refresh failed for ${company.id}:`, error);
-            failures.push(company.id);
-          }
-        }
-      }));
+      const { failures } = await refreshActiveOperationalSummaries(db, new Date());
       if (failures.length > 0) throw new Error(`Operational summary refresh failed for ${failures.length} companies`);
     }),
     onFeedOperationalChange: onDocumentWritten("companies/{companyId}/feeds/{itemId}", handleInventoryWrite("feed")),
@@ -295,3 +330,4 @@ module.exports = ({ admin, assertCompanyMemberForCallable }) => {
 };
 
 module.exports.refreshCompanyOperationalSummary = refreshCompanyOperationalSummary;
+module.exports.refreshActiveOperationalSummaries = refreshActiveOperationalSummaries;

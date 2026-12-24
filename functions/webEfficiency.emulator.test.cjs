@@ -197,10 +197,10 @@ test('local 6AM/6PM slots handle DST, half-hour/quarter-hour offsets, fallback a
   assert.equal(new Date(slot.nextCheckAt).toISOString(), '2026-10-02T11:00:00.000Z');
 });
 
-test('source triggers update targeted revisions and preserve the legacy revision', async () => {
-  const company = async () => (await db.doc('companies/farm').get()).data();
+test('source triggers update targeted revisions in meta/revisions without touching the company doc', async () => {
+  const revisionsDoc = async () => (await db.doc('companies/farm/meta/revisions').get()).data();
   const revisions = async () => {
-    const data = await company();
+    const data = await revisionsDoc();
     return [data.webDataRevision, data.webPondRevision, data.webFinanceRevision, data.webPondChoicesRevision];
   };
   const pondRef = db.doc('companies/farm/ponds/p');
@@ -210,6 +210,7 @@ test('source triggers update targeted revisions and preserve the legacy revision
   const pondEvent = () => handlers.onWebPondChange.run({ params: { companyId: 'farm', pondId: 'p' }, data: { before, after } });
   await pondEvent();
   assert.deepEqual(await revisions(), [1, 1, 0, 1]);
+  assert.equal((await db.doc('companies/farm').get()).data().webPondRevision, undefined);
   before = after;
   await pondRef.update({ samplings: [{ mbw: 2 }], updatedAt: 2 });
   after = await pondRef.get();
@@ -232,6 +233,12 @@ test('source triggers update targeted revisions and preserve the legacy revision
   after = await pondRef.get();
   await pondEvent();
   assert.deepEqual(await revisions(), [7, 5, 2, 4]);
+  // Company member can read meta/revisions, outsider cannot, and client writes are denied.
+  const member = env.authenticatedContext('tech').firestore();
+  const outsider = env.authenticatedContext('outsider').firestore();
+  assert.equal((await getDoc(doc(member, 'companies/farm/meta/revisions'))).data().webPondRevision, 5);
+  await assertFails(setDoc(doc(member, 'companies/farm/meta/revisions'), { webPondRevision: 99 }));
+  await assertFails(getDoc(doc(outsider, 'companies/farm/meta/revisions')));
 });
 
 test('warm dashboard rechecks access and reflects corrected readings, final harvests, and reversals', async () => {
