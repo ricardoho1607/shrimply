@@ -1347,7 +1347,13 @@ service cloud.firestore {
           && request.resource.data.get('inventoryKind', '') == resource.data.get('inventoryKind', ''));
         allow delete: if currentSessionAllowed() && (inventoryCollection in ['feeds', 'additives'] && (isFounderAdmin() || hasCompanyPermission(companyId, 'manageFeedInventory'))
           && resource.data.get('stockInHistory', []).size() == 0 && resource.data.get('usageHistory', []).size() == 0
+          && resource.data.get('archivedUsageCount', 0) == 0
           && resource.data.get('supplierReturnHistory', []).size() == 0);
+
+        match /usageArchive/{monthKey} {
+          allow read: if currentSessionAllowed() && (inventoryCollection in ['feeds', 'additives'] && (isFounderAdmin() || hasCompanyPermission(companyId, 'viewFarm')));
+          allow write: if false;
+        }
       }
 
       function protectedFinanceReference(data) {

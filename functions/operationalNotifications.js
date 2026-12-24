@@ -9,6 +9,10 @@ const {
   isLowStock,
   toDate,
 } = require("./operationalNotificationsCore");
+const {
+  shouldConsiderUsageArchive,
+  archiveOldInventoryUsage,
+} = require("./inventoryUsageArchive");
 
 const OPERATIONAL_SUMMARY_VERSION = 1;
 const SUMMARY_DOCUMENT_PATH = "summaries/dashboard";
@@ -218,6 +222,7 @@ module.exports = ({ admin, assertCompanyMemberForCallable }) => {
 
   const handleInventoryWrite = (itemType) => async (event) => {
     const companyId = event.params.companyId;
+    const itemId = event.params.itemId;
     const before = asDocumentData(event.data?.before);
     const after = asDocumentData(event.data?.after);
     const delta = Number(isLowStock(after)) - Number(isLowStock(before));
@@ -225,6 +230,10 @@ module.exports = ({ admin, assertCompanyMemberForCallable }) => {
     if (after && isLowStock(after)) {
       const created = await createLowStockNotification(getDb(), companyId, after, itemType, new Date());
       if (created) await writeCountDelta(companyId, "unreadNotificationCount", 1);
+    }
+    if (after && itemId && shouldConsiderUsageArchive(after)) {
+      const collectionName = itemType === "feed" ? "feeds" : "additives";
+      await archiveOldInventoryUsage(getDb(), companyId, collectionName, itemId);
     }
   };
 
