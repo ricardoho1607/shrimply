@@ -49,18 +49,136 @@ const dayKey = (date) => {
   return `${y}-${m}-${d}`;
 };
 
+const selectFields = (query, fields) => (
+  typeof query?.select === "function" ? query.select(...fields) : query
+);
+
+const USER_METRICS_FIELDS = [
+  "name",
+  "displayName",
+  "email",
+  "role",
+  "companyId",
+  "joinedDate",
+  "createdAt",
+  "lastActive",
+  "updatedAt",
+  "status",
+  "plan",
+  "country",
+];
+
+const COMPANY_METRICS_FIELDS = [
+  "companyName",
+  "businessName",
+  "ownerId",
+  "ownerEmail",
+  "teamMembers",
+  "farmType",
+  "businessType",
+  "businessSize",
+  "createdAt",
+];
+
+const POND_METRICS_FIELDS = ["pondName", "cycleStatus"];
+const PHYSICAL_POND_METRICS_FIELDS = ["pondName", "status", "activePondId"];
+const CYCLE_METRICS_FIELDS = ["status"];
+const AI_USAGE_METRICS_FIELDS = ["functions", "updatedAt", "createdAt", "date", "dateKey"];
+const PENDING_JOIN_REQUEST_FIELDS = [
+  "userId",
+  "companyId",
+  "companyName",
+  "requestedAt",
+  "createdAt",
+  "requestedRole",
+];
+const DOC_TIMESTAMP_FIELDS = ["createdAt", "timestamp", "generatedAt", "requestedAt", "date"];
+const EPOCH_DATE = new Date(0);
+const EPOCH_ISO = "1970-01-01";
+const MAX_ISO = "9999-12-31T23:59:59.999Z";
+
+const getCollectionCount = async (ref) => {
+  if (typeof ref?.count === "function") {
+    const countSnapshot = await ref.count().get();
+    const count = countSnapshot?.data?.()?.count;
+    if (typeof count === "number" && Number.isFinite(count)) {
+      return count;
+    }
+  }
+  const snapshot = await selectFields(ref, []).get();
+  return snapshot.size;
+};
+
 const getSnapshotSize = async (ref) => {
   try {
-    const snapshot = await ref.get();
-    return snapshot.size;
+    return await getCollectionCount(ref);
   } catch (error) {
     console.warn(`Admin metrics skipped ${ref.path}:`, error.message);
     return 0;
   }
 };
 
-const countDocsSince = async (ref, since) => {
-  const snapshot = await ref.get();
+const hasAnyHigherPrecedenceField = async (ref, fields) => {
+  if (!fields.length) return false;
+  const checks = await Promise.all(fields.map(async (field) => {
+    if (typeof ref.orderBy === "function") {
+      const snapshot = await selectFields(ref.orderBy(field).limit(1), []).get();
+      return !snapshot.empty;
+    }
+    if (typeof ref.where === "function" && typeof ref.limit === "function") {
+      const [dateSnapshot, isoSnapshot] = await Promise.all([
+        selectFields(ref.where(field, ">=", EPOCH_DATE).limit(1), []).get(),
+        selectFields(ref.where(field, ">=", EPOCH_ISO).limit(1), []).get(),
+      ]);
+      return !dateSnapshot.empty || !isoSnapshot.empty;
+    }
+    return true;
+  }));
+  return checks.some(Boolean);
+};
+
+const countDocsSince = async (ref, since, primaryTimestampField = null) => {
+  const canAggregate = Boolean(
+    primaryTimestampField
+    && typeof ref?.count === "function"
+    && typeof ref?.where === "function",
+  );
+
+  if (canAggregate) {
+    const total = await getCollectionCount(ref);
+    if (total === 0) return { total: 0, period: 0 };
+
+    const primaryIndex = DOC_TIMESTAMP_FIELDS.indexOf(primaryTimestampField);
+    const higherPrecedenceFields = primaryIndex > 0 ? DOC_TIMESTAMP_FIELDS.slice(0, primaryIndex) : [];
+
+    const [tsTotal, tsPeriod, hasHigherField] = await Promise.all([
+      getCollectionCount(ref.where(primaryTimestampField, ">=", EPOCH_DATE)),
+      getCollectionCount(ref.where(primaryTimestampField, ">=", since)),
+      hasAnyHigherPrecedenceField(ref, higherPrecedenceFields),
+    ]);
+
+    if (!hasHigherField && tsTotal === total) {
+      return { total, period: tsPeriod };
+    }
+
+    if (!hasHigherField && tsTotal < total) {
+      const sinceIso = since.toISOString();
+      const sinceIsoLowerBound = sinceIso.endsWith("T00:00:00.000Z") ? dayKey(since) : sinceIso;
+      const [isoTotal, isoPeriod] = await Promise.all([
+        getCollectionCount(
+          ref.where(primaryTimestampField, ">=", EPOCH_ISO).where(primaryTimestampField, "<=", MAX_ISO),
+        ),
+        getCollectionCount(
+          ref.where(primaryTimestampField, ">=", sinceIsoLowerBound).where(primaryTimestampField, "<=", MAX_ISO),
+        ),
+      ]);
+      if (tsTotal + isoTotal === total) {
+        return { total, period: tsPeriod + isoPeriod };
+      }
+    }
+  }
+
+  const snapshot = await selectFields(ref, DOC_TIMESTAMP_FIELDS).get();
   let count = 0;
   snapshot.forEach((doc) => {
     const data = doc.data() || {};
@@ -70,27 +188,21 @@ const countDocsSince = async (ref, since) => {
   return { total: snapshot.size, period: count };
 };
 
-const sumAiUsage = async (db, since) => {
-  const snapshot = await db.collectionGroup("aiUsage").get();
-  let total = 0;
-  let period = 0;
-
-  snapshot.forEach((doc) => {
-    const data = doc.data() || {};
-    const functions = data.functions && typeof data.functions === "object" ? data.functions : {};
-    const value = Object.values(functions).reduce((sum, current) => (
-      typeof current === "number" && Number.isFinite(current) ? sum + current : sum
-    ), 0);
-
-    total += value;
-
-    const usageDate = toDate(data.updatedAt || data.createdAt || data.date) || new Date(`${data.dateKey || doc.id}T00:00:00.000Z`);
-    if (!Number.isNaN(usageDate.getTime()) && usageDate >= since) {
-      period += value;
+const getCompanyIdFromAiUsageDoc = (doc) => {
+  const docPath = typeof doc?.ref?.path === "string" ? doc.ref.path : "";
+  if (docPath) {
+    const parts = docPath.split("/");
+    if (parts.length === 4 && parts[0] === "companies" && parts[2] === "aiUsage" && parts[1]) {
+      return parts[1];
     }
-  });
-
-  return { total, period };
+    return null;
+  }
+  const parentCol = doc?.ref?.parent;
+  const parentDoc = parentCol?.parent;
+  if (parentCol?.id === "aiUsage" && parentDoc?.id && (!parentDoc.parent || parentDoc.parent.id === "companies")) {
+    return parentDoc.id;
+  }
+  return null;
 };
 
 const getAiUsageValue = (data) => {
@@ -100,9 +212,35 @@ const getAiUsageValue = (data) => {
   ), 0);
 };
 
+const sumAiUsage = async (db, since) => {
+  const snapshot = await selectFields(db.collectionGroup("aiUsage"), AI_USAGE_METRICS_FIELDS).get();
+  let total = 0;
+  let period = 0;
+  const byCompany = new Map();
+
+  snapshot.forEach((doc) => {
+    const data = doc.data() || {};
+    const value = getAiUsageValue(data);
+
+    total += value;
+
+    const companyId = getCompanyIdFromAiUsageDoc(doc);
+    if (companyId) {
+      byCompany.set(companyId, (byCompany.get(companyId) || 0) + value);
+    }
+
+    const usageDate = toDate(data.updatedAt || data.createdAt || data.date) || new Date(`${data.dateKey || doc.id}T00:00:00.000Z`);
+    if (!Number.isNaN(usageDate.getTime()) && usageDate >= since) {
+      period += value;
+    }
+  });
+
+  return { total, period, byCompany };
+};
+
 const sumCompanyAiUsage = async (companyRef) => {
   try {
-    const snapshot = await companyRef.collection("aiUsage").get();
+    const snapshot = await selectFields(companyRef.collection("aiUsage"), ["functions"]).get();
     let total = 0;
     snapshot.forEach((doc) => {
       total += getAiUsageValue(doc.data() || {});
@@ -114,9 +252,18 @@ const sumCompanyAiUsage = async (companyRef) => {
   }
 };
 
-const countOptionalCollection = async (db, collectionName, since) => {
+const countOptionalTotal = async (db, collectionName) => {
   try {
-    return await countDocsSince(db.collection(collectionName), since);
+    return await getCollectionCount(db.collection(collectionName));
+  } catch (error) {
+    console.warn(`Admin metrics skipped ${collectionName}:`, error.message);
+    return 0;
+  }
+};
+
+const countOptionalCollection = async (db, collectionName, since, primaryTimestampField = null) => {
+  try {
+    return await countDocsSince(db.collection(collectionName), since, primaryTimestampField);
   } catch (error) {
     console.warn(`Admin metrics skipped ${collectionName}:`, error.message);
     return { total: 0, period: 0 };
@@ -172,48 +319,65 @@ const getCompanyPondCounts = (pondDocs, physicalPondDocs) => {
   return { pondCount, activePondCount, inactivePondCount };
 };
 
-const countLinkedCompanyUsers = (companyId, company, usersById) => {
+const countLinkedCompanyUsers = (companyId, company, usersById, userIdsByCompanyId = null) => {
   const userIds = new Set();
   if (company.ownerId) userIds.add(company.ownerId);
   if (Array.isArray(company.teamMembers)) {
     company.teamMembers.forEach((userId) => userId && userIds.add(userId));
   }
-  usersById.forEach((user, userId) => {
-    if (user?.companyId === companyId) userIds.add(userId);
-  });
+  if (userIdsByCompanyId) {
+    const linkedIds = userIdsByCompanyId.get(companyId);
+    if (linkedIds) {
+      linkedIds.forEach((userId) => userIds.add(userId));
+    }
+  } else {
+    usersById.forEach((user, userId) => {
+      if (user?.companyId === companyId) userIds.add(userId);
+    });
+  }
   return userIds.size;
 };
 
-const getCompanyMetrics = async (db, companiesSnapshot, usersById) => {
-  const rows = [];
+const getCompanyMetrics = async (
+  db,
+  companiesSnapshot,
+  usersById,
+  aiUsageByCompany = null,
+  userIdsByCompanyId = null,
+  firstOwnerIdByCompanyId = null,
+) => {
+  const docs = companiesSnapshot.docs;
+  const rows = new Array(docs.length);
   let totalPonds = 0;
   let totalActivePonds = 0;
   let totalInactivePonds = 0;
   let totalActiveCycles = 0;
 
-  const docs = companiesSnapshot.docs;
-  const concurrency = 8;
+  const concurrency = 25;
   let cursor = 0;
   await Promise.all(Array.from({ length: Math.min(concurrency, docs.length) }, async () => {
     while (cursor < docs.length) {
-      const companyDoc = docs[cursor++];
+      const companyIndex = cursor++;
+      const companyDoc = docs[companyIndex];
       const company = companyDoc.data() || {};
       const [pondsSnapshot, physicalPondsSnapshot, cyclesSnapshot, feedItemCount, additiveItemCount, aiRequestCount] = await Promise.all([
-        companyDoc.ref.collection("ponds").get().catch((error) => {
+        selectFields(companyDoc.ref.collection("ponds"), POND_METRICS_FIELDS).get().catch((error) => {
           console.warn(`Admin metrics skipped ${companyDoc.ref.path}/ponds:`, error.message);
           return { docs: [], size: 0 };
         }),
-        companyDoc.ref.collection("physicalPonds").get().catch((error) => {
+        selectFields(companyDoc.ref.collection("physicalPonds"), PHYSICAL_POND_METRICS_FIELDS).get().catch((error) => {
           console.warn(`Admin metrics skipped ${companyDoc.ref.path}/physicalPonds:`, error.message);
           return { docs: [], size: 0 };
         }),
-        companyDoc.ref.collection("cycles").get().catch((error) => {
+        selectFields(companyDoc.ref.collection("cycles"), CYCLE_METRICS_FIELDS).get().catch((error) => {
           console.warn(`Admin metrics skipped ${companyDoc.ref.path}/cycles:`, error.message);
           return { docs: [] };
         }),
         getSnapshotSize(companyDoc.ref.collection("feeds")),
         getSnapshotSize(companyDoc.ref.collection("additives")),
-        sumCompanyAiUsage(companyDoc.ref),
+        aiUsageByCompany
+          ? Promise.resolve(aiUsageByCompany.get(companyDoc.id) || 0)
+          : sumCompanyAiUsage(companyDoc.ref),
       ]);
 
       const { pondCount, activePondCount, inactivePondCount } = getCompanyPondCounts(pondsSnapshot.docs, physicalPondsSnapshot.docs);
@@ -229,15 +393,19 @@ const getCompanyMetrics = async (db, companiesSnapshot, usersById) => {
       const activeCycleCount = Math.max(activeCycleDocs, activePondDocs);
       totalActiveCycles += activeCycleCount;
 
-      const teamMembersCount = countLinkedCompanyUsers(companyDoc.id, company, usersById);
+      const teamMembersCount = countLinkedCompanyUsers(companyDoc.id, company, usersById, userIdsByCompanyId);
       let ownerId = company.ownerId || undefined;
       if (!ownerId) {
-        const matchedOwner = Array.from(usersById.entries()).find(([_, u]) => u?.companyId === companyDoc.id && isOwnerRole(u?.role));
-        if (matchedOwner) ownerId = matchedOwner[0];
+        if (firstOwnerIdByCompanyId) {
+          ownerId = firstOwnerIdByCompanyId.get(companyDoc.id);
+        } else {
+          const matchedOwner = Array.from(usersById.entries()).find(([_, u]) => u?.companyId === companyDoc.id && isOwnerRole(u?.role));
+          if (matchedOwner) ownerId = matchedOwner[0];
+        }
       }
       const owner = ownerId ? usersById.get(ownerId) : null;
 
-      rows.push({
+      rows[companyIndex] = {
         id: companyDoc.id,
         companyName: company.companyName || company.businessName || "Unnamed company",
         ownerId,
@@ -253,7 +421,7 @@ const getCompanyMetrics = async (db, companiesSnapshot, usersById) => {
         additiveItemCount,
         aiRequestCount,
         createdAt: toIso(company.createdAt),
-      });
+      };
     }
   }));
 
@@ -262,12 +430,14 @@ const getCompanyMetrics = async (db, companiesSnapshot, usersById) => {
   return { rows, totalPonds, totalActivePonds, totalInactivePonds, totalActiveCycles };
 };
 
-const getPendingJoinRequestsByUserId = async (db, companyRows) => {
+const getPendingJoinRequestsByUserId = async (db, companyNamesById) => {
   const pendingByUserId = new Map();
-  const companyNamesById = new Map(companyRows.map((company) => [company.id, company.companyName]));
 
   try {
-    const snapshot = await db.collection("joinRequests").where("status", "==", "pending").get();
+    const snapshot = await selectFields(
+      db.collection("joinRequests").where("status", "==", "pending"),
+      PENDING_JOIN_REQUEST_FIELDS,
+    ).get();
     snapshot.forEach((doc) => {
       const request = doc.data() || {};
       if (!request.userId) return;
@@ -440,28 +610,30 @@ exports.getAdminMetrics = onCall({ timeoutSeconds: 300, memory: "512MiB" }, asyn
 
   try {
     [usersSnapshot, companiesSnapshot] = await Promise.all([
-      db.collection("users").get(),
-      db.collection("companies").get(),
+      selectFields(db.collection("users"), USER_METRICS_FIELDS).get(),
+      selectFields(db.collection("companies"), COMPANY_METRICS_FIELDS).get(),
     ]);
   } catch (error) {
     console.error("Admin metrics failed to load required collections:", error);
     throw new HttpsError("internal", "Admin metrics could not load required user/company data.");
   }
 
-  const [marketplace, diseaseReports, joinRequests, notifications, aiUsage, apiRequests, requestLogs] = await Promise.all([
-    countOptionalCollection(db, "marketplace_listings", since),
-    countOptionalCollection(db, "diseaseReports", since),
-    countOptionalCollection(db, "joinRequests", since),
-    countOptionalCollection(db, "notifications", since),
+  const [marketplaceTotal, diseaseReportsTotal, joinRequestsTotal, notificationsTotal, aiUsage, apiRequests, requestLogs] = await Promise.all([
+    countOptionalTotal(db, "marketplace_listings"),
+    countOptionalTotal(db, "diseaseReports"),
+    countOptionalTotal(db, "joinRequests"),
+    countOptionalTotal(db, "notifications"),
     sumAiUsage(db, since).catch((error) => {
       console.warn("Admin metrics skipped aiUsage:", error.message);
-      return { total: 0, period: 0 };
+      return { total: 0, period: 0, byCompany: null };
     }),
-    countOptionalCollection(db, "apiRequests", since),
-    countOptionalCollection(db, "requestLogs", since),
+    countOptionalCollection(db, "apiRequests", since, "requestedAt"),
+    countOptionalCollection(db, "requestLogs", since, "timestamp"),
   ]);
 
   const usersById = new Map();
+  const userIdsByCompanyId = new Map();
+  const firstOwnerIdByCompanyId = new Map();
   const dailyNewUsers = new Map();
   const roleBreakdown = {};
   let newUsers = 0;
@@ -478,6 +650,18 @@ exports.getAdminMetrics = onCall({ timeoutSeconds: 300, memory: "512MiB" }, asyn
   usersSnapshot.forEach((userDoc) => {
     const user = userDoc.data() || {};
     usersById.set(userDoc.id, user);
+
+    if (user.companyId) {
+      let companyUserIds = userIdsByCompanyId.get(user.companyId);
+      if (!companyUserIds) {
+        companyUserIds = [];
+        userIdsByCompanyId.set(user.companyId, companyUserIds);
+      }
+      companyUserIds.push(userDoc.id);
+      if (isOwnerRole(user.role) && !firstOwnerIdByCompanyId.has(user.companyId)) {
+        firstOwnerIdByCompanyId.set(user.companyId, userDoc.id);
+      }
+    }
 
     const role = user.role || "unknown";
     roleBreakdown[role] = (roleBreakdown[role] || 0) + 1;
@@ -498,8 +682,15 @@ exports.getAdminMetrics = onCall({ timeoutSeconds: 300, memory: "512MiB" }, asyn
     }
   });
 
-  const companyMetrics = await getCompanyMetrics(db, companiesSnapshot, usersById);
-  const pendingJoinRequestsByUserId = await getPendingJoinRequestsByUserId(db, companyMetrics.rows);
+  const companyNamesById = new Map(companiesSnapshot.docs.map((companyDoc) => {
+    const company = companyDoc.data() || {};
+    return [companyDoc.id, company.companyName || company.businessName || "Unnamed company"];
+  }));
+
+  const [companyMetrics, pendingJoinRequestsByUserId] = await Promise.all([
+    getCompanyMetrics(db, companiesSnapshot, usersById, aiUsage.byCompany, userIdsByCompanyId, firstOwnerIdByCompanyId),
+    getPendingJoinRequestsByUserId(db, companyNamesById),
+  ]);
 
   const newCompanies = companiesSnapshot.docs.filter((companyDoc) => {
     const company = companyDoc.data() || {};
@@ -507,7 +698,12 @@ exports.getAdminMetrics = onCall({ timeoutSeconds: 300, memory: "512MiB" }, asyn
     return createdAt && createdAt >= since;
   }).length;
 
-  const companyNamesById = new Map(companyMetrics.rows.map((c) => [c.id, c.companyName]));
+  const firstOwnedCompanyNameByOwnerId = new Map();
+  companyMetrics.rows.forEach((company) => {
+    if (company.ownerId && !firstOwnedCompanyNameByOwnerId.has(company.ownerId)) {
+      firstOwnedCompanyNameByOwnerId.set(company.ownerId, company.companyName);
+    }
+  });
   const triage = [];
 
   pendingJoinRequestsByUserId.forEach((request, userId) => {
@@ -563,8 +759,7 @@ exports.getAdminMetrics = onCall({ timeoutSeconds: 300, memory: "512MiB" }, asyn
     const companyId = user.companyId || "";
     let farmName = companyId ? companyNamesById.get(companyId) || null : null;
     if (!farmName) {
-      const ownedCompany = companyMetrics.rows.find((c) => c.ownerId === userDoc.id);
-      if (ownedCompany) farmName = ownedCompany.companyName;
+      farmName = firstOwnedCompanyNameByOwnerId.get(userDoc.id) || null;
     }
     const email = user.email || "";
     const name = user.name || user.displayName || "Unnamed user";
@@ -617,10 +812,10 @@ exports.getAdminMetrics = onCall({ timeoutSeconds: 300, memory: "512MiB" }, asyn
       buyers,
       owners,
       staff,
-      marketplaceListings: marketplace.total,
-      diseaseReports: diseaseReports.total,
-      joinRequests: joinRequests.total,
-      notifications: notifications.total,
+      marketplaceListings: marketplaceTotal,
+      diseaseReports: diseaseReportsTotal,
+      joinRequests: joinRequestsTotal,
+      notifications: notificationsTotal,
       aiRequests: aiUsage.total,
       apiRequests: apiRequests.total,
       requestLogs: requestLogs.total,
