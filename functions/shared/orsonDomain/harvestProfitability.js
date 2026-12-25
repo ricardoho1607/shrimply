@@ -95,155 +95,374 @@ const recordDirectlyMatchesPond = (record, pond) => {
         return false;
     return !record.cycleId || !pond.cycleId || record.cycleId === pond.cycleId;
 };
-const eligibleSharedPonds = (record, ponds, timeZone) => ponds.filter((pond) => (0, exports.isPondActiveOnDate)(pond, record.date, timeZone) &&
-    (!record.cycleId || pond.cycleId === record.cycleId));
-const allocateCostsToPond = ({ pond, ponds, records, startDate, endDate, excludedInventoryPurchaseIds = [], timeZone, }) => {
-    const normalizedStart = validDate(startDate, timeZone);
-    const normalizedEnd = validDate(endDate, timeZone);
-    let directAmount = 0;
-    let sharedAmount = 0;
-    let unallocatedAmount = 0;
-    const includedRecordIds = [];
-    records.forEach((record) => {
-        if (normalizedStart && record.date < normalizedStart)
+const createPondAllocationContext = ({ pond, ponds, startDate, endDate, timeZone, }) => {
+    const dateCache = new Map();
+    const resolveDate = (value) => {
+        if (value === null || value === undefined || value === '')
+            return null;
+        if (typeof value === 'string') {
+            const cached = dateCache.get(value);
+            if (cached !== undefined)
+                return cached;
+            const normalized = validDate(value, timeZone);
+            dateCache.set(value, normalized);
+            return normalized;
+        }
+        return validDate(value, timeZone);
+    };
+    let allGroups = null;
+    let groupsByCycleId = null;
+    const sharedCache = new Map();
+    const ensureSharedIndex = () => {
+        if (allGroups !== null)
             return;
-        if (normalizedEnd && record.date > normalizedEnd)
-            return;
-        // Explicit invoice shares are historical records, even after the farm's active pond set changes.
-        if (record.pondAllocations?.length || (0, financeExpenseAllocation_1.requiresProductionAllocation)(record)) {
-            if (!(0, financeExpenseAllocation_1.hasValidExpenseAllocations)(record)) {
-                unallocatedAmount += record.amount;
-                return;
+        const allGroupMap = new Map();
+        const cycleGroupMaps = new Map();
+        const addToGroupMap = (map, windowKey, start, end, matchesTarget) => {
+            const existing = map.get(windowKey);
+            if (existing) {
+                existing.count += 1;
+                if (matchesTarget)
+                    existing.includesTarget = true;
             }
-            const allocation = record.pondAllocations?.find(row => row.pondCycleId
-                ? row.pondCycleId === (pond.pondCycleId || pond.id)
-                : row.pondId === pond.id && (!row.cycleId || row.cycleId === pond.cycleId));
-            if (allocation) {
-                directAmount += Number(allocation.amount);
-                includedRecordIds.push(record.id);
+            else {
+                map.set(windowKey, { start, end, count: 1, includesTarget: matchesTarget });
             }
-            return;
-        }
-        if (record.pondId || record.pondCycleId) {
-            if (recordDirectlyMatchesPond(record, pond)) {
-                directAmount += record.amount;
-                includedRecordIds.push(record.id);
+        };
+        for (let i = 0; i < ponds.length; i += 1) {
+            const candidate = ponds[i];
+            const end = resolveDate(candidate.cycleEndedAt);
+            if (!end && candidate.cycleStatus === 'ended')
+                continue;
+            const start = resolveDate(candidate.cycleStartedAt || candidate.docStart);
+            const matchesTarget = candidate.id === pond.id && (!pond.pondCycleId || !candidate.pondCycleId || candidate.pondCycleId === pond.pondCycleId);
+            const windowKey = `${start || ''}\0${end || ''}`;
+            addToGroupMap(allGroupMap, windowKey, start, end, matchesTarget);
+            if (candidate.cycleId) {
+                let cycleMap = cycleGroupMaps.get(candidate.cycleId);
+                if (!cycleMap) {
+                    cycleMap = new Map();
+                    cycleGroupMaps.set(candidate.cycleId, cycleMap);
+                }
+                addToGroupMap(cycleMap, windowKey, start, end, matchesTarget);
             }
-            return;
         }
-        const eligiblePonds = eligibleSharedPonds(record, ponds, timeZone);
-        if (eligiblePonds.length === 0) {
-            unallocatedAmount += record.amount;
-            return;
+        allGroups = Array.from(allGroupMap.values());
+        groupsByCycleId = new Map();
+        cycleGroupMaps.forEach((map, cycleId) => {
+            groupsByCycleId.set(cycleId, Array.from(map.values()));
+        });
+    };
+    const getSharedEligibility = (dateInput, cycleId) => {
+        const cycleKey = cycleId || '';
+        const isStringInput = typeof dateInput === 'string';
+        const rawCacheKey = isStringInput ? `${dateInput}\0${cycleKey}` : null;
+        if (rawCacheKey !== null) {
+            const cached = sharedCache.get(rawCacheKey);
+            if (cached)
+                return cached;
         }
-        if (eligiblePonds.some((candidate) => candidate.id === pond.id && (!pond.pondCycleId || !candidate.pondCycleId || candidate.pondCycleId === pond.pondCycleId))) {
-            sharedAmount += record.amount / eligiblePonds.length;
-            includedRecordIds.push(record.id);
+        const date = resolveDate(dateInput);
+        if (!date) {
+            const empty = { count: 0, includesTarget: false };
+            if (rawCacheKey !== null)
+                sharedCache.set(rawCacheKey, empty);
+            return empty;
         }
-    });
+        const normalizedCacheKey = `${date}\0${cycleKey}`;
+        const normalizedCached = sharedCache.get(normalizedCacheKey);
+        if (normalizedCached) {
+            if (rawCacheKey !== null && rawCacheKey !== normalizedCacheKey) {
+                sharedCache.set(rawCacheKey, normalizedCached);
+            }
+            return normalizedCached;
+        }
+        ensureSharedIndex();
+        const groups = cycleKey ? groupsByCycleId.get(cycleKey) : allGroups;
+        let count = 0;
+        let includesTarget = false;
+        if (groups) {
+            for (let i = 0; i < groups.length; i += 1) {
+                const group = groups[i];
+                if (group.start && date < group.start)
+                    continue;
+                if (group.end && date > group.end)
+                    continue;
+                count += group.count;
+                if (group.includesTarget)
+                    includesTarget = true;
+            }
+        }
+        const result = { count, includesTarget };
+        sharedCache.set(normalizedCacheKey, result);
+        if (rawCacheKey !== null && rawCacheKey !== normalizedCacheKey) {
+            sharedCache.set(rawCacheKey, result);
+        }
+        return result;
+    };
     return {
-        allocatedAmount: round(directAmount + sharedAmount),
-        directAmount: round(directAmount),
-        sharedAmount: round(sharedAmount),
-        unallocatedAmount: round(unallocatedAmount),
-        includedRecordIds,
+        pond,
+        normalizedStart: resolveDate(startDate),
+        normalizedEnd: resolveDate(endDate),
+        resolveDate,
+        getSharedEligibility,
+    };
+};
+const createCostAccumulator = (trackIds) => ({
+    directAmount: 0,
+    sharedAmount: 0,
+    unallocatedAmount: 0,
+    includedCount: 0,
+    includedRecordIds: trackIds ? [] : undefined,
+});
+const allocateRecordInto = (acc, record, ctx) => {
+    if (ctx.normalizedStart && record.date < ctx.normalizedStart)
+        return;
+    if (ctx.normalizedEnd && record.date > ctx.normalizedEnd)
+        return;
+    // Explicit invoice shares are historical records, even after the farm's active pond set changes.
+    if (record.pondAllocations?.length || (0, financeExpenseAllocation_1.requiresProductionAllocation)(record)) {
+        if (!(0, financeExpenseAllocation_1.hasValidExpenseAllocations)(record)) {
+            acc.unallocatedAmount += record.amount;
+            return;
+        }
+        const allocation = record.pondAllocations?.find(row => row.pondCycleId
+            ? row.pondCycleId === (ctx.pond.pondCycleId || ctx.pond.id)
+            : row.pondId === ctx.pond.id && (!row.cycleId || row.cycleId === ctx.pond.cycleId));
+        if (allocation) {
+            acc.directAmount += Number(allocation.amount);
+            acc.includedCount += 1;
+            acc.includedRecordIds?.push(record.id);
+        }
+        return;
+    }
+    if (record.pondId || record.pondCycleId) {
+        if (recordDirectlyMatchesPond(record, ctx.pond)) {
+            acc.directAmount += record.amount;
+            acc.includedCount += 1;
+            acc.includedRecordIds?.push(record.id);
+        }
+        return;
+    }
+    const shared = ctx.getSharedEligibility(record.date, record.cycleId);
+    if (shared.count === 0) {
+        acc.unallocatedAmount += record.amount;
+        return;
+    }
+    if (shared.includesTarget) {
+        acc.sharedAmount += record.amount / shared.count;
+        acc.includedCount += 1;
+        acc.includedRecordIds?.push(record.id);
+    }
+};
+const allocateCostsToPond = ({ pond, ponds, records, startDate, endDate, excludedInventoryPurchaseIds = [], timeZone, }) => {
+    const ctx = createPondAllocationContext({ pond, ponds, startDate, endDate, timeZone });
+    const acc = createCostAccumulator(true);
+    for (let i = 0; i < records.length; i += 1) {
+        allocateRecordInto(acc, records[i], ctx);
+    }
+    return {
+        allocatedAmount: round(acc.directAmount + acc.sharedAmount),
+        directAmount: round(acc.directAmount),
+        sharedAmount: round(acc.sharedAmount),
+        unallocatedAmount: round(acc.unallocatedAmount),
+        includedRecordIds: acc.includedRecordIds,
         excludedInventoryPurchaseIds,
     };
 };
 exports.allocateCostsToPond = allocateCostsToPond;
-const flattenUsageRecords = (items, source, timeZone) => items.flatMap((item) => (item.usageHistory || []).map((usage, index) => (0, exports.inventoryUsageToCostRecord)(usage, source, `${item.id}:usage:${index}`, timeZone)).filter((record) => record !== null));
+const accumulateInventoryUsage = (items, ctx, trackQuantityAndMissingQuantity) => {
+    const { pond, normalizedStart, normalizedEnd, resolveDate, getSharedEligibility } = ctx;
+    let directCost = 0;
+    let sharedCost = 0;
+    let unallocatedCost = 0;
+    let hasIncludedCostRecord = false;
+    let directQuantity = 0;
+    let sharedQuantity = 0;
+    let directUnpricedGap = 0;
+    let sharedUnpricedGap = 0;
+    let directMissingQtyGap = 0;
+    let sharedMissingQtyGap = 0;
+    for (let i = 0; i < items.length; i += 1) {
+        const history = items[i].usageHistory;
+        if (!history || history.length === 0)
+            continue;
+        for (let j = 0; j < history.length; j += 1) {
+            const usage = history[j];
+            const isDirect = Boolean(usage.pondId || usage.pondCycleId);
+            if (isDirect && !recordDirectlyMatchesPond(usage, pond))
+                continue;
+            if ((0, financeIntegrity_1.isInventoryTransfer)(usage) || usage.voided === true || usage.isVoid === true)
+                continue;
+            const date = resolveDate(usage.date);
+            if (!date)
+                continue;
+            if (normalizedStart && date < normalizedStart)
+                continue;
+            if (normalizedEnd && date > normalizedEnd)
+                continue;
+            const quantity = finite(usage.quantity);
+            const savedCost = finite(usage.totalCost);
+            const unitPrice = finite(usage.unitPrice);
+            const pricedAmount = savedCost !== null
+                ? savedCost
+                : quantity !== null && unitPrice !== null
+                    ? quantity * unitPrice
+                    : null;
+            const isReturn = (0, financeIntegrity_1.isRecordedInventoryReturn)(usage);
+            const hasPricedCost = pricedAmount !== null && (pricedAmount >= 0 || isReturn);
+            const hasValidQuantity = quantity !== null && (quantity > 0 || (quantity < 0 && isReturn));
+            const isTruthyVoid = Boolean(usage.voided || usage.isVoid);
+            const isUnpricedGap = !isTruthyVoid && !hasPricedCost && quantity !== 0;
+            const isMissingQtyGap = trackQuantityAndMissingQuantity && !isTruthyVoid && hasPricedCost && !hasValidQuantity && pricedAmount !== 0;
+            if (isDirect) {
+                if (hasPricedCost) {
+                    directCost += pricedAmount;
+                    hasIncludedCostRecord = true;
+                }
+                if (trackQuantityAndMissingQuantity && hasValidQuantity) {
+                    directQuantity += quantity;
+                }
+                if (isUnpricedGap) {
+                    directUnpricedGap += 1;
+                }
+                if (isMissingQtyGap) {
+                    directMissingQtyGap += 1;
+                }
+            }
+            else {
+                const shared = getSharedEligibility(date, usage.cycleId);
+                if (shared.count === 0) {
+                    if (hasPricedCost) {
+                        unallocatedCost += pricedAmount;
+                    }
+                }
+                else if (shared.includesTarget) {
+                    const shareFactor = 1 / shared.count;
+                    if (hasPricedCost) {
+                        sharedCost += pricedAmount / shared.count;
+                        hasIncludedCostRecord = true;
+                    }
+                    if (trackQuantityAndMissingQuantity && hasValidQuantity) {
+                        sharedQuantity += quantity / shared.count;
+                    }
+                    if (isUnpricedGap) {
+                        sharedUnpricedGap += shareFactor;
+                    }
+                    if (isMissingQtyGap) {
+                        sharedMissingQtyGap += shareFactor;
+                    }
+                }
+            }
+        }
+    }
+    return {
+        allocatedAmount: round(directCost + sharedCost),
+        unallocatedAmount: round(unallocatedCost),
+        hasIncludedCostRecord,
+        quantityAllocatedAmount: round(directQuantity + sharedQuantity),
+        hasUnpricedUsage: round(directUnpricedGap + sharedUnpricedGap) > 0,
+        hasMissingQuantity: round(directMissingQtyGap + sharedMissingQtyGap) > 0,
+    };
+};
 const buildPondProfitabilityCostSnapshot = ({ pond, ponds, feeds, additives, expenses, startDate, endDate, timeZone, }) => {
-    const excludedInventoryPurchaseIds = expenses.filter(exports.isInventoryPurchaseExpense).map((expense) => expense.id);
-    const isPlExpense = (expense) => (0, financeExpenseAllocation_1.normalizeProductionExpenseCategory)(expense.category || '') === 'Seed / PL';
-    const expenseRecords = expenses.filter(expense => !isPlExpense(expense))
-        .map((expense) => (0, exports.expenseToCostRecord)(expense, timeZone))
-        .filter((record) => record !== null);
-    const plRecords = expenses.filter(isPlExpense)
-        .map(expense => (0, exports.expenseToCostRecord)(expense, timeZone))
-        .filter((record) => record !== null);
-    const feedRecords = flattenUsageRecords(feeds, 'feed_usage', timeZone);
-    const additiveRecords = flattenUsageRecords(additives, 'additive_usage', timeZone);
-    const allocationInput = { pond, ponds, startDate, endDate, timeZone };
-    const expenseAllocation = (0, exports.allocateCostsToPond)({ ...allocationInput, records: expenseRecords, excludedInventoryPurchaseIds });
-    const plAllocation = (0, exports.allocateCostsToPond)({ ...allocationInput, records: plRecords });
-    const feedAllocation = (0, exports.allocateCostsToPond)({ ...allocationInput, records: feedRecords });
-    const additiveAllocation = (0, exports.allocateCostsToPond)({ ...allocationInput, records: additiveRecords });
-    const feedQuantityRecords = feeds.flatMap((item) => (item.usageHistory || []).reduce((records, usage, index) => {
-        if ((0, financeIntegrity_1.isInventoryTransfer)(usage) || usage.voided === true || usage.isVoid === true)
-            return records;
-        const date = validDate(usage.date, timeZone);
-        const quantity = finite(usage.quantity);
-        if (!date || quantity === null || quantity === 0 || (quantity < 0 && !(0, financeIntegrity_1.isRecordedInventoryReturn)(usage)))
-            return records;
-        records.push({
-            id: usage.id || `${item.id}:quantity:${index}`,
+    const ctx = createPondAllocationContext({ pond, ponds, startDate, endDate, timeZone });
+    const excludedInventoryPurchaseIds = [];
+    const expenseAcc = createCostAccumulator(false);
+    const plAcc = createCostAccumulator(false);
+    const missingExpenseAcc = createCostAccumulator(false);
+    for (let i = 0; i < expenses.length; i += 1) {
+        const expense = expenses[i];
+        if ((0, exports.isInventoryPurchaseExpense)(expense)) {
+            excludedInventoryPurchaseIds.push(expense.id);
+            continue;
+        }
+        if (expense.voided === true || expense.isVoid === true || !(0, reportingIntegrity_1.isCycleOperatingExpense)(expense))
+            continue;
+        const amount = finite(expense.amount);
+        if (amount === null || amount < 0) {
+            if (expense.voided || expense.isVoid)
+                continue;
+            const isDirect = Boolean(expense.pondId || expense.pondCycleId);
+            if (isDirect && !recordDirectlyMatchesPond(expense, pond))
+                continue;
+            const date = ctx.resolveDate(expense.date);
+            if (!date)
+                continue;
+            allocateRecordInto(missingExpenseAcc, {
+                id: expense.id,
+                date,
+                amount: 1,
+                pondId: expense.pondId,
+                pondCycleId: expense.pondCycleId,
+                cycleId: expense.cycleId,
+                source: 'expense',
+            }, ctx);
+            continue;
+        }
+        const hasExplicitAllocation = Boolean(expense.pondAllocations?.length || (0, financeExpenseAllocation_1.requiresProductionAllocation)(expense));
+        if (!hasExplicitAllocation && (expense.pondId || expense.pondCycleId) && !recordDirectlyMatchesPond(expense, pond)) {
+            continue;
+        }
+        const date = ctx.resolveDate(expense.date);
+        if (!date)
+            continue;
+        const targetAcc = (0, financeExpenseAllocation_1.normalizeProductionExpenseCategory)(expense.category || '') === 'Seed / PL' ? plAcc : expenseAcc;
+        allocateRecordInto(targetAcc, {
+            id: expense.id,
             date,
-            amount: quantity,
-            pondId: usage.pondId,
-            pondCycleId: usage.pondCycleId,
-            cycleId: usage.cycleId,
-            source: 'feed_usage',
-        });
-        return records;
-    }, []));
-    const feedQuantityAllocation = (0, exports.allocateCostsToPond)({ ...allocationInput, records: feedQuantityRecords });
+            amount,
+            pondId: expense.pondId,
+            pondCycleId: expense.pondCycleId,
+            cycleId: expense.cycleId,
+            pondAllocations: expense.pondAllocations,
+            allocationMethod: expense.allocationMethod,
+            source: 'expense',
+        }, ctx);
+    }
+    const expenseAllocatedAmount = round(expenseAcc.directAmount + expenseAcc.sharedAmount);
+    const expenseUnallocatedAmount = round(expenseAcc.unallocatedAmount);
+    const plAllocatedAmount = round(plAcc.directAmount + plAcc.sharedAmount);
+    const plUnallocatedAmount = round(plAcc.unallocatedAmount);
+    const hasMissingExpenseAmounts = round(missingExpenseAcc.directAmount + missingExpenseAcc.sharedAmount) > 0;
+    // Allocate missing valuations with the same cycle/pond rules as priced rows.
+    // A known subtotal is evidence, never a complete cost or unit-price denominator.
+    const feedSummary = accumulateInventoryUsage(feeds, ctx, true);
+    const additiveSummary = accumulateInventoryUsage(additives, ctx, false);
     const elapsedDays = Math.max(1, (0, farmDate_1.differenceInFarmCalendarDays)(endDate, startDate) + 1);
     const warnings = [];
-    if (feedAllocation.allocatedAmount > 0 && feedQuantityAllocation.allocatedAmount <= 0) {
+    if (feedSummary.allocatedAmount > 0 && feedSummary.quantityAllocatedAmount <= 0) {
         warnings.push('Consumed feed cost exists, but its allocated quantity is missing.');
     }
-    if (feedQuantityAllocation.allocatedAmount > 0 && feedAllocation.includedRecordIds.length === 0) {
+    if (feedSummary.quantityAllocatedAmount > 0 && !feedSummary.hasIncludedCostRecord) {
         warnings.push('Consumed feed quantity exists, but its allocated cost is missing.');
     }
-    if (expenseAllocation.unallocatedAmount > 0 || additiveAllocation.unallocatedAmount > 0 || plAllocation.unallocatedAmount > 0) {
+    if (expenseUnallocatedAmount > 0 || additiveSummary.unallocatedAmount > 0 || plUnallocatedAmount > 0) {
         warnings.push('Some costs could not be allocated. Review saved pond shares and the ponds active on the record date.');
     }
     if (excludedInventoryPurchaseIds.length > 0) {
         warnings.push('Inventory stock-in purchases were excluded; only consumed feed and additive usage is counted.');
     }
-    // Allocate missing valuations with the same cycle/pond rules as priced rows.
-    // A known subtotal is evidence, never a complete cost or unit-price denominator.
-    const allocatedUsageGap = (items, source, missingQuantity = false) => (0, exports.allocateCostsToPond)({ ...allocationInput, records: items.flatMap(item => (item.usageHistory || []).flatMap((usage, index) => {
-            if ((0, financeIntegrity_1.isInventoryTransfer)(usage) || usage.voided || usage.isVoid)
-                return [];
-            const priced = (0, exports.inventoryUsageToCostRecord)(usage, source, `${item.id}:${index}`, timeZone);
-            const quantity = finite(usage.quantity);
-            const hasQuantity = quantity !== null && (quantity > 0 || (quantity < 0 && (0, financeIntegrity_1.isRecordedInventoryReturn)(usage)));
-            if (missingQuantity ? !priced || hasQuantity || priced.amount === 0 : quantity === 0 || priced)
-                return [];
-            const date = validDate(usage.date, timeZone);
-            return date ? [{ id: `${item.id}:gap:${index}`, date, amount: 1, pondId: usage.pondId,
-                    pondCycleId: usage.pondCycleId, cycleId: usage.cycleId, source }] : [];
-        })) }).allocatedAmount > 0;
-    const feedHasUnpricedUsage = allocatedUsageGap(feeds, 'feed_usage');
-    const additiveHasUnpricedUsage = allocatedUsageGap(additives, 'additive_usage');
-    if (feedHasUnpricedUsage)
+    if (feedSummary.hasUnpricedUsage)
         warnings.push('Consumed feed includes unpriced usage; complete feed cost and unit cost are unavailable.');
-    if (additiveHasUnpricedUsage)
+    if (additiveSummary.hasUnpricedUsage)
         warnings.push('Consumed additives include unpriced usage; complete additive cost is unavailable.');
-    const feedHasMissingQuantity = allocatedUsageGap(feeds, 'feed_usage', true);
-    if (feedHasMissingQuantity)
+    if (feedSummary.hasMissingQuantity)
         warnings.push('Some priced feed usage has no quantity; unit cost is unavailable.');
-    const missingExpenseAmountRecords = expenses.filter(expense => !(0, exports.isInventoryPurchaseExpense)(expense) &&
-        !expense.voided && !expense.isVoid && (0, reportingIntegrity_1.isCycleOperatingExpense)(expense) &&
-        (finite(expense.amount) === null || (finite(expense.amount) ?? 0) < 0))
-        .map(expense => (0, exports.expenseToCostRecord)({ ...expense, amount: 1, pondAllocations: undefined, allocationMethod: undefined }, timeZone))
-        .filter((record) => record !== null);
-    const hasMissingExpenseAmounts = (0, exports.allocateCostsToPond)({ ...allocationInput, records: missingExpenseAmountRecords }).allocatedAmount > 0;
     if (hasMissingExpenseAmounts)
         warnings.push('Some operating-expense amounts are missing; complete operating cost is unavailable.');
-    const hasRecordedFeedCost = feedAllocation.includedRecordIds.length > 0;
-    const calculatedFeedUnitCost = feedQuantityAllocation.allocatedAmount > 0 && hasRecordedFeedCost && !feedHasUnpricedUsage && !feedHasMissingQuantity
-        ? round(feedAllocation.allocatedAmount / feedQuantityAllocation.allocatedAmount, 4)
+    const hasRecordedFeedCost = feedSummary.hasIncludedCostRecord;
+    const calculatedFeedUnitCost = feedSummary.quantityAllocatedAmount > 0 && hasRecordedFeedCost && !feedSummary.hasUnpricedUsage && !feedSummary.hasMissingQuantity
+        ? round(feedSummary.allocatedAmount / feedSummary.quantityAllocatedAmount, 4)
         : null;
-    const incurredFeedCost = hasRecordedFeedCost && !feedHasUnpricedUsage ? feedAllocation.allocatedAmount : null;
-    const incurredAdditiveCost = additiveAllocation.includedRecordIds.length > 0 && !additiveHasUnpricedUsage ? additiveAllocation.allocatedAmount : null;
-    const incurredGeneralExpense = expenseAllocation.includedRecordIds.length > 0 && !hasMissingExpenseAmounts ? expenseAllocation.allocatedAmount : null;
+    const incurredFeedCost = hasRecordedFeedCost && !feedSummary.hasUnpricedUsage ? feedSummary.allocatedAmount : null;
+    const incurredAdditiveCost = additiveSummary.hasIncludedCostRecord && !additiveSummary.hasUnpricedUsage ? additiveSummary.allocatedAmount : null;
+    const incurredGeneralExpense = expenseAcc.includedCount > 0 && !hasMissingExpenseAmounts ? expenseAllocatedAmount : null;
     if (incurredAdditiveCost === null)
         warnings.push('Recorded additive costs are unavailable for this pond and period.');
     if (incurredGeneralExpense === null)
         warnings.push('Recorded operating expenses are unavailable for this pond and period.');
-    if (feedQuantityAllocation.allocatedAmount > 0 && !hasRecordedFeedCost) {
+    if (feedSummary.quantityAllocatedAmount > 0 && !hasRecordedFeedCost) {
         warnings.push('Feed consumption is recorded without a supported cost value.');
     }
     return {
@@ -252,10 +471,10 @@ const buildPondProfitabilityCostSnapshot = ({ pond, ponds, feeds, additives, exp
             additives: incurredAdditiveCost,
             generalExpenses: incurredGeneralExpense,
             // Seed is incurred once at stocking, rather than extrapolated as a daily operating cost.
-            other: plAllocation.allocatedAmount,
+            other: plAllocatedAmount,
         },
-        recordedFeedCostSubtotal: hasRecordedFeedCost ? feedAllocation.allocatedAmount : null,
-        feedCostCompleteness: feedHasUnpricedUsage ? 'partial' : hasRecordedFeedCost ? 'complete' : 'unavailable',
+        recordedFeedCostSubtotal: hasRecordedFeedCost ? feedSummary.allocatedAmount : null,
+        feedCostCompleteness: feedSummary.hasUnpricedUsage ? 'partial' : hasRecordedFeedCost ? 'complete' : 'unavailable',
         feedUnitCostPerKg: calculatedFeedUnitCost,
         projectedDailyAdditiveCost: incurredAdditiveCost === null ? null : round(incurredAdditiveCost / elapsedDays),
         projectedDailyGeneralExpense: incurredGeneralExpense === null ? null : round(incurredGeneralExpense / elapsedDays),
