@@ -44,6 +44,16 @@ const { createHash } = require("node:crypto");
 const { LAB_WATER_KEYS, LAB_MICROBIOLOGY_KEYS, LAB_PLANKTON_KEYS } = require("./orsonDomain/orsonLabReport");
 const { validateLabRow, labMeasurementWarnings } = require("./labMeasurementContract");
 const clean = (value) => JSON.parse(JSON.stringify(value));
+function cloneDocData(value) {
+  if (value === null || value === undefined || typeof value !== "object")
+    return value;
+  if (typeof value.toDate === "function") return value;
+  if (value instanceof Date) return new Date(value.getTime());
+  if (Array.isArray(value)) return value.map(cloneDocData);
+  const out = {};
+  for (const [k, v] of Object.entries(value)) out[k] = cloneDocData(v);
+  return out;
+}
 const INVENTORY_CATEGORIES = {
   feed: ["Starter", "Grower", "Finisher", "Other"],
   additive: ["Water Conditioner", "Probiotic", "Mineral", "Vitamin", "Other"],
@@ -84,7 +94,16 @@ const recordInCycle = (row, pond) =>
   (!row.cycleId || !pond.cycleId || row.cycleId === pond.cycleId);
 
 /** Reads and computes only. Caller applies the complete write set after all reads. */
-async function planCommands({ auth, commands, operationId, transaction }) {
+async function planCommands({
+  auth,
+  commands,
+  operationId,
+  transaction,
+  preloadedDocs,
+  cache: externalCache,
+  preloadedCollections,
+}) {
+  const sharedDocs = preloadedDocs || externalCache || null;
   const cache = new Map(),
     writes = new Map(),
     basis = [],
@@ -95,20 +114,44 @@ async function planCommands({ auth, commands, operationId, transaction }) {
     if (!validId(id)) fail(`Select a valid ${collection} record.`);
     const key = `${collection}/${id}`;
     if (!cache.has(key)) {
-      const snap = await get(auth.base.collection(collection).doc(id));
-      cache.set(key, snap.exists ? { ...snap.data(), id } : null);
+      if (sharedDocs && sharedDocs.has(key)) {
+        const cached = sharedDocs.get(key);
+        cache.set(key, cached ? cloneDocData(cached) : null);
+      } else {
+        const snap = await get(auth.base.collection(collection).doc(id));
+        const record = snap.exists ? { ...snap.data(), id } : null;
+        if (sharedDocs)
+          sharedDocs.set(key, record ? cloneDocData(record) : null);
+        cache.set(key, record ? cloneDocData(record) : null);
+      }
     }
     return cache.get(key);
   };
   const list = async (collection) => {
-    const snapshot = await get(auth.base.collection(collection));
+    let baseEntries;
+    if (preloadedCollections && preloadedCollections.has(collection)) {
+      baseEntries = preloadedCollections.get(collection);
+    } else {
+      const snapshot = await get(auth.base.collection(collection));
+      baseEntries = snapshot.docs.map((doc) => [
+        doc.id,
+        { ...doc.data(), id: doc.id },
+      ]);
+      if (preloadedCollections) {
+        preloadedCollections.set(
+          collection,
+          baseEntries.map(([id, data]) => [id, cloneDocData(data)]),
+        );
+      }
+    }
     const records = new Map(
-      snapshot.docs.map((doc) => [doc.id, { ...doc.data(), id: doc.id }]),
+      baseEntries.map(([id, data]) => [id, cloneDocData(data)]),
     );
     for (const write of writes.values())
       if (write.collection === collection)
         if (write.delete) records.delete(write.id);
-        else records.set(write.id, {
+        else
+          records.set(write.id, {
             ...(records.get(write.id) || {}),
             ...write.values,
             id: write.id,
@@ -1249,4 +1292,4 @@ async function planCommands({ auth, commands, operationId, transaction }) {
     links: clean(links),
   };
 }
-module.exports = { planCommands, hash, clean, recordInCycle };
+module.exports = { planCommands, hash, clean, cloneDocData, recordInCycle };
