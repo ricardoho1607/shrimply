@@ -54,7 +54,52 @@ export const utf8ToBytes = (value: string): Uint8Array => {
   return Uint8Array.from(bytes);
 };
 
-const bytesToUtf8 = (bytes: Uint8Array): string => {
+let cachedTextDecoderCtor: unknown = undefined;
+let cachedTextDecoder: TextDecoder | null = null;
+
+const getFatalUtf8TextDecoder = (): TextDecoder | null => {
+  const ctor = typeof TextDecoder === 'function' ? TextDecoder : null;
+  if (ctor === cachedTextDecoderCtor) {
+    return cachedTextDecoder;
+  }
+  cachedTextDecoderCtor = ctor;
+  cachedTextDecoder = null;
+  if (!ctor) return null;
+  try {
+    const decoder = new ctor('utf-8', { fatal: true, ignoreBOM: true });
+    // Verify leading BOM preservation, ASCII, multi-byte CJK, and 4-byte emoji surrogate pairs.
+    const probe = decoder.decode(Uint8Array.from([
+      0xef, 0xbb, 0xbf,
+      0x61,
+      0xe6, 0xb1, 0xa0,
+      0xf0, 0x9f, 0xa6, 0x90,
+    ]));
+    if (probe !== '\uFEFFa池🦐') return null;
+
+    // Verify fatal mode actually throws on invalid, overlong, and truncated UTF-8 sequences.
+    const invalidSamples = [
+      Uint8Array.from([0xff]),
+      Uint8Array.from([0xc0, 0xaf]),
+      Uint8Array.from([0xe2, 0x82]),
+    ];
+    for (const sample of invalidSamples) {
+      let rejected = false;
+      try {
+        decoder.decode(sample);
+      } catch {
+        rejected = true;
+      }
+      if (!rejected) return null;
+    }
+
+    cachedTextDecoder = decoder;
+    return decoder;
+  } catch {
+    return null;
+  }
+};
+
+const bytesToUtf8Fallback = (bytes: Uint8Array): string => {
   let value = '';
   for (let index = 0; index < bytes.length;) {
     // Farm snapshots are mostly JSON keys, numbers and dates. Decode ASCII in
@@ -107,6 +152,19 @@ const bytesToUtf8 = (bytes: Uint8Array): string => {
     index += continuationCount + 1;
   }
   return value;
+};
+
+export const bytesToUtf8 = (bytes: Uint8Array): string => {
+  if (bytes.length === 0) return '';
+  const decoder = getFatalUtf8TextDecoder();
+  if (decoder) {
+    try {
+      return decoder.decode(bytes);
+    } catch {
+      throw new Error('Invalid UTF-8 cache value');
+    }
+  }
+  return bytesToUtf8Fallback(bytes);
 };
 
 const parseMarkedEnvelope = (raw: string): Partial<ProtectedStorageEnvelope> | null => {

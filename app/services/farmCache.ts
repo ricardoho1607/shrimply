@@ -1,13 +1,16 @@
 import {
   FARM_CACHE_VERSION,
   createAuthBootstrapSnapshot,
+  createFarmCacheFreshnessMeta,
   createFarmCacheSnapshot,
   getAuthBindingKey,
   getAuthBootstrapKey,
   getFarmCacheKey,
+  getFarmCacheMetaKey,
   getFarmStartupPreviewKey,
   parseAuthBindingSnapshot,
   parseAuthBootstrapSnapshot,
+  parseFarmCacheFreshnessMeta,
   parseFarmCacheSnapshot,
   type AuthBootstrapSnapshot,
 } from '../../shared/farmCache';
@@ -44,7 +47,15 @@ interface PendingFarmCacheWrite {
   lastSyncedAt?: number;
 }
 
+interface PendingFarmCacheFreshnessWrite {
+  timer: ReturnType<typeof setTimeout>;
+  userId: string;
+  companyId: string;
+  lastSyncedAt: number;
+}
+
 const pendingWrites = new Map<string, PendingFarmCacheWrite>();
+const pendingFreshnessWrites = new Map<string, PendingFarmCacheFreshnessWrite>();
 const inFlightCacheWrites = new Map<string, Promise<void>>();
 
 // Cached access is gated by Firebase's locally restored UID. A remote membership
@@ -59,6 +70,12 @@ const clearPendingWrite = (key: string): void => {
   const pending = pendingWrites.get(key);
   if (pending) clearTimeout(pending.timer);
   pendingWrites.delete(key);
+};
+
+const clearPendingFreshnessWrite = (key: string): void => {
+  const pending = pendingFreshnessWrites.get(key);
+  if (pending) clearTimeout(pending.timer);
+  pendingFreshnessWrites.delete(key);
 };
 
 export const enableFarmCacheForUser = (userId: string): void => {
@@ -106,21 +123,37 @@ export const hydrateFarmCache = async (
   if (!isCurrent()) return false;
   beginFarmCacheHydration(userId, companyId, fallbackTimeZone);
   const key = getFarmCacheKey(userId, companyId);
+  const metaKey = getFarmCacheMetaKey(userId, companyId);
 
   try {
-    const raw = await readProtectedItem(userId, key);
+    const [raw, rawMeta] = await Promise.all([
+      readProtectedItem(userId, key),
+      readProtectedItem(userId, metaKey).catch(() => null),
+    ]);
     if (!isCurrent()) return false;
     const snapshot = raw ? parseFarmCacheSnapshot(raw, userId, companyId) : null;
     const currentState = usePondStore.getState();
     if (currentState.currentCompanyId !== companyId || currentState.farmCacheUserId !== userId) return false;
 
     if (!snapshot) {
-      if (raw) await removeProtectedItem(key);
+      const removals: Promise<void>[] = [];
+      if (raw) removals.push(removeProtectedItem(key));
+      if (rawMeta) removals.push(removeProtectedItem(metaKey));
+      if (removals.length > 0) await Promise.all(removals);
       if (!isCurrent()) return false;
       usePondStore.setState({ farmCacheStatus: 'miss' });
       logCache(raw ? `invalid cache removed for ${companyId}` : `cache miss for ${companyId}`);
       return false;
     }
+
+    const freshnessMeta = rawMeta ? parseFarmCacheFreshnessMeta(rawMeta, userId, companyId) : null;
+    if (rawMeta && !freshnessMeta) {
+      void removeProtectedItem(metaKey).catch(() => undefined);
+    }
+    const baseLastUpdate = snapshot.lastSyncedAt || snapshot.cachedAt;
+    const lastFarmCacheUpdate = freshnessMeta && freshnessMeta.lastSyncedAt > baseLastUpdate
+      ? freshnessMeta.lastSyncedAt
+      : baseLastUpdate;
 
     usePondStore.setState({
       ponds: (snapshot.data.ponds as Pond[]).map(normalizePondLifecycle),
@@ -131,14 +164,17 @@ export const hydrateFarmCache = async (
       currentTimeZone: snapshot.data.currentTimeZone || fallbackTimeZone,
       farmCacheUserId: userId,
       farmCacheStatus: 'ready',
-      lastFarmCacheUpdate: snapshot.lastSyncedAt || snapshot.cachedAt,
+      lastFarmCacheUpdate,
     });
     logCache(`cache hit for ${companyId}; age ${Math.max(0, Math.round((Date.now() - snapshot.cachedAt) / 60000))}m`);
     return true;
   } catch (error) {
     console.error('[FarmCache] hydration failed:', error);
     if (!isCurrent()) return false;
-    await removeProtectedItem(key).catch(() => undefined);
+    await Promise.all([
+      removeProtectedItem(key),
+      removeProtectedItem(metaKey),
+    ]).catch(() => undefined);
     const currentState = usePondStore.getState();
     if (isCurrent() && currentState.currentCompanyId === companyId && currentState.farmCacheUserId === userId) {
       usePondStore.setState({ farmCacheStatus: 'miss' });
@@ -193,6 +229,28 @@ const writeFarmCache = async (
   }
 };
 
+const writeFarmCacheFreshness = async (
+  userId: string,
+  companyId: string,
+  lastSyncedAt: number,
+): Promise<void> => {
+  const key = getFarmCacheKey(userId, companyId);
+  const metaKey = getFarmCacheMetaKey(userId, companyId);
+  const pending = inFlightCacheWrites.get(key);
+  const save = async () => {
+    const meta = createFarmCacheFreshnessMeta(userId, companyId, lastSyncedAt);
+    await writeProtectedItem(userId, metaKey, JSON.stringify(meta));
+    logCache(`persisted freshness for ${companyId}`);
+  };
+  const write = pending ? pending.catch(() => undefined).then(save) : save();
+  inFlightCacheWrites.set(key, write);
+  try {
+    await write;
+  } finally {
+    if (inFlightCacheWrites.get(key) === write) inFlightCacheWrites.delete(key);
+  }
+};
+
 export const scheduleFarmCachePersist = (
   userId: string,
   companyId: string,
@@ -200,15 +258,18 @@ export const scheduleFarmCachePersist = (
   lastSyncedAt?: number,
 ): void => {
   const key = getFarmCacheKey(userId, companyId);
+  const priorFreshness = pendingFreshnessWrites.get(key);
   clearPendingWrite(key);
+  clearPendingFreshnessWrite(key);
+  const effectiveLastSyncedAt = lastSyncedAt ?? priorFreshness?.lastSyncedAt;
   const pending: PendingFarmCacheWrite = {
     userId,
     companyId,
     state,
-    lastSyncedAt,
+    lastSyncedAt: effectiveLastSyncedAt,
     timer: setTimeout(() => {
       pendingWrites.delete(key);
-      void writeFarmCache(userId, companyId, state, lastSyncedAt).catch((error) => {
+      void writeFarmCache(pending.userId, pending.companyId, pending.state, pending.lastSyncedAt).catch((error) => {
         console.error('[FarmCache] persistence failed:', error);
       });
     }, 300),
@@ -216,24 +277,68 @@ export const scheduleFarmCachePersist = (
   pendingWrites.set(key, pending);
 };
 
+export const scheduleFarmCacheFreshnessPersist = (
+  userId: string,
+  companyId: string,
+  lastSyncedAt: number,
+): void => {
+  if (typeof lastSyncedAt !== 'number' || !Number.isFinite(lastSyncedAt) || lastSyncedAt <= 0) return;
+  const key = getFarmCacheKey(userId, companyId);
+  const pendingFull = pendingWrites.get(key);
+  if (pendingFull) {
+    pendingFull.lastSyncedAt = Math.max(pendingFull.lastSyncedAt ?? 0, lastSyncedAt);
+    return;
+  }
+  const prior = pendingFreshnessWrites.get(key);
+  clearPendingFreshnessWrite(key);
+  const effectiveLastSyncedAt = Math.max(prior?.lastSyncedAt ?? 0, lastSyncedAt);
+  const pending: PendingFarmCacheFreshnessWrite = {
+    userId,
+    companyId,
+    lastSyncedAt: effectiveLastSyncedAt,
+    timer: setTimeout(() => {
+      pendingFreshnessWrites.delete(key);
+      void writeFarmCacheFreshness(pending.userId, pending.companyId, pending.lastSyncedAt).catch((error) => {
+        console.error('[FarmCache] freshness persistence failed:', error);
+      });
+    }, 300),
+  };
+  pendingFreshnessWrites.set(key, pending);
+};
+
 export const flushFarmCachePersist = async (userId: string, companyId: string): Promise<void> => {
   const key = getFarmCacheKey(userId, companyId);
   const pending = pendingWrites.get(key);
-  if (!pending) return;
-  clearPendingWrite(key);
-  await writeFarmCache(pending.userId, pending.companyId, pending.state, pending.lastSyncedAt);
+  if (pending) {
+    clearPendingWrite(key);
+    clearPendingFreshnessWrite(key);
+    await writeFarmCache(pending.userId, pending.companyId, pending.state, pending.lastSyncedAt);
+    return;
+  }
+  const pendingFreshness = pendingFreshnessWrites.get(key);
+  if (!pendingFreshness) return;
+  clearPendingFreshnessWrite(key);
+  await writeFarmCacheFreshness(pendingFreshness.userId, pendingFreshness.companyId, pendingFreshness.lastSyncedAt);
 };
 
 export const removeFarmCache = async (userId: string, companyId: string): Promise<void> => {
   const key = getFarmCacheKey(userId, companyId);
   clearPendingWrite(key);
+  clearPendingFreshnessWrite(key);
   await inFlightCacheWrites.get(key)?.catch(() => undefined);
-  await Promise.all([removeProtectedItem(key), removeProtectedItem(getFarmStartupPreviewKey(userId, companyId))]);
+  await Promise.all([
+    removeProtectedItem(key),
+    removeProtectedItem(getFarmCacheMetaKey(userId, companyId)),
+    removeProtectedItem(getFarmStartupPreviewKey(userId, companyId)),
+  ]);
 };
 
 export const clearUserFarmCaches = async (userId: string, preservePendingWork = false): Promise<void> => {
   for (const [key, pending] of pendingWrites) {
     if (pending.userId === userId) clearPendingWrite(key);
+  }
+  for (const [key, pending] of pendingFreshnessWrites) {
+    if (pending.userId === userId) clearPendingFreshnessWrite(key);
   }
   await clearProtectedStorageForUser(userId, preservePendingWork);
 };

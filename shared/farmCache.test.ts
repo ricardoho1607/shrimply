@@ -3,12 +3,16 @@ import test from 'node:test';
 import {
   FARM_CACHE_VERSION,
   createAuthBootstrapSnapshot,
+  createFarmCacheFreshnessMeta,
   createFarmCacheSnapshot,
   getAuthBootstrapKey,
   getFarmCacheKey,
+  getFarmCacheMetaKey,
   getPendingSyncKey,
+  isUserPendingWorkKey,
   isUserScopedCacheKey,
   parseAuthBootstrapSnapshot,
+  parseFarmCacheFreshnessMeta,
   parseFarmCacheSnapshot,
 } from './farmCache.ts';
 
@@ -105,4 +109,30 @@ test('keeps invite and membership data out of the auth bootstrap', () => {
   assert.equal('inviteToken' in snapshot.user, false);
   assert.equal('teamMembers' in snapshot.company, false);
   assert.equal('pendingInvites' in snapshot.company, false);
+});
+
+test('scopes farm cache freshness meta key per user/company and includes it in logout cleanup', () => {
+  const userId = 'user-a';
+  const metaKey = getFarmCacheMetaKey(userId, 'company-a');
+
+  assert.notEqual(metaKey, getFarmCacheKey(userId, 'company-a'));
+  assert.notEqual(metaKey, getFarmCacheMetaKey('user-b', 'company-a'));
+  assert.notEqual(metaKey, getFarmCacheMetaKey(userId, 'company-b'));
+  assert.equal(isUserScopedCacheKey(metaKey, userId), true);
+  assert.equal(isUserScopedCacheKey(metaKey, 'user-b'), false);
+  assert.equal(isUserPendingWorkKey(metaKey, userId), false);
+});
+
+test('creates and validates farm cache freshness meta strictly by user, company, version, and timestamp', () => {
+  const syncedAt = 1_760_000_000_000;
+  const meta = createFarmCacheFreshnessMeta('user-a', 'company-a', syncedAt);
+  const raw = JSON.stringify(meta);
+
+  assert.deepEqual(parseFarmCacheFreshnessMeta(raw, 'user-a', 'company-a'), meta);
+  assert.equal(parseFarmCacheFreshnessMeta(raw, 'user-b', 'company-a'), null);
+  assert.equal(parseFarmCacheFreshnessMeta(raw, 'user-a', 'company-b'), null);
+  assert.equal(parseFarmCacheFreshnessMeta('{broken', 'user-a', 'company-a'), null);
+  assert.equal(parseFarmCacheFreshnessMeta(JSON.stringify({ ...meta, version: FARM_CACHE_VERSION + 1 }), 'user-a', 'company-a'), null);
+  assert.equal(parseFarmCacheFreshnessMeta(JSON.stringify({ ...meta, lastSyncedAt: 0 }), 'user-a', 'company-a'), null);
+  assert.equal(parseFarmCacheFreshnessMeta(JSON.stringify({ ...meta, lastSyncedAt: -5 }), 'user-a', 'company-a'), null);
 });

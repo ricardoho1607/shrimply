@@ -1,6 +1,7 @@
 export const FARM_CACHE_VERSION = 1;
 
 const FARM_CACHE_PREFIX = 'shrimply:farm-cache';
+const FARM_CACHE_META_PREFIX = 'shrimply:farm-cache-meta';
 const FARM_STARTUP_PREVIEW_PREFIX = 'shrimply:farm-startup-preview';
 const AUTH_BOOTSTRAP_PREFIX = 'shrimply:auth-bootstrap';
 const AUTH_BINDING_PREFIX = 'shrimply:auth-binding';
@@ -10,6 +11,9 @@ const encodeKeyPart = (value: string): string => encodeURIComponent(value);
 
 export const getFarmCacheKey = (userId: string, companyId: string): string =>
   `${FARM_CACHE_PREFIX}:v${FARM_CACHE_VERSION}:${encodeKeyPart(userId)}:${encodeKeyPart(companyId)}`;
+
+export const getFarmCacheMetaKey = (userId: string, companyId: string): string =>
+  `${FARM_CACHE_META_PREFIX}:v${FARM_CACHE_VERSION}:${encodeKeyPart(userId)}:${encodeKeyPart(companyId)}`;
 
 export const getFarmStartupPreviewKey = (userId: string, companyId: string): string =>
   `${FARM_STARTUP_PREVIEW_PREFIX}:v${FARM_CACHE_VERSION}:${encodeKeyPart(userId)}:${encodeKeyPart(companyId)}`;
@@ -30,6 +34,7 @@ export const isUserPendingWorkKey = (key: string, userId: string): boolean =>
 export const isUserScopedCacheKey = (key: string, userId: string): boolean => {
   const encodedUserId = encodeKeyPart(userId);
   return key.startsWith(`${FARM_CACHE_PREFIX}:v${FARM_CACHE_VERSION}:${encodedUserId}:`)
+    || key.startsWith(`${FARM_CACHE_META_PREFIX}:v${FARM_CACHE_VERSION}:${encodedUserId}:`)
     || key.startsWith(`${FARM_STARTUP_PREVIEW_PREFIX}:v${FARM_CACHE_VERSION}:${encodedUserId}:`)
     || key.startsWith(`${AUTH_BOOTSTRAP_PREFIX}:v${FARM_CACHE_VERSION}:${encodedUserId}:`)
     || key === getAuthBindingKey(userId)
@@ -53,6 +58,13 @@ export interface FarmCacheSnapshot {
   cachedAt: number;
   lastSyncedAt?: number;
   data: FarmCacheData;
+}
+
+export interface FarmCacheFreshnessMeta {
+  version: typeof FARM_CACHE_VERSION;
+  userId: string;
+  companyId: string;
+  lastSyncedAt: number;
 }
 
 export interface AuthBootstrapSnapshot {
@@ -122,6 +134,17 @@ export const createFarmCacheSnapshot = (
   data: toCacheSafeValue(data) as FarmCacheData,
 });
 
+export const createFarmCacheFreshnessMeta = (
+  userId: string,
+  companyId: string,
+  lastSyncedAt: number,
+): FarmCacheFreshnessMeta => ({
+  version: FARM_CACHE_VERSION,
+  userId,
+  companyId,
+  lastSyncedAt,
+});
+
 export const createAuthBootstrapSnapshot = (
   userId: string,
   companyId: string,
@@ -165,6 +188,26 @@ export const parseFarmCacheSnapshot = (
       || (data.currentTimeZone !== undefined && typeof data.currentTimeZone !== 'string')) return null;
 
     return parsed as unknown as FarmCacheSnapshot;
+  } catch {
+    return null;
+  }
+};
+
+export const parseFarmCacheFreshnessMeta = (
+  raw: string,
+  expectedUserId: string,
+  expectedCompanyId: string,
+): FarmCacheFreshnessMeta | null => {
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!isRecord(parsed)
+      || parsed.version !== FARM_CACHE_VERSION
+      || parsed.userId !== expectedUserId
+      || parsed.companyId !== expectedCompanyId
+      || typeof parsed.lastSyncedAt !== 'number'
+      || !Number.isFinite(parsed.lastSyncedAt)
+      || parsed.lastSyncedAt <= 0) return null;
+    return parsed as unknown as FarmCacheFreshnessMeta;
   } catch {
     return null;
   }
