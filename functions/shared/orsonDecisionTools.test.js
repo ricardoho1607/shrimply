@@ -1817,3 +1817,371 @@ test('changed technician block assignments invalidate a cached authorized pond s
   assert.deepEqual(result.missingEvidence, ['authorization_scope_changed']);
   assert.equal(result.items, undefined);
 });
+
+test('summarize_period_feed_and_cost: normalizes usage and pond active dates in bounded O(rows + ponds) work', async () => {
+  const pondCount = 24;
+  const days = 150;
+  const span = 30;
+  const dateFor = (i) => new Date(Date.UTC(2026, 0, i + 1)).toISOString().slice(0, 10);
+  const pondIdFor = (i) => `p${String(i).padStart(3, '0')}`;
+
+  let usageDateReads = 0;
+  let pondDateNormalizations = 0;
+
+  const ponds = Array.from({ length: pondCount }, (_, i) => {
+    const startUtc = new Date(`${dateFor(0)}T00:00:00Z`);
+    return {
+      id: pondIdFor(i),
+      cycleId: 'cycle',
+      pondCycleId: `cycle${i}`,
+      cycleStatus: 'active',
+      cycleStartedAt: {
+        toDate() {
+          pondDateNormalizations += 1;
+          return startUtc;
+        },
+      },
+      cycleEndedAt: null,
+      samplings: Array.from({ length: days }, (_, j) => ({
+        id: `${pondIdFor(i)}s${j}`,
+        date: dateFor(j),
+        cycleId: 'cycle',
+        feedData: { totalDailyFeed: 6, feedingResponse: 'normal' },
+      })),
+    };
+  });
+
+  const makeCountedRow = (base, dateVal) => {
+    const row = { ...base };
+    Object.defineProperty(row, 'date', {
+      get() {
+        usageDateReads += 1;
+        return dateVal;
+      },
+      enumerable: true,
+    });
+    return row;
+  };
+
+  const perItem = Math.ceil((days * pondCount) / 900);
+  const makeItems = (type, n) => Array.from({ length: n * perItem }, (_, i) => ({
+    id: `${type}${i}`,
+    unit: 'kg',
+    usageHistory: Array.from({ length: Math.min(900, days * pondCount - (i % perItem) * 900) }, (_, k) => {
+      const t = (i % perItem) * 900 + k;
+      const d = Math.floor(t / pondCount);
+      const p = t % pondCount;
+      return makeCountedRow({
+        id: `${type}${i}r${k}`,
+        pondId: pondIdFor(p),
+        pondCycleId: `cycle${p}`,
+        cycleId: 'cycle',
+        quantity: 6,
+        totalCost: 12,
+        currency: 'USD',
+      }, dateFor(d));
+    }),
+  }));
+
+  // Include shared farm-wide usage rows (no pondId/pondCycleId/cycleId) to guard against O(ponds * sharedRows) active-date re-reads.
+  const sharedRows = Array.from({ length: span }, (_, k) => makeCountedRow({
+    id: `shared-a-${k}`,
+    quantity: 1,
+    totalCost: 24,
+    currency: 'USD',
+  }, dateFor(days - span + k)));
+
+  const collections = {
+    ponds,
+    feeds: makeItems('f', 1),
+    additives: [...makeItems('a', 2), { id: 'a-shared', unit: 'kg', usageHistory: sharedRows }],
+    expenses: [],
+  };
+
+  const makeDb = (colls) => ({
+    collection: () => ({
+      doc: () => ({
+        collection: (name) => {
+          const docs = (colls[name] || []).map((item) => ({ id: item.id, data: () => item }));
+          const query = (cursor = 0, limit = 100) => ({
+            orderBy: () => query(cursor, limit),
+            startAfter: (last) => query(docs.indexOf(last) + 1, limit),
+            limit: (n) => query(cursor, n),
+            get: async () => ({ docs: docs.slice(cursor, cursor + limit) }),
+          });
+          return query();
+        },
+      }),
+    }),
+  });
+
+  const args = { startDate: dateFor(days - span), endDate: dateFor(days - 1) };
+  const context = {
+    db: makeDb(collections),
+    companyId: 'farm',
+    company: { timeZone: 'UTC', currency: 'USD' },
+    allowed: () => true,
+    timeZone: 'UTC',
+  };
+
+  const result = await summarizePeriodFeedAndCost(args, context);
+  const totalUsageRows = days * pondCount * 3 + span;
+
+  assert.equal(result.status, 'complete');
+  assert.equal(result.finance.feedUsageRecordCount, pondCount * span);
+  assert.equal(result.finance.consumedFeedCost, pondCount * span * 12);
+  assert.equal(result.finance.consumedAdditiveCost, pondCount * span * 24 + span * 24);
+  assert.ok(
+    usageDateReads <= totalUsageRows,
+    `Expected at most 1 date read per usage row (${totalUsageRows}), got ${usageDateReads}`,
+  );
+  assert.ok(
+    pondDateNormalizations <= pondCount * 4,
+    `Expected O(ponds) pond active-date normalizations (<= ${pondCount * 4}), got ${pondDateNormalizations}`,
+  );
+
+  // Truncated item (> 1000 rows) must also normalize each row date at most once and keep the latest 1000 by (date, id).
+  usageDateReads = 0;
+  const truncatedRows = Array.from({ length: 1050 }, (_, idx) => {
+    const rev = 1049 - idx;
+    const d = dateFor(rev % days);
+    return makeCountedRow({
+      id: `tr-${String(rev).padStart(4, '0')}`,
+      pondId: pondIdFor(0),
+      pondCycleId: 'cycle0',
+      cycleId: 'cycle',
+      quantity: 1,
+      totalCost: 2,
+      currency: 'USD',
+    }, d);
+  });
+  const truncResult = await summarizePeriodFeedAndCost(args, {
+    ...context,
+    db: makeDb({ ponds: [ponds[0]], feeds: [{ id: 'f-trunc', unit: 'kg', usageHistory: truncatedRows }], additives: [], expenses: [] }),
+  });
+  assert.equal(truncResult.retrieval.usageHistoryTruncated, true);
+  assert.equal(truncResult.status, 'partial');
+  assert.equal(truncResult.finance.feedUsageRecordCount, 210);
+  assert.equal(truncResult.finance.recordedConsumedFeedCost, 420);
+  assert.ok(
+    usageDateReads <= truncatedRows.length,
+    `Expected at most 1 date read per truncated row (${truncatedRows.length}), got ${usageDateReads}`,
+  );
+
+  // Decision output budget on 24 ponds must remain enforced unchanged.
+  const fullBudgeted = await executeDecisionTool('summarize_period_feed_and_cost', args, context);
+  assert.equal(fullBudgeted.status, 'insufficient_data');
+  assert.deepEqual(fullBudgeted.missingEvidence, ['decision_output_budget_exceeded']);
+});
+
+test('summarize_period_feed_and_cost: preserves exact edge-case behavior for shared, undated, malformed, voided, transfer, return, currency, scoped, and failed inputs', async () => {
+  const basePonds = {
+    'p-active': {
+      pondName: 'Active Pond',
+      blockId: 'blk-1',
+      cycleId: 'cyc-main',
+      pondCycleId: 'pc-active',
+      cycleStatus: 'active',
+      cycleStartedAt: '2026-09-01',
+      samplings: [
+        { id: 's1', date: '2026-09-02', cycleId: 'cyc-main', feedData: { totalDailyFeed: 10 } },
+      ],
+    },
+    'p-other': {
+      pondName: 'Other Block Pond',
+      blockId: 'blk-2',
+      cycleId: 'cyc-main',
+      pondCycleId: 'pc-other',
+      cycleStatus: 'active',
+      cycleStartedAt: '2026-09-01',
+      samplings: [
+        { id: 's2', date: '2026-09-02', cycleId: 'cyc-main', feedData: { totalDailyFeed: 8 } },
+      ],
+    },
+    'p-future': {
+      pondName: 'Not Yet Started Pond',
+      blockId: 'blk-2',
+      cycleId: 'cyc-main',
+      pondCycleId: 'pc-future',
+      cycleStatus: 'active',
+      cycleStartedAt: '2026-09-05',
+      samplings: [],
+    },
+    'p-ended': {
+      pondName: 'Ended Without Date Pond',
+      blockId: 'blk-2',
+      cycleId: 'cyc-main',
+      pondCycleId: 'pc-ended',
+      cycleStatus: 'ended',
+      cycleStartedAt: '2026-08-01',
+      cycleEndedAt: null,
+      samplings: [],
+    },
+    'p-closed': {
+      pondName: 'Ended Before Period Pond',
+      blockId: 'blk-2',
+      cycleId: 'cyc-main',
+      pondCycleId: 'pc-closed',
+      cycleStatus: 'ended',
+      cycleStartedAt: '2026-08-01',
+      cycleEndedAt: '2026-09-01',
+      samplings: [],
+    },
+  };
+
+  const baseFeeds = {
+    'feed-main': {
+      unit: 'kg',
+      usageHistory: [
+        // Direct pond match with timezone-shifted UTC ISO timestamp (2026-09-01T20:00:00Z -> 2026-09-02 in Asia/Jakarta)
+        { id: 'u1', date: '2026-09-01T20:00:00Z', pondId: 'p-active', pondCycleId: 'pc-active', cycleId: 'cyc-main', quantity: 10, totalCost: 20, currency: 'USD' },
+        // Recorded return via Firestore Timestamp-like toDate()
+        { id: 'u2', date: { toDate: () => new Date('2026-09-02T05:00:00Z') }, pondId: 'p-active', pondCycleId: 'pc-active', quantity: -2, totalCost: -4, type: 'return', currency: 'USD' },
+        // pondCycleId-only match via seconds timestamp
+        { id: 'u3', date: { seconds: Math.floor(Date.parse('2026-09-02T06:00:00Z') / 1000) }, pondCycleId: 'pc-other', quantity: 5, unitPrice: 3, currency: 'USD' },
+        // cycleId-only shared across active ponds on 2026-09-02 (p-active and p-other only -> 30 / 2 = 15 each)
+        { id: 'u4', date: new Date('2026-09-02T07:00:00Z'), cycleId: 'cyc-main', quantity: 10, totalCost: 30, currency: 'USD' },
+        // Farm-wide shared unattributed record (p-active and p-other only -> 10 / 2 = 5 each)
+        { id: 'u5', date: '2026-09-02', quantity: 4, totalCost: 10, currency: 'USD' },
+        // Excluded rows: voided, isVoid, transfer, treatmentMixProduction, undated, malformed, stale cycle, out-of-range
+        { id: 'x1', date: '2026-09-02', pondId: 'p-active', quantity: 9, totalCost: 99, voided: true, currency: 'USD' },
+        { id: 'x2', date: '2026-09-02', pondId: 'p-active', quantity: 9, totalCost: 99, isVoid: true, currency: 'USD' },
+        { id: 'x3', date: '2026-09-02', pondId: 'p-active', quantity: 9, totalCost: 99, transfer: true, currency: 'USD' },
+        { id: 'x4', date: '2026-09-02', pondId: 'p-active', quantity: 9, totalCost: 99, source: 'treatmentMixProduction', currency: 'USD' },
+        { id: 'x5', date: null, pondId: 'p-active', quantity: 9, totalCost: 99, currency: 'USD' },
+        { id: 'x6', date: 'not-a-date', pondId: 'p-active', quantity: 9, totalCost: 99, currency: 'USD' },
+        { id: 'x7', date: '2026-02-30', pondId: 'p-active', quantity: 9, totalCost: 99, currency: 'USD' },
+        { id: 'x8', date: '2026-09-02', pondId: 'p-active', pondCycleId: 'pc-stale', quantity: 9, totalCost: 99, currency: 'USD' },
+        { id: 'x9', date: '2026-09-01', pondId: 'p-active', pondCycleId: 'pc-active', quantity: 9, totalCost: 99, currency: 'USD' },
+        null,
+      ],
+    },
+  };
+
+  const baseAdditives = {
+    'add-main': {
+      unit: 'kg',
+      usageHistory: [
+        // Explicit zero cost
+        { id: 'a1', date: '2026-09-02', pondId: 'p-active', pondCycleId: 'pc-active', quantity: 0, totalCost: 0, currency: 'USD' },
+        // Shared unattributed additive split across p-active & p-other (12 / 2 = 6 each)
+        { id: 'a2', date: '2026-09-02', quantity: 2, totalCost: 12, currency: 'USD' },
+      ],
+    },
+  };
+
+  const db = buildMockDb({ ponds: { 'farm-1': basePonds }, feeds: { 'farm-1': baseFeeds }, additives: { 'farm-1': baseAdditives }, expenses: { 'farm-1': {} } });
+  const args = { startDate: '2026-09-02', endDate: '2026-09-02' };
+
+  // 1. Full company view with configured USD currency
+  const fullRes = await summarizePeriodFeedAndCost(args, {
+    db,
+    companyId: 'farm-1',
+    company: { timeZone: 'Asia/Jakarta', currency: 'USD' },
+    allowed: () => true,
+    timeZone: 'Asia/Jakarta',
+  });
+  const activePondRow = fullRes.ponds.find((p) => p.pondId === 'p-active');
+  const otherPondRow = fullRes.ponds.find((p) => p.pondId === 'p-other');
+  const futurePondRow = fullRes.ponds.find((p) => p.pondId === 'p-future');
+  const endedPondRow = fullRes.ponds.find((p) => p.pondId === 'p-ended');
+  const closedPondRow = fullRes.ponds.find((p) => p.pondId === 'p-closed');
+
+  // p-active feed: 20 (u1) - 4 (u2) + 15 (u4/2) + 5 (u5/2) = 36
+  assert.equal(activePondRow.finance.consumedFeedCost, 36);
+  assert.equal(activePondRow.finance.feedUsageRecordCount, 4);
+  // p-other feed: 15 (u3) + 15 (u4/2) + 5 (u5/2) = 35
+  assert.equal(otherPondRow.finance.consumedFeedCost, 35);
+  assert.equal(otherPondRow.finance.feedUsageRecordCount, 3);
+  // Inactive / future / ended ponds get no shared unattributed feed cost
+  assert.equal(futurePondRow.finance.recordedConsumedFeedCost, null);
+  assert.equal(endedPondRow.finance.recordedConsumedFeedCost, null);
+  assert.equal(closedPondRow.finance.recordedConsumedFeedCost, null);
+  assert.equal(fullRes.finance.feedUsageRecordCount, 5);
+  assert.equal(fullRes.finance.recordedConsumedFeedCost, 71);
+  assert.equal(fullRes.finance.recordedConsumedAdditiveCost, 12);
+
+  // 2. Enterprise technician scoped to blk-1: shared usage still divides by ALL active company ponds (2), not just assigned pond (1)
+  const scopedRes = await summarizePeriodFeedAndCost(args, {
+    db,
+    companyId: 'farm-1',
+    company: { timeZone: 'Asia/Jakarta', currency: 'USD' },
+    allowed: () => true,
+    enterpriseScoped: true,
+    scopedData: async (dataset, raw) => (dataset === 'ponds' && raw.blockId !== 'blk-1' ? null : raw),
+    timeZone: 'Asia/Jakarta',
+  });
+  assert.equal(scopedRes.ponds.length, 1);
+  assert.equal(scopedRes.ponds[0].pondId, 'p-active');
+  assert.equal(scopedRes.ponds[0].finance.consumedFeedCost, 36);
+  assert.equal(scopedRes.finance.recordedConsumedAdditiveCost, 6);
+  assert.equal(scopedRes.farmTotal.available, false);
+
+  // 3. Configured currency mismatch & invalid negative non-return cost
+  const mixedDb = buildMockDb({
+    ponds: { 'farm-1': { 'p-active': basePonds['p-active'] } },
+    feeds: {
+      'farm-1': {
+        'feed-mix': {
+          unit: 'kg',
+          usageHistory: [
+            { id: 'm1', date: '2026-09-02', pondId: 'p-active', pondCycleId: 'pc-active', quantity: 5, totalCost: 10, currency: 'USD' },
+            { id: 'm2', date: '2026-09-02', pondId: 'p-active', pondCycleId: 'pc-active', quantity: 5, totalCost: 100000, currency: 'IDR' },
+            { id: 'm3', date: '2026-09-02', pondId: 'p-active', pondCycleId: 'pc-active', quantity: 5, totalCost: -5, currency: 'USD' },
+          ],
+        },
+      },
+    },
+    additives: { 'farm-1': {} },
+    expenses: { 'farm-1': {} },
+  });
+  const configuredMixed = await summarizePeriodFeedAndCost(args, {
+    db: mixedDb,
+    companyId: 'farm-1',
+    company: { timeZone: 'UTC', currency: 'USD' },
+    allowed: () => true,
+  });
+  assert.equal(configuredMixed.finance.consumedFeedCost, null);
+  assert.equal(configuredMixed.finance.partialConsumedFeedCostSubtotal, 10);
+  assert.equal(configuredMixed.finance.feedUsageRecordsMissingCost, 1);
+
+  const unconfiguredMixed = await summarizePeriodFeedAndCost(args, {
+    db: mixedDb,
+    companyId: 'farm-1',
+    company: { timeZone: 'UTC' },
+    allowed: () => true,
+  });
+  assert.equal(unconfiguredMixed.finance.recordedConsumedFeedCost, null);
+
+  // 4. Failed Firestore read degrades cleanly to partial retrieval
+  const failingDb = {
+    collection: (c) => ({
+      doc: (id) => ({
+        collection: (sub) => {
+          if (sub === 'feeds') {
+            return {
+              orderBy: () => ({ limit: () => ({ get: async () => { throw new Error('Firestore transient error'); } }) }),
+            };
+          }
+          return db.collection(c).doc(id).collection(sub);
+        },
+      }),
+    }),
+  };
+  const failedRes = await summarizePeriodFeedAndCost(args, {
+    db: failingDb,
+    companyId: 'farm-1',
+    company: { timeZone: 'Asia/Jakarta', currency: 'USD' },
+    allowed: () => true,
+    timeZone: 'Asia/Jakarta',
+  });
+  assert.equal(failedRes.retrieval.feedsReadFailed, true);
+  assert.equal(failedRes.retrieval.complete, false);
+  assert.equal(failedRes.status, 'partial');
+
+  // 5. Denied permission throws Not permitted
+  await assert.rejects(
+    summarizePeriodFeedAndCost(args, { db, companyId: 'farm-1', company: {}, allowed: () => false }),
+    /Not permitted/,
+  );
+});
