@@ -652,14 +652,204 @@ const pdfPhraseByEnglish = new Map(sortedPhrases.map((phrase) => [phrase.en, phr
 const replaceablePdfPhrases = sortedPhrases.filter(
   (phrase) => !isStandalonePdfWord(phrase.en) || INLINE_STANDALONE_PDF_TERMS.has(phrase.en),
 );
-const pdfPhraseReplacementPattern = new RegExp(
-  replaceablePdfPhrases
-    .map((phrase) => INLINE_STANDALONE_PDF_TERMS.has(phrase.en)
-      ? `\\b${escapePdfPhraseRegExp(phrase.en)}\\b`
-      : escapePdfPhraseRegExp(phrase.en))
-    .join('|'),
-  'g',
-);
+
+interface PhraseTrieNode {
+  children: Map<string, PhraseTrieNode>;
+  end: boolean;
+}
+
+const buildPhraseTriePattern = (phrases: string[]): string => {
+  const root: PhraseTrieNode = { children: new Map(), end: false };
+  for (const phrase of phrases) {
+    let node = root;
+    for (let i = 0; i < phrase.length; i += 1) {
+      const ch = phrase[i];
+      let next = node.children.get(ch);
+      if (!next) {
+        next = { children: new Map(), end: false };
+        node.children.set(ch, next);
+      }
+      node = next;
+    }
+    node.end = true;
+  }
+
+  const serialize = (node: PhraseTrieNode): string => {
+    let prefix = '';
+    let current = node;
+    while (!current.end && current.children.size === 1) {
+      const [ch, next] = current.children.entries().next().value as [string, PhraseTrieNode];
+      prefix += escapePdfPhraseRegExp(ch);
+      current = next;
+    }
+    if (current.children.size === 0) return prefix;
+    const branches: string[] = [];
+    for (const [ch, child] of current.children.entries()) {
+      branches.push(escapePdfPhraseRegExp(ch) + serialize(child));
+    }
+    branches.sort((a, b) => b.length - a.length);
+    if (branches.length === 1) {
+      return current.end ? `${prefix}(?:${branches[0]})?` : `${prefix}${branches[0]}`;
+    }
+    return current.end ? `${prefix}(?:${branches.join('|')})?` : `${prefix}(?:${branches.join('|')})`;
+  };
+
+  return serialize(root);
+};
+
+// Every standalone term is pure [A-Za-z]+ and every plain phrase contains a non-letter character,
+// so whenever both could match at the same index, the plain phrase is strictly longer.
+// Placing the plain trie before \b(?:standaloneTrie)\b preserves exact longest-match priority.
+const buildPdfPhraseReplacementPattern = (): RegExp => {
+  const plainPhrases: string[] = [];
+  const standalonePhrases: string[] = [];
+  for (const phrase of replaceablePdfPhrases) {
+    if (INLINE_STANDALONE_PDF_TERMS.has(phrase.en)) standalonePhrases.push(phrase.en);
+    else plainPhrases.push(phrase.en);
+  }
+  const parts: string[] = [];
+  if (plainPhrases.length > 0) parts.push(buildPhraseTriePattern(plainPhrases));
+  if (standalonePhrases.length > 0) parts.push(`\\b(?:${buildPhraseTriePattern(standalonePhrases)})\\b`);
+  return new RegExp(parts.length > 1 ? `(?:${parts.join('|')})` : (parts[0] ?? '(?!)'), 'g');
+};
+
+const pdfPhraseReplacementPattern = buildPdfPhraseReplacementPattern();
+
+const ASCII_LETTER_PATTERN = /[A-Za-z]/;
+const OVERWATCH_TEXT_PATTERN =
+  /^(\s*)Plankton Overwatch:\s*(.+?)\.\s+(Review the saved evidence and next action for elevated ponds before changing feed or water management\.|No high or critical plankton state is currently saved for the selected ponds\.)(\s*)$/;
+const OVERWATCH_STATE_PATTERN = /\b(INSUFFICIENT|STABLE|WATCH|HIGH|CRITICAL)\b/g;
+const CURRENT_VS_PATTERN = /^(\s*)Current vs (.+?)(\s*)$/;
+const CLOSURE_COUNT_PATTERN = /^(\s*)(\d+) non-harvest closures? recorded\.(\s*)$/;
+const HIGH_FCR_COUNT_PATTERN = /^(\s*)(\d+) ponds? exceeded the 1\.80 FCR review level\.(\s*)$/;
+const LOW_SURVIVAL_COUNT_PATTERN = /^(\s*)(\d+) ponds? finished below 75% actual survival\.(\s*)$/;
+const SAMPLING_COVERAGE_PATTERN = /^(\s*)(.+?)% of ponds have valid MBW sampling\.(\s*)$/;
+const MBW_MOVEMENT_PATTERN = /^(\s*)(.+?) g to (.+?) g(\s*)$/;
+const YIELD_TEXT_PATTERN = /^(\s*)(.+?) t\/ha yield(\s*)$/;
+const PAGE_OF_PATTERN = /^(\s*)Page\s+(\d+)\s+of\s+(\d+)(\s*)$/;
+const PROJECTION_SIZE_PATTERN = /^(\s*)Size (.+?) in (.+?) days; revenue (.+?)(\s*)$/;
+const DYNAMIC_TEXT_HINT_PATTERN =
+  /Plankton Overwatch:|Current vs | non-harvest closures? recorded\.| exceeded the 1\.80 FCR review level\.| finished below 75% actual survival\.|% of ponds have valid MBW sampling\.| g to | t\/ha yield|Page\s+\d+\s+of\s+\d+|Size .+ in .+ days; revenue /;
+
+const whitespaceWrappedTrimmedKeys = new Set<string>();
+for (const phrase of sortedPhrases) {
+  const trimmed = phrase.en.trim();
+  if (trimmed !== phrase.en) whitespaceWrappedTrimmedKeys.add(trimmed);
+}
+
+const safeExactPhraseByEnglish = new Map<string, PdfPhrase>();
+const safeTrimmedPhraseByEnglish = new Map<string, PdfPhrase>();
+for (const phrase of sortedPhrases) {
+  if (DYNAMIC_TEXT_HINT_PATTERN.test(phrase.en)) continue;
+  safeExactPhraseByEnglish.set(phrase.en, phrase);
+  if (isStandalonePdfWord(phrase.en) || !whitespaceWrappedTrimmedKeys.has(phrase.en)) {
+    safeTrimmedPhraseByEnglish.set(phrase.en, phrase);
+  }
+}
+
+const HTML_OPEN_TAG_WITHOUT_LANG_PATTERN = /<html(?![^>]*\blang=)([^>]*)>/i;
+const HTML_STYLE_OR_TEXT_PATTERN = /(<style\b[^>]*>[\s\S]*?<\/style>)|>([^<>]+)(?=<)/gi;
+const PER_CALL_TEXT_CACHE_LIMIT = 1024;
+const PER_CALL_TEXT_CACHE_MAX_LENGTH = 256;
+
+// Cache Intl formatters, never user data or farm records. Bound caches for long-running clients.
+const FORMATTER_CACHE_LIMIT = 128;
+const numberFormatters = new Map<string, Intl.NumberFormat>();
+const dateFormatters = new Map<string, Intl.DateTimeFormat>();
+const dateTimeFormatters = new Map<string, Intl.DateTimeFormat>();
+
+const DEFAULT_PDF_DATE_OPTIONS: Intl.DateTimeFormatOptions = {
+  year: 'numeric',
+  month: 'short',
+  day: 'numeric',
+};
+const DEFAULT_PDF_DATE_UTC_OPTIONS: Intl.DateTimeFormatOptions = {
+  year: 'numeric',
+  month: 'short',
+  day: 'numeric',
+  timeZone: 'UTC',
+};
+const DEFAULT_PDF_DATE_TIME_OPTIONS: Intl.DateTimeFormatOptions = {
+  year: 'numeric',
+  month: 'long',
+  day: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+};
+const DATE_ONLY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+
+const setBoundedCache = <T,>(cache: Map<string, T>, key: string, value: T): T => {
+  if (cache.size >= FORMATTER_CACHE_LIMIT) {
+    const oldestKey = cache.keys().next().value;
+    if (oldestKey !== undefined) cache.delete(oldestKey);
+  }
+  cache.set(key, value);
+  return value;
+};
+
+const getRuntimeTimeZoneKey = (): string =>
+  typeof process !== 'undefined' && typeof process.env?.TZ === 'string' ? process.env.TZ : '';
+
+const buildIntlOptionsCacheKey = (
+  locale: string,
+  options?: Record<string, unknown>,
+  extraKey = '',
+): string => {
+  let key = extraKey ? `${locale}|tz=${extraKey}` : locale;
+  if (!options) return key;
+  const optionKeys = Object.keys(options);
+  const len = optionKeys.length;
+  if (len === 0) return key;
+  if (len === 1) {
+    const k0 = optionKeys[0];
+    const v0 = options[k0];
+    return v0 === undefined ? key : `${key}|${k0}:${typeof v0}:${String(v0)}`;
+  }
+  if (len === 2) {
+    let k0 = optionKeys[0];
+    let k1 = optionKeys[1];
+    if (k0 > k1) {
+      const tmp = k0;
+      k0 = k1;
+      k1 = tmp;
+    }
+    const v0 = options[k0];
+    const v1 = options[k1];
+    if (v0 !== undefined) key += `|${k0}:${typeof v0}:${String(v0)}`;
+    if (v1 !== undefined) key += `|${k1}:${typeof v1}:${String(v1)}`;
+    return key;
+  }
+  optionKeys.sort();
+  for (let i = 0; i < len; i += 1) {
+    const optionKey = optionKeys[i];
+    const optionValue = options[optionKey];
+    if (optionValue !== undefined) {
+      key += `|${optionKey}:${typeof optionValue}:${String(optionValue)}`;
+    }
+  }
+  return key;
+};
+
+const hasDateComponent = (options: Intl.DateTimeFormatOptions): boolean =>
+  options.weekday !== undefined ||
+  options.year !== undefined ||
+  options.month !== undefined ||
+  options.day !== undefined ||
+  options.dateStyle !== undefined;
+
+const hasTimeComponent = (options: Intl.DateTimeFormatOptions): boolean =>
+  options.dayPeriod !== undefined ||
+  options.hour !== undefined ||
+  options.minute !== undefined ||
+  options.second !== undefined ||
+  options.fractionalSecondDigits !== undefined ||
+  options.timeStyle !== undefined;
+
+const canUseCachedDateFormatter = (options: Intl.DateTimeFormatOptions): boolean =>
+  options.timeStyle === undefined && (!hasTimeComponent(options) || hasDateComponent(options));
+
+const canUseCachedDateTimeFormatter = (options: Intl.DateTimeFormatOptions): boolean =>
+  hasDateComponent(options) || hasTimeComponent(options);
 
 const PDF_OVERWATCH_RISK_COPY: Record<Exclude<PdfLanguage, 'en'>, {
   title: string;
@@ -746,97 +936,98 @@ export const normalizePdfLanguage = (language?: string | null): PdfLanguage =>
 export const getPdfLocale = (language?: string | null): string =>
   PDF_LOCALES[normalizePdfLanguage(language)];
 
-export const localizePdfText = (value: string, language?: string | null): string => {
-  const normalized = normalizePdfLanguage(language);
-  if (normalized === 'en' || !value) return value;
-
-  const overwatchMatch = value.match(
-    /^(\s*)Plankton Overwatch:\s*(.+?)\.\s+(Review the saved evidence and next action for elevated ponds before changing feed or water management\.|No high or critical plankton state is currently saved for the selected ponds\.)(\s*)$/,
-  );
-  if (overwatchMatch) {
-    const [, leading, statuses, conclusion, trailing] = overwatchMatch;
-    const copy = PDF_OVERWATCH_RISK_COPY[normalized];
-    const localizedStatuses = statuses.replace(
-      /\b(INSUFFICIENT|STABLE|WATCH|HIGH|CRITICAL)\b/g,
-      (state) => copy.states[state] || state,
-    );
-    const localizedConclusion = conclusion.startsWith('Review') ? copy.elevated : copy.normal;
-    return `${leading}${copy.title}: ${localizedStatuses}. ${localizedConclusion}${trailing}`;
-  }
-
-  const cycleCopy = PDF_CYCLE_REPORT_DYNAMIC_COPY[normalized];
-  const currentVsMatch = value.match(/^(\s*)Current vs (.+?)(\s*)$/);
-  if (currentVsMatch) {
-    const [, leading, cycleName, trailing] = currentVsMatch;
-    return `${leading}${cycleCopy.currentVs(cycleName)}${trailing}`;
-  }
-
-  const closureCountMatch = value.match(/^(\s*)(\d+) non-harvest closures? recorded\.(\s*)$/);
-  if (closureCountMatch) {
-    const [, leading, count, trailing] = closureCountMatch;
-    return `${leading}${cycleCopy.closureCount(count)}${trailing}`;
-  }
-
-  const highFcrCountMatch = value.match(/^(\s*)(\d+) ponds? exceeded the 1\.80 FCR review level\.(\s*)$/);
-  if (highFcrCountMatch) {
-    const [, leading, count, trailing] = highFcrCountMatch;
-    return `${leading}${cycleCopy.highFcrCount(count)}${trailing}`;
-  }
-
-  const lowSurvivalCountMatch = value.match(/^(\s*)(\d+) ponds? finished below 75% actual survival\.(\s*)$/);
-  if (lowSurvivalCountMatch) {
-    const [, leading, count, trailing] = lowSurvivalCountMatch;
-    return `${leading}${cycleCopy.lowSurvivalCount(count)}${trailing}`;
-  }
-
-  const samplingCoverageMatch = value.match(/^(\s*)(.+?)% of ponds have valid MBW sampling\.(\s*)$/);
-  if (samplingCoverageMatch) {
-    const [, leading, coverage, trailing] = samplingCoverageMatch;
-    return `${leading}${cycleCopy.samplingCoverage(coverage)}${trailing}`;
-  }
-
-  const mbwMovementMatch = value.match(/^(\s*)(.+?) g to (.+?) g(\s*)$/);
-  if (mbwMovementMatch) {
-    const [, leading, previous, current, trailing] = mbwMovementMatch;
-    return `${leading}${cycleCopy.mbwMovement(previous, current)}${trailing}`;
-  }
-
-  const yieldMatch = value.match(/^(\s*)(.+?) t\/ha yield(\s*)$/);
-  if (yieldMatch) {
-    const [, leading, amount, trailing] = yieldMatch;
-    return `${leading}${cycleCopy.yield(amount)}${trailing}`;
-  }
-
-  const pageMatch = value.match(/^(\s*)Page\s+(\d+)\s+of\s+(\d+)(\s*)$/);
-  if (pageMatch) {
-    const [, leading, current, total, trailing] = pageMatch;
-    const pageText: Record<Exclude<PdfLanguage, 'en'>, string> = {
-      id: `Halaman ${current} dari ${total}`,
-      th: `หน้า ${current} จาก ${total}`,
-      vi: `Trang ${current} / ${total}`,
-      zh: `第 ${current} 页，共 ${total} 页`,
-    };
-    return `${leading}${pageText[normalized]}${trailing}`;
-  }
-
-  const projectionSizeMatch = value.match(/^(\s*)Size (.+?) in (.+?) days; revenue (.+?)(\s*)$/);
-  if (projectionSizeMatch) {
-    const [, leading, size, days, revenue, trailing] = projectionSizeMatch;
-    const projectionText: Record<Exclude<PdfLanguage, 'en'>, string> = {
-      id: `Ukuran ${size} dalam ${days} hari; pendapatan ${revenue}`,
-      th: `ขนาด ${size} ใน ${days} วัน; รายได้ ${revenue}`,
-      vi: `Cỡ ${size} trong ${days} ngày; doanh thu ${revenue}`,
-      zh: `规格 ${size}，用时 ${days} 天；收入 ${revenue}`,
-    };
-    return `${leading}${projectionText[normalized]}${trailing}`;
-  }
+const localizePdfTextNormalized = (value: string, normalized: Exclude<PdfLanguage, 'en'>): string => {
+  const directPhrase = safeExactPhraseByEnglish.get(value);
+  if (directPhrase) return directPhrase[normalized];
 
   const trimmed = value.trim();
-  const exactPhrase = pdfPhraseByEnglish.get(trimmed);
-  if (exactPhrase && isStandalonePdfWord(exactPhrase.en)) {
-    const leadingWhitespace = value.match(/^\s*/)?.[0] ?? '';
-    const trailingWhitespace = value.match(/\s*$/)?.[0] ?? '';
-    return `${leadingWhitespace}${exactPhrase[normalized]}${trailingWhitespace}`;
+  if (trimmed.length !== value.length) {
+    const trimmedPhrase = safeTrimmedPhraseByEnglish.get(trimmed);
+    if (trimmedPhrase) {
+      const start = value.indexOf(trimmed);
+      return `${value.slice(0, start)}${trimmedPhrase[normalized]}${value.slice(start + trimmed.length)}`;
+    }
+  }
+
+  if (DYNAMIC_TEXT_HINT_PATTERN.test(value)) {
+    const overwatchMatch = value.match(OVERWATCH_TEXT_PATTERN);
+    if (overwatchMatch) {
+      const [, leading, statuses, conclusion, trailing] = overwatchMatch;
+      const copy = PDF_OVERWATCH_RISK_COPY[normalized];
+      const localizedStatuses = statuses.replace(
+        OVERWATCH_STATE_PATTERN,
+        (state) => copy.states[state] || state,
+      );
+      const localizedConclusion = conclusion.startsWith('Review') ? copy.elevated : copy.normal;
+      return `${leading}${copy.title}: ${localizedStatuses}. ${localizedConclusion}${trailing}`;
+    }
+
+    const cycleCopy = PDF_CYCLE_REPORT_DYNAMIC_COPY[normalized];
+    const currentVsMatch = value.match(CURRENT_VS_PATTERN);
+    if (currentVsMatch) {
+      const [, leading, cycleName, trailing] = currentVsMatch;
+      return `${leading}${cycleCopy.currentVs(cycleName)}${trailing}`;
+    }
+
+    const closureCountMatch = value.match(CLOSURE_COUNT_PATTERN);
+    if (closureCountMatch) {
+      const [, leading, count, trailing] = closureCountMatch;
+      return `${leading}${cycleCopy.closureCount(count)}${trailing}`;
+    }
+
+    const highFcrCountMatch = value.match(HIGH_FCR_COUNT_PATTERN);
+    if (highFcrCountMatch) {
+      const [, leading, count, trailing] = highFcrCountMatch;
+      return `${leading}${cycleCopy.highFcrCount(count)}${trailing}`;
+    }
+
+    const lowSurvivalCountMatch = value.match(LOW_SURVIVAL_COUNT_PATTERN);
+    if (lowSurvivalCountMatch) {
+      const [, leading, count, trailing] = lowSurvivalCountMatch;
+      return `${leading}${cycleCopy.lowSurvivalCount(count)}${trailing}`;
+    }
+
+    const samplingCoverageMatch = value.match(SAMPLING_COVERAGE_PATTERN);
+    if (samplingCoverageMatch) {
+      const [, leading, coverage, trailing] = samplingCoverageMatch;
+      return `${leading}${cycleCopy.samplingCoverage(coverage)}${trailing}`;
+    }
+
+    const mbwMovementMatch = value.match(MBW_MOVEMENT_PATTERN);
+    if (mbwMovementMatch) {
+      const [, leading, previous, current, trailing] = mbwMovementMatch;
+      return `${leading}${cycleCopy.mbwMovement(previous, current)}${trailing}`;
+    }
+
+    const yieldMatch = value.match(YIELD_TEXT_PATTERN);
+    if (yieldMatch) {
+      const [, leading, amount, trailing] = yieldMatch;
+      return `${leading}${cycleCopy.yield(amount)}${trailing}`;
+    }
+
+    const pageMatch = value.match(PAGE_OF_PATTERN);
+    if (pageMatch) {
+      const [, leading, current, total, trailing] = pageMatch;
+      const pageText: Record<Exclude<PdfLanguage, 'en'>, string> = {
+        id: `Halaman ${current} dari ${total}`,
+        th: `หน้า ${current} จาก ${total}`,
+        vi: `Trang ${current} / ${total}`,
+        zh: `第 ${current} 页，共 ${total} 页`,
+      };
+      return `${leading}${pageText[normalized]}${trailing}`;
+    }
+
+    const projectionSizeMatch = value.match(PROJECTION_SIZE_PATTERN);
+    if (projectionSizeMatch) {
+      const [, leading, size, days, revenue, trailing] = projectionSizeMatch;
+      const projectionText: Record<Exclude<PdfLanguage, 'en'>, string> = {
+        id: `Ukuran ${size} dalam ${days} hari; pendapatan ${revenue}`,
+        th: `ขนาด ${size} ใน ${days} วัน; รายได้ ${revenue}`,
+        vi: `Cỡ ${size} trong ${days} ngày; doanh thu ${revenue}`,
+        zh: `规格 ${size}，用时 ${days} 天；收入 ${revenue}`,
+      };
+      return `${leading}${projectionText[normalized]}${trailing}`;
+    }
   }
 
   return value.replace(
@@ -845,45 +1036,119 @@ export const localizePdfText = (value: string, language?: string | null): string
   );
 };
 
+export const localizePdfText = (value: string, language?: string | null): string => {
+  const normalized = normalizePdfLanguage(language);
+  if (normalized === 'en' || !value || !ASCII_LETTER_PATTERN.test(value)) return value;
+  return localizePdfTextNormalized(value, normalized);
+};
+
 export const localizePdfHtml = (html: string, language?: string | null): string => {
   const normalized = normalizePdfLanguage(language);
+  if (normalized === 'en') {
+    return html.replace(HTML_OPEN_TAG_WITHOUT_LANG_PATTERN, `<html lang="${normalized}"$1>`);
+  }
+
+  const seenText = new Map<string, string>();
   const localized = html.replace(
-    />([^<>]+)</g,
-    (match, text: string) => `>${localizePdfText(text, normalized)}<`,
+    HTML_STYLE_OR_TEXT_PATTERN,
+    (match, styleBlock: string | undefined, text: string | undefined) => {
+      if (styleBlock !== undefined || !text || !ASCII_LETTER_PATTERN.test(text)) {
+        return match;
+      }
+      const cached = seenText.get(text);
+      if (cached !== undefined) {
+        return cached === text ? match : `>${cached}`;
+      }
+      const translated = localizePdfTextNormalized(text, normalized);
+      if (seenText.size < PER_CALL_TEXT_CACHE_LIMIT && text.length <= PER_CALL_TEXT_CACHE_MAX_LENGTH) {
+        seenText.set(text, translated);
+      }
+      return translated === text ? match : `>${translated}`;
+    },
   );
 
-  return localized.replace(/<html(?![^>]*\blang=)([^>]*)>/i, `<html lang="${normalized}"$1>`);
+  return localized.replace(HTML_OPEN_TAG_WITHOUT_LANG_PATTERN, `<html lang="${normalized}"$1>`);
 };
 
 export const formatPdfDate = (
   value: string | number | Date,
   language?: string | null,
-  options: Intl.DateTimeFormatOptions = { year: 'numeric', month: 'short', day: 'numeric' },
+  options: Intl.DateTimeFormatOptions = DEFAULT_PDF_DATE_OPTIONS,
 ): string => {
   const date = value instanceof Date ? value : new Date(value);
   if (!Number.isFinite(date.getTime())) return '-';
-  const dateOnly = typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value);
-  return date.toLocaleDateString(getPdfLocale(language), dateOnly ? { ...options, timeZone: 'UTC' } : options);
+  const locale = getPdfLocale(language);
+  const dateOnly = typeof value === 'string' && DATE_ONLY_PATTERN.test(value);
+
+  if (options === DEFAULT_PDF_DATE_OPTIONS) {
+    const effectiveOptions = dateOnly ? DEFAULT_PDF_DATE_UTC_OPTIONS : DEFAULT_PDF_DATE_OPTIONS;
+    const key = dateOnly
+      ? `${locale}|default-date-utc`
+      : `${locale}|default-date|tz=${getRuntimeTimeZoneKey()}`;
+    const cached = dateFormatters.get(key);
+    if (cached) return cached.format(date);
+    return setBoundedCache(dateFormatters, key, new Intl.DateTimeFormat(locale, effectiveOptions)).format(date);
+  }
+
+  const effectiveOptions = dateOnly ? { ...options, timeZone: 'UTC' } : options;
+  if (!canUseCachedDateFormatter(effectiveOptions)) {
+    return date.toLocaleDateString(locale, effectiveOptions);
+  }
+
+  const key = buildIntlOptionsCacheKey(
+    locale,
+    effectiveOptions as Record<string, unknown>,
+    effectiveOptions.timeZone === undefined ? getRuntimeTimeZoneKey() : '',
+  );
+  const cached = dateFormatters.get(key);
+  if (cached) return cached.format(date);
+  return setBoundedCache(dateFormatters, key, new Intl.DateTimeFormat(locale, effectiveOptions)).format(date);
 };
 
 export const formatPdfDateTime = (
   value: string | number | Date,
   language?: string | null,
-  options: Intl.DateTimeFormatOptions = {
-    year: 'numeric',
-    month: 'long',
-    day: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  },
+  options: Intl.DateTimeFormatOptions = DEFAULT_PDF_DATE_TIME_OPTIONS,
 ): string => {
   const date = value instanceof Date ? value : new Date(value);
   if (!Number.isFinite(date.getTime())) return '-';
-  return date.toLocaleString(getPdfLocale(language), options);
+  const locale = getPdfLocale(language);
+
+  if (options === DEFAULT_PDF_DATE_TIME_OPTIONS) {
+    const key = `${locale}|default-datetime|tz=${getRuntimeTimeZoneKey()}`;
+    const cached = dateTimeFormatters.get(key);
+    if (cached) return cached.format(date);
+    return setBoundedCache(
+      dateTimeFormatters,
+      key,
+      new Intl.DateTimeFormat(locale, DEFAULT_PDF_DATE_TIME_OPTIONS),
+    ).format(date);
+  }
+
+  if (!canUseCachedDateTimeFormatter(options)) {
+    return date.toLocaleString(locale, options);
+  }
+
+  const key = buildIntlOptionsCacheKey(
+    locale,
+    options as Record<string, unknown>,
+    options.timeZone === undefined ? getRuntimeTimeZoneKey() : '',
+  );
+  const cached = dateTimeFormatters.get(key);
+  if (cached) return cached.format(date);
+  return setBoundedCache(dateTimeFormatters, key, new Intl.DateTimeFormat(locale, options)).format(date);
 };
 
 export const formatPdfNumber = (
   value: number,
   language?: string | null,
   options?: Intl.NumberFormatOptions,
-): string => new Intl.NumberFormat(getPdfLocale(language), options).format(Number.isFinite(value) ? value : 0);
+): string => {
+  const locale = getPdfLocale(language);
+  const key = options === undefined
+    ? locale
+    : buildIntlOptionsCacheKey(locale, options as Record<string, unknown>);
+  const cached = numberFormatters.get(key);
+  const formatter = cached ?? setBoundedCache(numberFormatters, key, new Intl.NumberFormat(locale, options));
+  return formatter.format(Number.isFinite(value) ? value : 0);
+};
