@@ -75,6 +75,7 @@ export const article: ResourceArticle = {
       heading: "Mengapa catatan mortalitas bukan sekadar formalitas administrasi",
       body: [
         "Mortalitas udang secara langsung mengubah jumlah individu hidup (standing stock) di dalam petak kolam. Ketika angka kematian terlewat atau tidak dicatat oleh teknisi lapangan, tambak mengalami fenomena 'biomassa semu' (phantom biomass), yaitu kondisi di mana sistem mengasumsikan kolam menampung jutaan ekor udang padahal ribuan ekor telah mati dan membusuk di dasar.",
+        "Kalau [udang vaname mati sedikit-sedikit setiap hari](/id/resources/udang-vaname-mati-lambat), bandingkan catatan anco dengan DO subuh sebelum menyimpulkan penyebabnya.",
         "Kalau kematian naik pelan dan otot ekor memutih atau memerah, baca [Kenapa tubuh udang vaname memerah dan apa itu penyakit Myo (IMNV)?](/id/resources/penyakit-myo-imnv-udang-vaname) untuk mencari tanda dan langkah pemeriksaan Myo.",
         "[Bagaimana cara menghitung FCR udang vaname?](/id/resources/fcr-shrimp-farming) Kalau dosis pakan tetap tinggi untuk udang yang sudah mati, pakan jadi terbuang dan FCR bisa naik.",
         "Di sisi lain, grafik angka kematian harian berfungsi sebagai sistem peringatan dini (early warning system). Kenaikan kematian dari 5 ekor per hari menjadi 20, 50, lalu 100 ekor per hari merupakan sinyal merah ancaman wabah penyakit yang jauh lebih informatif daripada sekadar melihat angka total tingkat kelangsungan hidup (SR) saat kolam dikeringkan di akhir panen.",

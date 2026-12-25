@@ -14,6 +14,7 @@ import { article as tdsd } from "./en_articles/penyakit-tdsd-udang-vaname";
 import { article as myo } from "./en_articles/penyakit-myo-imnv-udang-vaname";
 import { article as aeration } from "./en_articles/kincir-air-aerasi-tambak-udang-vaname";
 import { article as planktonDrop } from "./en_articles/plankton-drop-tambak-udang-vaname";
+import { article as runningMortality } from "./en_articles/udang-vaname-mati-lambat";
 import { article as blackGill } from "./en_articles/penyakit-insang-hitam-udang-vaname";
 import { article as shrimpSurfacing } from "./en_articles/udang-vaname-naik-ke-permukaan";
 import { article as partialHarvest } from "./en_articles/panen-parsial-udang-vaname";
@@ -1954,6 +1955,7 @@ export const resourceArticles: ResourceArticle[] = [
         heading: "Why mortality records are not optional",
         body: [
           "Mortality directly changes the estimated population in a pond. If losses are missed, biomass can be overstated, feed can be overissued, and FCR can look worse or better than reality.",
+          "If [a few shrimp die every day](/resources/udang-vaname-mati-lambat), compare tray records with dawn DO before deciding why.",
           "If deaths rise slowly and tail muscle turns white or red, read [Why do vannamei shrimp turn red, and what is Myo (IMNV)?](/resources/penyakit-myo-imnv-udang-vaname) for Myo signs and testing.",
           "Mortality is also an early warning signal. A small daily increase may matter more than a single isolated count if it continues across several days.",
         ],
@@ -2188,6 +2190,7 @@ export const resourceArticles: ResourceArticle[] = [
         heading: "What is EHP disease in vannamei shrimp?",
         body: [
           "EHP is a microsporidian parasite that damages the hepatopancreas, so your shrimp keep eating but absorb fewer nutrients and grow slowly.",
+          "If you see [persistent daily losses](/resources/udang-vaname-mati-lambat), check water quality and other infections too.",
           "It lives inside cells lining the tubules of this organ, which produces digestive enzymes, absorbs nutrients, stores fats and glycogen and helps break down toxins.",
           "You can miss EHP because it rarely causes sudden mass deaths like WSSV or AHPND. Sizes diverge, harvest biomass falls and feed conversion ratio (FCR) rises as each gram of growth takes more feed.",
           "Poor water cannot create EHP. Low oxygen before dawn and dirty bottoms stress shrimp and leave them vulnerable to secondary infections.",
@@ -2710,6 +2713,7 @@ export const resourceArticles: ResourceArticle[] = [
   { ...tdsd, author: { ...defaultResourceAuthor, type: "Organization" } },
   { ...myo, author: { ...defaultResourceAuthor, type: "Organization" } },
   { ...planktonDrop, author: { ...defaultResourceAuthor, name: "Tim Operasional Teknis Shrimply", type: "Organization" } },
+  { ...runningMortality, author: { ...defaultResourceAuthor, name: "Tim Operasional Teknis Shrimply", type: "Organization" } },
   { ...blackGill, author: { ...defaultResourceAuthor, name: "Tim Operasional Teknis Shrimply", type: "Organization" } },
   { ...shrimpSurfacing, author: { ...defaultResourceAuthor, name: "Tim Operasional Teknis Shrimply", type: "Organization" } },
   { ...aeration, author: { ...defaultResourceAuthor, type: "Organization" } },

@@ -50,6 +50,7 @@ export const article: ResourceArticle = {
       heading: "Bệnh EHP ở tôm thẻ chân trắng là gì?",
       body: [
         "EHP là vi bào tử trùng làm tổn thương gan tụy, khiến tôm của bạn vẫn ăn nhưng hấp thu kém và chậm lớn.",
+        "Nếu [tôm chết rải rác mỗi ngày](/vi/resources/udang-vaname-mati-lambat), hãy kiểm tra cả chất lượng nước và bệnh khác.",
         "Ký sinh trùng sống trong tế bào ống gan tụy. Cơ quan này tiết men tiêu hóa, hấp thu dưỡng chất, dự trữ chất béo và glycogen, đồng thời giúp khử độc.",
         "Bạn dễ bỏ sót EHP vì tôm thường không chết hàng loạt đột ngột như khi mắc WSSV hay AHPND. Tôm phân đàn, sinh khối thu hoạch giảm và hệ số chuyển đổi thức ăn (FCR) tăng vì mỗi gam tăng trọng cần nhiều thức ăn hơn.",
         "Nước xấu không sinh ra EHP. Thiếu oxy gần sáng và đáy bẩn khiến tôm bị stress, dễ nhiễm bệnh thứ phát.",

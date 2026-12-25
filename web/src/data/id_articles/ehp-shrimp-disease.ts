@@ -50,6 +50,7 @@ export const article: ResourceArticle = {
       heading: "Apa itu penyakit EHP pada udang vaname?",
       body: [
         "EHP adalah parasit mikrosporidia yang merusak hepatopankreas udang mu, jadi udang tetap makan tapi nutrisi tidak terserap dengan baik dan pertumbuhannya terhambat.",
+        "Kalau [udang mu mati sedikit-sedikit setiap hari](/id/resources/udang-vaname-mati-lambat), cek juga kualitas air dan kemungkinan infeksi lain.",
         "Parasit ini hidup di dalam sel saluran hepatopankreas. Organ ini menghasilkan enzim pencernaan, menyerap nutrisi, menyimpan lemak dan glikogen, serta membantu menetralkan racun.",
         "EHP sering luput karena biasanya tidak memicu kematian massal mendadak seperti WSSV atau AHPND. Ukuran makin timpang, biomassa panen turun dan rasio konversi pakan (FCR) naik karena butuh lebih banyak pakan untuk tiap gram pertambahan bobot.",
         "Air buruk tidak menciptakan EHP. Oksigen rendah menjelang subuh dan dasar kotor bikin udang stres dan lebih rentan terhadap infeksi sekunder.",
