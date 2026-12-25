@@ -199,7 +199,35 @@ test('orson daily delivery emulator concurrency, retry recovery and tenant isola
     // A failure after one notification write reuses the frozen manifest on retry.
     const companyCDoc = await db.doc(`companies/${companyIdC}`).get();
     const partialFailureDb = {
-      collection: (...args) => db.collection(...args),
+      collection: (name, ...args) => {
+        const coll = db.collection(name, ...args);
+        if (name !== 'notifications') return coll;
+        return new Proxy(coll, {
+          get(target, prop, receiver) {
+            if (prop === 'doc') {
+              return (...docArgs) => {
+                const ref = target.doc(...docArgs);
+                return new Proxy(ref, {
+                  get(refTarget, refProp, refReceiver) {
+                    if (refProp === 'create') {
+                      return (value, ...createArgs) => {
+                        if (value?.type === 'orson_daily_brief') {
+                          return Promise.reject(new Error('simulated failure after first notification'));
+                        }
+                        return refTarget.create(value, ...createArgs);
+                      };
+                    }
+                    const member = Reflect.get(refTarget, refProp, refReceiver);
+                    return typeof member === 'function' ? member.bind(refTarget) : member;
+                  },
+                });
+              };
+            }
+            const member = Reflect.get(target, prop, receiver);
+            return typeof member === 'function' ? member.bind(target) : member;
+          },
+        });
+      },
       doc: (...args) => db.doc(...args),
       runTransaction: (callback, ...args) => db.runTransaction((transaction) => callback({
         get: (ref) => transaction.get(ref),

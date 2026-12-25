@@ -3304,9 +3304,31 @@ const getCompanyInventoryForecasts = async (companyDoc) => {
   return forecasts.sort((a, b) => a.daysLeft - b.daysLeft);
 };
 
-const getNearbyActiveDiseaseReports = async (db, companyId, companyLocation) => {
-  if (!isValidLocation(companyLocation)) return [];
-  const sinceMs = Date.now() - (14 * DAY_MS);
+const normalizeActiveDiseaseReport = (doc, sinceMs = null) => {
+  const report = typeof doc?.data === "function" ? (doc.data() || {}) : (doc || {});
+  if (!isValidLocation(report.location)) return null;
+  if (report._normalized && typeof report.radiusKm === "number") {
+    return report;
+  }
+  const reportDate = toDate(report.reportDate || report.createdAt);
+  if (sinceMs != null && (!reportDate || reportDate.getTime() < sinceMs)) return null;
+  return {
+    _normalized: true,
+    id: doc?.id || report.id,
+    companyId: report.companyId,
+    location: report.location,
+    radiusKm: toNumber(report.notificationRadius) || 50,
+    diseaseName: report.diseaseName || "Disease report",
+    diseaseType: report.diseaseType || "unknown",
+    severity: report.severity || "medium",
+  };
+};
+
+const loadActiveDiseaseReports = async (db, options = {}) => {
+  const referenceMs = options?.now instanceof Date && !Number.isNaN(options.now.getTime())
+    ? options.now.getTime()
+    : Date.now();
+  const sinceMs = referenceMs - (14 * DAY_MS);
   const sinceTimestamp = admin.firestore.Timestamp.fromMillis(sinceMs);
   let query = db.collection("diseaseReports").where("status", "==", "active");
   if (typeof query.where === "function") {
@@ -3316,27 +3338,94 @@ const getNearbyActiveDiseaseReports = async (db, companyId, companyLocation) => 
     query = query.orderBy("reportDate", "desc");
   }
   const snapshot = await query.get();
+  const reports = [];
+  (snapshot.docs || []).forEach((doc) => {
+    const normalized = normalizeActiveDiseaseReport(doc, sinceMs);
+    if (normalized) reports.push(normalized);
+  });
+  return reports;
+};
 
+const filterNearbyActiveDiseaseReports = (activeReports, companyId, companyLocation, sinceMs = null) => {
+  if (!isValidLocation(companyLocation)) return [];
+  const entries = Array.isArray(activeReports)
+    ? activeReports
+    : (Array.isArray(activeReports?.docs) ? activeReports.docs : []);
+  if (entries.length === 0) return [];
   const nearby = [];
-  snapshot.docs.forEach((doc) => {
-    const report = doc.data() || {};
-    if (report.companyId === companyId || !isValidLocation(report.location)) return;
-    const reportDate = toDate(report.reportDate || report.createdAt);
-    if (!reportDate || reportDate.getTime() < sinceMs) return;
-    const radiusKm = toNumber(report.notificationRadius) || 50;
+  for (const item of entries) {
+    const report = item?._normalized ? item : normalizeActiveDiseaseReport(item, sinceMs);
+    if (!report || report.companyId === companyId) continue;
     const distance = distanceKm(companyLocation, report.location);
-    if (distance <= radiusKm) {
+    if (distance <= report.radiusKm) {
       nearby.push({
-        id: doc.id,
-        diseaseName: report.diseaseName || "Disease report",
-        diseaseType: report.diseaseType || "unknown",
-        severity: report.severity || "medium",
+        id: report.id,
+        diseaseName: report.diseaseName,
+        diseaseType: report.diseaseType,
+        severity: report.severity,
         reporterCompany: "Nearby farm",
         distanceKm: Math.ceil(distance / 25) * 25,
       });
     }
-  });
+  }
   return nearby.sort((a, b) => a.distanceKm - b.distanceKm);
+};
+
+const getNearbyActiveDiseaseReports = async (db, companyId, companyLocation, options = {}) => {
+  if (!isValidLocation(companyLocation)) return [];
+  const referenceMs = options?.now instanceof Date && !Number.isNaN(options.now.getTime())
+    ? options.now.getTime()
+    : Date.now();
+  const sinceMs = referenceMs - (14 * DAY_MS);
+
+  let activeReports;
+  if (options && Object.prototype.hasOwnProperty.call(options, "activeDiseaseReports") && options.activeDiseaseReports != null) {
+    activeReports = options.activeDiseaseReports;
+  } else if (typeof options?.loadActiveDiseaseReports === "function") {
+    activeReports = await options.loadActiveDiseaseReports();
+  } else if (options?.runCache instanceof Map) {
+    let cachedPromise = options.runCache.get("activeDiseaseReports");
+    if (!cachedPromise) {
+      cachedPromise = loadActiveDiseaseReports(db, options).catch((error) => {
+        options.runCache.delete("activeDiseaseReports");
+        throw error;
+      });
+      options.runCache.set("activeDiseaseReports", cachedPromise);
+    }
+    activeReports = await cachedPromise;
+  } else {
+    activeReports = await loadActiveDiseaseReports(db, options);
+  }
+
+  return filterNearbyActiveDiseaseReports(activeReports, companyId, companyLocation, sinceMs);
+};
+
+const createDailySupervisorReaders = (db, now = new Date()) => {
+  let activeDiseaseReportsPromise = null;
+  const loadActiveReportsOnce = () => {
+    if (!activeDiseaseReportsPromise) {
+      activeDiseaseReportsPromise = loadActiveDiseaseReports(db, { now }).catch((error) => {
+        activeDiseaseReportsPromise = null;
+        throw error;
+      });
+    }
+    return activeDiseaseReportsPromise;
+  };
+  return {
+    getCompanyInventoryForecasts,
+    getNearbyActiveDiseaseReports: (readerDb, companyId, companyLocation, deliveryContext = {}) =>
+      getNearbyActiveDiseaseReports(readerDb || db, companyId, companyLocation, {
+        ...deliveryContext,
+        loadActiveDiseaseReports: loadActiveReportsOnce,
+      }),
+    getPondRiskSummary: async (companyDoc, deliveryContext = {}) => {
+      const pondsSnapshot = await companyDoc.ref.collection("ponds").get();
+      return summarizePondRisks(pondsSnapshot, {
+        timeZone: deliveryContext.timeZone || companyDoc.data()?.timeZone || "UTC",
+        now: deliveryContext.now || now,
+      });
+    },
+  };
 };
 
 const diseaseAlertTitle = (diseaseName) => `Disease Alert: ${diseaseName || "Nearby outbreak"}`;
@@ -3604,20 +3693,11 @@ exports.orsonDailySupervisor = onSchedule({
   region: "asia-southeast1",
 }, async () => {
   const db = admin.firestore();
+  const now = new Date();
   const summary = await runScheduledDailySupervisor({
     db,
-    now: new Date(),
-    readers: {
-      getCompanyInventoryForecasts,
-      getNearbyActiveDiseaseReports,
-      getPondRiskSummary: async (companyDoc, deliveryContext = {}) => {
-        const pondsSnapshot = await companyDoc.ref.collection("ponds").get();
-        return summarizePondRisks(pondsSnapshot, {
-          timeZone: deliveryContext.timeZone || companyDoc.data()?.timeZone || 'UTC',
-          now: deliveryContext.now || new Date(),
-        });
-      },
-    },
+    now,
+    readers: createDailySupervisorReaders(db, now),
   });
 
   console.log(`Orson Daily Supervisor completed: ${summary.completedCount} companies delivered, ${summary.skippedCount} skipped, ${summary.failedCount} failed.`);
@@ -3646,7 +3726,10 @@ if (process.env.NODE_ENV === "test") {
     extractRecentConversationForNewEntry,
     shouldUseOrsonWebLookup,
     getCompanyInventoryForecasts,
+    loadActiveDiseaseReports,
+    filterNearbyActiveDiseaseReports,
     getNearbyActiveDiseaseReports,
+    createDailySupervisorReaders,
     createProactiveNotification,
   };
 }
