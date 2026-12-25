@@ -169,7 +169,7 @@ function FeedRecordsContent() {
   const requestedPondId = searchParams.get('pondId');
   const requestedAction = searchParams.get('action');
   const today = useFarmDateKey(company?.timeZone);
-  const { data: companyPonds, loading: pondsLoading, companyId } = useCompanyPonds<Pond>();
+  const { data: companyPonds, loading: pondsLoading, companyId } = useCompanyPonds<Pond>('desc', { includeHarvests: false });
   const ponds = useMemo(() => companyPonds.filter(pond => pond.cycleStatus !== 'ended'), [companyPonds]);
   const { save, busy: savePending } = useSaveOperation();
 

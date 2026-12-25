@@ -1,4 +1,4 @@
-import { withFinalHarvestDates } from '../../../shared/harvestCalculations';
+import { createFinalHarvestDateLookup } from '../../../shared/harvestCalculations';
 import { getPondCurrentDoc } from '../../../shared/pondCalculations';
 import { monetaryValue } from '../../../shared/financeIntegrity';
 import { scopeExpenseRecords, scopeExpenseRecordsForPonds, type ExpenseAllocationLink } from '../../../shared/financeExpenseAllocation';
@@ -319,7 +319,9 @@ export function buildWebCycleReport({
       });
   });
 
+  const resolveFinalHarvestDates = createFinalHarvestDateLookup(matchedHarvestRecords);
   const reportPonds = cyclePonds.map((pond) => {
+    const pondWithFinalHarvestDates = resolveFinalHarvestDates(pond);
     const metrics = calculatePondMetricsWithHarvest(pond, timeZone);
     const harvest = calculatePondHarvest(matchedHarvestRecords, pond.id);
     const harvestedBiomass = harvest.biomass || toFiniteNumber(pond.totalHarvestedBiomass);
@@ -336,8 +338,8 @@ export function buildWebCycleReport({
       supplier: pond.plSupplier || pond.supplier || 'N/A',
       status: pond.cycleStatus === 'ended' ? 'ended' as const : 'active' as const,
       stockingDate: pond.cycleStartedAt || pond.docStart || undefined,
-      endedAt: withFinalHarvestDates(pond, matchedHarvestRecords).finalHarvestDates.at(-1) || pond.cycleEndedAt,
-      doc: getPondCurrentDoc(withFinalHarvestDates(pond, matchedHarvestRecords), timeZone),
+      endedAt: pondWithFinalHarvestDates.finalHarvestDates.at(-1) || pond.cycleEndedAt,
+      doc: getPondCurrentDoc(pondWithFinalHarvestDates, timeZone),
       area: toFiniteNumber(pond.pondArea || pond.area),
       initialPopulation,
       initialWeight,

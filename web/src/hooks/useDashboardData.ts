@@ -1,6 +1,6 @@
 "use client";
 
-import { withFinalHarvestDates, type HarvestRecordForReadiness, type PondCycleIdentity } from '../../../shared/harvestCalculations';
+import { attachFinalHarvestDatesToPonds, type HarvestRecordForReadiness, type PondCycleIdentity } from '../../../shared/harvestCalculations';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
@@ -168,10 +168,11 @@ export function useCompanyPonds<T, THarvest = HarvestRecordForReadiness>(
   const state = useCompanySubcollection<T>('ponds', constraints, enabled, live, sort);
   const harvests = useCompanyHarvestRecords<HarvestRecordForReadiness>('desc', { enabled: enabled && includeHarvests, live });
   const data = useMemo(() => {
-    if (!includeHarvests) return state.data;
-    return state.data.map(pond => !harvests.loading && !harvests.error
-      ? withFinalHarvestDates(pond as T & PondCycleIdentity, harvests.data)
-      : pond);
+    if (!includeHarvests || harvests.loading || harvests.error) return state.data;
+    return attachFinalHarvestDatesToPonds(
+      state.data as Array<T & PondCycleIdentity>,
+      harvests.data,
+    ) as T[];
   }, [state.data, includeHarvests, harvests.data, harvests.loading, harvests.error]);
   return {
     ...state,

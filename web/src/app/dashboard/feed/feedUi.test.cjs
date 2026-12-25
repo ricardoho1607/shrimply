@@ -170,3 +170,8 @@ test('UI wiring connects helpers and disables Add Feed with clear guidance', () 
   assert.match(source, /!hasUnusedStockedFeed && \(/);
   assert.match(source, /All stocked feeds have been added/);
 });
+
+test('feed page opts out of unused live harvestRecords subscription', () => {
+  assert.match(source, /useCompanyPonds<Pond>\(\s*'desc'\s*,\s*\{\s*includeHarvests:\s*false\s*\}\s*\)/);
+  assert.doesNotMatch(source, /\bharvestRecords\b|\bfinalHarvestDate\b|\bfinalHarvestDates\b/);
+});
