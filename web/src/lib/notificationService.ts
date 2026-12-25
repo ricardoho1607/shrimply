@@ -9,7 +9,48 @@ import {
 } from 'firebase/firestore';
 import { getOrsonNotificationPriority } from '../../../shared/orsonNotification';
 
+type OperationalNotificationType = 'feed_low_stock' | 'asset_overdue';
+
+const OPERATIONAL_ENTITY_FIELDS: Record<OperationalNotificationType, 'itemId' | 'assetId'> = {
+  feed_low_stock: 'itemId',
+  asset_overdue: 'assetId',
+};
+
+const OPERATIONAL_DEDUP_WINDOW_MS = 24 * 60 * 60 * 1000;
+
 export class NotificationService {
+  /**
+   * Fetch recent (last 24h) unread operational notification entity IDs for one company and type.
+   * Returns null when the lookup fails so batched callers can defer writes and retry safely.
+   */
+  static async getRecentUnreadOperationalEntityIds(
+    companyId: string,
+    type: OperationalNotificationType
+  ): Promise<Set<string> | null> {
+    try {
+      const entityField = OPERATIONAL_ENTITY_FIELDS[type];
+      const snapshot = await getDocs(query(
+        collection(db, 'notifications'),
+        where('companyId', '==', companyId),
+        where('type', '==', type),
+        where('read', '==', false)
+      ));
+      const oneDayAgo = Date.now() - OPERATIONAL_DEDUP_WINDOW_MS;
+      const recentIds = new Set<string>();
+      for (const notification of snapshot.docs) {
+        const data = notification.data();
+        const entityId = data?.data?.[entityField];
+        if (typeof entityId === 'string' && (data?.timestamp?.toDate?.()?.getTime?.() || 0) > oneDayAgo) {
+          recentIds.add(entityId);
+        }
+      }
+      return recentIds;
+    } catch (error) {
+      console.error('Error checking operational notification duplicate:', error);
+      return null;
+    }
+  }
+
   /**
    * Create low stock alert notification
    */
@@ -20,10 +61,18 @@ export class NotificationService {
     currentStock: number,
     reorderLevel: number,
     unit: string,
-    itemId: string
+    itemId: string,
+    recentUnreadIds?: Set<string>
   ) {
+    let reservedInSet = false;
     try {
-      if (!await this.shouldCreateOperationalNotification(companyId, 'feed_low_stock', itemId, 'itemId')) return;
+      if (recentUnreadIds) {
+        if (recentUnreadIds.has(itemId)) return;
+        recentUnreadIds.add(itemId);
+        reservedInSet = true;
+      } else if (!await this.shouldCreateOperationalNotification(companyId, 'feed_low_stock', itemId)) {
+        return;
+      }
       const notificationsRef = collection(db, 'notifications');
       await addDoc(notificationsRef, {
         companyId,
@@ -36,6 +85,7 @@ export class NotificationService {
         data: { itemId, itemName, itemType, currentStock, reorderLevel, unit },
       });
     } catch (error) {
+      if (reservedInSet && recentUnreadIds) recentUnreadIds.delete(itemId);
       console.error('Error creating low stock notification:', error);
     }
   }
@@ -45,10 +95,18 @@ export class NotificationService {
     assetId: string,
     assetName: string,
     holderName: string,
-    expectedReturn: Date
+    expectedReturn: Date,
+    recentUnreadIds?: Set<string>
   ) {
+    let reservedInSet = false;
     try {
-      if (!await this.shouldCreateOperationalNotification(companyId, 'asset_overdue', assetId, 'assetId')) return;
+      if (recentUnreadIds) {
+        if (recentUnreadIds.has(assetId)) return;
+        recentUnreadIds.add(assetId);
+        reservedInSet = true;
+      } else if (!await this.shouldCreateOperationalNotification(companyId, 'asset_overdue', assetId)) {
+        return;
+      }
       await addDoc(collection(db, 'notifications'), {
         companyId,
         type: 'asset_overdue',
@@ -60,33 +118,18 @@ export class NotificationService {
         data: { assetId, assetName, holderName, expectedReturn: expectedReturn.toISOString() },
       });
     } catch (error) {
+      if (reservedInSet && recentUnreadIds) recentUnreadIds.delete(assetId);
       console.error('Error creating overdue asset notification:', error);
     }
   }
 
   private static async shouldCreateOperationalNotification(
     companyId: string,
-    type: 'feed_low_stock' | 'asset_overdue',
-    entityId: string,
-    entityField: 'itemId' | 'assetId'
+    type: OperationalNotificationType,
+    entityId: string
   ) {
-    try {
-      const snapshot = await getDocs(query(
-        collection(db, 'notifications'),
-        where('companyId', '==', companyId),
-        where('type', '==', type),
-        where('read', '==', false)
-      ));
-      const oneDayAgo = Date.now() - 24 * 60 * 60 * 1000;
-      return !snapshot.docs.some((notification) => {
-        const data = notification.data();
-        return data.data?.[entityField] === entityId
-          && (data.timestamp?.toDate?.()?.getTime?.() || 0) > oneDayAgo;
-      });
-    } catch (error) {
-      console.error('Error checking operational notification duplicate:', error);
-      return true;
-    }
+    const recentIds = await this.getRecentUnreadOperationalEntityIds(companyId, type);
+    return recentIds === null ? true : !recentIds.has(entityId);
   }
 
   /**
