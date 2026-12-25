@@ -4,7 +4,7 @@ import { AppAlert as Alert } from '../../components/alerts/appAlert';
 import { filterPondRecordsForUser } from '../../shared/pondAssignments';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useFocusEffect, useNavigation, useRouter } from 'expo-router';
-import React, { useMemo, useRef, useState } from "react";
+import React, { useCallback, useMemo, useRef, useState } from "react";
 import { FlatList, ScrollView, StatusBar, StyleSheet, Platform, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
@@ -135,16 +135,16 @@ export default function FeedManagementScreen() {
     setFeedingResponse(feedRecord?.feedData?.feedingResponse || null);
   }, [activePonds, getFeedRecordForDate]);
 
-  const feedingResponseLabels: Record<FeedingResponse, string> = {
+  const feedingResponseLabels = useMemo<Record<FeedingResponse, string>>(() => ({
     strong: t.feed.feedingResponseStrong,
     normal: t.feed.feedingResponseNormal,
     weak: t.feed.feedingResponseWeak,
-  };
-  const getFeedingResponseLabel = (response: unknown): string | null => (
+  }), [t.feed.feedingResponseNormal, t.feed.feedingResponseStrong, t.feed.feedingResponseWeak]);
+  const getFeedingResponseLabel = useCallback((response: unknown): string | null => (
     response === 'strong' || response === 'normal' || response === 'weak'
       ? feedingResponseLabels[response]
       : null
-  );
+  ), [feedingResponseLabels]);
 
   const { allFeedRecords, feedByPondId, totalKg } = useMemo(() => {
     let totalKg = 0;
@@ -302,7 +302,7 @@ export default function FeedManagementScreen() {
     setIsModalVisible(false);
   };
 
-  const feedSummary = (
+  const feedSummary = useMemo(() => (
     <View
       style={styles.dailyFeedSummary}
       accessible
@@ -311,6 +311,23 @@ export default function FeedManagementScreen() {
       <Text style={styles.dailyFeedSummaryLabel}>{t.feed.dailyFeedUsed}</Text>
       <Text style={styles.dailyFeedSummaryValue}>{todayFeedSummaryValue}</Text>
     </View>
+  ), [t.feed.dailyFeedUsed, todayFeedSummaryValue]);
+
+  const getEnterprisePondTone = useCallback(
+    (pond: Pond) => (feedByPondId.has(pond.id) ? 'stable' : 'neutral'),
+    [feedByPondId],
+  );
+
+  const getEnterprisePondSubtitle = useCallback((pond: Pond) => {
+    const feedData = feedByPondId.get(pond.id);
+    if (!feedData?.totalDailyFeed) return undefined;
+    const response = getFeedingResponseLabel(feedData.feedingResponse);
+    return `${feedData.totalDailyFeed} kg${response ? ` · ${response}` : ''}`;
+  }, [feedByPondId, getFeedingResponseLabel]);
+
+  const handleEnterprisePondPress = useCallback(
+    (pond: Pond) => router.push({ pathname: '/feed-history', params: { pondId: pond.id, pondName: pond.pondName } }),
+    [router],
   );
 
   return (
@@ -325,14 +342,9 @@ export default function FeedManagementScreen() {
             header={feedSummary}
             emptyMessage={t.feed.noData}
             contentBottomPadding={canEditPonds ? addButtonBottom + 70 : bottomTabSpace + 16}
-            getTone={(pond) => feedByPondId.has(pond.id) ? 'stable' : 'neutral'}
-            getSubtitle={(pond) => {
-              const feedData = feedByPondId.get(pond.id);
-              if (!feedData?.totalDailyFeed) return undefined;
-              const response = getFeedingResponseLabel(feedData.feedingResponse);
-              return `${feedData.totalDailyFeed} kg${response ? ` · ${response}` : ''}`;
-            }}
-            onPress={(pond) => router.push({ pathname: '/feed-history', params: { pondId: pond.id, pondName: pond.pondName } })}
+            getTone={getEnterprisePondTone}
+            getSubtitle={getEnterprisePondSubtitle}
+            onPress={handleEnterprisePondPress}
           />
         ) : (
         <FlatList

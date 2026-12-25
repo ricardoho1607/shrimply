@@ -1,5 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useMemo, useState, type ReactNode } from 'react';
+import { memo, useMemo, useState, type ReactNode } from 'react';
 import { ScrollView, StyleSheet, Text, TouchableOpacity, useWindowDimensions, View } from 'react-native';
 import { farmSurfaceColors } from '../../../constants/Colors';
 import { useLanguage } from '../../../context/LanguageContext';
@@ -10,6 +10,7 @@ import {
   type EnterpriseTechnician,
   type FarmBlock,
 } from '../../../shared/enterpriseBlocks';
+import { groupEnterprisePondsByBlock } from './enterprisePondToneCache';
 
 type TileTone = EnterprisePondRisk | 'neutral';
 
@@ -39,12 +40,16 @@ const TILE_COLORS: Record<TileTone, { background: string; border: string; text: 
   neutral: { background: farmSurfaceColors.selected, border: farmSurfaceColors.border, text: farmSurfaceColors.text },
 };
 
-export default function EnterprisePondGrid<TPond extends GridPond>({
+const EMPTY_TECHNICIANS: EnterpriseTechnician[] = [];
+const EMPTY_PONDS: never[] = [];
+const DEFAULT_GET_TONE = (): TileTone => 'neutral';
+
+function EnterprisePondGrid<TPond extends GridPond>({
   blocks,
-  technicians = [],
+  technicians = EMPTY_TECHNICIANS,
   ponds,
   onPress,
-  getTone = () => 'neutral',
+  getTone = DEFAULT_GET_TONE,
   getSubtitle,
   emptyMessage,
   header,
@@ -54,7 +59,19 @@ export default function EnterprisePondGrid<TPond extends GridPond>({
   const { width } = useWindowDimensions();
   const columns = width < 600 ? 5 : width < 1000 ? 8 : Math.max(10, Math.min(14, Math.floor(width / 92)));
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
-  const unassigned = useMemo(() => ponds.filter((pond) => !pond.blockId), [ponds]);
+  const { byBlockId: pondsByBlockId, unassigned } = useMemo(
+    () => groupEnterprisePondsByBlock(ponds),
+    [ponds],
+  );
+  const techniciansByUid = useMemo(() => {
+    const map = new Map<string, EnterpriseTechnician>();
+    for (const technician of technicians) {
+      if (!map.has(technician.uid)) {
+        map.set(technician.uid, technician);
+      }
+    }
+    return map;
+  }, [technicians]);
   const displayBlocks = useMemo(() => [
     ...blocks,
     ...(unassigned.length > 0 ? [{ id: '__unassigned__', companyId: '', name: t.enterprise.unassignedPonds }] : []),
@@ -69,9 +86,13 @@ export default function EnterprisePondGrid<TPond extends GridPond>({
       <View style={styles.listHeader}>{header}</View>
       {displayBlocks.length === 0 && <View style={styles.empty}><Text style={styles.emptyText}>{emptyMessage}</Text></View>}
       {displayBlocks.map((block) => {
-        const blockPonds = block.id === '__unassigned__' ? unassigned : ponds.filter((pond) => pond.blockId === block.id);
+        const blockPonds = block.id === '__unassigned__'
+          ? unassigned
+          : (pondsByBlockId.get(block.id) ?? (EMPTY_PONDS as TPond[]));
         const isExpanded = Boolean(expanded[block.id]);
-        const currentTechnician = technicians.find((technician) => technician.uid === block.assignedTechnicianId);
+        const currentTechnician = block.assignedTechnicianId != null
+          ? techniciansByUid.get(block.assignedTechnicianId)
+          : undefined;
         const technicianLabel = getEnterpriseTechnicianLabel(
           currentTechnician?.name,
           currentTechnician?.email,
@@ -119,6 +140,9 @@ export default function EnterprisePondGrid<TPond extends GridPond>({
     </ScrollView>
   );
 }
+
+const MemoizedEnterprisePondGrid = memo(EnterprisePondGrid) as typeof EnterprisePondGrid;
+export default MemoizedEnterprisePondGrid;
 
 const styles = StyleSheet.create({
   content: { paddingHorizontal: 14, paddingTop: FARM_HEADER_OVERLAP, gap: 10 },
