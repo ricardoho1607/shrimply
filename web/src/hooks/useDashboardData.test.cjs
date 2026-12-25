@@ -279,3 +279,70 @@ test('live:false mode fetches once via getDocs with zero onSnapshot listeners an
   assert.deepEqual(f.render().data.map(row => row.id), ['b-1']);
   f.unmount();
 });
+
+test('useCompanyPonds scans harvest records in bounded O(H * L) rather than O(P * H * L)', async () => {
+  const f = fixture('useCompanyPonds', 'desc', { enabled: true, includeHarvests: true, live: true });
+  f.render(); await f.flush();
+  const pondListener = f.listeners.find(item => item.ref.path.endsWith('/ponds'));
+  const harvestListener = f.listeners.find(item => item.ref.path.endsWith('/harvestRecords'));
+  assert.ok(pondListener && harvestListener);
+
+  const pondCount = 60;
+  const harvestCount = 120;
+  const pondDocs = Array.from({ length: pondCount }, (_, i) => ({
+    id: `pond-${i}`,
+    data: () => ({ pondName: `P-${i + 1}`, cycleId: 'cycle-2', pondCycleId: `pc-${i}` }),
+  }));
+
+  let lineReads = 0;
+  const harvestDocs = Array.from({ length: harvestCount }, (_, h) => {
+    const rawLines = [
+      { pondId: `pond-${h % pondCount}`, pondCycleId: `pc-${h % pondCount}`, cycleId: 'cycle-2', harvestType: h >= harvestCount - pondCount ? 'final' : 'partial' },
+      { pondId: `old-pond-${h % pondCount}`, pondCycleId: `old-pc-${h % pondCount}`, cycleId: 'cycle-1', harvestType: 'final' },
+    ];
+    const trackedLines = new Proxy(rawLines, {
+      get(target, prop, receiver) {
+        if (typeof prop === 'string' && /^\d+$/.test(prop)) lineReads += 1;
+        return Reflect.get(target, prop, receiver);
+      },
+    });
+    return {
+      id: `h-${h}`,
+      data: () => ({
+        date: `2026-08-${String((h % 28) + 1).padStart(2, '0')}`,
+        cycleId: 'cycle-2',
+        voided: false,
+        ponds: trackedLines,
+      }),
+    };
+  });
+
+  pondListener.next({ docs: pondDocs, size: pondDocs.length });
+  harvestListener.next({ docs: harvestDocs, size: harvestDocs.length });
+  const result = f.render();
+  assert.equal(result.data.length, pondCount);
+  assert.equal(result.data[0].finalHarvestDates.length, 1);
+  // Bounded to O(H * L): a single pass reads at most 2 * harvestCount lines (240), not pondCount * 2 * harvestCount (14,400).
+  assert.ok(
+    lineReads <= harvestCount * 2,
+    `expected O(H * L) harvest line reads <= ${harvestCount * 2}, got ${lineReads}`,
+  );
+  f.unmount();
+});
+
+test('useCompanyPonds with includeHarvests:false opens no harvestRecords listener and does not wait on slow/dropped harvests', async () => {
+  const f = fixture('useCompanyPonds', 'desc', { includeHarvests: false });
+  f.render(); await f.flush();
+  assert.equal(f.listeners.length, 1);
+  assert.equal(f.listeners[0].ref.path, 'companies/a/ponds');
+  assert.equal(f.listeners.some(item => item.ref.path.endsWith('/harvestRecords')), false);
+
+  f.listeners[0].next(f.snapshot(['pond-1', 'pond-2']));
+  const result = f.render();
+  assert.equal(result.loading, false);
+  assert.equal(result.harvestsLoading, false);
+  assert.equal(result.harvestsError, null);
+  assert.deepEqual(result.harvestRecords, []);
+  assert.deepEqual(result.data.map(row => row.id), ['pond-1', 'pond-2']);
+  f.unmount();
+});

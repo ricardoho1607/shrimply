@@ -215,6 +215,119 @@ export const withFinalHarvestDates = <T extends PondCycleIdentity>(pond: T, reco
     .map(record => record.date!).sort(),
 });
 
+interface IndexedFinalHarvestEntry {
+  recordIndex: number;
+  date: string;
+  pondCycleId: string | null;
+  cycleId: string | null;
+}
+
+export type FinalHarvestDateLookup = <T extends PondCycleIdentity>(
+  pond: T,
+) => T & { finalHarvestDates: string[] };
+
+const appendIndexedFinalHarvestEntry = (
+  index: Map<string, IndexedFinalHarvestEntry[]>,
+  key: string,
+  entry: IndexedFinalHarvestEntry,
+) => {
+  const existing = index.get(key);
+  if (existing) existing.push(entry);
+  else index.set(key, [entry]);
+};
+
+/**
+ * Index final harvest records in a single O(H * L) pass so matching across P ponds
+ * runs in O(P + H * L) instead of O(P * H * L), preserving withFinalHarvestDates semantics.
+ */
+export const createFinalHarvestDateLookup = (
+  records: readonly HarvestRecordForReadiness[],
+): FinalHarvestDateLookup => {
+  const byPondId = new Map<string, IndexedFinalHarvestEntry[]>();
+  const byPondCycleId = new Map<string, IndexedFinalHarvestEntry[]>();
+
+  for (let recordIndex = 0; recordIndex < records.length; recordIndex++) {
+    const record = records[recordIndex];
+    if (!record || record.voided || !record.date) continue;
+    const lines = record.ponds;
+    if (!lines || lines.length === 0) continue;
+    const date = record.date;
+    const recordCycleId = record.cycleId || null;
+
+    for (let lineIndex = 0; lineIndex < lines.length; lineIndex++) {
+      const harvestPond = lines[lineIndex];
+      if (!harvestPond || harvestPond.harvestType !== 'final') continue;
+      const hasPondId = typeof harvestPond.pondId === 'string';
+      const pondCycleId = harvestPond.pondCycleId || null;
+      if (!hasPondId && !pondCycleId) continue;
+
+      const entry: IndexedFinalHarvestEntry = {
+        recordIndex,
+        date,
+        pondCycleId,
+        cycleId: harvestPond.cycleId || recordCycleId,
+      };
+      if (hasPondId) appendIndexedFinalHarvestEntry(byPondId, harvestPond.pondId!, entry);
+      if (pondCycleId) appendIndexedFinalHarvestEntry(byPondCycleId, pondCycleId, entry);
+    }
+  }
+
+  return <T extends PondCycleIdentity>(pond: T): T & { finalHarvestDates: string[] } => {
+    const pondIdEntries = typeof pond.id === 'string' ? byPondId.get(pond.id) : undefined;
+    const pondCycleEntries = pond.pondCycleId ? byPondCycleId.get(pond.pondCycleId) : undefined;
+    if (!pondIdEntries && !pondCycleEntries) {
+      return { ...pond, finalHarvestDates: [] };
+    }
+
+    const dates: string[] = [];
+    let firstMatchedRecordIndex = -1;
+    let matchedRecordIndices: Set<number> | null = null;
+    const pondCycleId = pond.pondCycleId || null;
+    const pondCycleKey = pond.cycleId || null;
+
+    const collect = (entries: IndexedFinalHarvestEntry[] | undefined) => {
+      if (!entries) return;
+      for (let i = 0; i < entries.length; i++) {
+        const entry = entries[i];
+        if (pondCycleId && entry.pondCycleId && pondCycleId !== entry.pondCycleId) continue;
+        if (pondCycleKey && entry.cycleId && entry.cycleId !== pondCycleKey) continue;
+
+        if (firstMatchedRecordIndex === -1) {
+          firstMatchedRecordIndex = entry.recordIndex;
+          dates.push(entry.date);
+        } else if (entry.recordIndex === firstMatchedRecordIndex) {
+          continue;
+        } else {
+          if (!matchedRecordIndices) {
+            matchedRecordIndices = new Set<number>([firstMatchedRecordIndex]);
+          }
+          if (matchedRecordIndices.has(entry.recordIndex)) continue;
+          matchedRecordIndices.add(entry.recordIndex);
+          dates.push(entry.date);
+        }
+      }
+    };
+
+    collect(pondIdEntries);
+    collect(pondCycleEntries);
+    if (dates.length > 1) dates.sort();
+    return { ...pond, finalHarvestDates: dates };
+  };
+};
+
+/** Attach final harvest dates across a batch of ponds in O(P + H * L). */
+export const attachFinalHarvestDatesToPonds = <T extends PondCycleIdentity>(
+  ponds: readonly T[],
+  records: readonly HarvestRecordForReadiness[],
+): Array<T & { finalHarvestDates: string[] }> => {
+  if (ponds.length === 0) return [];
+  if (records.length === 0) {
+    return ponds.map((pond) => ({ ...pond, finalHarvestDates: [] }));
+  }
+  const lookup = createFinalHarvestDateLookup(records);
+  return ponds.map((pond) => lookup(pond));
+};
+
 export const withHarvestReference = <T extends HarvestLineInput>(
   pond: HarvestTrackingPond,
   harvest: T,
