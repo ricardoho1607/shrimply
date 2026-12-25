@@ -26,6 +26,7 @@ import {
 import { addDoc, collection, doc, serverTimestamp, updateDoc, writeBatch, runTransaction } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useAuth } from '@/contexts/AuthContext';
+import { useFarmDateKey } from '@/hooks/useFarmDateKey';
 import { useFarmPermissions } from '@/hooks/useFarmPermissions';
 import { localizeAlert, readingLabel } from '../../../shared/enterpriseHealthCopy';
 import { useLanguage } from '@/contexts/LanguageContext';
@@ -55,7 +56,17 @@ import {
   summarizeEnterpriseCycle,
   type EnterpriseCycleRecord,
 } from '../../../shared/enterpriseCycles';
-import { differenceInFarmCalendarDays, getFarmDateKey } from '../../../shared/farmDate';
+import {
+  buildActiveEnterprisePondStatusMap,
+  getEnterprisePondDoc,
+  resolveSelectedEnterprisePond,
+  resolveSelectedEnterprisePondStatus,
+} from '../../../shared/enterpriseCycleStatus';
+import {
+  differenceInFarmCalendarDays,
+  FARM_OPERATIONAL_DAY_ROLLOVER_HOUR,
+  getFarmDateKey,
+} from '../../../shared/farmDate';
 import {
   countCompletedEnterprisePondSetups,
   createEnterprisePondSetupValues,
@@ -199,17 +210,32 @@ export default function EnterpriseCycleDashboard({ ponds, timeZone }: Enterprise
 
     return options.sort((first, second) => first.pondName.localeCompare(second.pondName, undefined, { numeric: true }));
   }, [activePonds, assignedBlockIds, physicalPonds]);
-  const statusByPond = useMemo(() => new Map(ponds.map((pond) => [
-    pond.id,
-    getWebPondStatus(pond, timeZone),
-  ])), [ponds, timeZone]);
+  const farmDay = useFarmDateKey(timeZone);
+  const operationalDay = useFarmDateKey(timeZone, FARM_OPERATIONAL_DAY_ROLLOVER_HOUR);
+  const statusByPond = useMemo(() => buildActiveEnterprisePondStatusMap(
+    activePonds,
+    (pond) => getWebPondStatus(pond, timeZone),
+  // Refresh date-only readings and DOC at farm day boundaries even when pond data is unchanged.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  ), [activePonds, timeZone, farmDay, operationalDay]);
   const activePhysicalPondIds = useMemo(() => new Set(ponds
     .filter((pond) => pond.cycleStatus !== 'ended')
     .flatMap((pond) => [pond.physicalPondId, pond.previousCyclePondId].filter((id): id is string => Boolean(id)))), [ponds]);
   const activePondNames = useMemo(() => new Set(ponds
     .filter((pond) => pond.cycleStatus !== 'ended')
     .map((pond) => pond.pondName.trim().toLowerCase())), [ponds]);
-  const selectedStatus = selectedPond ? statusByPond.get(selectedPond.id) : undefined;
+  const currentSelectedPond = useMemo(
+    () => resolveSelectedEnterprisePond(selectedPond, ponds),
+    [selectedPond, ponds],
+  );
+  const selectedStatus = useMemo(() => resolveSelectedEnterprisePondStatus(
+    selectedPond,
+    ponds,
+    statusByPond,
+    (pond) => getWebPondStatus(pond, timeZone),
+  // Refresh date-only readings and DOC at farm day boundaries even when pond data is unchanged.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  ), [selectedPond, ponds, statusByPond, timeZone, farmDay, operationalDay]);
   const cycleBlockOptions = useMemo(
     () => {
       const available = getEnterpriseCycleAvailableBlocks(sortedBlocks, openCycles, ponds, physicalPonds);
@@ -768,18 +794,20 @@ export default function EnterpriseCycleDashboard({ ponds, timeZone }: Enterprise
                     <div className={styles.productionCycleBody}>
                       <div className={styles.cyclePondPreview}>
                         {pondFilter !== 'inactive' ? visiblePonds.map((pond) => {
-                          const pondStatus = statusByPond.get(pond.id);
-                          const tone = pond.cycleStatus === 'ended' ? styles.ended : pondStatus ? riskClass[pondStatus.risk] : styles.neutral;
-                          const label = pond.cycleStatus === 'ended' ? copy.ended : pondStatus && riskLabels[pondStatus.risk];
+                          const ended = pond.cycleStatus === 'ended';
+                          const pondStatus = ended ? undefined : statusByPond.get(pond.id);
+                          const pondDoc = ended ? getEnterprisePondDoc(pond, timeZone) : (pondStatus?.doc ?? 0);
+                          const tone = ended ? styles.ended : pondStatus ? riskClass[pondStatus.risk] : styles.neutral;
+                          const label = ended ? copy.ended : pondStatus && riskLabels[pondStatus.risk];
                           return (
-                            <button title={label} aria-label={`${pond.pondName} ${label} DOC ${pondStatus?.doc ?? 0}`} key={pond.id} type="button" className={`${styles.pondTile} ${tone}`} onClick={() => setSelectedPond(pond)}>
+                            <button title={label} aria-label={`${pond.pondName} ${label} DOC ${pondDoc}`} key={pond.id} type="button" className={`${styles.pondTile} ${tone}`} onClick={() => setSelectedPond(pond)}>
                               <span>{pond.pondName}</span>
-                              {pond.cycleStatus !== 'ended' && pondStatus?.risk === 'unknown' && <span className={styles.question}>?</span>}
+                              {!ended && pondStatus?.risk === 'unknown' && <span className={styles.question}>?</span>}
                               <svg className={styles.waterline} viewBox="0 0 100 24" preserveAspectRatio="none" aria-hidden="true">
                                 <path d="M0 10 Q12 3 25 10 T50 10 T75 10 T100 10 V24 H0Z" />
                                 <path d="M0 16 Q12 23 25 16 T50 16 T75 16 T100 16 V24 H0Z" />
                               </svg>
-                              <small>DOC {pondStatus?.doc ?? 0}</small>
+                              <small>DOC {pondDoc}</small>
                             </button>
                           );
                         }) : null}
@@ -940,11 +968,11 @@ export default function EnterpriseCycleDashboard({ ponds, timeZone }: Enterprise
         </div>
       ) : null}
 
-      {selectedPond && selectedStatus ? (
+      {currentSelectedPond && selectedStatus ? (
         <div className={styles.overlay} role="presentation" onMouseDown={(event) => event.target === event.currentTarget && setSelectedPond(null)}>
-          <div className={styles.modal} role="dialog" aria-modal="true" aria-label={selectedPond.pondName}>
+          <div className={styles.modal} role="dialog" aria-modal="true" aria-label={currentSelectedPond.pondName}>
             <div className={styles.modalHeader}>
-              <div><h2>{selectedPond.pondName}</h2><p>DOC {selectedStatus.doc}</p></div>
+              <div><h2>{currentSelectedPond.pondName}</h2><p>DOC {selectedStatus.doc}</p></div>
               <button className={styles.iconButton} onClick={() => setSelectedPond(null)} aria-label={copy.close}><X size={20} /></button>
             </div>
             {selectedStatus.risk === 'stable' ? (
@@ -982,7 +1010,7 @@ export default function EnterpriseCycleDashboard({ ponds, timeZone }: Enterprise
                 {selectedStatus.performance.map(item => <p key={item.code}>{localizeAlert(item, currentLanguage).label}</p>)}
               </div>
             )}
-            <Link className={styles.saveButton} href={`/dashboard/ponds/detail?id=${selectedPond.id}`}>{t.enterprise.openPondDetails}</Link>
+            <Link className={styles.saveButton} href={`/dashboard/ponds/detail?id=${currentSelectedPond.id}`}>{t.enterprise.openPondDetails}</Link>
           </div>
         </div>
       ) : null}
