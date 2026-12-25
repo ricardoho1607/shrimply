@@ -6,6 +6,52 @@ const { farmDateKey, shiftDateKey, FARM_OPERATIONAL_DAY_ROLLOVER_HOUR } = requir
 const DEFAULT_LEASE_DURATION_MS = 5 * 60 * 1000; // 5 minutes
 const DAILY_DELIVERY_DUE_HOUR = 6; // 06:00 local time
 const DEFAULT_BATCH_SIZE = 25;
+const NOTIFICATION_WRITE_CONCURRENCY = 16;
+const MAX_TZ_CACHE_SIZE = 512;
+
+const validatedTimeZones = new Set();
+const calendarDayFormatters = new Map();
+const localHourFormatters = new Map();
+
+const setBoundedCacheEntry = (cache, key, value, maxSize = MAX_TZ_CACHE_SIZE) => {
+  if (cache.size >= maxSize) {
+    const oldestKey = cache.keys().next().value;
+    if (oldestKey !== undefined) cache.delete(oldestKey);
+  }
+  cache.set(key, value);
+};
+
+const getCalendarDayFormatter = (zone) => {
+  let formatter = calendarDayFormatters.get(zone);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat('en-CA', {
+      timeZone: zone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    });
+    setBoundedCacheEntry(calendarDayFormatters, zone, formatter);
+  }
+  return formatter;
+};
+
+const getLocalHourFormatter = (zone) => {
+  let formatter = localHourFormatters.get(zone);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat('en-CA', {
+      timeZone: zone,
+      hour: '2-digit',
+      hourCycle: 'h23',
+    });
+    setBoundedCacheEntry(localHourFormatters, zone, formatter);
+  }
+  return formatter;
+};
+
+const isAlreadyExistsError = (error) => {
+  const code = error?.code;
+  return code === 6 || code === '6' || code === 'already-exists' || code === 'ALREADY_EXISTS';
+};
 
 /**
  * Validate IANA time zone and fall back to UTC if invalid.
@@ -18,8 +64,14 @@ const resolveCompanyTimeZone = (companyOrZone) => {
 
   if (typeof candidate === 'string' && candidate.trim()) {
     const trimmed = candidate.trim();
+    if (validatedTimeZones.has(trimmed)) {
+      return { timeZone: trimmed, usedUtcFallback: false };
+    }
     try {
-      new Intl.DateTimeFormat('en-CA', { timeZone: trimmed });
+      getCalendarDayFormatter(trimmed);
+      if (validatedTimeZones.size < MAX_TZ_CACHE_SIZE) {
+        validatedTimeZones.add(trimmed);
+      }
       return { timeZone: trimmed, usedUtcFallback: false };
     } catch (_error) {
       // Invalid IANA time zone
@@ -47,14 +99,16 @@ const resolvePinnedTimeZone = (deliveryData, fallbackInfo) => {
  */
 const getCalendarDayKey = (timeZone, date = new Date()) => {
   try {
-    const parts = new Intl.DateTimeFormat('en-CA', {
-      timeZone: timeZone || 'UTC',
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-    }).formatToParts(date);
-    const part = (type) => parts.find((p) => p.type === type)?.value;
-    return `${part('year')}-${part('month')}-${part('day')}`;
+    const parts = getCalendarDayFormatter(timeZone || 'UTC').formatToParts(date);
+    let year = '';
+    let month = '';
+    let day = '';
+    for (const p of parts) {
+      if (p.type === 'year') year = p.value;
+      else if (p.type === 'month') month = p.value;
+      else if (p.type === 'day') day = p.value;
+    }
+    return `${year}-${month}-${day}`;
   } catch (_error) {
     return date.toISOString().slice(0, 10);
   }
@@ -65,12 +119,14 @@ const getCalendarDayKey = (timeZone, date = new Date()) => {
  */
 const getLocalCalendarHour = (timeZone, date = new Date()) => {
   try {
-    const parts = new Intl.DateTimeFormat('en-CA', {
-      timeZone: timeZone || 'UTC',
-      hour: '2-digit',
-      hourCycle: 'h23',
-    }).formatToParts(date);
-    const hourVal = parts.find((p) => p.type === 'hour')?.value;
+    const parts = getLocalHourFormatter(timeZone || 'UTC').formatToParts(date);
+    let hourVal;
+    for (const p of parts) {
+      if (p.type === 'hour') {
+        hourVal = p.value;
+        break;
+      }
+    }
     const hour = Number(hourVal);
     return Number.isFinite(hour) ? hour : date.getUTCHours();
   } catch (_error) {
@@ -106,31 +162,86 @@ const getNotificationDocId = (companyId, dedupeKey) => {
   return `orson-${hash}`;
 };
 
+const buildNotificationDocument = (payload) => ({
+  ...payload,
+  timestamp: admin.firestore.FieldValue.serverTimestamp(),
+  createdAt: admin.firestore.FieldValue.serverTimestamp(),
+  updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+  read: false,
+  isOrson: true,
+  icon: payload.icon || 'brain-circuit',
+  data: {
+    isOrson: true,
+    ...(payload.data || {}),
+  },
+});
+
 /**
  * Create a notification stably if it does not already exist.
+ * Uses atomic docRef.create() when available (1 RPC, no transaction lock),
+ * falling back to a Firestore transaction when create() is unavailable on mocks.
  * Returns true if created, false if already present.
  */
 const createNotificationIfAbsent = async (db, notificationDocRef, payload) => {
+  const docData = buildNotificationDocument(payload);
+  if (typeof notificationDocRef?.create === 'function') {
+    try {
+      await notificationDocRef.create(docData);
+      return true;
+    } catch (error) {
+      if (isAlreadyExistsError(error)) {
+        return false;
+      }
+      throw error;
+    }
+  }
   return db.runTransaction(async (transaction) => {
     const snapshot = await transaction.get(notificationDocRef);
     if (snapshot.exists) {
       return false; // Already created!
     }
-    transaction.set(notificationDocRef, {
-      ...payload,
-      timestamp: admin.firestore.FieldValue.serverTimestamp(),
-      createdAt: admin.firestore.FieldValue.serverTimestamp(),
-      updatedAt: admin.firestore.FieldValue.serverTimestamp(),
-      read: false,
-      isOrson: true,
-      icon: payload.icon || 'brain-circuit',
-      data: {
-        isOrson: true,
-        ...(payload.data || {}),
-      },
-    });
+    transaction.set(notificationDocRef, docData);
     return true;
   });
+};
+
+const deliverManifestNotifications = async (
+  db,
+  companyId,
+  manifest,
+  concurrency = NOTIFICATION_WRITE_CONCURRENCY,
+) => {
+  if (!Array.isArray(manifest) || manifest.length === 0) return 0;
+  const notificationsColl = db.collection('notifications');
+  const workerCount = Math.min(Math.max(1, Math.floor(concurrency) || 1), manifest.length);
+  let cursor = 0;
+  let createdCount = 0;
+  let firstError = null;
+
+  await Promise.all(Array.from({ length: workerCount }, async () => {
+    while (cursor < manifest.length && !firstError) {
+      const item = manifest[cursor++];
+      const notifDocId = getNotificationDocId(companyId, item.dedupeKey);
+      const notifRef = notificationsColl.doc(notifDocId);
+      try {
+        const created = await createNotificationIfAbsent(db, notifRef, {
+          companyId,
+          type: item.type,
+          priority: item.priority,
+          title: item.title,
+          message: item.message,
+          dedupeKey: item.dedupeKey,
+          data: item.data,
+        });
+        if (created) createdCount += 1;
+      } catch (error) {
+        if (!firstError) firstError = error;
+      }
+    }
+  }));
+
+  if (firstError) throw firstError;
+  return createdCount;
 };
 
 /**
@@ -144,6 +255,7 @@ const acquireDeliveryLease = async ({
   leaseOwner = 'dispatcher',
   leaseDurationMs = DEFAULT_LEASE_DURATION_MS,
   now = new Date(),
+  expectAbsent = false,
 }) => {
   const docRef = db
     .collection('companies')
@@ -151,27 +263,46 @@ const acquireDeliveryLease = async ({
     .collection('orsonDailyDelivery')
     .doc(dayKey);
 
+  const nowMs = now.getTime();
+  const expiresAtMs = nowMs + leaseDurationMs;
+  const buildInitialDoc = () => ({
+    companyId,
+    dayKey,
+    timeZone: timeZoneInfo.timeZone,
+    usedUtcFallback: timeZoneInfo.usedUtcFallback,
+    status: 'processing',
+    generation: 1,
+    leaseOwner,
+    leaseExpiresAtMs: expiresAtMs,
+    manifest: null,
+    deliveredCount: 0,
+    createdAt: admin.firestore.FieldValue.serverTimestamp(),
+    updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+  });
+
+  // Fast atomic path for new delivery days: single-RPC create() instead of 2-RPC transaction.
+  if (expectAbsent && typeof docRef?.create === 'function') {
+    try {
+      await docRef.create(buildInitialDoc());
+      return {
+        acquired: true,
+        docRef,
+        isNew: true,
+        generation: 1,
+        manifest: null,
+        timeZoneInfo,
+      };
+    } catch (error) {
+      if (!isAlreadyExistsError(error)) throw error;
+      // Concurrent worker created the doc first; fall through to transaction to inspect lease state.
+    }
+  }
+
   return db.runTransaction(async (transaction) => {
     const snapshot = await transaction.get(docRef);
-    const nowMs = now.getTime();
-    const expiresAtMs = nowMs + leaseDurationMs;
 
     if (!snapshot.exists) {
-      const initialDoc = {
-        companyId,
-        dayKey,
-        timeZone: timeZoneInfo.timeZone,
-        usedUtcFallback: timeZoneInfo.usedUtcFallback,
-        status: 'processing',
-        generation: 1,
-        leaseOwner,
-        leaseExpiresAtMs: expiresAtMs,
-        manifest: null,
-        deliveredCount: 0,
-        createdAt: admin.firestore.FieldValue.serverTimestamp(),
-        updatedAt: admin.firestore.FieldValue.serverTimestamp(),
-      };
-      transaction.set(docRef, initialDoc);
+      transaction.set(docRef, buildInitialDoc());
       return {
         acquired: true,
         docRef,
@@ -366,6 +497,8 @@ const executeDayDelivery = async ({
   leaseOwner,
   leaseDurationMs,
   readers,
+  runCache,
+  notificationConcurrency = NOTIFICATION_WRITE_CONCURRENCY,
 }) => {
   const company = companyDoc.data() || {};
   const deliveryDocRef = db
@@ -407,6 +540,7 @@ const executeDayDelivery = async ({
     leaseOwner,
     leaseDurationMs,
     now,
+    expectAbsent: Boolean(existingSnap && !existingSnap.exists),
   });
 
   if (!lease.acquired) {
@@ -426,6 +560,7 @@ const executeDayDelivery = async ({
       timeZone: effectiveTimeZoneInfo.timeZone,
       usedUtcFallback: effectiveTimeZoneInfo.usedUtcFallback,
       now,
+      ...(runCache ? { runCache } : {}),
     };
 
     // If manifest was not yet frozen, load farm data and freeze it
@@ -464,22 +599,13 @@ const executeDayDelivery = async ({
       });
     }
 
-    // Deliver all notifications create-if-absent and wait for completion
-    let createdCount = 0;
-    for (const item of manifest) {
-      const notifDocId = getNotificationDocId(companyId, item.dedupeKey);
-      const notifRef = db.collection('notifications').doc(notifDocId);
-      const created = await createNotificationIfAbsent(db, notifRef, {
-        companyId,
-        type: item.type,
-        priority: item.priority,
-        title: item.title,
-        message: item.message,
-        dedupeKey: item.dedupeKey,
-        data: item.data,
-      });
-      if (created) createdCount++;
-    }
+    // Deliver all notifications create-if-absent in parallel (bounded concurrency) and wait for completion
+    const createdCount = await deliverManifestNotifications(
+      db,
+      companyId,
+      manifest,
+      notificationConcurrency,
+    );
     const deliveredCount = manifest.length;
 
     // Mark delivery completed under generation fence
@@ -545,6 +671,8 @@ const deliverCompanyDailyNotifications = async ({
   leaseOwner = 'dispatcher',
   leaseDurationMs = DEFAULT_LEASE_DURATION_MS,
   readers = {},
+  runCache = null,
+  notificationConcurrency = NOTIFICATION_WRITE_CONCURRENCY,
 }) => {
   const companyId = companyDoc.id;
   const company = companyDoc.data() || {};
@@ -554,10 +682,14 @@ const deliverCompanyDailyNotifications = async ({
     .doc(companyId)
     .collection('orsonDailyDelivery');
 
+  const timeZoneInfo = resolveCompanyTimeZone(company);
+  const dueInfo = isCompanyDailyDue(timeZoneInfo.timeZone, now, DAILY_DELIVERY_DUE_HOUR);
+
   // Step 1: Bounded check of recent delivery records for incomplete/failed days
   // Query the oldest unfinished day by status, so an outage longer than three days
   // cannot hide an older failed run behind newer completed documents.
-  const [failedSnapshot, expiredProcessingSnapshot] = await Promise.all([
+  // When today is already due, prefetch today's delivery doc in the same parallel round-trip.
+  const [failedSnapshot, expiredProcessingSnapshot, prefetchedTodaySnap] = await Promise.all([
     deliveryCollRef
       .where('status', '==', 'failed')
       .orderBy(FieldPath.documentId(), 'asc')
@@ -570,6 +702,7 @@ const deliverCompanyDailyNotifications = async ({
       .orderBy(FieldPath.documentId(), 'asc')
       .limit(1)
       .get(),
+    dueInfo.isDue ? deliveryCollRef.doc(dueInfo.dayKey).get() : Promise.resolve(null),
   ]);
   const incompleteSnap = [failedSnapshot.docs?.[0], expiredProcessingSnapshot.docs?.[0]]
     .filter(Boolean)
@@ -580,7 +713,7 @@ const deliverCompanyDailyNotifications = async ({
     const incompleteData = incompleteSnap.data() || {};
     const catchUpDayKey = incompleteSnap.id;
     // Pinned timezone from stored delivery record
-    const pinnedTzInfo = resolvePinnedTimeZone(incompleteData, resolveCompanyTimeZone(company));
+    const pinnedTzInfo = resolvePinnedTimeZone(incompleteData, timeZoneInfo);
 
     const catchUpResult = await executeDayDelivery({
       db,
@@ -593,6 +726,8 @@ const deliverCompanyDailyNotifications = async ({
       leaseOwner,
       leaseDurationMs,
       readers,
+      runCache,
+      notificationConcurrency,
     });
 
     if (catchUpResult.status === 'failed' || catchUpResult.status === 'skipped') {
@@ -602,9 +737,6 @@ const deliverCompanyDailyNotifications = async ({
   }
 
   // Step 2: Today's delivery using current company timezone
-  const timeZoneInfo = resolveCompanyTimeZone(company);
-  const dueInfo = isCompanyDailyDue(timeZoneInfo.timeZone, now, DAILY_DELIVERY_DUE_HOUR);
-
   // If catch-up completed and today was already the catch-up day or today is not due yet, return catch-up result
   if (catchUpCompletedResult) {
     if (catchUpCompletedResult.dayKey === dueInfo.dayKey || !dueInfo.isDue) {
@@ -624,7 +756,7 @@ const deliverCompanyDailyNotifications = async ({
   }
 
   const { dayKey } = dueInfo;
-  const todaySnap = await deliveryCollRef.doc(dayKey).get();
+  const todaySnap = prefetchedTodaySnap || await deliveryCollRef.doc(dayKey).get();
 
   if (todaySnap && todaySnap.exists) {
     const todayData = todaySnap.data() || {};
@@ -665,6 +797,8 @@ const deliverCompanyDailyNotifications = async ({
     leaseOwner,
     leaseDurationMs,
     readers,
+    runCache,
+    notificationConcurrency,
   });
 };
 
@@ -765,6 +899,8 @@ const runDailySupervisorDelivery = async ({
 module.exports = {
   DEFAULT_LEASE_DURATION_MS,
   DAILY_DELIVERY_DUE_HOUR,
+  NOTIFICATION_WRITE_CONCURRENCY,
+  isAlreadyExistsError,
   resolveCompanyTimeZone,
   getCalendarDayKey,
   getLocalCalendarHour,
