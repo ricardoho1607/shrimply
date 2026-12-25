@@ -1,7 +1,13 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { getPondCurrentDoc } = require('./pondCalculations.ts');
-const { applyHarvestImpactToPond, reverseHarvestImpactOnPond, withFinalHarvestDates } = require('./harvestCalculations.ts');
+const {
+  applyHarvestImpactToPond,
+  attachFinalHarvestDatesToPonds,
+  createFinalHarvestDateLookup,
+  reverseHarvestImpactOnPond,
+  withFinalHarvestDates,
+} = require('./harvestCalculations.ts');
 const { buildWebCycleReport } = require('../web/src/lib/cycleReport.ts');
 
 const pond = { id: 'p1', pondName: 'Pond 1', cycleId: 'c1', pondCycleId: 'pc1', cycleStatus: 'active', docStart: '2026-07-01', cycleStartedAt: '2026-07-01', initialPopulation: 1000, initialWeight: 1, samplings: [] };
@@ -106,4 +112,139 @@ test('historical report snapshot caps later DOC at final harvest', () => {
   const snapshot = buildPondReportSnapshot(pond, '2026-08-10', [{ id: 'h1', date: '2026-07-31', cycleId: 'c1', ponds: [final] }], 'UTC');
   assert.equal(reportCalculationOptions(snapshot, '2026-08-10', 'UTC').currentDoc, 30);
   assert.equal(reportCalculationOptions(snapshot, '2026-07-20', 'UTC').currentDoc, 19);
+});
+
+test('attachFinalHarvestDatesToPonds matches withFinalHarvestDates across cycles, legacy IDs, duplicates, voided and missing fields', () => {
+  const ponds = [
+    { id: 'p1', cycleId: 'c1', pondCycleId: 'pc1', finalHarvestDates: ['2020-01-01'] },
+    { id: 'p1', cycleId: 'c2', pondCycleId: 'pc1-c2' },
+    { id: 'p1' },
+    { id: 'legacy-p', pondCycleId: 'pc1' },
+    { id: 'legacy-p' },
+    { id: 'p2', cycleId: 'c1', pondCycleId: 'pc2' },
+    { id: 'p3', cycleId: 'c1' },
+    { id: 'unmatched', cycleId: 'c9', pondCycleId: 'pc9' },
+  ];
+
+  const records = [
+    // Out-of-order dates and multi-pond final harvest with duplicate lines for the same pond in one record
+    {
+      date: '2026-08-15',
+      cycleId: 'c1',
+      ponds: [
+        { pondId: 'p1', pondCycleId: 'pc1', harvestType: 'final' },
+        { pondId: 'p1', pondCycleId: 'pc1', harvestType: 'final' },
+        { pondId: 'p2', pondCycleId: 'pc2', harvestType: 'final' },
+      ],
+    },
+    // Separate record on same date (must preserve duplicate date across separate records)
+    {
+      date: '2026-08-15',
+      ponds: [
+        { pondId: 'p1', harvestType: 'final' },
+      ],
+    },
+    // Earlier date with line-level cycleId overriding record.cycleId and legacy pondId matching via pondCycleId
+    {
+      date: '2026-07-20',
+      cycleId: 'c2',
+      ponds: [
+        { pondId: 'legacy-p', pondCycleId: 'pc1', cycleId: 'c1', harvestType: 'final' },
+      ],
+    },
+    // Mixed mismatched + valid pondCycleId lines for same pond in one record
+    {
+      date: '2026-08-05',
+      cycleId: 'c1',
+      ponds: [
+        { pondId: 'p1', pondCycleId: 'wrong-pc', harvestType: 'final' },
+        { pondId: 'p1', pondCycleId: 'pc1', harvestType: 'final' },
+      ],
+    },
+    // Different cycleId must not match c1 pond
+    {
+      date: '2026-08-22',
+      cycleId: 'c2',
+      ponds: [
+        { pondId: 'p1', pondCycleId: 'pc1-c2', harvestType: 'final' },
+        { pondId: 'p2', pondCycleId: 'pc2', harvestType: 'final' },
+      ],
+    },
+    // Voided final harvest must be ignored
+    {
+      date: '2026-08-01',
+      cycleId: 'c1',
+      voided: true,
+      ponds: [{ pondId: 'p1', pondCycleId: 'pc1', harvestType: 'final' }],
+    },
+    // Partial harvest must be ignored
+    {
+      date: '2026-07-10',
+      cycleId: 'c1',
+      ponds: [{ pondId: 'p1', pondCycleId: 'pc1', harvestType: 'partial' }],
+    },
+    // Missing date, missing ponds, null/empty lines
+    { cycleId: 'c1', ponds: [{ pondId: 'p1', pondCycleId: 'pc1', harvestType: 'final' }] },
+    { date: '', cycleId: 'c1', ponds: [{ pondId: 'p1', pondCycleId: 'pc1', harvestType: 'final' }] },
+    { date: '2026-08-18', cycleId: 'c1', ponds: null },
+    { date: '2026-08-19', cycleId: 'c1' },
+    { date: '2026-08-20', cycleId: 'c1', ponds: [{ pondId: null, pondCycleId: null, harvestType: 'final' }] },
+    // Missing cycleId on both record and line (matches any cycleId on pond)
+    { date: '2026-07-01', ponds: [{ pondId: 'p3', harvestType: 'final' }] },
+  ];
+
+  for (const inputRecords of [records, records.slice(2), []]) {
+    const expected = ponds.map((item) => withFinalHarvestDates(item, inputRecords));
+    const batchActual = attachFinalHarvestDatesToPonds(ponds, inputRecords);
+    assert.deepEqual(batchActual, expected);
+
+    const lookup = createFinalHarvestDateLookup(inputRecords);
+    const lookupActual = ponds.map((item) => lookup(item));
+    assert.deepEqual(lookupActual, expected);
+  }
+
+  assert.deepEqual(attachFinalHarvestDatesToPonds([], records), []);
+});
+
+test('attachFinalHarvestDatesToPonds scans harvest lines in bounded O(H * L) regardless of pond count', () => {
+  const pondCount = 120;
+  const harvestCount = 200;
+  const linesPerHarvest = 4;
+  const ponds = Array.from({ length: pondCount }, (_, i) => ({
+    id: `pond-${i}`,
+    pondCycleId: `pc-${i}`,
+    cycleId: 'c-active',
+  }));
+
+  let lineReads = 0;
+  const records = Array.from({ length: harvestCount }, (_, h) => {
+    const rawLines = Array.from({ length: linesPerHarvest }, (_, l) => {
+      const idx = (h * linesPerHarvest + l) % pondCount;
+      return {
+        pondId: `pond-${idx}`,
+        pondCycleId: `pc-${idx}`,
+        cycleId: h % 3 === 0 ? 'c-old' : 'c-active',
+        harvestType: h >= harvestCount - 30 ? 'final' : 'partial',
+      };
+    });
+    const trackedLines = new Proxy(rawLines, {
+      get(target, prop, receiver) {
+        if (typeof prop === 'string' && /^\d+$/.test(prop)) lineReads += 1;
+        return Reflect.get(target, prop, receiver);
+      },
+    });
+    return {
+      date: `2026-09-${String((h % 28) + 1).padStart(2, '0')}`,
+      cycleId: h % 3 === 0 ? 'c-old' : 'c-active',
+      voided: false,
+      ponds: trackedLines,
+    };
+  });
+
+  const batchResult = attachFinalHarvestDatesToPonds(ponds, records);
+  assert.equal(lineReads, harvestCount * linesPerHarvest);
+
+  // Confirm exact parity against canonical per-pond matcher.
+  const expected = ponds.map((item) => withFinalHarvestDates(item, records));
+  assert.deepEqual(batchResult, expected);
 });

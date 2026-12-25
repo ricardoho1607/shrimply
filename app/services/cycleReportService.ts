@@ -1,4 +1,4 @@
-import { withFinalHarvestDates } from '../../shared/harvestCalculations';
+import { createFinalHarvestDateLookup } from '../../shared/harvestCalculations';
 import { getPondCurrentDoc } from '../../shared/pondCalculations';
 import { monetaryValue } from '../../shared/financeIntegrity';
 import { savedUsageCost, isCycleOperatingExpense, isMaintenanceExpense } from '../../shared/reportingIntegrity';
@@ -367,7 +367,9 @@ export const buildCycleReport = ({
   const maintenanceCost = operatingExpenses.filter(isMaintenanceExpense).reduce((sum, expense) => sum + (monetaryValue(expense.amount) ?? Number.NaN), 0);
   const manualExpenses = operatingExpenses.filter(expense => !isMaintenanceExpense(expense)).reduce((sum, expense) => sum + (monetaryValue(expense.amount) ?? Number.NaN), 0);
 
+  const resolveFinalHarvestDates = createFinalHarvestDateLookup(matchedHarvestRecords);
   const reportPonds: CycleReportPond[] = cyclePonds.map((pond) => {
+    const pondWithFinalHarvestDates = resolveFinalHarvestDates(pond);
     const metrics = calculatePondMetricsWithHarvest(pond);
     const pondHarvest = calculatePondHarvestTotals(matchedHarvestRecords, pond.id);
     const harvestedBiomass = pondHarvest.biomass || toNumber(pond.totalHarvestedBiomass);
@@ -390,8 +392,8 @@ export const buildCycleReport = ({
       supplier: getPondPlSupplier(pond),
       status: isPondCycleActive(pond) ? 'active' : 'ended',
       stockingDate: pond.cycleStartedAt || pond.docStart,
-      endedAt: withFinalHarvestDates(pond, matchedHarvestRecords).finalHarvestDates.at(-1) || pond.cycleEndedAt,
-      doc: getPondCurrentDoc(withFinalHarvestDates(pond, matchedHarvestRecords)),
+      endedAt: pondWithFinalHarvestDates.finalHarvestDates.at(-1) || pond.cycleEndedAt,
+      doc: getPondCurrentDoc(pondWithFinalHarvestDates),
       area,
       density: toNumber(pond.density),
       initialPopulation: toNumber(pond.initialPopulation),

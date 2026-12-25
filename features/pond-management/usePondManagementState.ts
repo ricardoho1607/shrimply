@@ -10,7 +10,7 @@ import {
   filterEnterpriseRecordsForUser
 } from "../../shared/enterpriseBlocks";
 import { FARM_OPERATIONAL_DAY_ROLLOVER_HOUR, getFarmDateKey } from "../../shared/farmDate";
-import { withFinalHarvestDates } from "../../shared/harvestCalculations";
+import { createFinalHarvestDateLookup } from "../../shared/harvestCalculations";
 import { hasFarmPermission } from "../../shared/permissions";
 import { calculatePondMetricsWithHarvest, getPondCurrentDoc } from "../../shared/pondCalculations";
 import { compareByPondName, FormData } from './PondManagementModel';
@@ -356,15 +356,19 @@ export function usePondManagementState() {
   }
 
   const metricsDate = getFarmDateKey(new Date(), currentTimeZone);
+  const resolveFinalHarvestDates = useMemo(
+    () => createFinalHarvestDateLookup(harvestRecords),
+    [harvestRecords],
+  );
   const calculateMetrics = useCallback((pond: Pond) => {
-    const pondWithHarvestDates = withFinalHarvestDates(pond, harvestRecords);
+    const pondWithHarvestDates = resolveFinalHarvestDates(pond);
     return {
       doc: getPondCurrentDoc(pondWithHarvestDates, company?.timeZone, farmToday),
       currentPopulation: calculatePondMetricsWithHarvest(pondWithHarvestDates, currentTimeZone, {
         currentDateKey: metricsDate,
       }).currentPopulation,
     };
-  }, [company?.timeZone, currentTimeZone, farmToday, harvestRecords, metricsDate]);
+  }, [company?.timeZone, currentTimeZone, farmToday, metricsDate, resolveFinalHarvestDates]);
 
   const closeModal = useCallback(() => {
     if (submitLockRef.current) return;
