@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { buildProductionAllocation, getActiveExpensePonds, getPlExpensePonds, productionExpenseFields, savedAllocationPonds, scopeExpenseRecords, productionAllocationMethod, hasValidExpenseAllocations, type ExpensePond } from './financeExpenseAllocation';
+import { buildProductionAllocation, getActiveExpensePonds, getPlExpensePonds, productionExpenseFields, savedAllocationPonds, scopeExpenseRecords, scopeExpenseRecordsForPond, scopeExpenseRecordsForPonds, allocationCycleId, expenseMatchesCycle, productionAllocationMethod, hasValidExpenseAllocations, type AllocatedExpense, type ExpensePond } from './financeExpenseAllocation';
+import type { FinancePondRecord } from './financeCycleAllocation';
+import { monetaryValue } from './financeIntegrity';
 import { buildCogsReport } from './cogsReport';
 import { buildProfitLoss, buildConfirmedCashFlow } from './financeReports';
 import { buildPondProfitabilityCostSnapshot } from './harvestProfitability';
@@ -136,4 +138,228 @@ test('legacy cycle allocations and company overhead keep their original report t
   const pl = buildProfitLoss({ ...reportInput, expenses });
   assert.equal(pl.totalCOGS, 40); assert.equal(pl.totalOPEX, 60);
   assert.equal(pl.details.unallocatedCost, 40);
+});
+
+function referenceScopeExpenseRecordsForPond<T extends AllocatedExpense>(records: T[], cycleId: string, pond: FinancePondRecord, allPonds: FinancePondRecord[] = []): (T & { billAmount?: number })[] {
+  return records.filter(record => expenseMatchesCycle(record, cycleId, allPonds)).flatMap(record => {
+    const rows = record.pondAllocations || [];
+    if (rows.length) {
+      const matching = rows.filter(row => allocationCycleId(row, record, allPonds) === cycleId && (row.pondCycleId ? row.pondCycleId === (pond.pondCycleId || pond.id) : row.pondId === pond.id));
+      if (!matching.length) return [];
+      const amount = hasValidExpenseAllocations(record) ? Math.round(matching.reduce((sum, row) => sum + Number(row.amount), 0) * 100) / 100 : Number.NaN;
+      return [{ ...record, amount, billAmount: monetaryValue(record.amount) ?? Number.NaN }];
+    }
+    const matches = record.pondCycleId ? record.pondCycleId === (pond.pondCycleId || pond.id) : record.pondId === pond.id;
+    return matches ? [{ ...record, amount: monetaryValue(record.amount) ?? Number.NaN }] : [];
+  });
+}
+
+function referenceScopeExpenseRecordsForPonds<T extends AllocatedExpense>(records: T[], cycleId: string, selectedPonds: FinancePondRecord[], allPonds: FinancePondRecord[] = []): (T & { billAmount?: number })[] {
+  const uniquePonds = [...new Map(selectedPonds.map(pond => [pond.id, pond])).values()];
+  return records.flatMap(record => {
+    const shares = uniquePonds.flatMap(pond => referenceScopeExpenseRecordsForPond([record], cycleId, pond, allPonds));
+    return shares.length ? [{ ...record, amount: shares.reduce((sum, share) => sum + Number(share.amount), 0), billAmount: monetaryValue(record.amount) ?? Number.NaN }] : [];
+  });
+}
+
+test('scopeExpenseRecordsForPonds and scopeExpenseRecordsForPond match reference behavior across edge cases', () => {
+  const allPonds: FinancePondRecord[] = [
+    { id: 'p1', pondName: 'P1', pondCycleId: 'run1', cycleId: 'c1' },
+    { id: 'p2', pondName: 'P2', pondCycleId: 'run2', cycleId: 'c1' },
+    { id: 'p3', pondName: 'P3', pondCycleId: 'run3', cycleId: 'c1' },
+    { id: 'p4', pondName: 'P4', cycleId: 'c1' },
+    { id: 'p5', pondName: 'P5', pondCycleId: 'run2', cycleId: 'c1' }, // shares pondCycleId with p2
+    { id: 'p6', pondName: 'P6', pondCycleId: 'run6', cycleId: 'c2' },
+    { id: 'p1', pondName: 'P1 duplicate later', pondCycleId: 'run1', cycleId: 'c2' }, // duplicate in ponds; first must win
+  ];
+
+  const records: (AllocatedExpense & { id: string })[] = [
+    // 1. Per-pond rounding parity: 3-decimal valid shares sum to 1.00, but each pond rounds to 0.33 -> 0.99
+    {
+      id: 'rounding-3dec',
+      amount: 1,
+      cycleId: 'c1',
+      pondAllocations: [
+        { pondId: 'p1', pondCycleId: 'run1', cycleId: 'c1', amount: 0.334 },
+        { pondId: 'p2', pondCycleId: 'run2', cycleId: 'c1', amount: 0.333 },
+        { pondId: 'p3', pondCycleId: 'run3', cycleId: 'c1', amount: 0.333 },
+      ],
+    },
+    // 2. Order-sensitive floating-point sum (0.1 + 0.2 + 0.3 vs 0.3 + 0.2 + 0.1)
+    {
+      id: 'fp-order',
+      amount: 0.6,
+      cycleId: 'c1',
+      pondAllocations: [
+        { pondId: 'p1', pondCycleId: 'run1', cycleId: 'c1', amount: 0.1 },
+        { pondId: 'p2', pondCycleId: 'run2', cycleId: 'c1', amount: 0.2 },
+        { pondId: 'p3', pondCycleId: 'run3', cycleId: 'c1', amount: 0.3 },
+      ],
+    },
+    // 3. Mixed legacy pondId + pondCycleId rows matching the same pond (sums before per-pond rounding)
+    {
+      id: 'mixed-same-pond',
+      amount: 20.01,
+      cycleId: 'c1',
+      pondAllocations: [
+        { pondId: 'p1', pondCycleId: 'run1', cycleId: 'c1', amount: 10.004 },
+        { pondId: 'p1', cycleId: 'c1', amount: 10.004 },
+      ],
+    },
+    // 4. Old pondCycleId on same physical pond must not match current run
+    {
+      id: 'stale-run',
+      amount: 50,
+      cycleId: 'c1',
+      pondAllocations: [
+        { pondId: 'p1', pondCycleId: 'run1-old', cycleId: 'c1', amount: 50 },
+      ],
+    },
+    // 5. Missing cycleId on both record and rows -> falls back to ponds lookup (first pond wins)
+    {
+      id: 'fallback-cycle',
+      amount: 90,
+      pondAllocations: [
+        { pondId: 'p1', pondCycleId: 'run1', amount: 30 },
+        { pondId: 'p4', amount: 20 },
+        { pondId: 'p6', pondCycleId: 'run6', amount: 40 },
+      ],
+    },
+    // 6. Invalid allocation total propagates NaN when matched
+    {
+      id: 'invalid-total',
+      amount: 100,
+      cycleId: 'c1',
+      pondAllocations: [
+        { pondId: 'p1', pondCycleId: 'run1', cycleId: 'c1', amount: 40 },
+        { pondId: 'p2', pondCycleId: 'run2', cycleId: 'c1', amount: 50 },
+      ],
+    },
+    // 7. Invalid record amount propagates NaN to both amount and billAmount
+    {
+      id: 'invalid-bill-amount',
+      amount: 'bad',
+      cycleId: 'c1',
+      pondAllocations: [
+        { pondId: 'p1', pondCycleId: 'run1', cycleId: 'c1', amount: 10 },
+      ],
+    },
+    // 8. Zero-amount allocation row still includes the record
+    {
+      id: 'zero-share',
+      amount: 10,
+      cycleId: 'c1',
+      pondAllocations: [
+        { pondId: 'p1', pondCycleId: 'run1', cycleId: 'c1', amount: 0 },
+        { pondId: 'p3', pondCycleId: 'run3', cycleId: 'c1', amount: 10 },
+      ],
+    },
+    // 9. Direct unallocated record by pondId (positive, negative, invalid, fallback cycle)
+    { id: 'direct-p1', amount: 25, cycleId: 'c1', pondId: 'p1' },
+    { id: 'direct-credit', amount: -15, cycleId: 'c1', pondId: 'p1' },
+    { id: 'direct-invalid', amount: null, cycleId: 'c1', pondId: 'p1' },
+    { id: 'direct-fallback-cycle', amount: 12, pondId: 'p4' },
+    { id: 'direct-shared-run', amount: 40, cycleId: 'c1', pondId: 'p2', pondCycleId: 'run2' },
+    { id: 'direct-other-cycle', amount: 70, cycleId: 'c2', pondId: 'p6', pondCycleId: 'run6' },
+    { id: 'unassigned-company', amount: 500, cycleId: 'c1' },
+    // 10. Allocation row literally tagged with cycleId 'all'
+    {
+      id: 'literal-all-cycle',
+      amount: 15,
+      cycleId: 'all',
+      pondAllocations: [{ pondId: 'p1', pondCycleId: 'run1', cycleId: 'all', amount: 15 }],
+    },
+  ];
+
+  const selectionCases: { name: string; cycleId: string; selected: FinancePondRecord[] }[] = [
+    { name: 'empty selection', cycleId: 'c1', selected: [] },
+    { name: 'single pond', cycleId: 'c1', selected: [allPonds[0]] },
+    { name: 'reversed order for FP parity', cycleId: 'c1', selected: [allPonds[2], allPonds[1], allPonds[0]] },
+    { name: 'duplicate pond.id keeps first position and last object', cycleId: 'c1', selected: [{ id: 'p1', pondName: 'P1 old', pondCycleId: 'stale', cycleId: 'c1' }, allPonds[2], allPonds[0]] },
+    { name: 'shared pondCycleId across two selected ponds', cycleId: 'c1', selected: [allPonds[1], allPonds[4]] },
+    { name: 'mixed legacy pond without pondCycleId', cycleId: 'c1', selected: [allPonds[0], allPonds[3]] },
+    { name: 'cycle all scope', cycleId: 'all', selected: [allPonds[0], allPonds[5]] },
+    { name: 'cycle c2 scope', cycleId: 'c2', selected: [allPonds[0], allPonds[5]] },
+  ];
+
+  for (const { name, cycleId, selected } of selectionCases) {
+    const actual = scopeExpenseRecordsForPonds(records, cycleId, selected, allPonds);
+    const expected = referenceScopeExpenseRecordsForPonds(records, cycleId, selected, allPonds);
+    assert.deepStrictEqual(actual, expected, `scopeExpenseRecordsForPonds mismatch for ${name}`);
+    assert.equal(actual.length, expected.length, name);
+    for (let i = 0; i < expected.length; i++) {
+      assert.equal(Object.is(actual[i].amount, expected[i].amount), true, `${name} [${expected[i].id}] exact bit parity`);
+      assert.equal(Object.is(actual[i].billAmount, expected[i].billAmount), true, `${name} [${expected[i].id}] billAmount parity`);
+    }
+  }
+
+  for (const cycleId of ['c1', 'c2', 'all']) {
+    for (const pond of allPonds.slice(0, 6)) {
+      const actual = scopeExpenseRecordsForPond(records, cycleId, pond, allPonds);
+      const expected = referenceScopeExpenseRecordsForPond(records, cycleId, pond, allPonds);
+      assert.deepStrictEqual(actual, expected, `scopeExpenseRecordsForPond mismatch for ${pond.id} in ${cycleId}`);
+    }
+  }
+});
+
+test('scopeExpenseRecordsForPonds scans allocations and validates invoices once per bill rather than once per selected pond', () => {
+  const pondCount = 60;
+  const selectedCount = 30;
+  const billCount = 10;
+  let rowAmountReads = 0;
+  let pondLookupReads = 0;
+
+  const basePonds: FinancePondRecord[] = Array.from({ length: pondCount }, (_, i) => {
+    const raw = { id: `p${i}`, pondName: `Pond ${i}`, pondCycleId: `run${i}`, cycleId: 'c1' };
+    return new Proxy(raw, {
+      get(target, prop, receiver) {
+        if (prop === 'cycleId') pondLookupReads++;
+        return Reflect.get(target, prop, receiver);
+      },
+    });
+  });
+
+  const bills: AllocatedExpense[] = Array.from({ length: billCount }, (_, b) => ({
+    amount: pondCount * 10,
+    cycleId: 'c1',
+    allocationMethod: 'active_pond_area',
+    pondAllocations: basePonds.map((p) => {
+      const row = { pondId: p.id, pondCycleId: p.pondCycleId!, cycleId: 'c1', amount: 10 };
+      return new Proxy(row, {
+        get(target, prop, receiver) {
+          if (prop === 'amount') rowAmountReads++;
+          return Reflect.get(target, prop, receiver);
+        },
+      });
+    }),
+  }));
+
+  const selected = basePonds.slice(0, selectedCount);
+  const scoped = scopeExpenseRecordsForPonds(bills, 'c1', selected, basePonds);
+  assert.equal(scoped.length, billCount);
+  assert.equal(scoped[0].amount, selectedCount * 10);
+  // Each bill has 60 rows: scanning once to match + validating once reads row.amount at most 2 * billCount * pondCount times.
+  // Original O(E * P * A) code reads row.amount > billCount * selectedCount * pondCount (18,000+).
+  assert.ok(rowAmountReads <= billCount * pondCount * 2, `expected O(E * A) row.amount reads (<= ${billCount * pondCount * 2}), got ${rowAmountReads}`);
+  assert.equal(pondLookupReads, 0, 'cycleId present on bills/rows should avoid scanning ponds');
+
+  // Legacy bills without cycleId on record or rows must index ponds at most once (<= pondCount reads), not per row per pond.
+  let legacyPondReads = 0;
+  const legacyPonds: FinancePondRecord[] = Array.from({ length: pondCount }, (_, i) => {
+    const raw = { id: `p${i}`, pondName: `Pond ${i}`, pondCycleId: `run${i}`, cycleId: 'c1' };
+    return new Proxy(raw, {
+      get(target, prop, receiver) {
+        if (prop === 'cycleId') legacyPondReads++;
+        return Reflect.get(target, prop, receiver);
+      },
+    });
+  });
+  const legacyBills: AllocatedExpense[] = Array.from({ length: billCount }, () => ({
+    amount: pondCount * 10,
+    pondAllocations: legacyPonds.map((p) => ({ pondId: p.id, pondCycleId: p.pondCycleId!, amount: 10 })),
+  }));
+  const legacyScoped = scopeExpenseRecordsForPonds(legacyBills, 'c1', legacyPonds.slice(0, selectedCount), legacyPonds);
+  assert.equal(legacyScoped.length, billCount);
+  assert.equal(legacyScoped[0].amount, selectedCount * 10);
+  assert.ok(legacyPondReads <= pondCount, `expected ponds indexed at most once (<= ${pondCount} reads), got ${legacyPondReads}`);
 });
