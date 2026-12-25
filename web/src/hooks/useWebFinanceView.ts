@@ -13,6 +13,21 @@ type Summary = { totalExpense: number | null; totalIncome: number | null; profit
   count: number; expenseCount: number; incomeCount: number; months: { key: string; income: number; expenses: number }[] };
 type View<T, P> = { summary: Summary; records: T[]; pageIds: string[]; recentIds: string[]; nextCursor: string | null; resetRequired: boolean; ponds?: P[] };
 
+function lookupRecordsByIds<T>(ids: string[] | undefined, recordsByKey: Map<string, T | T[]>): T[] {
+  if (!ids?.length || !recordsByKey.size) return [];
+  const result: T[] = [];
+  for (let i = 0; i < ids.length; i++) {
+    const match = recordsByKey.get(ids[i]);
+    if (match === undefined) continue;
+    if (Array.isArray(match)) {
+      for (let j = 0; j < match.length; j++) result.push(match[j]);
+    } else {
+      result.push(match);
+    }
+  }
+  return result;
+}
+
 export function useWebFinanceView<T extends FinanceRecord, P>(cycle: string, tab: 'overview' | 'expenses' | 'income', search: string, enabled: boolean) {
   const { user, company } = useAuth();
   const uid = user?.uid, companyId = company?.id;
@@ -118,9 +133,28 @@ export function useWebFinanceView<T extends FinanceRecord, P>(cycle: string, tab
     setLoadingMore(true);
     try { await load(view.nextCursor); } finally { setLoadingMore(false); }
   };
-  const find = (ids: string[]) => ids.flatMap(id => view?.records.filter(record => `${record.type}:${record.id}` === id) || []);
-  return { records: view?.records || [], page: find(view?.pageIds || []), recent: find(view?.recentIds || []),
-    ponds: view?.ponds || [], summary: view?.summary, loading: Boolean(identity && !view && !error),
+  const records = useMemo(() => view?.records ?? [], [view?.records]);
+  const ponds = useMemo(() => view?.ponds ?? [], [view?.ponds]);
+  const recordsByKey = useMemo(() => {
+    const map = new Map<string, T | T[]>();
+    for (let i = 0; i < records.length; i++) {
+      const record = records[i];
+      const recordKey = `${record.type}:${record.id}`;
+      const existing = map.get(recordKey);
+      if (existing === undefined) {
+        map.set(recordKey, record);
+      } else if (Array.isArray(existing)) {
+        existing.push(record);
+      } else {
+        map.set(recordKey, [existing, record]);
+      }
+    }
+    return map;
+  }, [records]);
+  const page = useMemo(() => lookupRecordsByIds(view?.pageIds, recordsByKey), [view?.pageIds, recordsByKey]);
+  const recent = useMemo(() => lookupRecordsByIds(view?.recentIds, recordsByKey), [view?.recentIds, recordsByKey]);
+  return { records, page, recent,
+    ponds, summary: view?.summary, loading: Boolean(identity && !view && !error),
     saved: Boolean(view && state?.saved), error: identity ? error : null, hasMore: Boolean(view?.nextCursor), loadingMore, loadMore,
     refresh: (changed?: { type: 'expense' | 'income'; id: string }) => { clearWebSessionCache('finance', origin.current); return load(null, changed); } };
 }
