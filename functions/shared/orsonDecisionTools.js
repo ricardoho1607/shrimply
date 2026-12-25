@@ -11,14 +11,13 @@ const {
 } = require('./orsonDomain/pondCalculations');
 const { evaluateReplenishmentScenario } = require('./orsonInventoryPolicy');
 const {
-  buildPondProfitabilityCostSnapshot,
   evaluateHarvestDecisionForPond,
   isPondActiveOnDate,
 } = require('./orsonDomain/harvestProfitability');
 const { allocateExpenseAcrossCyclePonds } = require('./orsonDomain/financeCycleAllocation');
 const { hasValidExpenseAllocations, requiresProductionAllocation } = require('./orsonDomain/financeExpenseAllocation');
 const { isCycleOperatingExpense } = require('./orsonDomain/reportingIntegrity');
-const { isInventoryTransfer, isRecordedInventoryReturn } = require('./orsonDomain/financeIntegrity');
+const { isInventoryTransfer, isRecordedInventoryReturn, monetaryValue } = require('./orsonDomain/financeIntegrity');
 
 /**
  * Canonically identifies inventory stock-in purchases to avoid double-counting.
@@ -138,6 +137,175 @@ const usageMatchesPondsInPeriod = (usage, ponds, startDate, endDate, timeZone) =
   if (usage?.pondCycleId) return ponds.some((pond) => pond.pondCycleId === usage.pondCycleId);
   if (usage?.cycleId) return ponds.some((pond) => [pond.cycleId, pond.pondCycleId].includes(usage.cycleId));
   return ponds.some((pond) => isPondActiveOnDate(pond, date, timeZone));
+};
+
+const createPeriodDateNormalizer = (timeZone) => {
+  const stringCache = new Map();
+  return (value) => {
+    if (typeof value === 'string') {
+      if (stringCache.has(value)) return stringCache.get(value);
+      const normalized = normalizeFarmDateKey(value, timeZone);
+      if (stringCache.size < 4096) stringCache.set(value, normalized);
+      return normalized;
+    }
+    return normalizeFarmDateKey(value, timeZone);
+  };
+};
+
+const buildPondActivityEntry = (pond, normalizeDate) => {
+  const start = normalizeDate(pond.cycleStartedAt || pond.docStart);
+  const end = normalizeDate(pond.cycleEndedAt);
+  return {
+    pond,
+    start,
+    end,
+    endedWithoutEndDate: !end && pond.cycleStatus === 'ended',
+  };
+};
+
+const isPondActivityEntryActiveOnDate = (entry, date) => {
+  if (!date) return false;
+  if (entry.start && date < entry.start) return false;
+  if (entry.end && date > entry.end) return false;
+  if (entry.endedWithoutEndDate) return false;
+  return true;
+};
+
+const createPondUsageMatcher = (ponds, normalizeDate) => {
+  const empty = [];
+  const byId = new Map();
+  const byPondCycleId = new Map();
+  const byCycleId = new Map();
+  const activityEntries = [];
+  const activeByDate = new Map();
+
+  const pushToMap = (map, key, pond) => {
+    if (!key) return;
+    let list = map.get(key);
+    if (!list) {
+      list = [];
+      map.set(key, list);
+    }
+    list.push(pond);
+  };
+
+  for (const pond of ponds) {
+    byId.set(pond.id, pond);
+    pushToMap(byPondCycleId, pond.pondCycleId, pond);
+    if (pond.cycleId) pushToMap(byCycleId, pond.cycleId, pond);
+    if (pond.pondCycleId && pond.pondCycleId !== pond.cycleId) {
+      pushToMap(byCycleId, pond.pondCycleId, pond);
+    }
+    activityEntries.push(buildPondActivityEntry(pond, normalizeDate));
+  }
+
+  return (usage, date) => {
+    if (usage?.pondId) {
+      const pond = byId.get(usage.pondId);
+      if (!pond) return empty;
+      if (usage.pondCycleId && usage.pondCycleId !== pond.pondCycleId) return empty;
+      if (usage.cycleId && pond.cycleId !== usage.cycleId && pond.pondCycleId !== usage.cycleId) return empty;
+      return [pond];
+    }
+    if (usage?.pondCycleId) {
+      return byPondCycleId.get(usage.pondCycleId) || empty;
+    }
+    if (usage?.cycleId) {
+      return byCycleId.get(usage.cycleId) || empty;
+    }
+    let active = activeByDate.get(date);
+    if (!active) {
+      active = [];
+      for (const entry of activityEntries) {
+        if (isPondActivityEntryActiveOnDate(entry, date)) active.push(entry.pond);
+      }
+      activeByDate.set(date, active);
+    }
+    return active;
+  };
+};
+
+const createPeriodUsageCostAllocator = (normalizedAllocationPonds, normalizeDate) => {
+  const allocationActivity = normalizedAllocationPonds.map((pond) => buildPondActivityEntry(pond, normalizeDate));
+  const eligibleSharedCache = new Map();
+
+  const getEligibleShared = (date, cycleId) => {
+    const key = `${date}\0${cycleId || ''}`;
+    let cached = eligibleSharedCache.get(key);
+    if (!cached) {
+      let count = 0;
+      const byId = new Map();
+      for (const entry of allocationActivity) {
+        if (!isPondActivityEntryActiveOnDate(entry, date)) continue;
+        if (cycleId && entry.pond.cycleId !== cycleId) continue;
+        count += 1;
+        let candidates = byId.get(entry.pond.id);
+        if (!candidates) {
+          candidates = [];
+          byId.set(entry.pond.id, candidates);
+        }
+        candidates.push(entry.pond);
+      }
+      cached = { count, byId };
+      eligibleSharedCache.set(key, cached);
+    }
+    return cached;
+  };
+
+  return (normalizedPond, entries) => {
+    let directAmount = 0;
+    let sharedAmount = 0;
+    let includedCount = 0;
+    let hasUnpricedUsage = false;
+
+    for (const entry of entries) {
+      const { usage, date } = entry;
+      const quantity = monetaryValue(usage.quantity);
+      const savedCost = monetaryValue(usage.totalCost);
+      const unitPrice = monetaryValue(usage.unitPrice);
+      const amount = savedCost !== null
+        ? savedCost
+        : quantity !== null && unitPrice !== null
+          ? quantity * unitPrice
+          : null;
+      const isPriced = amount !== null && (amount >= 0 || isRecordedInventoryReturn(usage));
+
+      if (!isPriced && quantity === 0) continue;
+
+      if (usage.pondId || usage.pondCycleId) {
+        const directMatch = usage.pondCycleId
+          ? Boolean(normalizedPond.pondCycleId) && usage.pondCycleId === normalizedPond.pondCycleId
+          : Boolean(usage.pondId) && usage.pondId === normalizedPond.id &&
+            (!usage.cycleId || !normalizedPond.cycleId || usage.cycleId === normalizedPond.cycleId);
+        if (!directMatch) continue;
+        if (isPriced) {
+          directAmount += amount;
+          includedCount += 1;
+        } else {
+          hasUnpricedUsage = true;
+        }
+        continue;
+      }
+
+      const eligible = getEligibleShared(date, usage.cycleId);
+      if (eligible.count === 0) continue;
+      const candidates = eligible.byId.get(normalizedPond.id);
+      if (!candidates) continue;
+      const matched = candidates.some((candidate) =>
+        !normalizedPond.pondCycleId || !candidate.pondCycleId || candidate.pondCycleId === normalizedPond.pondCycleId
+      );
+      if (!matched) continue;
+      if (isPriced) {
+        sharedAmount += amount / eligible.count;
+        includedCount += 1;
+      } else {
+        hasUnpricedUsage = true;
+      }
+    }
+
+    if (includedCount === 0 || hasUnpricedUsage) return null;
+    return Math.round((directAmount + sharedAmount) * 100) / 100;
+  };
 };
 
 const hasRecordedUsageCost = (usage) => {
@@ -382,11 +550,12 @@ const summarizePeriodFeedAndCost = async (args = {}, context = {}) => {
   if (!allowed || !allowed('viewFarm')) throw new Error('Not permitted');
 
   const tz = timeZone || company?.timeZone || 'UTC';
-  const capturedAsOfDate = args.endDate ? normalizeFarmDateKey(args.endDate, tz) : farmToday(tz);
+  const normalizePeriodDate = createPeriodDateNormalizer(tz);
+  const capturedAsOfDate = args.endDate ? normalizePeriodDate(args.endDate) : farmToday(tz);
   if (args.endDate && !validDateKey(capturedAsOfDate)) throw new Error('Invalid end date');
 
-  let startDate = args.startDate ? normalizeFarmDateKey(args.startDate, tz) : null;
-  let endDate = args.endDate ? normalizeFarmDateKey(args.endDate, tz) : null;
+  let startDate = args.startDate ? normalizePeriodDate(args.startDate) : null;
+  let endDate = args.endDate ? normalizePeriodDate(args.endDate) : null;
   if (args.startDate && !validDateKey(startDate)) throw new Error('Invalid start date');
   if (args.endDate && !validDateKey(endDate)) throw new Error('Invalid end date');
   if (startDate) {
@@ -537,41 +706,45 @@ const summarizePeriodFeedAndCost = async (args = {}, context = {}) => {
   // Aggregate daily feed entries per pond using canonical selectDailyFeedEntries
   let totalFeedKg = 0;
   const pondFeedSummaries = [];
+  const pondFeedSummariesById = new Map();
   const allRecordedDates = new Set();
   const allExplicitZeroDates = new Set();
   const allFeedSourceIds = new Set();
   let totalAmbiguousFeedRecords = 0;
+  const periodDates = Array.from({ length: daysInPeriod }, (_, offset) => shiftDate(startDate, offset));
 
   for (const pond of targetPonds) {
     const samplings = Array.isArray(pond.samplings) ? pond.samplings : [];
     const currentCycleIds = [pond.pondCycleId, pond.cycleId].filter((value) => typeof value === 'string' && value);
-    const periodRecords = samplings.filter((record) => {
-      const date = normalizeFarmDateKey(
+    const cycleStart = normalizePeriodDate(pond.cycleStartedAt || pond.docStart);
+    const periodRecords = [];
+    const periodRecordDates = new Map();
+    for (const record of samplings) {
+      const date = normalizePeriodDate(
         record?.feedData?.measuredAt ?? record?.feedData?.observedAt ?? record?.feedData?.date ??
         record?.measuredAt ?? record?.observedAt ?? record?.farmDate ?? record?.date,
-        tz,
       );
-      if (!(date && date >= startDate && date <= endDate)) return false;
-      if (!args.cycleId) return true;
-      const ids = [record?.pondCycleId, record?.cycleId].filter(Boolean);
-      if (ids.length) return ids.some(id => currentCycleIds.includes(id));
-      const cycleStart = normalizeFarmDateKey(pond.cycleStartedAt || pond.docStart, tz);
-      return pond.cycleStatus === 'active' && cycleStart && date >= cycleStart;
-    });
+      if (!(date && date >= startDate && date <= endDate)) continue;
+      if (args.cycleId) {
+        const ids = [record?.pondCycleId, record?.cycleId].filter(Boolean);
+        if (ids.length) {
+          if (!ids.some(id => currentCycleIds.includes(id))) continue;
+        } else if (!(pond.cycleStatus === 'active' && cycleStart && date >= cycleStart)) {
+          continue;
+        }
+      }
+      periodRecords.push(record);
+      periodRecordDates.set(record, date);
+    }
     const historicalCycleRecords = periodRecords.filter((record) => {
       const ids = [record?.pondCycleId, record?.cycleId].filter((value) => typeof value === 'string' && value);
       return ids.length > 0 && currentCycleIds.length > 0 && !ids.some((id) => currentCycleIds.includes(id));
     });
     const hasHistoricalCycleEvidence = historicalCycleRecords.length > 0;
-    const cycleStart = normalizeFarmDateKey(pond.cycleStartedAt || pond.docStart, tz);
     const ambiguousRecords = periodRecords.filter((record) => {
       const ids = [record?.pondCycleId, record?.cycleId].filter((value) => typeof value === 'string' && value);
       if (ids.length || !currentCycleIds.length) return false;
-      const date = normalizeFarmDateKey(
-        record?.feedData?.measuredAt ?? record?.feedData?.observedAt ?? record?.feedData?.date ??
-        record?.measuredAt ?? record?.observedAt ?? record?.farmDate ?? record?.date,
-        tz,
-      );
+      const date = periodRecordDates.get(record);
       return hasHistoricalCycleEvidence || (cycleStart && date < cycleStart);
     });
     totalAmbiguousFeedRecords += ambiguousRecords.length;
@@ -618,15 +791,14 @@ const summarizePeriodFeedAndCost = async (args = {}, context = {}) => {
       : pondRecordedDates.size === daysInPeriod ? 'complete'
         : pondRecordedDates.size > 0 ? 'partial' : 'unavailable';
     const missingDates = [];
-    for (let offset = 0; offset < daysInPeriod; offset += 1) {
-      const date = shiftDate(startDate, offset);
+    for (const date of periodDates) {
       if (!pondRecordedDates.has(date)) missingDates.push(date);
     }
     const periodCycleIds = Array.from(new Set(periodRecords.flatMap((record) =>
       [record?.pondCycleId, record?.cycleId].filter((value) => typeof value === 'string' && value)
     ))).sort();
 
-    pondFeedSummaries.push({
+    const pondSummary = {
       pondId: pond.id,
       pondName: String(pond.pondName || pond.name || pond.id).slice(0, 160),
       cycleId: periodCycleIds.length === 1 ? periodCycleIds[0] : null,
@@ -670,7 +842,9 @@ const summarizePeriodFeedAndCost = async (args = {}, context = {}) => {
         ambiguousAttribution: ambiguousRecords.length > 0,
         ambiguousAttributionCount: ambiguousRecords.length,
       },
-    });
+    };
+    pondFeedSummaries.push(pondSummary);
+    pondFeedSummariesById.set(pond.id, pondSummary);
   }
 
   // Coverage over expected pond-days across target ponds
@@ -722,7 +896,6 @@ const summarizePeriodFeedAndCost = async (args = {}, context = {}) => {
     currencyMismatchCount: 0,
   }]));
   let farmTotal = null;
-  let costSnapshots = [];
   let feedUsage = [];
   let additiveUsage = [];
   let feedMissingCostCount = 0;
@@ -757,16 +930,28 @@ const summarizePeriodFeedAndCost = async (args = {}, context = {}) => {
         const scoped = scopedData ? await scopedData(dataset, rawData) : rawData;
         if (!scoped) continue;
         const history = Array.isArray(scoped.usageHistory) ? scoped.usageHistory : [];
-        if (history.length > MAX_PERIOD_USAGE_ROWS_PER_ITEM) usageHistoryTruncated = true;
-        const sortedHistory = history.slice().sort((a, b) => {
-          const dateA = normalizeFarmDateKey(a?.date, tz) || '';
-          const dateB = normalizeFarmDateKey(b?.date, tz) || '';
-          return dateA.localeCompare(dateB) || String(a?.id || '').localeCompare(String(b?.id || ''));
-        });
+        const truncated = history.length > MAX_PERIOD_USAGE_ROWS_PER_ITEM;
+        let retainedEntries = history;
+        if (truncated) {
+          usageHistoryTruncated = true;
+          const decorated = history.map((usage) => ({
+            usage,
+            date: normalizePeriodDate(usage?.date),
+            id: String(usage?.id || ''),
+          }));
+          decorated.sort((a, b) => {
+            const dateA = a.date || '';
+            const dateB = b.date || '';
+            if (dateA < dateB) return -1;
+            if (dateA > dateB) return 1;
+            return a.id.localeCompare(b.id);
+          });
+          retainedEntries = decorated.slice(-MAX_PERIOD_USAGE_ROWS_PER_ITEM);
+        }
         items.push({
           id: doc.id,
-          ...scoped,
-          usageHistory: sortedHistory.slice(-MAX_PERIOD_USAGE_ROWS_PER_ITEM),
+          truncated,
+          retainedEntries,
         });
       }
       return items;
@@ -777,6 +962,24 @@ const summarizePeriodFeedAndCost = async (args = {}, context = {}) => {
     ]);
 
     const targetPondsById = new Map(targetPonds.map((pond) => [pond.id, pond]));
+    const allCompanyPondsByPondCycleId = new Map();
+    const allCompanyPondsByCycleId = new Map();
+    const pushPondToIndex = (map, key, pond) => {
+      if (!key) return;
+      let list = map.get(key);
+      if (!list) {
+        list = [];
+        map.set(key, list);
+      }
+      list.push(pond);
+    };
+    for (const pond of allCompanyPonds) {
+      pushPondToIndex(allCompanyPondsByPondCycleId, pond.pondCycleId, pond);
+      if (pond.cycleId) pushPondToIndex(allCompanyPondsByCycleId, pond.cycleId, pond);
+      if (pond.pondCycleId && pond.pondCycleId !== pond.cycleId) {
+        pushPondToIndex(allCompanyPondsByCycleId, pond.pondCycleId, pond);
+      }
+    }
     const addExpense = (pondId, amount, category, rowCurrency = '', expenseId = null) => {
       const allocation = pondExpenseAllocations.get(pondId);
       if (!allocation) return;
@@ -817,7 +1020,7 @@ const summarizePeriodFeedAndCost = async (args = {}, context = {}) => {
       if (exp.voided === true || exp.isVoid === true) continue;
       if (isInventoryPurchaseExpense(exp) || !isCycleOperatingExpense(exp)) continue;
 
-      const expDate = normalizeFarmDateKey(exp.date, tz);
+      const expDate = normalizePeriodDate(exp.date);
       if (!expDate || expDate < startDate || expDate > endDate) continue;
 
       const amount = finite(exp.amount);
@@ -828,8 +1031,8 @@ const summarizePeriodFeedAndCost = async (args = {}, context = {}) => {
       if (currencyMismatch) {
         const affectedPondIds = exp.pondId ? [exp.pondId]
           : Array.isArray(exp.pondIds) ? exp.pondIds
-            : exp.pondCycleId ? allCompanyPonds.filter((pond) => pond.pondCycleId === exp.pondCycleId).map((pond) => pond.id)
-              : exp.cycleId ? allCompanyPonds.filter((pond) => pond.cycleId === exp.cycleId || pond.pondCycleId === exp.cycleId).map((pond) => pond.id)
+            : exp.pondCycleId ? (allCompanyPondsByPondCycleId.get(exp.pondCycleId) || []).map((pond) => pond.id)
+              : exp.cycleId ? (allCompanyPondsByCycleId.get(exp.cycleId) || []).map((pond) => pond.id)
                 : targetPonds.map((pond) => pond.id);
         for (const pondId of affectedPondIds.filter(Boolean)) {
           const allocation = pondExpenseAllocations.get(pondId);
@@ -887,7 +1090,7 @@ const summarizePeriodFeedAndCost = async (args = {}, context = {}) => {
       }
 
       if (exp.pondCycleId) {
-        const cohort = allCompanyPonds.filter((pond) => pond.pondCycleId === exp.pondCycleId);
+        const cohort = allCompanyPondsByPondCycleId.get(exp.pondCycleId) || [];
         if (pondsTruncated || pondEnumerationFailed || cohort.length === 0) {
           withholdExpense(exp, 'authoritative_pond_cycle_not_established');
           continue;
@@ -908,9 +1111,7 @@ const summarizePeriodFeedAndCost = async (args = {}, context = {}) => {
       }
 
       if (exp.cycleId) {
-        const cohort = allCompanyPonds.filter((pond) =>
-          pond.cycleId === exp.cycleId || pond.pondCycleId === exp.cycleId
-        );
+        const cohort = allCompanyPondsByCycleId.get(exp.cycleId) || [];
         if (pondsTruncated || pondEnumerationFailed || cohort.length === 0) {
           const affected = targetPonds.filter((pond) =>
             pond.cycleId === exp.cycleId || pond.pondCycleId === exp.cycleId
@@ -944,15 +1145,8 @@ const summarizePeriodFeedAndCost = async (args = {}, context = {}) => {
       ...pond,
       cycleId: pond.cycleId || pond.pondCycleId || null,
     }));
-    const getRelevantUsage = (items, ponds = targetPonds) => items.flatMap((item) =>
-      (item.usageHistory || []).filter((usage) => usageMatchesPondsInPeriod(usage, ponds, startDate, endDate, tz))
-    );
-    feedUsage = getRelevantUsage(feeds);
-    additiveUsage = getRelevantUsage(additives);
-    feedMissingCostCount = feedUsage.filter((usage) => !hasRecordedUsageCost(usage)).length;
-    additiveMissingCostCount = additiveUsage.filter((usage) => !hasRecordedUsageCost(usage)).length;
-    financeRetrievalPartial = pondsTruncated || pondEnumerationFailed || expensesTruncated || feedsTruncated || additivesTruncated || usageHistoryTruncated || expensesReadFailed || feedsReadFailed || additivesReadFailed;
-
+    const matchTargetPondsForUsage = createPondUsageMatcher(targetPonds, normalizePeriodDate);
+    const allocateUsageCostToPond = createPeriodUsageCostAllocator(normalizedAllocationPonds, normalizePeriodDate);
     const getRowCurrency = (record) => String(record?.currency || record?.currencyCode || '').trim().toUpperCase();
     const getCurrencyIssueCount = (records) => {
       const explicitCurrencies = new Set(records.map(getRowCurrency).filter(Boolean));
@@ -965,22 +1159,49 @@ const summarizePeriodFeedAndCost = async (args = {}, context = {}) => {
       return explicitCurrencies.size > 1 || (explicitCurrencies.size > 0 && records.some((record) => !getRowCurrency(record)))
         ? records.length : 0;
     };
-    const currencySafeFeeds = feeds.map((item) => ({
-      ...item,
-      usageHistory: (item.usageHistory || []).filter((usage) => {
-        const currency = getRowCurrency(usage);
-        return (!configuredCurrency || !currency || currency === configuredCurrency) && hasRecordedUsageCost(usage);
-      }),
-    }));
-    const currencySafeAdditives = additives.map((item) => ({
-      ...item,
-      usageHistory: (item.usageHistory || []).filter((usage) => {
-        const currency = getRowCurrency(usage);
-        return (!configuredCurrency || !currency || currency === configuredCurrency) && hasRecordedUsageCost(usage);
-      }),
-    }));
 
-    costSnapshots = [];
+    const indexInventoryUsage = (items) => {
+      const relevantUsage = [];
+      let missingCostCount = 0;
+      const usageByPondId = new Map(targetPonds.map((pond) => [pond.id, []]));
+      const missingCostByPondId = new Map(targetPonds.map((pond) => [pond.id, 0]));
+      const safeEntriesByPondId = new Map(targetPonds.map((pond) => [pond.id, []]));
+
+      for (const item of items) {
+        for (const row of item.retainedEntries) {
+          const usage = item.truncated ? row.usage : row;
+          if (usage?.voided === true || usage?.isVoid === true || isInventoryTransfer(usage)) continue;
+          const date = item.truncated ? row.date : normalizePeriodDate(usage?.date);
+          if (!date || date < startDate || date > endDate) continue;
+          const matchedPonds = matchTargetPondsForUsage(usage, date);
+          if (matchedPonds.length === 0) continue;
+
+          relevantUsage.push(usage);
+          const hasCost = hasRecordedUsageCost(usage);
+          if (!hasCost) missingCostCount += 1;
+          const currency = getRowCurrency(usage);
+          const isCurrencySafePriced = (!configuredCurrency || !currency || currency === configuredCurrency) && hasCost;
+          const costEntry = isCurrencySafePriced ? { usage, date } : null;
+
+          for (const pond of matchedPonds) {
+            usageByPondId.get(pond.id).push(usage);
+            if (!hasCost) missingCostByPondId.set(pond.id, missingCostByPondId.get(pond.id) + 1);
+            if (costEntry) safeEntriesByPondId.get(pond.id).push(costEntry);
+          }
+        }
+      }
+
+      return { relevantUsage, missingCostCount, usageByPondId, missingCostByPondId, safeEntriesByPondId };
+    };
+
+    const feedIndex = indexInventoryUsage(feeds);
+    const additiveIndex = indexInventoryUsage(additives);
+    feedUsage = feedIndex.relevantUsage;
+    additiveUsage = additiveIndex.relevantUsage;
+    feedMissingCostCount = feedIndex.missingCostCount;
+    additiveMissingCostCount = additiveIndex.missingCostCount;
+    financeRetrievalPartial = pondsTruncated || pondEnumerationFailed || expensesTruncated || feedsTruncated || additivesTruncated || usageHistoryTruncated || expensesReadFailed || feedsReadFailed || additivesReadFailed;
+
     let recordedFeedCostSum = 0;
     let recordedAdditiveCostSum = 0;
     let hasAnyFeedCostSubtotal = false;
@@ -1000,8 +1221,10 @@ const summarizePeriodFeedAndCost = async (args = {}, context = {}) => {
     const aggregateExplicitZeroExpenseIds = new Set();
 
     for (const pond of targetPonds) {
-      const pondFeedUsage = getRelevantUsage(feeds, [pond]);
-      const pondAdditiveUsage = getRelevantUsage(additives, [pond]);
+      const pondFeedUsage = feedIndex.usageByPondId.get(pond.id);
+      const pondAdditiveUsage = additiveIndex.usageByPondId.get(pond.id);
+      const pondFeedMissingCostCount = feedIndex.missingCostByPondId.get(pond.id);
+      const pondAdditiveMissingCostCount = additiveIndex.missingCostByPondId.get(pond.id);
       const feedCurrencyIssues = getCurrencyIssueCount(pondFeedUsage);
       const additiveCurrencyIssues = getCurrencyIssueCount(pondAdditiveUsage);
       for (const usage of pondFeedUsage) {
@@ -1010,36 +1233,14 @@ const summarizePeriodFeedAndCost = async (args = {}, context = {}) => {
         else allFeedHasUncodedCurrency = true;
       }
 
-      const feedsForPond = currencySafeFeeds.map((item) => ({
-        ...item,
-        usageHistory: (item.usageHistory || []).filter((usage) =>
-          usageMatchesPondsInPeriod(usage, [pond], startDate, endDate, tz)
-        ),
-      }));
-      const additivesForPond = currencySafeAdditives.map((item) => ({
-        ...item,
-        usageHistory: (item.usageHistory || []).filter((usage) =>
-          usageMatchesPondsInPeriod(usage, [pond], startDate, endDate, tz)
-        ),
-      }));
-
       const normalizedPond = { ...pond, cycleId: pond.cycleId || pond.pondCycleId || null };
-      const snapshot = buildPondProfitabilityCostSnapshot({
-        pond: normalizedPond,
-        ponds: normalizedAllocationPonds,
-        feeds: feedsForPond,
-        additives: additivesForPond,
-        expenses: [],
-        startDate,
-        endDate,
-        timeZone: tz,
-      });
-      costSnapshots.push(snapshot);
+      const allocatedFeedCost = allocateUsageCostToPond(normalizedPond, feedIndex.safeEntriesByPondId.get(pond.id));
+      const allocatedAdditiveCost = allocateUsageCostToPond(normalizedPond, additiveIndex.safeEntriesByPondId.get(pond.id));
 
       const feedCostStatus = pondFeedUsage.length === 0 ? 'unavailable'
-        : (feedCurrencyIssues > 0 || pondFeedUsage.some((usage) => !hasRecordedUsageCost(usage)) || financeRetrievalPartial)
+        : (feedCurrencyIssues > 0 || pondFeedMissingCostCount > 0 || financeRetrievalPartial)
           ? 'partial' : 'complete';
-      const feedSubtotal = !configuredCurrency && feedCurrencyIssues > 0 ? null : snapshot.costsToDate.feed;
+      const feedSubtotal = !configuredCurrency && feedCurrencyIssues > 0 ? null : allocatedFeedCost;
       if (feedSubtotal !== null) {
         recordedFeedCostSum += feedSubtotal;
         hasAnyFeedCostSubtotal = true;
@@ -1047,9 +1248,9 @@ const summarizePeriodFeedAndCost = async (args = {}, context = {}) => {
       if (feedCostStatus !== 'complete') allPondFeedCostsComplete = false;
 
       const additiveCostStatus = pondAdditiveUsage.length === 0 ? 'unavailable'
-        : (additiveCurrencyIssues > 0 || pondAdditiveUsage.some((usage) => !hasRecordedUsageCost(usage)) || financeRetrievalPartial)
+        : (additiveCurrencyIssues > 0 || pondAdditiveMissingCostCount > 0 || financeRetrievalPartial)
           ? 'partial' : 'complete';
-      const additiveSubtotal = !configuredCurrency && additiveCurrencyIssues > 0 ? null : snapshot.costsToDate.additives;
+      const additiveSubtotal = !configuredCurrency && additiveCurrencyIssues > 0 ? null : allocatedAdditiveCost;
       if (additiveSubtotal !== null) {
         recordedAdditiveCostSum += additiveSubtotal;
         hasAnyAdditiveCostSubtotal = true;
@@ -1082,8 +1283,8 @@ const summarizePeriodFeedAndCost = async (args = {}, context = {}) => {
 
       const missingEvidence = [];
       if (pondFeedUsage.length === 0) missingEvidence.push('no_feed_usage_records');
-      if (pondFeedUsage.some((usage) => !hasRecordedUsageCost(usage))) {
-        missingEvidence.push(`unpriced_feed_usage_records:${pondFeedUsage.filter((usage) => !hasRecordedUsageCost(usage)).length}`);
+      if (pondFeedMissingCostCount > 0) {
+        missingEvidence.push(`unpriced_feed_usage_records:${pondFeedMissingCostCount}`);
       }
       if (feedCurrencyIssues > 0 || expenseCurrencyIssueCount > 0) missingEvidence.push('mixed_or_mismatched_currency');
       if (financeRetrievalPartial) missingEvidence.push('one_or_more_finance_sources_incomplete');
@@ -1091,7 +1292,7 @@ const summarizePeriodFeedAndCost = async (args = {}, context = {}) => {
       if (allocation.withheldSharedExpenses.length > 0 || hasUnallocatedCompanyExpense) missingEvidence.push('shared_or_company_expense_not_attributed');
       if (allocation.staleCycleExpenseCount > 0) missingEvidence.push(`stale_cycle_expenses_excluded:${allocation.staleCycleExpenseCount}`);
 
-      pondFeedSummaries.find((row) => row.pondId === pond.id).finance = {
+      pondFeedSummariesById.get(pond.id).finance = {
         financeAllowed: true,
         currency: configuredCurrency,
         currencyStatus: configuredCurrency ? 'configured' : 'unspecified',
@@ -1106,7 +1307,7 @@ const summarizePeriodFeedAndCost = async (args = {}, context = {}) => {
         recordedConsumedFeedCost: feedSubtotal,
         partialConsumedFeedCostSubtotal: feedCostStatus === 'partial' ? feedSubtotal : null,
         feedUsageRecordCount: pondFeedUsage.length,
-        feedUsageRecordsMissingCost: pondFeedUsage.filter((usage) => !hasRecordedUsageCost(usage)).length,
+        feedUsageRecordsMissingCost: pondFeedMissingCostCount,
         consumedFeedCostStatus: feedCostStatus,
         feedCostValuationBasis: 'Recorded feed usage valuation; current catalog price is not substituted.',
         operatingExpenseEntryCount: allocation.entryCount,
