@@ -14,7 +14,12 @@ import {
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useCompanyId, useCompanyPonds, useCompanyCycles, useCompanyBlocks } from '@/hooks/useDashboardData';
 import { filterEnterpriseRecordsForUser, type FarmBlock } from '../../../../../../shared/enterpriseBlocks';
-import { reportCalculationOptions, buildPondReportSnapshot, type ReportHarvest } from '../../../../../../shared/reportSnapshots';
+import {
+  buildPondReportSnapshot,
+  createReportSnapshotHarvestIndex,
+  reportCalculationOptions,
+  type ReportHarvest,
+} from '../../../../../../shared/reportSnapshots';
 import { filterSamplingReportPonds } from './samplingReportScope';
 import {
   DAY_MS,
@@ -364,6 +369,7 @@ function ShrimpReportsContent() {
     if (selectedPonds.length === 0) return;
     setExportLoading(true);
     try {
+      const harvestIndex = createReportSnapshotHarvestIndex(harvests, company?.timeZone);
       const pondsForReport: SamplingReportPondData[] = selectedPonds.map((pond) => {
         const operationalSamplings = (pond.samplings || [])
           .filter((sampling) => !isBaselineSampling(sampling))
@@ -372,7 +378,7 @@ function ShrimpReportsContent() {
         const initialPopulation = toFiniteNumber(pond.initialPopulation || pond.initialStock);
 
         const samplingHistory = growthSamplings.map((sampling, index) => {
-          const snapshot = buildPondReportSnapshot(pond, sampling.date, harvests, company?.timeZone);
+          const snapshot = buildPondReportSnapshot(pond, sampling.date, harvests, company?.timeZone, harvestIndex);
           const metricsToDate = calculatePondMetricsWithHarvest(snapshot, company?.timeZone, reportCalculationOptions(snapshot, sampling.date, company?.timeZone));
           const mbw = getSamplingMbw(sampling);
           return {
