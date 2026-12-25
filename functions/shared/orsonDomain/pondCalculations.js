@@ -48,13 +48,54 @@ const daysToTargetMbwWithTapering = (currentMbwInput, targetMbwInput, adgInput, 
     return Math.log((maximumMbw - currentMbw) / (maximumMbw - targetMbw)) / growthConstant;
 };
 exports.daysToTargetMbwWithTapering = daysToTargetMbwWithTapering;
+const DAYS_IN_MONTH = [0, 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+const isLeapYear = (year) => (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
+const daysFromCivil = (year, month, day) => {
+    const y = month <= 2 ? year - 1 : year;
+    const era = Math.floor(y / 400);
+    const yoe = y - era * 400;
+    const doy = Math.floor((153 * (month + (month > 2 ? -3 : 9)) + 2) / 5) + day - 1;
+    const doe = yoe * 365 + Math.floor(yoe / 4) - Math.floor(yoe / 100) + doy;
+    return era * 146097 + doe - 719468;
+};
+const compareDateKey = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 const getValidTime = (date) => {
     if (!date)
         return null;
-    const timestamp = new Date(date).getTime();
+    if (date.length === 10 && date.charCodeAt(4) === 45 && date.charCodeAt(7) === 45) {
+        const y0 = date.charCodeAt(0) - 48;
+        const y1 = date.charCodeAt(1) - 48;
+        const y2 = date.charCodeAt(2) - 48;
+        const y3 = date.charCodeAt(3) - 48;
+        const m0 = date.charCodeAt(5) - 48;
+        const m1 = date.charCodeAt(6) - 48;
+        const d0 = date.charCodeAt(8) - 48;
+        const d1 = date.charCodeAt(9) - 48;
+        if ((y0 | y1 | y2 | y3 | m0 | m1 | d0 | d1) >= 0 &&
+            y0 <= 9 && y1 <= 9 && y2 <= 9 && y3 <= 9 &&
+            m0 <= 9 && m1 <= 9 && d0 <= 9 && d1 <= 9) {
+            const year = y0 * 1000 + y1 * 100 + y2 * 10 + y3;
+            const month = m0 * 10 + m1;
+            const day = d0 * 10 + d1;
+            if (year >= 100 && month >= 1 && month <= 12) {
+                const maxDay = month === 2 && isLeapYear(year) ? 29 : DAYS_IN_MONTH[month];
+                if (day >= 1 && day <= maxDay) {
+                    return daysFromCivil(year, month, day) * exports.DAY_MS;
+                }
+            }
+        }
+    }
+    const timestamp = Date.parse(date);
     return Number.isFinite(timestamp) ? timestamp : null;
 };
-const sortByDateAsc = (samplings) => [...samplings].sort((a, b) => (getValidTime(a.date) ?? 0) - (getValidTime(b.date) ?? 0));
+const sortByDateAsc = (samplings) => {
+    if (samplings.length <= 1)
+        return [...samplings];
+    return samplings
+        .map((sampling, index) => ({ sampling, time: getValidTime(sampling.date) ?? 0, index }))
+        .sort((a, b) => a.time - b.time || a.index - b.index)
+        .map((item) => item.sampling);
+};
 const getPondInitialPopulation = (pond) => {
     const initialPopulation = (0, exports.toFiniteNumber)(pond.initialPopulation);
     if (initialPopulation > 0)
@@ -86,13 +127,18 @@ const selectCanonicalFeedRecord = (records) => {
         return undefined;
     if (records.length === 1)
         return records[0];
-    return [...records].sort((a, b) => {
-        const timeA = getValidTime(a.date) ?? Number.NEGATIVE_INFINITY;
-        const timeB = getValidTime(b.date) ?? Number.NEGATIVE_INFINITY;
-        if (timeB !== timeA)
-            return timeB - timeA;
-        return (b.id ?? '').localeCompare(a.id ?? '');
-    })[0];
+    let best = records[0];
+    let bestTime = getValidTime(best.date) ?? Number.NEGATIVE_INFINITY;
+    for (let index = 1; index < records.length; index += 1) {
+        const candidate = records[index];
+        const candidateTime = getValidTime(candidate.date) ?? Number.NEGATIVE_INFINITY;
+        if (candidateTime > bestTime ||
+            (candidateTime === bestTime && (candidate.id ?? '').localeCompare(best.id ?? '') > 0)) {
+            best = candidate;
+            bestTime = candidateTime;
+        }
+    }
+    return best;
 };
 exports.selectCanonicalFeedRecord = selectCanonicalFeedRecord;
 const getLatestFeedResponseForDate = (samplings, date, cycle) => {
@@ -151,30 +197,30 @@ exports.getSamplingFeedAmount = getSamplingFeedAmount;
 const getFeedManagementAmount = (sampling) => sampling.feedData
     ? Math.max(0, (0, exports.toFiniteNumber)(sampling.feedData.totalDailyFeed))
     : (0, exports.getSamplingFeedAmount)(sampling);
+const FR_TABLE = [
+    { mbw: 0.01, fr: null },
+    { mbw: 0.65, fr: null },
+    { mbw: 1.65, fr: 6.5 },
+    { mbw: 3, fr: 6.5 },
+    { mbw: 5, fr: 5.5 },
+    { mbw: 7.5, fr: 4.2 },
+    { mbw: 10.5, fr: 3.6 },
+    { mbw: 14, fr: 3.3 },
+    { mbw: 17.5, fr: 3.1 },
+    { mbw: 21, fr: 2.9 },
+    { mbw: 25, fr: 2.7 },
+    { mbw: 29, fr: 2.5 },
+    { mbw: 33, fr: 2.3 },
+];
 const getFeedRateFromMbw = (mbwInput) => {
     const mbw = (0, exports.toFiniteNumber)(mbwInput);
-    const frTable = [
-        { mbw: 0.01, fr: null },
-        { mbw: 0.65, fr: null },
-        { mbw: 1.65, fr: 6.5 },
-        { mbw: 3, fr: 6.5 },
-        { mbw: 5, fr: 5.5 },
-        { mbw: 7.5, fr: 4.2 },
-        { mbw: 10.5, fr: 3.6 },
-        { mbw: 14, fr: 3.3 },
-        { mbw: 17.5, fr: 3.1 },
-        { mbw: 21, fr: 2.9 },
-        { mbw: 25, fr: 2.7 },
-        { mbw: 29, fr: 2.5 },
-        { mbw: 33, fr: 2.3 },
-    ];
     if (mbw <= 0)
         return null;
     if (mbw > 33)
         return 2.1;
-    for (let index = 0; index < frTable.length - 1; index += 1) {
-        const current = frTable[index];
-        const next = frTable[index + 1];
+    for (let index = 0; index < FR_TABLE.length - 1; index += 1) {
+        const current = FR_TABLE[index];
+        const next = FR_TABLE[index + 1];
         if (current.fr === null)
             continue;
         if (mbw <= current.mbw)
@@ -184,7 +230,7 @@ const getFeedRateFromMbw = (mbwInput) => {
             return current.fr + ratio * (next.fr - current.fr);
         }
     }
-    return frTable[frTable.length - 1].fr;
+    return FR_TABLE[FR_TABLE.length - 1].fr;
 };
 exports.getFeedRateFromMbw = getFeedRateFromMbw;
 exports.getFRFromMBW = exports.getFeedRateFromMbw;
@@ -227,40 +273,48 @@ const getPondOperationalFeed = (pond) => {
     const baselineDate = (0, exports.getPondBaselineFeed)(pond) > 0
         ? (0, farmDate_ts_1.normalizeFarmDateKey)(pond.baselineDate)
         : null;
-    const operationalSamplings = (pond.samplings || []).filter((sampling) => {
-        if ((0, exports.isBaselineSampling)(sampling))
-            return false;
-        if (!baselineDate)
-            return true;
-        const samplingDate = (0, farmDate_ts_1.normalizeFarmDateKey)(sampling.date);
-        return samplingDate === null || samplingDate > baselineDate;
-    });
+    const samplings = pond.samplings || [];
     const feedByDate = new Map();
-    const undatedFeedSamplings = [];
-    operationalSamplings
-        .filter((sampling) => sampling.feedData)
-        .forEach((sampling) => {
+    let undatedFeedTotal = 0;
+    let samplingFeed = 0;
+    let hasAnyFeedData = false;
+    for (let index = 0; index < samplings.length; index += 1) {
+        const sampling = samplings[index];
+        if ((0, exports.isBaselineSampling)(sampling))
+            continue;
         const dateKey = (0, farmDate_ts_1.normalizeFarmDateKey)(sampling.date);
-        if (dateKey) {
-            const list = feedByDate.get(dateKey) || [];
-            list.push(sampling);
-            feedByDate.set(dateKey, list);
+        if (baselineDate && dateKey !== null && dateKey <= baselineDate)
+            continue;
+        if (sampling.feedData) {
+            hasAnyFeedData = true;
+            if (dateKey) {
+                const list = feedByDate.get(dateKey);
+                if (list)
+                    list.push(sampling);
+                else
+                    feedByDate.set(dateKey, [sampling]);
+            }
+            else {
+                undatedFeedTotal += getFeedManagementAmount(sampling);
+            }
         }
-        else {
-            undatedFeedSamplings.push(sampling);
+        if (!hasAnyFeedData) {
+            const feed = (0, exports.toFiniteNumber)(sampling.feed);
+            if ((0, exports.getSamplingMbw)(sampling) > 0 || (0, exports.toFiniteNumber)(sampling.mortality) > 0 || feed > 0) {
+                samplingFeed += feed;
+            }
         }
-    });
-    let feedManagementFeed = undatedFeedSamplings.reduce((total, s) => total + getFeedManagementAmount(s), 0);
+    }
+    if (!hasAnyFeedData)
+        return samplingFeed;
+    let feedManagementFeed = undatedFeedTotal;
     feedByDate.forEach((records) => {
         const canonical = (0, exports.selectCanonicalFeedRecord)(records);
         if (canonical) {
             feedManagementFeed += getFeedManagementAmount(canonical);
         }
     });
-    const samplingFeed = operationalSamplings
-        .filter((sampling) => (0, exports.getSamplingMbw)(sampling) > 0 || (0, exports.toFiniteNumber)(sampling.mortality) > 0 || (0, exports.toFiniteNumber)(sampling.feed) > 0)
-        .reduce((total, sampling) => total + (0, exports.toFiniteNumber)(sampling.feed), 0);
-    return operationalSamplings.some((sampling) => Boolean(sampling.feedData)) ? feedManagementFeed : samplingFeed;
+    return feedManagementFeed;
 };
 exports.getPondOperationalFeed = getPondOperationalFeed;
 const getPondTotalFeedConsumed = (pond) => (0, exports.getPondBaselineFeed)(pond) + (0, exports.getPondOperationalFeed)(pond);
@@ -291,12 +345,23 @@ const getLatestGrowthSampling = (pond) => sortByDateAsc(pond.samplings || [])
     .reverse()
     .find((sampling) => !(0, exports.isBaselineSampling)(sampling) && (0, exports.getSamplingMbw)(sampling) > 0);
 exports.getLatestGrowthSampling = getLatestGrowthSampling;
-const datedGrowthSamplings = (pond, timeZone) => (pond.samplings || [])
-    .flatMap(sampling => {
-    const date = (0, farmDate_ts_1.normalizeFarmDateKey)(sampling.date, timeZone);
-    return date && (0, exports.getSamplingMbw)(sampling) > 0 ? [{ sampling, date }] : [];
-})
-    .sort((a, b) => a.date.localeCompare(b.date) || (getValidTime(a.sampling.date) ?? 0) - (getValidTime(b.sampling.date) ?? 0));
+const precomputedGrowthTimelines = new WeakMap();
+const datedGrowthSamplings = (pond, timeZone) => {
+    const precomputed = precomputedGrowthTimelines.get(pond);
+    if (precomputed)
+        return precomputed;
+    const samplings = pond.samplings || [];
+    const dated = [];
+    for (let index = 0; index < samplings.length; index += 1) {
+        const sampling = samplings[index];
+        const date = (0, farmDate_ts_1.normalizeFarmDateKey)(sampling.date, timeZone);
+        if (date && (0, exports.getSamplingMbw)(sampling) > 0) {
+            dated.push({ sampling, date, time: getValidTime(sampling.date) ?? 0, index });
+        }
+    }
+    dated.sort((a, b) => compareDateKey(a.date, b.date) || a.time - b.time || a.index - b.index);
+    return dated;
+};
 /** Measured interval ADG for one sampling; daily feed/water logs are not growth samples. */
 const calculateSamplingAdgFromTimeline = (pond, sampling, timeZone, timeline) => {
     const currentDate = (0, farmDate_ts_1.normalizeFarmDateKey)(sampling.date, timeZone);
@@ -393,169 +458,299 @@ const calculateExpectedSurvivalRetention = (pond, startDocInput, daysInput) => {
     return calculateSurvivalRetention(getMortalityModel(pond, startDoc), startDoc, days, 'expected');
 };
 exports.calculateExpectedSurvivalRetention = calculateExpectedSurvivalRetention;
-const getRecentFeedCrossCheck = (pond, latestMbw, currentDoc, currentDateKey, timeZone) => {
-    if (currentDoc < 15 || latestMbw < 1.65) {
-        return { biomassKg: null, population: null, days: 0, excludedAtypicalDays: 0 };
-    }
-    const dailyFeed = new Map();
-    let excludedAtypicalDays = 0;
-    const recordsByDate = new Map();
-    (pond.samplings || []).forEach((sampling) => {
-        if ((0, exports.isBaselineSampling)(sampling) || !sampling.feedData)
-            return;
-        const dateKey = (0, farmDate_ts_1.normalizeFarmDateKey)(sampling.date, timeZone);
-        if (!dateKey)
-            return;
-        const ageDays = (0, farmDate_ts_1.differenceInFarmCalendarDays)(currentDateKey, dateKey);
-        if (ageDays < 0 || ageDays > 6)
-            return;
-        const list = recordsByDate.get(dateKey) || [];
-        list.push(sampling);
-        recordsByDate.set(dateKey, list);
-    });
-    recordsByDate.forEach((records, dateKey) => {
-        const canonical = (0, exports.selectCanonicalFeedRecord)(records);
-        if (!canonical || !canonical.feedData)
-            return;
-        const response = canonical.feedData.feedingResponse;
-        if (response === 'weak' || response === 'strong') {
-            excludedAtypicalDays += 1;
-            return;
+const selectCanonicalIndexedFeedRecord = (records) => {
+    if (records.length === 0)
+        return undefined;
+    if (records.length === 1)
+        return records[0].sampling;
+    let best = records[0];
+    let bestTime = best.time ?? Number.NEGATIVE_INFINITY;
+    for (let index = 1; index < records.length; index += 1) {
+        const candidate = records[index];
+        const candidateTime = candidate.time ?? Number.NEGATIVE_INFINITY;
+        if (candidateTime > bestTime ||
+            (candidateTime === bestTime && (candidate.sampling.id ?? '').localeCompare(best.sampling.id ?? '') > 0)) {
+            best = candidate;
+            bestTime = candidateTime;
         }
-        const amount = Math.max(0, (0, exports.toFiniteNumber)(canonical.feedData?.totalDailyFeed));
-        if (amount <= 0)
-            return;
-        dailyFeed.set(dateKey, amount);
-    });
-    const recentAmounts = [...dailyFeed.entries()]
-        .sort(([left], [right]) => left.localeCompare(right))
-        .slice(-5)
-        .map(([, amount]) => amount);
-    if (recentAmounts.length < 3) {
-        return { biomassKg: null, population: null, days: recentAmounts.length, excludedAtypicalDays };
     }
-    const feedRatePercent = (0, exports.getFeedRateFromMbw)(latestMbw);
-    if (!feedRatePercent) {
-        return { biomassKg: null, population: null, days: recentAmounts.length, excludedAtypicalDays };
+    return best.sampling;
+};
+const buildIndexedPondContext = (pond, maxDateKey, timeZone) => {
+    const rawSamplings = pond.samplings || [];
+    const indexedSamplings = [];
+    const validSamplings = [];
+    for (let index = 0; index < rawSamplings.length; index += 1) {
+        const sampling = rawSamplings[index];
+        const dateKey = (0, farmDate_ts_1.normalizeFarmDateKey)(sampling.date, timeZone);
+        const isBase = (0, exports.isBaselineSampling)(sampling);
+        if (maxDateKey !== null) {
+            if (dateKey === null ? !isBase : dateKey > maxDateKey)
+                continue;
+        }
+        const mbw = (0, exports.getSamplingMbw)(sampling);
+        const mort = (0, exports.toFiniteNumber)(sampling.mortality);
+        const feed = (0, exports.toFiniteNumber)(sampling.feed);
+        const hasFeedData = Boolean(sampling.feedData);
+        const valid = mbw > 0 || mort > 0 || feed > 0 || hasFeedData || isBase;
+        const item = {
+            sampling,
+            dateKey,
+            time: getValidTime(sampling.date),
+            isBase,
+            mbw,
+            mort,
+            feed,
+            hasFeedData,
+            valid,
+            index,
+        };
+        indexedSamplings.push(item);
+        if (valid)
+            validSamplings.push(item);
     }
-    const biomassKg = median(recentAmounts) / (feedRatePercent / 100);
+    validSamplings.sort((a, b) => (a.time ?? 0) - (b.time ?? 0) || a.index - b.index);
+    const rawMorts = pond.mortalityRecords || [];
+    const indexedMorts = [];
+    for (let index = 0; index < rawMorts.length; index += 1) {
+        const record = rawMorts[index];
+        const dateKey = (0, farmDate_ts_1.normalizeFarmDateKey)(record.date, timeZone);
+        if (dateKey === null || (maxDateKey !== null && dateKey > maxDateKey))
+            continue;
+        indexedMorts.push({
+            record,
+            dateKey,
+            time: getValidTime(record.date),
+            deduction: (0, exports.getMortalityPopulationDeduction)(record),
+            mbwAtRecord: Math.max(0, (0, exports.toFiniteNumber)(record.mbwAtRecord)),
+        });
+    }
+    let maxFinalHarvestDate = null;
+    const finalDates = pond.finalHarvestDates || [];
+    for (let index = 0; index < finalDates.length; index += 1) {
+        const dk = (0, farmDate_ts_1.normalizeFarmDateKey)(finalDates[index], timeZone);
+        if (dk && (!maxFinalHarvestDate || dk > maxFinalHarvestDate)) {
+            maxFinalHarvestDate = dk;
+        }
+    }
+    const rawPostHarvestDateKey = (0, farmDate_ts_1.normalizeFarmDateKey)(pond.postHarvestBaselineDate, timeZone);
+    const clearedFutureHarvest = Boolean(maxDateKey !== null && rawPostHarvestDateKey && rawPostHarvestDateKey > maxDateKey);
     return {
-        biomassKg,
-        population: (biomassKg * 1000) / latestMbw,
-        days: recentAmounts.length,
-        excludedAtypicalDays,
+        pond,
+        indexedSamplings,
+        validSamplings,
+        indexedMorts,
+        initialPopulation: (0, exports.getPondInitialPopulation)(pond),
+        initialWeight: (0, exports.getPondInitialWeight)(pond),
+        docStartDateKey: (0, farmDate_ts_1.normalizeFarmDateKey)(pond.docStart, timeZone),
+        baselineDateKey: (0, farmDate_ts_1.normalizeFarmDateKey)(pond.baselineDate, timeZone),
+        baselineTime: getValidTime(pond.baselineDate) ?? 0,
+        baselineDoc: (0, exports.toFiniteNumber)(pond.baselineDoc),
+        maxFinalHarvestDate,
+        postHarvestDateKey: clearedFutureHarvest ? null : rawPostHarvestDateKey,
+        totalHarvestedPopulation: clearedFutureHarvest ? 0 : Math.max(0, (0, exports.toFiniteNumber)(pond.totalHarvestedPopulation)),
+        totalHarvestedBiomass: clearedFutureHarvest ? 0 : (0, exports.toFiniteNumber)(pond.totalHarvestedBiomass),
+        postHarvestPopulationValue: clearedFutureHarvest ? null : pond.postHarvestRemainingPopulation,
+        postHarvestBiomass: clearedFutureHarvest ? null : pond.postHarvestRemainingBiomass,
+        referenceSamplingId: clearedFutureHarvest ? '' : (pond.postHarvestReferenceSamplingId || ''),
+        referenceSamplingDate: clearedFutureHarvest ? '' : (pond.postHarvestReferenceSamplingDate || ''),
+        referenceMbw: clearedFutureHarvest ? 0 : (0, exports.toFiniteNumber)(pond.postHarvestReferenceMbw),
     };
 };
-function evaluateDailyFeedRateBiomass(pond, dateKey, timeZone) {
-    const harvestDate = (0, farmDate_ts_1.normalizeFarmDateKey)(pond.postHarvestBaselineDate, timeZone);
-    const harvestDates = harvestDate && harvestDate <= dateKey ? [harvestDate] : [];
-    const hasHarvestAggregate = (0, exports.toFiniteNumber)(pond.totalHarvestedPopulation) > 0 || (0, exports.toFiniteNumber)(pond.totalHarvestedBiomass) > 0;
-    if (hasHarvestAggregate && harvestDates.length === 0) {
+const docAtDateKey = (ctx, targetDateKey) => {
+    const today = ctx.maxFinalHarvestDate && ctx.maxFinalHarvestDate < targetDateKey
+        ? ctx.maxFinalHarvestDate
+        : targetDateKey;
+    if (ctx.baselineDoc > 0 && ctx.baselineDateKey !== null) {
+        const daysSinceBaseline = (0, farmDate_ts_1.differenceInFarmCalendarDays)(today, ctx.baselineDateKey);
+        return Math.max(0, Math.floor(ctx.baselineDoc + Math.max(0, daysSinceBaseline)));
+    }
+    const docFromStart = ctx.docStartDateKey === null
+        ? 0
+        : (0, farmDate_ts_1.differenceInFarmCalendarDays)(today, ctx.docStartDateKey);
+    return Math.max(0, Number.isFinite(docFromStart) ? docFromStart : 0);
+};
+const resolveBaselinePopulationForDatedSamplings = (ctx, maxDateKey) => {
+    const estimatedPopulation = (0, exports.toFiniteNumber)(ctx.pond.baselineEstimatedPopulation);
+    if (estimatedPopulation > 0)
+        return estimatedPopulation;
+    const survivalRate = (0, exports.toFiniteNumber)(ctx.pond.baselineSurvivalRate);
+    if (survivalRate > 0 && ctx.initialPopulation > 0) {
+        return Math.round((ctx.initialPopulation * survivalRate) / 100);
+    }
+    for (let index = 0; index < ctx.indexedSamplings.length; index += 1) {
+        const item = ctx.indexedSamplings[index];
+        if (!item.isBase || item.dateKey === null || item.dateKey > maxDateKey)
+            continue;
+        const samplingPopulation = (0, exports.toFiniteNumber)(item.sampling.estimatedPopulation);
+        if (samplingPopulation > 0)
+            return samplingPopulation;
+        const samplingSurvival = (0, exports.toFiniteNumber)(item.sampling.estimatedSurvivalRate);
+        if (samplingSurvival > 0 && ctx.initialPopulation > 0) {
+            return Math.round((ctx.initialPopulation * samplingSurvival) / 100);
+        }
         return null;
     }
-    const baselineDate = (0, farmDate_ts_1.normalizeFarmDateKey)(pond.baselineDate, timeZone);
-    const knownDates = [...harvestDates, ...(baselineDate ? [baselineDate] : [])].sort();
-    const latestKnownHarvestOrBaselineDate = knownDates.length > 0 ? knownDates[knownDates.length - 1] : null;
-    if (latestKnownHarvestOrBaselineDate && dateKey <= latestKnownHarvestOrBaselineDate) {
-        return null;
+    return null;
+};
+const computeNormalBiomassAsOf = (ctx, dateKey, timeZone) => {
+    const futureHarvest = ctx.postHarvestDateKey !== null && ctx.postHarvestDateKey > dateKey;
+    const postHarvestDateKey = futureHarvest ? null : ctx.postHarvestDateKey;
+    const totalHarvestedPopulation = futureHarvest ? 0 : ctx.totalHarvestedPopulation;
+    const postHarvestPopulationValue = futureHarvest ? null : ctx.postHarvestPopulationValue;
+    const postHarvestBiomass = futureHarvest ? null : ctx.postHarvestBiomass;
+    const hasPostHarvestPopulationAnchor = postHarvestDateKey !== null
+        && postHarvestDateKey <= dateKey
+        && postHarvestPopulationValue !== undefined
+        && postHarvestPopulationValue !== null;
+    const postHarvestPopulation = Math.max(0, (0, exports.toFiniteNumber)(postHarvestPopulationValue));
+    let samplingMortality = 0;
+    let postBaselineSamplingMortality = 0;
+    let postHarvestSamplingMortality = 0;
+    let latestValidMbwItem;
+    // Match evaluateDailyFeedRateBiomass: samplingsToDate keeps only dateKey !== null && dateKey <= dateKey.
+    for (let index = 0; index < ctx.validSamplings.length; index += 1) {
+        const item = ctx.validSamplings[index];
+        if (item.dateKey === null || item.dateKey > dateKey)
+            continue;
+        if (item.mbw > 0)
+            latestValidMbwItem = item;
+        if (item.isBase)
+            continue;
+        samplingMortality += item.mort;
+        if (!ctx.baselineTime || (item.time ?? 0) >= ctx.baselineTime) {
+            postBaselineSamplingMortality += item.mort;
+        }
+        if (hasPostHarvestPopulationAnchor && item.dateKey > postHarvestDateKey) {
+            postHarvestSamplingMortality += item.mort;
+        }
     }
-    // No estimate is possible without a feed record for this day. Avoid preparing
-    // the complete growth history for missing days in the five-day qualification.
-    const feedRecordsOnDate = (pond.samplings || []).filter((s) => {
-        if ((0, exports.isBaselineSampling)(s))
-            return false;
-        const sDate = (0, farmDate_ts_1.normalizeFarmDateKey)(s.date, timeZone);
-        return sDate === dateKey && Boolean(s.feedData);
-    });
+    let dailyMortality = 0;
+    let postBaselineDailyMortality = 0;
+    let postHarvestDailyMortality = 0;
+    for (let index = 0; index < ctx.indexedMorts.length; index += 1) {
+        const item = ctx.indexedMorts[index];
+        if (item.dateKey > dateKey)
+            continue;
+        dailyMortality += item.deduction;
+        if (!ctx.baselineTime || (item.time ?? 0) >= ctx.baselineTime) {
+            postBaselineDailyMortality += item.deduction;
+        }
+        if (hasPostHarvestPopulationAnchor && item.dateKey > postHarvestDateKey) {
+            postHarvestDailyMortality += item.deduction;
+        }
+    }
+    const baselinePopulation = resolveBaselinePopulationForDatedSamplings(ctx, dateKey);
+    let recordBasedPopulation = baselinePopulation !== null
+        ? Math.max(0, baselinePopulation - (postBaselineSamplingMortality + postBaselineDailyMortality))
+        : Math.max(0, ctx.initialPopulation - (samplingMortality + dailyMortality));
+    recordBasedPopulation = Math.max(0, recordBasedPopulation - totalHarvestedPopulation);
+    if (hasPostHarvestPopulationAnchor) {
+        recordBasedPopulation = Math.min(recordBasedPopulation, Math.max(0, postHarvestPopulation - postHarvestSamplingMortality - postHarvestDailyMortality));
+    }
+    const latestMbw = (latestValidMbwItem?.mbw) || (0, exports.toFiniteNumber)(ctx.pond.baselineMbw) || ctx.initialWeight;
+    const noonUtcMs = getValidTime(dateKey);
+    const nowAtDate = noonUtcMs !== null ? new Date(noonUtcMs + 12 * 60 * 60 * 1000) : new Date(`${dateKey}T12:00:00Z`);
+    const currentDoc = docAtDateKey(ctx, (0, farmDate_ts_1.getFarmOperationalDateKey)(nowAtDate, timeZone));
+    const hasAgeAnchor = Boolean(ctx.docStartDateKey);
+    let modelDays = currentDoc;
+    let modelPopulation = ctx.initialPopulation;
+    let modelStartDoc = 0;
+    const posBaselineDoc = Math.max(0, ctx.baselineDoc);
+    if (baselinePopulation !== null && ctx.baselineDateKey) {
+        modelPopulation = baselinePopulation;
+        modelDays = Math.max(0, (0, farmDate_ts_1.differenceInFarmCalendarDays)(dateKey, ctx.baselineDateKey));
+        modelStartDoc = Math.max(0, posBaselineDoc || currentDoc - modelDays);
+    }
+    else if (baselinePopulation !== null && posBaselineDoc > 0 && currentDoc >= posBaselineDoc) {
+        modelPopulation = baselinePopulation;
+        modelDays = currentDoc - posBaselineDoc;
+        modelStartDoc = posBaselineDoc;
+    }
+    if (hasPostHarvestPopulationAnchor) {
+        const postHarvestDoc = docAtDateKey(ctx, postHarvestDateKey);
+        modelPopulation = postHarvestPopulation;
+        modelDays = Math.max(0, currentDoc - postHarvestDoc);
+        modelStartDoc = postHarvestDoc;
+    }
+    const mortalityModel = getMortalityModel(ctx.pond, currentDoc);
+    const harvestDeductionFromModel = hasPostHarvestPopulationAnchor ? 0 : totalHarvestedPopulation;
+    let biologicalPopulation = null;
+    if (hasAgeAnchor && modelPopulation > 0 && modelDays > 0) {
+        biologicalPopulation = Math.min(recordBasedPopulation, Math.max(0, (modelPopulation * calculateSurvivalRetention(mortalityModel, modelStartDoc, modelDays, 'expected'))
+            - harvestDeductionFromModel));
+    }
+    const currentPopulation = Math.round(Math.max(0, biologicalPopulation ?? recordBasedPopulation));
+    const referenceSamplingId = futureHarvest ? '' : ctx.referenceSamplingId;
+    const referenceSamplingDate = futureHarvest ? '' : ctx.referenceSamplingDate;
+    const referenceMbw = futureHarvest ? 0 : ctx.referenceMbw;
+    const latestSamplingId = latestValidMbwItem?.sampling.id || '';
+    const latestSamplingDate = latestValidMbwItem?.sampling.date || '';
+    const hasPostHarvestBiomass = postHarvestBiomass !== undefined && postHarvestBiomass !== null;
+    const sameReferenceSampling = referenceSamplingId
+        ? latestSamplingId === referenceSamplingId
+        : latestSamplingDate === referenceSamplingDate;
+    const referenceMbwUnchanged = referenceMbw <= 0 || Math.abs(latestMbw - referenceMbw) < 0.0001;
+    const canUsePostHarvestBiomass = hasPostHarvestBiomass && sameReferenceSampling && referenceMbwUnchanged;
+    if (canUsePostHarvestBiomass) {
+        const populationRemovedAfterBaseline = Math.max(0, postHarvestPopulation - currentPopulation);
+        return Math.max(0, (0, exports.toFiniteNumber)(postHarvestBiomass) - ((populationRemovedAfterBaseline * latestMbw) / 1000));
+    }
+    return Math.max(0, (currentPopulation * latestMbw) / 1000);
+};
+const evaluateDailyFrFromContext = (ctx, dateKey, timeZone, feedRecordsOnDate, sortedNonBaselineMbw) => {
     if (feedRecordsOnDate.length === 0)
         return null;
-    const validSamplingsOnOrBefore = (pond.samplings || [])
-        .filter((s) => !(0, exports.isBaselineSampling)(s) && (0, exports.getSamplingMbw)(s) > 0)
-        .flatMap((sampling) => {
-        const date = (0, farmDate_ts_1.normalizeFarmDateKey)(sampling.date, timeZone);
-        return date !== null && date <= dateKey ? [{ sampling, date }] : [];
-    })
-        .sort((a, b) => {
-        return a.date.localeCompare(b.date) || (getValidTime(a.sampling.date) ?? 0) - (getValidTime(b.sampling.date) ?? 0);
-    }).map(item => item.sampling);
-    if (validSamplingsOnOrBefore.length === 0)
+    let latestMbwItem;
+    for (let index = sortedNonBaselineMbw.length - 1; index >= 0; index -= 1) {
+        const item = sortedNonBaselineMbw[index];
+        if (item.dateKey !== null && item.dateKey <= dateKey) {
+            latestMbwItem = item;
+            break;
+        }
+    }
+    if (!latestMbwItem || latestMbwItem.mbw <= 0)
         return null;
-    const latestSampling = validSamplingsOnOrBefore[validSamplingsOnOrBefore.length - 1];
-    const mbw = (0, exports.getSamplingMbw)(latestSampling);
-    if (mbw <= 0)
-        return null;
+    const mbw = latestMbwItem.mbw;
     const feedRatePercent = (0, exports.getFeedRateFromMbw)(mbw);
     if (!feedRatePercent || feedRatePercent <= 0)
         return null;
     const uniqueFeedRecords = [];
     const seenIds = new Set();
-    for (const s of feedRecordsOnDate) {
-        if (s.id) {
-            if (seenIds.has(s.id))
+    const activeCycleId = ctx.pond.cycleId;
+    const activePondCycleId = ctx.pond.pondCycleId;
+    for (let index = 0; index < feedRecordsOnDate.length; index += 1) {
+        const item = feedRecordsOnDate[index];
+        const sampling = item.sampling;
+        if (sampling.id) {
+            if (seenIds.has(sampling.id))
                 continue;
-            seenIds.add(s.id);
+            seenIds.add(sampling.id);
         }
-        uniqueFeedRecords.push(s);
-    }
-    const activeCycleId = pond.cycleId;
-    const activePondCycleId = pond.pondCycleId;
-    for (const s of uniqueFeedRecords) {
-        const rCycleId = s.feedData?.cycleId || s.cycleId;
-        const rPondCycleId = s.feedData?.pondCycleId || s.pondCycleId;
+        const rCycleId = sampling.feedData?.cycleId || sampling.cycleId;
+        const rPondCycleId = sampling.feedData?.pondCycleId || sampling.pondCycleId;
         if (activeCycleId && rCycleId && activeCycleId !== rCycleId)
             return null;
         if (activePondCycleId && rPondCycleId && activePondCycleId !== rPondCycleId)
             return null;
+        uniqueFeedRecords.push(item);
     }
-    const canonicalRecord = (0, exports.selectCanonicalFeedRecord)(uniqueFeedRecords);
+    const canonicalRecord = selectCanonicalIndexedFeedRecord(uniqueFeedRecords);
     if (!canonicalRecord || !canonicalRecord.feedData)
         return null;
     const resp = canonicalRecord.feedData.feedingResponse;
-    if (resp === 'weak' || resp === 'strong') {
+    if (resp === 'weak' || resp === 'strong')
         return null;
-    }
     const dailyFeedTotal = Math.max(0, (0, exports.toFiniteNumber)(canonicalRecord.feedData.totalDailyFeed));
-    if (dailyFeedTotal <= 0) {
+    if (dailyFeedTotal <= 0)
         return null;
-    }
     const frBiomassKg = dailyFeedTotal / (feedRatePercent / 100);
-    const samplingsToDate = (pond.samplings || []).filter((s) => {
-        const sDate = (0, farmDate_ts_1.normalizeFarmDateKey)(s.date, timeZone);
-        return sDate !== null && sDate <= dateKey;
-    });
-    const mortalityRecordsToDate = (pond.mortalityRecords || []).filter((m) => {
-        const mDate = (0, farmDate_ts_1.normalizeFarmDateKey)(m.date, timeZone);
-        return mDate !== null && mDate <= dateKey;
-    });
-    const postHarvestDate = (0, farmDate_ts_1.normalizeFarmDateKey)(pond.postHarvestBaselineDate, timeZone);
-    const hasFuturePostHarvest = postHarvestDate !== null && postHarvestDate > dateKey;
-    const pondAsOfDate = {
-        ...pond,
-        samplings: samplingsToDate,
-        mortalityRecords: mortalityRecordsToDate,
-        ...(hasFuturePostHarvest ? {
-            postHarvestBaselineDate: null,
-            postHarvestRemainingBiomass: null,
-            postHarvestRemainingPopulation: null,
-            postHarvestReferenceSamplingId: null,
-            postHarvestReferenceSamplingDate: null,
-            postHarvestReferenceMbw: null,
-            totalHarvestedPopulation: 0,
-            totalHarvestedBiomass: 0,
-        } : {}),
-    };
-    const normalMetrics = (0, exports.calculatePondMetricsWithHarvest)(pondAsOfDate, timeZone, {
-        now: new Date(`${dateKey}T12:00:00Z`),
-        currentDateKey: dateKey,
-        skipFrOverride: true,
-    });
-    const normalBiomassKg = normalMetrics.currentBiomass;
+    const normalBiomassKg = computeNormalBiomassAsOf(ctx, dateKey, timeZone);
     if (normalBiomassKg <= 0)
         return null;
     const diffRatio = Math.abs(frBiomassKg - normalBiomassKg) / normalBiomassKg;
-    if (diffRatio > 0.10 + 1e-9) {
+    if (diffRatio > 0.10 + 1e-9)
         return null;
-    }
     return {
         dateKey,
         frBiomassKg,
@@ -564,25 +759,56 @@ function evaluateDailyFeedRateBiomass(pond, dateKey, timeZone) {
         feedRatePercent,
         mbw,
     };
-}
-function getConsecutiveQualifyingFeedRateBiomass(pond, currentDateKey, timeZone) {
-    const harvestDate = (0, farmDate_ts_1.normalizeFarmDateKey)(pond.postHarvestBaselineDate, timeZone);
-    const harvestDates = harvestDate && harvestDate <= currentDateKey ? [harvestDate] : [];
-    const hasHarvestAggregate = (0, exports.toFiniteNumber)(pond.totalHarvestedPopulation) > 0 || (0, exports.toFiniteNumber)(pond.totalHarvestedBiomass) > 0;
-    if (hasHarvestAggregate && harvestDates.length === 0) {
+};
+const getConsecutiveFrFromContext = (ctx, currentDateKey, timeZone) => {
+    const harvestEligible = ctx.postHarvestDateKey !== null && ctx.postHarvestDateKey <= currentDateKey;
+    const hasHarvestAggregate = ctx.totalHarvestedPopulation > 0 || ctx.totalHarvestedBiomass > 0;
+    if (hasHarvestAggregate && !harvestEligible) {
         return null;
     }
-    const baselineDate = (0, farmDate_ts_1.normalizeFarmDateKey)(pond.baselineDate, timeZone);
-    const knownDates = [...harvestDates, ...(baselineDate ? [baselineDate] : [])].sort();
-    const latestKnownHarvestOrBaselineDate = knownDates.length > 0 ? knownDates[knownDates.length - 1] : null;
+    let latestKnownHarvestOrBaselineDate = harvestEligible ? ctx.postHarvestDateKey : null;
+    if (ctx.baselineDateKey !== null &&
+        (!latestKnownHarvestOrBaselineDate || ctx.baselineDateKey > latestKnownHarvestOrBaselineDate)) {
+        latestKnownHarvestOrBaselineDate = ctx.baselineDateKey;
+    }
     const windowStartDateKey = (0, farmDate_ts_1.shiftDateKey)(currentDateKey, -4);
     if (latestKnownHarvestOrBaselineDate && windowStartDateKey <= latestKnownHarvestOrBaselineDate) {
         return null;
     }
+    const feedByDay = new Map();
+    for (let index = 0; index < ctx.indexedSamplings.length; index += 1) {
+        const item = ctx.indexedSamplings[index];
+        if (!item.isBase &&
+            item.hasFeedData &&
+            item.dateKey !== null &&
+            item.dateKey >= windowStartDateKey &&
+            item.dateKey <= currentDateKey) {
+            const list = feedByDay.get(item.dateKey);
+            if (list)
+                list.push(item);
+            else
+                feedByDay.set(item.dateKey, [item]);
+        }
+    }
+    if (feedByDay.size < 5)
+        return null;
+    const sortedNonBaselineMbw = [];
+    for (let index = 0; index < ctx.indexedSamplings.length; index += 1) {
+        const item = ctx.indexedSamplings[index];
+        if (!item.isBase && item.mbw > 0 && item.dateKey !== null) {
+            sortedNonBaselineMbw.push(item);
+        }
+    }
+    if (sortedNonBaselineMbw.length === 0)
+        return null;
+    sortedNonBaselineMbw.sort((a, b) => compareDateKey(a.dateKey, b.dateKey) || (a.time ?? 0) - (b.time ?? 0) || a.index - b.index);
     const dailyEstimates = [];
     for (let offset = 4; offset >= 0; offset -= 1) {
         const dateKey = (0, farmDate_ts_1.shiftDateKey)(currentDateKey, -offset);
-        const result = evaluateDailyFeedRateBiomass(pond, dateKey, timeZone);
+        const feedRecords = feedByDay.get(dateKey);
+        if (!feedRecords)
+            return null;
+        const result = evaluateDailyFrFromContext(ctx, dateKey, timeZone, feedRecords, sortedNonBaselineMbw);
         if (!result)
             return null;
         dailyEstimates.push(result);
@@ -590,6 +816,55 @@ function getConsecutiveQualifyingFeedRateBiomass(pond, currentDateKey, timeZone)
     const sumFrBiomass = dailyEstimates.reduce((sum, item) => sum + item.frBiomassKg, 0);
     const acceptedBiomass = sumFrBiomass / dailyEstimates.length;
     return { acceptedBiomass, dailyEstimates };
+};
+function evaluateDailyFeedRateBiomass(pond, dateKey, timeZone) {
+    const harvestDate = (0, farmDate_ts_1.normalizeFarmDateKey)(pond.postHarvestBaselineDate, timeZone);
+    const harvestEligible = harvestDate !== null && harvestDate <= dateKey;
+    const hasHarvestAggregate = (0, exports.toFiniteNumber)(pond.totalHarvestedPopulation) > 0 || (0, exports.toFiniteNumber)(pond.totalHarvestedBiomass) > 0;
+    if (hasHarvestAggregate && !harvestEligible) {
+        return null;
+    }
+    const baselineDate = (0, farmDate_ts_1.normalizeFarmDateKey)(pond.baselineDate, timeZone);
+    let latestKnownHarvestOrBaselineDate = harvestEligible ? harvestDate : null;
+    if (baselineDate !== null && (!latestKnownHarvestOrBaselineDate || baselineDate > latestKnownHarvestOrBaselineDate)) {
+        latestKnownHarvestOrBaselineDate = baselineDate;
+    }
+    if (latestKnownHarvestOrBaselineDate && dateKey <= latestKnownHarvestOrBaselineDate) {
+        return null;
+    }
+    // No estimate is possible without a feed record for this day. Avoid preparing
+    // the complete growth history for missing days in the five-day qualification.
+    const rawSamplings = pond.samplings || [];
+    let hasFeedOnDate = false;
+    for (let index = 0; index < rawSamplings.length; index += 1) {
+        const s = rawSamplings[index];
+        if (!(0, exports.isBaselineSampling)(s) && s.feedData && (0, farmDate_ts_1.normalizeFarmDateKey)(s.date, timeZone) === dateKey) {
+            hasFeedOnDate = true;
+            break;
+        }
+    }
+    if (!hasFeedOnDate)
+        return null;
+    const ctx = buildIndexedPondContext(pond, null, timeZone);
+    const feedRecordsOnDate = [];
+    const sortedNonBaselineMbw = [];
+    for (let index = 0; index < ctx.indexedSamplings.length; index += 1) {
+        const item = ctx.indexedSamplings[index];
+        if (item.isBase)
+            continue;
+        if (item.hasFeedData && item.dateKey === dateKey)
+            feedRecordsOnDate.push(item);
+        if (item.mbw > 0 && item.dateKey !== null && item.dateKey <= dateKey)
+            sortedNonBaselineMbw.push(item);
+    }
+    if (feedRecordsOnDate.length === 0 || sortedNonBaselineMbw.length === 0)
+        return null;
+    sortedNonBaselineMbw.sort((a, b) => compareDateKey(a.dateKey, b.dateKey) || (a.time ?? 0) - (b.time ?? 0) || a.index - b.index);
+    return evaluateDailyFrFromContext(ctx, dateKey, timeZone, feedRecordsOnDate, sortedNonBaselineMbw);
+}
+function getConsecutiveQualifyingFeedRateBiomass(pond, currentDateKey, timeZone) {
+    const ctx = buildIndexedPondContext(pond, null, timeZone);
+    return getConsecutiveFrFromContext(ctx, currentDateKey, timeZone);
 }
 const calculatePondMetricsWithHarvest = (pond, timeZone, options = {}) => {
     const now = options.now || new Date();
@@ -597,108 +872,80 @@ const calculatePondMetricsWithHarvest = (pond, timeZone, options = {}) => {
         || (typeof now === 'string'
             ? (0, farmDate_ts_1.normalizeFarmDateKey)(now, timeZone) || (0, farmDate_ts_1.getFarmDateKey)(new Date(), timeZone)
             : (0, farmDate_ts_1.getFarmDateKey)(now, timeZone));
-    const harvestDateKey = (0, farmDate_ts_1.normalizeFarmDateKey)(pond.postHarvestBaselineDate, timeZone);
-    if (harvestDateKey && harvestDateKey > currentDateKey) {
-        // A later harvest's saved totals cannot reduce the stock on an earlier observation date.
-        pond = {
-            ...pond,
-            totalHarvestedPopulation: 0,
-            totalHarvestedBiomass: 0,
-            postHarvestBaselineDate: null,
-            postHarvestRemainingBiomass: null,
-            postHarvestRemainingPopulation: null,
-            postHarvestReferenceSamplingId: null,
-            postHarvestReferenceSamplingDate: null,
-            postHarvestReferenceMbw: null,
-        };
-    }
-    const samplings = (pond.samplings || []).filter((sampling) => {
-        const dateKey = (0, farmDate_ts_1.normalizeFarmDateKey)(sampling.date, timeZone);
-        return dateKey === null ? (0, exports.isBaselineSampling)(sampling) : dateKey <= currentDateKey;
-    });
-    const mortalityRecords = (pond.mortalityRecords || []).filter((record) => {
-        const dateKey = (0, farmDate_ts_1.normalizeFarmDateKey)(record.date, timeZone);
-        return dateKey !== null && dateKey <= currentDateKey;
-    });
-    const effectivePond = { ...pond, samplings, mortalityRecords };
-    const validSamplings = sortByDateAsc(samplings.filter((sampling) => (0, exports.getSamplingMbw)(sampling) > 0 ||
-        (0, exports.toFiniteNumber)(sampling.mortality) > 0 ||
-        (0, exports.toFiniteNumber)(sampling.feed) > 0 ||
-        Boolean(sampling.feedData) ||
-        (0, exports.isBaselineSampling)(sampling)));
-    const initialPopulation = (0, exports.getPondInitialPopulation)(pond);
-    const initialWeight = (0, exports.getPondInitialWeight)(pond);
+    const ctx = buildIndexedPondContext(pond, currentDateKey, timeZone);
+    const { indexedSamplings, validSamplings, indexedMorts, initialPopulation, initialWeight, docStartDateKey, baselineDateKey, baselineTime, postHarvestDateKey, totalHarvestedPopulation, totalHarvestedBiomass, postHarvestPopulationValue, postHarvestBiomass, referenceSamplingId, referenceSamplingDate, referenceMbw, } = ctx;
     const baselinePopulation = (0, exports.getPondBaselinePopulation)(pond);
-    const latestSampling = validSamplings[validSamplings.length - 1];
-    const latestValidMbwSampling = [...validSamplings].reverse().find((sampling) => (0, exports.getSamplingMbw)(sampling) > 0);
-    const baselineTime = getValidTime(pond.baselineDate) ?? 0;
-    const samplingMortality = validSamplings
-        .filter((sampling) => !(0, exports.isBaselineSampling)(sampling))
-        .reduce((sum, sampling) => sum + (0, exports.toFiniteNumber)(sampling.mortality), 0);
-    const dailyMortality = mortalityRecords
-        .reduce((sum, record) => sum + (0, exports.getMortalityPopulationDeduction)(record), 0);
-    const postBaselineSamplingMortality = validSamplings
-        .filter((sampling) => !(0, exports.isBaselineSampling)(sampling) && (!baselineTime || (getValidTime(sampling.date) ?? 0) >= baselineTime))
-        .reduce((sum, sampling) => sum + (0, exports.toFiniteNumber)(sampling.mortality), 0);
-    const postBaselineDailyMortality = mortalityRecords
-        .filter((record) => !baselineTime || (getValidTime(record.date) ?? 0) >= baselineTime)
-        .reduce((sum, record) => sum + (0, exports.getMortalityPopulationDeduction)(record), 0);
-    const postBaselineMortality = postBaselineSamplingMortality + postBaselineDailyMortality;
-    const totalMortality = samplingMortality + dailyMortality;
-    let recordBasedPopulation = initialPopulation;
-    if (baselinePopulation !== null) {
-        recordBasedPopulation = Math.max(0, baselinePopulation - postBaselineMortality);
+    const latestSampling = validSamplings.length ? validSamplings[validSamplings.length - 1].sampling : undefined;
+    let latestValidMbwItem;
+    for (let index = validSamplings.length - 1; index >= 0; index -= 1) {
+        if (validSamplings[index].mbw > 0) {
+            latestValidMbwItem = validSamplings[index];
+            break;
+        }
     }
-    else {
-        recordBasedPopulation = Math.max(0, initialPopulation - totalMortality);
-    }
-    const totalHarvestedPopulation = Math.max(0, (0, exports.toFiniteNumber)(pond.totalHarvestedPopulation));
-    recordBasedPopulation = Math.max(0, recordBasedPopulation - totalHarvestedPopulation);
-    const latestMbw = (0, exports.getSamplingMbw)(latestValidMbwSampling) ||
-        (0, exports.toFiniteNumber)(pond.baselineMbw) ||
-        initialWeight;
-    const currentDoc = options.currentDoc === undefined
-        ? (0, exports.getPondCurrentDoc)(pond, timeZone, now)
-        : Math.max(0, Math.floor((0, exports.toFiniteNumber)(options.currentDoc)));
-    const hasAgeAnchor = options.currentDoc !== undefined || Boolean((0, farmDate_ts_1.normalizeFarmDateKey)(pond.docStart, timeZone));
-    const postHarvestDateKey = (0, farmDate_ts_1.normalizeFarmDateKey)(pond.postHarvestBaselineDate, timeZone);
-    const postHarvestPopulationValue = pond.postHarvestRemainingPopulation;
+    const latestValidMbwSampling = latestValidMbwItem?.sampling;
     const hasPostHarvestPopulationAnchor = postHarvestDateKey !== null
         && postHarvestDateKey <= currentDateKey
         && postHarvestPopulationValue !== undefined
         && postHarvestPopulationValue !== null;
     const postHarvestPopulation = Math.max(0, (0, exports.toFiniteNumber)(postHarvestPopulationValue));
+    let samplingMortality = 0;
+    let postBaselineSamplingMortality = 0;
+    let postHarvestSamplingMortality = 0;
+    let samplingMortalityWeight = 0;
+    for (let index = 0; index < validSamplings.length; index += 1) {
+        const item = validSamplings[index];
+        if (item.isBase)
+            continue;
+        samplingMortality += item.mort;
+        samplingMortalityWeight += (item.mort * item.mbw) / 1000;
+        if (!baselineTime || (item.time ?? 0) >= baselineTime) {
+            postBaselineSamplingMortality += item.mort;
+        }
+        if (hasPostHarvestPopulationAnchor && item.dateKey !== null && item.dateKey > postHarvestDateKey) {
+            postHarvestSamplingMortality += item.mort;
+        }
+    }
+    let dailyMortality = 0;
+    let postBaselineDailyMortality = 0;
+    let postHarvestDailyMortality = 0;
+    let dailyMortalityWeight = 0;
+    for (let index = 0; index < indexedMorts.length; index += 1) {
+        const item = indexedMorts[index];
+        dailyMortality += item.deduction;
+        dailyMortalityWeight += (item.deduction * item.mbwAtRecord) / 1000;
+        if (!baselineTime || (item.time ?? 0) >= baselineTime) {
+            postBaselineDailyMortality += item.deduction;
+        }
+        if (hasPostHarvestPopulationAnchor && item.dateKey > postHarvestDateKey) {
+            postHarvestDailyMortality += item.deduction;
+        }
+    }
+    const postBaselineMortality = postBaselineSamplingMortality + postBaselineDailyMortality;
+    const totalMortality = samplingMortality + dailyMortality;
+    let recordBasedPopulation = baselinePopulation !== null
+        ? Math.max(0, baselinePopulation - postBaselineMortality)
+        : Math.max(0, initialPopulation - totalMortality);
+    recordBasedPopulation = Math.max(0, recordBasedPopulation - totalHarvestedPopulation);
+    const latestMbw = (latestValidMbwItem?.mbw) ||
+        (0, exports.toFiniteNumber)(pond.baselineMbw) ||
+        initialWeight;
+    const currentDoc = options.currentDoc === undefined
+        ? docAtDateKey(ctx, typeof now === 'string'
+            ? (0, farmDate_ts_1.normalizeFarmDateKey)(now, timeZone) || (0, farmDate_ts_1.getFarmDateKey)(new Date(), timeZone)
+            : (0, farmDate_ts_1.getFarmOperationalDateKey)(now, timeZone))
+        : Math.max(0, Math.floor((0, exports.toFiniteNumber)(options.currentDoc)));
+    const hasAgeAnchor = options.currentDoc !== undefined || Boolean(docStartDateKey);
     const postHarvestDoc = hasPostHarvestPopulationAnchor
-        ? (0, exports.getPondCurrentDoc)(pond, timeZone, postHarvestDateKey)
+        ? docAtDateKey(ctx, postHarvestDateKey)
         : 0;
-    const postHarvestSamplingMortality = hasPostHarvestPopulationAnchor
-        ? validSamplings
-            .filter((sampling) => {
-            if ((0, exports.isBaselineSampling)(sampling))
-                return false;
-            const dateKey = (0, farmDate_ts_1.normalizeFarmDateKey)(sampling.date, timeZone);
-            return dateKey !== null && dateKey > postHarvestDateKey;
-        })
-            .reduce((sum, sampling) => sum + (0, exports.toFiniteNumber)(sampling.mortality), 0)
-        : 0;
-    const postHarvestDailyMortality = hasPostHarvestPopulationAnchor
-        ? mortalityRecords
-            .filter((record) => {
-            const dateKey = (0, farmDate_ts_1.normalizeFarmDateKey)(record.date, timeZone);
-            return dateKey !== null && dateKey > postHarvestDateKey;
-        })
-            .reduce((sum, record) => sum + (0, exports.getMortalityPopulationDeduction)(record), 0)
-        : 0;
-    const postHarvestRecordCeiling = hasPostHarvestPopulationAnchor
-        ? Math.min(recordBasedPopulation, Math.max(0, postHarvestPopulation - postHarvestSamplingMortality - postHarvestDailyMortality))
-        : recordBasedPopulation;
-    if (hasPostHarvestPopulationAnchor)
-        recordBasedPopulation = postHarvestRecordCeiling;
+    if (hasPostHarvestPopulationAnchor) {
+        recordBasedPopulation = Math.min(recordBasedPopulation, Math.max(0, postHarvestPopulation - postHarvestSamplingMortality - postHarvestDailyMortality));
+    }
     let modelDays = currentDoc;
     let modelPopulation = initialPopulation;
     let modelStartDoc = 0;
-    const baselineDoc = Math.max(0, (0, exports.toFiniteNumber)(pond.baselineDoc));
-    const baselineDateKey = (0, farmDate_ts_1.normalizeFarmDateKey)(pond.baselineDate, timeZone);
+    const baselineDoc = Math.max(0, ctx.baselineDoc);
     if (baselinePopulation !== null && baselineDateKey) {
         modelPopulation = baselinePopulation;
         modelDays = Math.max(0, (0, farmDate_ts_1.differenceInFarmCalendarDays)(currentDateKey, baselineDateKey));
@@ -714,7 +961,7 @@ const calculatePondMetricsWithHarvest = (pond, timeZone, options = {}) => {
         modelDays = Math.max(0, currentDoc - postHarvestDoc);
         modelStartDoc = postHarvestDoc;
     }
-    const mortalityModel = getMortalityModel(effectivePond, currentDoc);
+    const mortalityModel = getMortalityModel(pond, currentDoc);
     const harvestDeductionFromModel = hasPostHarvestPopulationAnchor ? 0 : totalHarvestedPopulation;
     let biologicalPopulation = null;
     let lowBiologicalPopulation = recordBasedPopulation;
@@ -730,7 +977,59 @@ const calculatePondMetricsWithHarvest = (pond, timeZone, options = {}) => {
         lowBiologicalPopulation = Math.min(recordBasedPopulation, Math.max(0, populationAfterLowSurvival));
         highBiologicalPopulation = Math.min(recordBasedPopulation, Math.max(0, populationAfterHighSurvival));
     }
-    const recentFeed = getRecentFeedCrossCheck(effectivePond, latestMbw, currentDoc, currentDateKey, timeZone);
+    // Recent feed cross-check using pre-indexed samplings
+    let recentFeed = { biomassKg: null, population: null, days: 0, excludedAtypicalDays: 0 };
+    if (currentDoc >= 15 && latestMbw >= 1.65) {
+        const recordsByDate = new Map();
+        for (let index = 0; index < indexedSamplings.length; index += 1) {
+            const item = indexedSamplings[index];
+            if (item.isBase || !item.hasFeedData || item.dateKey === null)
+                continue;
+            const ageDays = (0, farmDate_ts_1.differenceInFarmCalendarDays)(currentDateKey, item.dateKey);
+            if (ageDays < 0 || ageDays > 6)
+                continue;
+            const list = recordsByDate.get(item.dateKey);
+            if (list)
+                list.push(item);
+            else
+                recordsByDate.set(item.dateKey, [item]);
+        }
+        const dailyFeed = [];
+        let excludedAtypicalDays = 0;
+        recordsByDate.forEach((records, dateKey) => {
+            const canonical = selectCanonicalIndexedFeedRecord(records);
+            if (!canonical || !canonical.feedData)
+                return;
+            const response = canonical.feedData.feedingResponse;
+            if (response === 'weak' || response === 'strong') {
+                excludedAtypicalDays += 1;
+                return;
+            }
+            const amount = Math.max(0, (0, exports.toFiniteNumber)(canonical.feedData.totalDailyFeed));
+            if (amount > 0)
+                dailyFeed.push([dateKey, amount]);
+        });
+        dailyFeed.sort((a, b) => compareDateKey(a[0], b[0]));
+        const recentAmounts = dailyFeed.slice(-5).map((entry) => entry[1]);
+        if (recentAmounts.length >= 3) {
+            const feedRatePercent = (0, exports.getFeedRateFromMbw)(latestMbw);
+            if (feedRatePercent) {
+                const biomassKg = median(recentAmounts) / (feedRatePercent / 100);
+                recentFeed = {
+                    biomassKg,
+                    population: (biomassKg * 1000) / latestMbw,
+                    days: recentAmounts.length,
+                    excludedAtypicalDays,
+                };
+            }
+            else {
+                recentFeed = { biomassKg: null, population: null, days: recentAmounts.length, excludedAtypicalDays };
+            }
+        }
+        else {
+            recentFeed = { biomassKg: null, population: null, days: recentAmounts.length, excludedAtypicalDays };
+        }
+    }
     const feedDifference = biologicalPopulation && recentFeed.population
         ? Math.abs(recentFeed.population - biologicalPopulation) / biologicalPopulation
         : Number.POSITIVE_INFINITY;
@@ -742,10 +1041,6 @@ const calculatePondMetricsWithHarvest = (pond, timeZone, options = {}) => {
     currentPopulation = Math.round(Math.max(0, currentPopulation));
     lowPopulation = Math.min(currentPopulation, Math.round(Math.max(0, lowPopulation)));
     highPopulation = Math.max(currentPopulation, Math.round(Math.max(0, highPopulation)));
-    const postHarvestBiomass = pond.postHarvestRemainingBiomass;
-    const referenceSamplingId = pond.postHarvestReferenceSamplingId || '';
-    const referenceSamplingDate = pond.postHarvestReferenceSamplingDate || '';
-    const referenceMbw = (0, exports.toFiniteNumber)(pond.postHarvestReferenceMbw);
     const latestSamplingId = latestValidMbwSampling?.id || '';
     const latestSamplingDate = latestValidMbwSampling?.date || '';
     const hasPostHarvestBiomass = postHarvestBiomass !== undefined && postHarvestBiomass !== null;
@@ -770,7 +1065,7 @@ const calculatePondMetricsWithHarvest = (pond, timeZone, options = {}) => {
         ? currentBiomass
         : (highPopulation * latestMbw) / 1000;
     let frQualification = !options.skipFrOverride
-        ? getConsecutiveQualifyingFeedRateBiomass(effectivePond, currentDateKey, timeZone)
+        ? getConsecutiveFrFromContext(ctx, currentDateKey, timeZone)
         : null;
     if (frQualification) {
         const acceptedBiomass = frQualification.acceptedBiomass;
@@ -831,22 +1126,90 @@ const calculatePondMetricsWithHarvest = (pond, timeZone, options = {}) => {
         method,
         warnings,
     };
-    const totalFeedConsumed = Math.max(0, (0, exports.getPondTotalFeedConsumed)(effectivePond));
+    // Single-pass total feed consumed (matches getPondTotalFeedConsumed(effectivePond))
+    let baselineFeed = (0, exports.toFiniteNumber)(pond.baselineCumulativeFeed);
+    if (baselineFeed <= 0) {
+        for (let index = 0; index < indexedSamplings.length; index += 1) {
+            const item = indexedSamplings[index];
+            if (!item.isBase)
+                continue;
+            const feedFromBaseline = (0, exports.toFiniteNumber)(item.sampling.cumulativeFeedToDate)
+                || (item.feed > 0 ? item.feed : (0, exports.toFiniteNumber)(item.sampling.feedData?.totalDailyFeed));
+            if (feedFromBaseline > baselineFeed)
+                baselineFeed = feedFromBaseline;
+        }
+    }
+    const opBaseDate = baselineFeed > 0 ? (0, farmDate_ts_1.normalizeFarmDateKey)(pond.baselineDate) : null;
+    const feedByDateAll = new Map();
+    let undatedFeedSum = 0;
+    let samplingFeedSum = 0;
+    let hasAnyFeedData = false;
+    for (let index = 0; index < indexedSamplings.length; index += 1) {
+        const item = indexedSamplings[index];
+        if (item.isBase)
+            continue;
+        const rawDate = item.sampling.date;
+        // Plain YYYY-MM-DD literals normalize identically in any timezone; ISO strings use UTC like getPondOperationalFeed.
+        const utcDateKey = !timeZone || (typeof rawDate === 'string' && rawDate === item.dateKey)
+            ? item.dateKey
+            : (0, farmDate_ts_1.normalizeFarmDateKey)(rawDate);
+        if (opBaseDate && utcDateKey !== null && utcDateKey <= opBaseDate)
+            continue;
+        if (item.hasFeedData) {
+            hasAnyFeedData = true;
+            if (utcDateKey) {
+                const list = feedByDateAll.get(utcDateKey);
+                if (list)
+                    list.push(item);
+                else
+                    feedByDateAll.set(utcDateKey, [item]);
+            }
+            else {
+                undatedFeedSum += Math.max(0, (0, exports.toFiniteNumber)(item.sampling.feedData?.totalDailyFeed));
+            }
+        }
+        if (!hasAnyFeedData && (item.mbw > 0 || item.mort > 0 || item.feed > 0)) {
+            samplingFeedSum += item.feed;
+        }
+    }
+    let operationalFeed = samplingFeedSum;
+    if (hasAnyFeedData) {
+        operationalFeed = undatedFeedSum;
+        feedByDateAll.forEach((records) => {
+            const canonical = selectCanonicalIndexedFeedRecord(records);
+            if (canonical) {
+                operationalFeed += getFeedManagementAmount(canonical);
+            }
+        });
+    }
+    const totalFeedConsumed = Math.max(0, baselineFeed + operationalFeed);
+    // Precompute the growth timeline for calculateAdg(effectivePond, timeZone) without re-parsing dates.
+    const effectivePond = {
+        docStart: pond.docStart,
+        initialWeight: pond.initialWeight,
+        baselineDate: pond.baselineDate,
+        baselineMbw: pond.baselineMbw,
+    };
+    const growthTimeline = [];
+    for (let index = 0; index < indexedSamplings.length; index += 1) {
+        const item = indexedSamplings[index];
+        if (item.dateKey !== null && item.mbw > 0) {
+            growthTimeline.push({
+                sampling: item.sampling,
+                date: item.dateKey,
+                time: item.time ?? 0,
+                index: item.index,
+            });
+        }
+    }
+    growthTimeline.sort((a, b) => compareDateKey(a.date, b.date) || a.time - b.time || a.index - b.index);
+    precomputedGrowthTimelines.set(effectivePond, growthTimeline);
     const adjustedSR = initialPopulation > 0 ? (currentPopulation / initialPopulation) * 100 : 0;
-    const totalHarvestedBiomass = (0, exports.toFiniteNumber)(pond.totalHarvestedBiomass);
     const producedBiomass = currentBiomass + totalHarvestedBiomass;
     const adjustedFCR = producedBiomass > 0 ? totalFeedConsumed / producedBiomass : 0;
     const initialBiomass = (initialPopulation * initialWeight) / 1000;
     const biomassGain = producedBiomass - initialBiomass;
     const biomassGainFCR = biomassGain > 0 ? totalFeedConsumed / biomassGain : 0;
-    const samplingMortalityWeight = validSamplings
-        .filter((sampling) => !(0, exports.isBaselineSampling)(sampling))
-        .reduce((sum, sampling) => sum + ((0, exports.toFiniteNumber)(sampling.mortality) * (0, exports.getSamplingMbw)(sampling)) / 1000, 0);
-    const dailyMortalityWeight = mortalityRecords.reduce((sum, record) => {
-        const mortalityCount = (0, exports.getMortalityPopulationDeduction)(record);
-        const mbwAtRecord = Math.max(0, (0, exports.toFiniteNumber)(record.mbwAtRecord));
-        return sum + (mortalityCount * mbwAtRecord) / 1000;
-    }, 0);
     const totalMortalityWeight = samplingMortalityWeight + dailyMortalityWeight;
     return {
         currentBiomass,
