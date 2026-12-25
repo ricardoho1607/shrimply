@@ -50,10 +50,83 @@ const locationParts = (company) => {
   return { region, country, display: location?.address || [location?.city, location?.state, country].filter(Boolean).join(", ") || "Unavailable" };
 };
 
+const selectFields = (query, fields) => (
+  typeof query?.select === "function" ? query.select(...fields) : query
+);
+
+const DIRECTORY_USER_FIELDS = [
+  "companyId",
+  "joinedDate",
+  "createdAt",
+  "lastActive",
+  "updatedAt",
+  "status",
+  "name",
+  "displayName",
+  "email",
+  "phone",
+];
+
+const DIRECTORY_COMPANY_FIELDS = [
+  "primaryLocation",
+  "region",
+  "country",
+  "plan",
+  "companyName",
+  "businessName",
+];
+
+const BILLING_BATCH_SIZE = 500;
+
 const getBilling = async (companyRef) => {
   if (!companyRef) return {};
   const current = await companyRef.collection("billing").doc("current").get().catch(() => null);
   return current?.exists ? current.data() || {} : {};
+};
+
+const loadBillingFallback = async (companyDocuments, billingByCompany) => {
+  const billingConcurrency = 15;
+  let billingCursor = 0;
+  await Promise.all(Array.from({ length: Math.min(billingConcurrency, companyDocuments.length) }, async () => {
+    while (billingCursor < companyDocuments.length) {
+      const companyDocument = companyDocuments[billingCursor++];
+      billingByCompany.set(companyDocument.id, await getBilling(companyDocument.ref));
+    }
+  }));
+};
+
+const loadBillingByCompany = async (db, companyDocuments) => {
+  const billingByCompany = new Map();
+  if (!companyDocuments.length) return billingByCompany;
+
+  if (typeof db.getAll !== "function") {
+    await loadBillingFallback(companyDocuments, billingByCompany);
+    return billingByCompany;
+  }
+
+  const chunks = [];
+  for (let index = 0; index < companyDocuments.length; index += BILLING_BATCH_SIZE) {
+    chunks.push(companyDocuments.slice(index, index + BILLING_BATCH_SIZE));
+  }
+
+  await Promise.all(chunks.map(async (chunk) => {
+    const refs = chunk.map((companyDocument) => companyDocument.ref.collection("billing").doc("current"));
+    try {
+      const snapshots = await db.getAll(...refs);
+      if (!Array.isArray(snapshots) || snapshots.length !== chunk.length) {
+        throw new Error("Unexpected getAll snapshot count");
+      }
+      for (let index = 0; index < chunk.length; index += 1) {
+        const snapshot = snapshots[index];
+        billingByCompany.set(chunk[index].id, snapshot?.exists ? snapshot.data() || {} : {});
+      }
+    } catch (error) {
+      console.warn("Admin intelligence billing batch failed; falling back to per-company reads:", error.message);
+      await loadBillingFallback(chunk, billingByCompany);
+    }
+  }));
+
+  return billingByCompany;
 };
 
 const matchesActivity = (lastActiveAt, filter) => {
@@ -92,19 +165,19 @@ const createDirectoryHandler = (admin) => onCall({ timeoutSeconds: 60, memory: "
   });
   logCallableAppCheckStatus(request, "searchAdminAccounts");
   const [usersSnapshot, companiesSnapshot] = await Promise.all([
-    db.collection("users").limit(2000).get(),
-    db.collection("companies").limit(2000).get(),
+    selectFields(db.collection("users").limit(2000), DIRECTORY_USER_FIELDS).get(),
+    selectFields(db.collection("companies").limit(2000), DIRECTORY_COMPANY_FIELDS).get(),
   ]);
   const companiesById = new Map(companiesSnapshot.docs.map((document) => [document.id, document]));
-  const billingByCompany = new Map();
-  const billingConcurrency = 15;
-  let billingCursor = 0;
-  await Promise.all(Array.from({ length: Math.min(billingConcurrency, companiesSnapshot.docs.length) }, async () => {
-    while (billingCursor < companiesSnapshot.docs.length) {
-      const companyDocument = companiesSnapshot.docs[billingCursor++];
-      billingByCompany.set(companyDocument.id, await getBilling(companyDocument.ref));
+  const referencedCompanyIds = new Set();
+  usersSnapshot.docs.forEach((userDocument) => {
+    const companyId = userDocument.data()?.companyId;
+    if (companyId && companiesById.has(companyId)) {
+      referencedCompanyIds.add(companyId);
     }
-  }));
+  });
+  const referencedCompanyDocs = Array.from(referencedCompanyIds, (companyId) => companiesById.get(companyId));
+  const billingByCompany = await loadBillingByCompany(db, referencedCompanyDocs);
 
   const rows = usersSnapshot.docs.map((userDocument) => {
     const user = userDocument.data() || {};
