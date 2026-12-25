@@ -1,8 +1,12 @@
 import { PDF_REPORT_STYLES, paginatePdfRows, pdfTextLines } from './pdfReportStyles';
-import { buildPondReportSnapshot, type ReportHarvest } from './reportSnapshots.ts';
+import {
+  buildPondReportSnapshot,
+  createFarmDateKeyCache,
+  createReportSnapshotHarvestIndex,
+  type ReportHarvest,
+} from './reportSnapshots.ts';
 import { getPondCurrentDoc, type MortalityObservationType } from './pondCalculations.ts';
 import { dailyOperationsTranslations, type DailyOperationsLanguage } from './dailyOperationsI18n.ts';
-import { normalizeFarmDateKey } from './farmDate.ts';
 
 export type SiponShift = 'morning' | 'evening';
 
@@ -135,6 +139,7 @@ export interface DailyOperationsReportData {
 
 const numberValue = (value: unknown): number => {
   if (value === null || value === undefined) return 0;
+  if (typeof value === 'number') return Number.isFinite(value) ? (value === 0 ? 0 : value) : 0;
   const text = String(value).trim();
   if (!text || text === 'undefined' || text === 'null' || text === 'NaN') return 0;
   const parsed = Number(text.replace(',', '.'));
@@ -165,7 +170,7 @@ const phRangeValue = (morning: unknown, evening: unknown): string => {
   return Math.abs(eveningValue - morningValue).toFixed(2);
 };
 
-const dateKey = (value: unknown, timeZone?: string): string => normalizeFarmDateKey(value, timeZone) || '';
+type ResolveDateKey = (value: unknown) => string;
 
 const isBaselineRecord = (record: DailyOperationsWaterRecord): boolean =>
   Boolean(record.isBaselineEstimate) || record.source === 'midcycle_onboarding';
@@ -178,28 +183,83 @@ const belongsToCurrentCycle = (
   pond: DailyOperationsPondSource,
 ): boolean => !record.pondCycleId || !pond.pondCycleId || record.pondCycleId === pond.pondCycleId;
 
-const componentCount = (record: DailyOperationsMortalityRecord): number => {
-  const componentTotal = numberValue(record.siphonedCount) + numberValue(record.mortalCount);
-  return componentTotal > 0 ? componentTotal : numberValue(record.count);
+const hasMeaningfulReportField = (value: unknown): boolean => {
+  if (value === null || value === undefined) return false;
+  const text = String(value).trim();
+  return Boolean(text && text !== '-' && text !== 'undefined' && text !== 'null' && text !== 'NaN');
 };
 
-const buildSiponRow = (pond: DailyOperationsPondSource, reportDate: string, timeZone?: string): SiponReportRow => {
-  const records = (pond.mortalityRecords || []).filter((record) => belongsToCurrentCycle(record, pond));
-  const dailyRecords = records.filter((record) => dateKey(record.date, timeZone) === reportDate);
-  const shiftTotals = (shift: SiponShift) => {
-    const matching = dailyRecords.filter((record) => record.siponShift === shift && (
-      numberValue(record.siphonedCount) + numberValue(record.mortalCount) > 0
-    ));
-    const siphoned = matching.reduce((total, record) => total + numberValue(record.siphonedCount), 0);
-    const mortal = matching.reduce((total, record) => total + numberValue(record.mortalCount), 0);
-    return { siphoned, mortal, total: siphoned + mortal };
-  };
-  const morning = shiftTotals('morning');
-  const evening = shiftTotals('evening');
-  const dailyTotal = dailyRecords.reduce((total, record) => total + componentCount(record), 0);
-  const cumulativeTotal = records
-    .filter((record) => dateKey(record.date, timeZone) <= reportDate)
-    .reduce((total, record) => total + componentCount(record), 0);
+const hasDailyWaterRecordData = (record: DailyOperationsWaterRecord): boolean => (
+  hasMeaningfulReportField(record.doMorning)
+  || hasMeaningfulReportField(record.doEvening)
+  || hasMeaningfulReportField(record.ammonia)
+  || hasMeaningfulReportField(record.phMorning)
+  || hasMeaningfulReportField(record.phEvening)
+  || hasMeaningfulReportField(record.temperatureMorning)
+  || hasMeaningfulReportField(record.temperatureEvening)
+  || hasMeaningfulReportField(record.temperature)
+  || hasMeaningfulReportField(record.waterAppearanceMorning)
+  || hasMeaningfulReportField(record.waterAppearanceEvening)
+  || hasMeaningfulReportField(record.waterAppearance)
+  || hasMeaningfulReportField(record.waterDepthCmMorning)
+  || hasMeaningfulReportField(record.waterDepthCmEvening)
+  || hasMeaningfulReportField(record.waterDepthCm)
+  || hasMeaningfulReportField(record.transparencyMorning)
+  || hasMeaningfulReportField(record.transparencyEvening)
+  || hasMeaningfulReportField(record.transparency)
+  || hasMeaningfulReportField(record.salinity)
+  || hasMeaningfulReportField(record.alkalinity)
+  || hasMeaningfulReportField(record.feedData?.totalDailyFeed)
+);
+
+const buildSiponRow = (
+  pond: DailyOperationsPondSource,
+  reportDate: string,
+  timeZone: string | undefined,
+  resolveDateKey: ResolveDateKey,
+  excludeUndatedRecords = false,
+): SiponReportRow => {
+  const sourceRecords = pond.mortalityRecords || [];
+  let morningSiphoned = 0;
+  let morningMortal = 0;
+  let eveningSiphoned = 0;
+  let eveningMortal = 0;
+  let dailyTotal = 0;
+  let cumulativeTotal = 0;
+  let hasUnclassifiedData = false;
+
+  for (let index = 0; index < sourceRecords.length; index += 1) {
+    const record = sourceRecords[index];
+    if (!belongsToCurrentCycle(record, pond)) continue;
+    const recordDate = resolveDateKey(record.date);
+    if (excludeUndatedRecords && !recordDate) continue;
+    if (recordDate > reportDate) continue;
+
+    const siphoned = numberValue(record.siphonedCount);
+    const mortal = numberValue(record.mortalCount);
+    const componentTotal = siphoned + mortal;
+    const count = componentTotal > 0 ? componentTotal : numberValue(record.count);
+    cumulativeTotal += count;
+
+    if (recordDate === reportDate) {
+      dailyTotal += count;
+      if (componentTotal > 0) {
+        if (record.siponShift === 'morning') {
+          morningSiphoned += siphoned;
+          morningMortal += mortal;
+        } else if (record.siponShift === 'evening') {
+          eveningSiphoned += siphoned;
+          eveningMortal += mortal;
+        }
+        if (!record.siponShift) hasUnclassifiedData = true;
+      } else {
+        hasUnclassifiedData = true;
+      }
+    }
+  }
+
+  const morningTotal = morningSiphoned + morningMortal;
+  const eveningTotal = eveningSiphoned + eveningMortal;
   const initialPopulation = numberValue(pond.initialPopulation ?? pond.initialStock);
   const estimatedPopulation = Math.max(0, initialPopulation - cumulativeTotal - numberValue(pond.totalHarvestedPopulation));
   const pondArea = numberValue(pond.pondArea);
@@ -210,70 +270,67 @@ const buildSiponRow = (pond: DailyOperationsPondSource, reportDate: string, time
     pondName: pond.pondName || 'N/A',
     blockName: textValue(pond.blockName),
     doc: Number.isFinite(doc) ? doc : 0,
-    morningSiphoned: morning.siphoned || 0,
-    morningMortal: morning.mortal || 0,
-    morningTotal: morning.total || 0,
-    eveningSiphoned: evening.siphoned || 0,
-    eveningMortal: evening.mortal || 0,
-    eveningTotal: evening.total || 0,
+    morningSiphoned: morningSiphoned || 0,
+    morningMortal: morningMortal || 0,
+    morningTotal: morningTotal || 0,
+    eveningSiphoned: eveningSiphoned || 0,
+    eveningMortal: eveningMortal || 0,
+    eveningTotal: eveningTotal || 0,
     dailyTotal: dailyTotal || 0,
     cumulativeTotal: cumulativeTotal || 0,
     estimatedPopulation: Number.isFinite(estimatedPopulation) ? estimatedPopulation : 0,
     density: Number.isFinite(density) ? density : 0,
-    hasUnclassifiedData: dailyRecords.some((record) => !record.siponShift || (
-      numberValue(record.siphonedCount) + numberValue(record.mortalCount) <= 0
-    )),
+    hasUnclassifiedData,
   };
 };
 
 const buildWaterQualityRow = (
   pond: DailyOperationsPondSource,
   reportDate: string,
-  timeZone?: string,
+  siponRow: SiponReportRow,
+  resolveDateKey: ResolveDateKey,
 ): WaterQualityReportRow | null => {
-  const cycleRecords = (pond.samplings || []).filter((record) => belongsToCurrentCycle(record, pond));
-  const recordsToDate = cycleRecords.filter((record) => {
-    const recordDate = dateKey(record.date, timeZone);
-    return Boolean(recordDate) && recordDate <= reportDate;
-  });
-  const dailyRecords = recordsToDate.filter((record) => dateKey(record.date, timeZone) === reportDate);
-  const operationalFeedRecords = recordsToDate.filter((record) => !isBaselineRecord(record) && numberValue(record.feedData?.totalDailyFeed) > 0);
-  const operationalFeed = operationalFeedRecords.reduce((total, record) => total + numberValue(record.feedData?.totalDailyFeed), 0);
+  const sourceRecords = pond.samplings || [];
+  const dailyRecords: DailyOperationsWaterRecord[] = [];
+  let operationalFeed = 0;
+  let operationalFeedCount = 0;
+  let dailyFeed = 0;
+  let dailyFeedCount = 0;
+  let baselineFeedFromRecords = 0;
+  let hasDailyReportData = false;
+
+  for (let index = 0; index < sourceRecords.length; index += 1) {
+    const record = sourceRecords[index];
+    if (!belongsToCurrentCycle(record, pond)) continue;
+    const recordDate = resolveDateKey(record.date);
+    if (!recordDate || recordDate > reportDate) continue;
+
+    if (isBaselineRecord(record)) {
+      const recordBaseline = numberValue(record.cumulativeFeedToDate) || numberValue(record.feed);
+      if (recordBaseline > baselineFeedFromRecords) baselineFeedFromRecords = recordBaseline;
+    } else {
+      const totalDailyFeed = numberValue(record.feedData?.totalDailyFeed);
+      if (totalDailyFeed > 0) {
+        operationalFeed += totalDailyFeed;
+        operationalFeedCount += 1;
+        if (recordDate === reportDate) {
+          dailyFeed += totalDailyFeed;
+          dailyFeedCount += 1;
+        }
+      }
+    }
+
+    if (recordDate === reportDate) {
+      dailyRecords.push(record);
+      if (!hasDailyReportData && hasDailyWaterRecordData(record)) hasDailyReportData = true;
+    }
+  }
+
   const baselineFeedFromPond = !pond.baselineDate || pond.baselineDate <= reportDate
     ? numberValue(pond.baselineCumulativeFeed)
     : 0;
-  const baselineFeedFromRecords = recordsToDate
-    .filter(isBaselineRecord)
-    .reduce((maximum, record) => Math.max(
-      maximum,
-      numberValue(record.cumulativeFeedToDate) || numberValue(record.feed),
-    ), 0);
   const baselineFeed = Math.max(baselineFeedFromPond, baselineFeedFromRecords);
-  const hasFeedHistory = baselineFeed > 0 || operationalFeedRecords.length > 0;
-  const hasDailyReportData = dailyRecords.some((record) => [
-      record.doMorning, record.doEvening, record.ammonia,
-      record.phMorning,
-      record.phEvening,
-      record.temperatureMorning,
-      record.temperatureEvening,
-      record.temperature,
-      record.waterAppearanceMorning,
-      record.waterAppearanceEvening,
-      record.waterAppearance,
-      record.waterDepthCmMorning,
-      record.waterDepthCmEvening,
-      record.waterDepthCm,
-      record.transparencyMorning,
-      record.transparencyEvening,
-      record.transparency,
-      record.salinity,
-      record.alkalinity,
-      record.feedData?.totalDailyFeed,
-    ].some((value) => {
-      if (value === null || value === undefined) return false;
-      const text = String(value).trim();
-      return Boolean(text && text !== '-' && text !== 'undefined' && text !== 'null' && text !== 'NaN');
-    }));
+  const hasFeedHistory = baselineFeed > 0 || operationalFeedCount > 0;
   if (!hasDailyReportData && !hasFeedHistory) return null;
 
   const latestValue = (key: keyof DailyOperationsWaterRecord): unknown => {
@@ -288,9 +345,13 @@ const buildWaterQualityRow = (
   };
 
   const exactNumber = (field: keyof DailyOperationsWaterRecord): string => {
-    const values = dailyRecords.map(record => record[field]).filter(value => value !== null && value !== undefined && String(value).trim() !== '');
-    const value = values[values.length - 1];
-    return value !== undefined && Number.isFinite(Number(value)) ? String(value) : 'N/A';
+    for (let index = dailyRecords.length - 1; index >= 0; index -= 1) {
+      const value = dailyRecords[index][field];
+      if (value !== null && value !== undefined && String(value).trim() !== '') {
+        return Number.isFinite(Number(value)) ? String(value) : 'N/A';
+      }
+    }
+    return 'N/A';
   };
   const phMorning = latestValue('phMorning');
   const phEvening = latestValue('phEvening');
@@ -307,13 +368,10 @@ const buildWaterQualityRow = (
   const depthEvening = textValue(latestEveningDepth);
   const transpMorning = textValue(latestValue('transparencyMorning') ?? latestValue('transparency'));
   const transpEvening = textValue(latestValue('transparencyEvening'));
-  const dailyFeedRecords = dailyRecords.filter((record) => !isBaselineRecord(record) && numberValue(record.feedData?.totalDailyFeed) > 0);
-  const dailyFeed = dailyFeedRecords.reduce((total, record) => total + numberValue(record.feedData?.totalDailyFeed), 0);
-  const hasCumulativeFeed = baselineFeed > 0 || operationalFeedRecords.length > 0;
+  const hasCumulativeFeed = hasFeedHistory;
   const cumulativeFeed = baselineFeed + operationalFeed;
-  const doc = getPondCurrentDoc(pond, timeZone, reportDate);
+  const doc = siponRow.doc;
   const initialPopulation = numberValue(pond.initialPopulation ?? pond.initialStock);
-  const siponRow = buildSiponRow(pond, reportDate, timeZone);
   const estimatedPopulation = initialPopulation > 0 ? siponRow.estimatedPopulation : null;
   const feedIndex = dailyFeed > 0 && doc > 0 && estimatedPopulation && estimatedPopulation > 0
     ? (dailyFeed * 100_000) / (doc * estimatedPopulation)
@@ -323,7 +381,7 @@ const buildWaterQualityRow = (
   return {
     pondName: pond.pondName || 'N/A',
     blockName: textValue(pond.blockName),
-    stockingDate: dateKey(pond.docStart, timeZone) || 'N/A',
+    stockingDate: resolveDateKey(pond.docStart) || 'N/A',
     doc: Number.isFinite(doc) ? doc : 0,
     recordedBy: textValue(latestValue('waterQualityRecordedByName')),
     doMorning: exactNumber('doMorning'), doEvening: exactNumber('doEvening'), ammonia: exactNumber('ammonia'),
@@ -345,7 +403,7 @@ const buildWaterQualityRow = (
     salinity: textValue(latestValue('salinity')),
     alkalinity: textValue(latestValue('alkalinity')),
     feedIndex: feedIndex === null || !Number.isFinite(feedIndex) ? 'N/A' : feedIndex.toFixed(2),
-    dailyFeedKg: dailyFeedRecords.length === 0 || !Number.isFinite(dailyFeed) ? 'N/A' : formatDecimal(dailyFeed),
+    dailyFeedKg: dailyFeedCount === 0 || !Number.isFinite(dailyFeed) ? 'N/A' : formatDecimal(dailyFeed),
     cumulativeFeedKg: hasCumulativeFeed && Number.isFinite(cumulativeFeed) ? formatDecimal(cumulativeFeed) : 'N/A',
     targetAdg: targetAdg === null || !Number.isFinite(targetAdg) ? 'N/A' : targetAdg.toFixed(2),
     estimatedPopulation: estimatedPopulation != null && Number.isFinite(estimatedPopulation) ? estimatedPopulation : null,
@@ -369,16 +427,43 @@ export const buildDailyOperationsReport = ({
 }): DailyOperationsReportData => {
   const sourcePonds = Array.isArray(ponds) ? ponds : [];
   const warnings: string[] = [];
-  const safeDate = dateKey(reportDate, timeZone);
-  const safePonds = sourcePonds.flatMap(pond => {
-    if (!harvests) return [pond];
-    try {
-      return [buildPondReportSnapshot({ ...pond,
-        samplings: (pond.samplings || []).map(record => ({ ...record, date: record.date || undefined })),
-        mortalityRecords: (pond.mortalityRecords || []).map(record => ({ ...record, date: record.date || undefined, observationType: record.observationType || undefined })),
-      }, safeDate, harvests, timeZone)];
-    } catch (error) { warnings.push(`${pond.pondName}: ${error instanceof Error ? error.message : 'Incomplete history'}`); return []; }
-  });
+  const harvestIndex = harvests ? createReportSnapshotHarvestIndex(harvests, timeZone) : undefined;
+  const cachedDateKey = harvestIndex
+    ? (value: unknown) => harvestIndex.resolveDateKey(value, timeZone)
+    : createFarmDateKeyCache(timeZone);
+  const resolveDateKey: ResolveDateKey = (value: unknown) => cachedDateKey(value) || '';
+  const safeDate = resolveDateKey(reportDate);
+  const excludeUndatedRecords = Boolean(harvests);
+
+  const siponRows: SiponReportRow[] = [];
+  const waterQualityRows: WaterQualityReportRow[] = [];
+  for (let index = 0; index < sourcePonds.length; index += 1) {
+    const rawPond = sourcePonds[index];
+    let pond = rawPond;
+    if (harvests && harvestIndex) {
+      try {
+        const snapshot = buildPondReportSnapshot(
+          { ...rawPond, samplings: undefined, mortalityRecords: undefined },
+          safeDate,
+          harvests,
+          timeZone,
+          harvestIndex,
+        );
+        pond = {
+          ...rawPond,
+          finalHarvestDates: snapshot.finalHarvestDates,
+          totalHarvestedPopulation: snapshot.totalHarvestedPopulation,
+        };
+      } catch (error) {
+        warnings.push(`${rawPond.pondName}: ${error instanceof Error ? error.message : 'Incomplete history'}`);
+        continue;
+      }
+    }
+    const siponRow = buildSiponRow(pond, safeDate, timeZone, resolveDateKey, excludeUndatedRecords);
+    siponRows.push(siponRow);
+    const waterQualityRow = buildWaterQualityRow(pond, safeDate, siponRow, resolveDateKey);
+    if (waterQualityRow) waterQualityRows.push(waterQualityRow);
+  }
   const safeCompany = String(companyName || '').trim();
   const safeGenerated = String(generatedBy || '').trim();
 
@@ -387,10 +472,8 @@ export const buildDailyOperationsReport = ({
     companyName: safeCompany && safeCompany !== 'undefined' && safeCompany !== 'null' ? safeCompany : 'My Farm',
     reportDate: safeDate && safeDate !== 'undefined' && safeDate !== 'null' ? safeDate : '',
     generatedBy: safeGenerated && safeGenerated !== 'undefined' && safeGenerated !== 'null' ? safeGenerated : 'Shrimply user',
-    siponRows: safePonds.map((pond) => buildSiponRow(pond, safeDate, timeZone)),
-    waterQualityRows: safePonds
-      .map((pond) => buildWaterQualityRow(pond, safeDate, timeZone))
-      .filter((row): row is WaterQualityReportRow => Boolean(row)),
+    siponRows,
+    waterQualityRows,
   };
 };
 
