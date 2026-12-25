@@ -14,8 +14,9 @@ import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { db } from '../../config/firebase';
 import { getFarmDateKey } from '../../shared/farmDate';
-import { getEnterprisePondStatus, isEnterpriseOwner } from '../../shared/enterpriseBlocks';
+import { isEnterpriseOwner } from '../../shared/enterpriseBlocks';
 import EnterprisePondGrid from '../components/enterprise/EnterprisePondGrid';
+import { createEnterprisePondToneCache } from '../components/enterprise/enterprisePondToneCache';
 import { useEnterpriseBlocks } from '../hooks/useEnterpriseBlocks';
 import { hasFarmPermission } from '../../shared/permissions';
 import { farmSurfaceColors } from '../../constants/Colors';
@@ -401,6 +402,15 @@ export default function WaterQualityScreen() {
   }, [t.waterQuality.labUploadFailedTitle, t.waterQuality.noLabReports, t.waterQuality.openPdfFailedMessage, t.waterQuality.originalPdfUnavailableMessage]);
 
   const today = useFarmDateKey(company?.timeZone);
+  const [enterprisePondToneCache] = useState(() => createEnterprisePondToneCache<Pond>());
+  const getEnterprisePondTone = useCallback(
+    (pond: Pond) => enterprisePondToneCache.getTone(pond, company?.timeZone, today),
+    [company?.timeZone, enterprisePondToneCache, today],
+  );
+  const handleEnterprisePondPress = useCallback(
+    (pond: Pond) => router.push({ pathname: '/water-quality-history', params: { pondId: pond.id, pondName: pond.pondName } }),
+    [router],
+  );
 
   const handleSave = useCallback(() => {
     if (submitLockRef.current) return;
@@ -847,7 +857,7 @@ export default function WaterQualityScreen() {
     }
   }, [user, selectedLabReport, canManageLabReports, isConfirmingLab, labReports, t, company]);
 
-  const waterQualityControls = (
+  const waterQualityControls = useMemo(() => (
     <View style={styles.segmentedControl}>
       {[
         { key: 'daily' as const, label: t.waterQuality.dailyLog, icon: 'water-outline' as const },
@@ -872,7 +882,7 @@ export default function WaterQualityScreen() {
         );
       })}
     </View>
-  );
+  ), [activeView, t.waterQuality.dailyLog, t.waterQuality.labReports]);
 
   return (
     <>
@@ -887,8 +897,8 @@ export default function WaterQualityScreen() {
             header={waterQualityControls}
             emptyMessage={t.waterQuality.noData}
             contentBottomPadding={canEditPonds ? addButtonBottom + 70 : bottomTabSpace + 16}
-            getTone={(pond) => getEnterprisePondStatus(pond, company?.timeZone).risk}
-            onPress={(pond) => router.push({ pathname: '/water-quality-history', params: { pondId: pond.id, pondName: pond.pondName } })}
+            getTone={getEnterprisePondTone}
+            onPress={handleEnterprisePondPress}
           />
         ) : (
         <FlatList
