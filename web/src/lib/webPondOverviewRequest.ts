@@ -11,8 +11,13 @@ function isTransient(error: unknown) {
   return code === 'functions/unavailable' || code === 'functions/deadline-exceeded';
 }
 
-export async function requestWebPondOverview<T>(app: FirebaseApp, companyId: string, isCurrentSession: () => boolean) {
-  const data = { companyId };
+export async function requestWebPondOverview<T>(
+  app: FirebaseApp,
+  companyId: string,
+  isCurrentSession: () => boolean,
+  revision?: number,
+) {
+  const data = typeof revision === 'number' && revision > 0 ? { companyId, revision } : { companyId };
   const options = { timeout: CALL_TIMEOUT_MS };
   let expired = false;
   let timer: ReturnType<typeof setTimeout> | undefined;

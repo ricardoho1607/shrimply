@@ -66,7 +66,7 @@ export function useWebPondOverview<T>(enabled = true) {
       const isCurrentSession = () => auth.currentUser?.uid === uid &&
         auth.currentUser?.metadata?.lastSignInTime === requestSignInTime &&
         generation === webSessionGeneration('ponds');
-      void requestWebSession(sessionKey, () => requestWebPondOverview<T>(app, companyId, isCurrentSession)).then(result => {
+      void requestWebSession(sessionKey, () => requestWebPondOverview<T>(app, companyId, isCurrentSession, revision)).then(result => {
         if (active && isCurrentSession()) {
           writeWebSession(sessionKey, result.data.ponds, generation);
           setState({ scope, data: result.data.ponds, error: null });

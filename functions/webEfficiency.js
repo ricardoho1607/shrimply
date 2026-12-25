@@ -34,8 +34,9 @@ function revisionChanges(source, before, after) {
     webFinanceRevision: Number(source === 'finance'), webPondChoicesRevision: Number(pondChoices) };
 }
 const notify = async (companyId, source, before, after) => {
+  const deltas = revisionChanges(source, before, after);
   const increments = Object.fromEntries(
-    Object.entries(revisionChanges(source, before, after))
+    Object.entries(deltas)
       .map(([field, amount]) => [field, admin.firestore.FieldValue.increment(amount)]),
   );
   const revisionsRef = db().doc(`companies/${companyId}/meta/revisions`);
@@ -44,9 +45,11 @@ const notify = async (companyId, source, before, after) => {
   } catch (error) {
     if (error.code !== 5 && error.code !== 'not-found') throw error;
     const companySnap = await db().doc(`companies/${companyId}`).get();
-    if (!companySnap.exists) return;
+    if (!companySnap.exists) return null;
     await revisionsRef.set(increments, { merge: true });
   }
+  const latest = await revisionsRef.get();
+  return latest.exists ? latest.data() : null;
 };
 
 const POND_OVERVIEW_VERSION = 1;
@@ -54,52 +57,65 @@ const POND_OVERVIEW_MAX_AGE_MS = 15 * 60 * 1000;
 const POND_OVERVIEW_MAX_BYTES = 700_000;
 const pondOverviewRef = companyId => db().doc(`companies/${companyId}/webReadModels/pondOverview`);
 
-async function readPondOverview(companyId, timeZone, uid, now = new Date()) {
+async function readPondOverview(companyId, timeZone, uid, { requestedRevision, now = new Date() } = {}) {
   const date = getFarmDateKey(now, timeZone);
   const operationalDate = getFarmOperationalDateKey(now, timeZone);
   const ref = pondOverviewRef(companyId);
-  const cached = await ref.get();
-  const data = cached.exists ? cached.data() : null;
-  if (
-    data
-    && data.version === POND_OVERVIEW_VERSION
-    && data.ready === true
-    && data.timeZone === (timeZone || 'UTC')
-    && data.date === date
-    && data.operationalDate === operationalDate
-    && Number.isFinite(data.computedAtMs)
-    && now.getTime() - data.computedAtMs < POND_OVERVIEW_MAX_AGE_MS
-    && Array.isArray(data.order)
-    && data.ponds
-    && typeof data.ponds === 'object'
-  ) {
-    return data.order.map(id => data.ponds[id]).filter(Boolean);
+  const hasRevision = Number.isInteger(requestedRevision) && requestedRevision > 0;
+  if (hasRevision) {
+    const cached = await ref.get();
+    const data = cached.exists ? cached.data() : null;
+    if (
+      data
+      && data.version === POND_OVERVIEW_VERSION
+      && data.ready === true
+      && data.revision === requestedRevision
+      && data.timeZone === (timeZone || 'UTC')
+      && data.date === date
+      && data.operationalDate === operationalDate
+      && Number.isFinite(data.computedAtMs)
+      && now.getTime() - data.computedAtMs < POND_OVERVIEW_MAX_AGE_MS
+      && Array.isArray(data.order)
+      && data.ponds
+      && typeof data.ponds === 'object'
+    ) {
+      return data.order.map(id => data.ponds[id]).filter(Boolean);
+    }
   }
-  const ponds = await loadPonds(companyId, true, timeZone, uid, now);
-  const byId = Object.fromEntries(ponds.map(pond => [pond.id, pond]));
-  const order = ponds.map(pond => pond.id);
-  const payload = clean({
-    version: POND_OVERVIEW_VERSION,
-    ready: true,
-    timeZone: timeZone || 'UTC',
-    date,
-    operationalDate,
-    computedAtMs: now.getTime(),
-    order,
-    ponds: byId,
-  });
-  const bytes = Buffer.byteLength(JSON.stringify(payload), 'utf8');
-  if (bytes < POND_OVERVIEW_MAX_BYTES) {
-    await ref.set(payload).catch(error => {
-      console.warn('[webEfficiency] Failed to persist pondOverview read model:', error?.message || error);
+  const [ponds, revisionsSnap] = await Promise.all([
+    loadPonds(companyId, true, timeZone, uid, now),
+    hasRevision ? Promise.resolve(null) : db().doc(`companies/${companyId}/meta/revisions`).get(),
+  ]);
+  const liveRevision = hasRevision
+    ? requestedRevision
+    : (revisionsSnap?.exists ? Number(revisionsSnap.data()?.webPondRevision) || 0 : 0);
+  if (liveRevision > 0) {
+    const byId = Object.fromEntries(ponds.map(pond => [pond.id, pond]));
+    const order = ponds.map(pond => pond.id);
+    const payload = clean({
+      version: POND_OVERVIEW_VERSION,
+      ready: true,
+      revision: liveRevision,
+      timeZone: timeZone || 'UTC',
+      date,
+      operationalDate,
+      computedAtMs: now.getTime(),
+      order,
+      ponds: byId,
     });
-  } else {
-    await ref.set({ version: POND_OVERVIEW_VERSION, ready: false, computedAtMs: now.getTime() }).catch(() => {});
+    const bytes = Buffer.byteLength(JSON.stringify(payload), 'utf8');
+    if (bytes < POND_OVERVIEW_MAX_BYTES) {
+      await ref.set(payload).catch(error => {
+        console.warn('[webEfficiency] Failed to persist pondOverview read model:', error?.message || error);
+      });
+    } else {
+      await ref.set({ version: POND_OVERVIEW_VERSION, ready: false, computedAtMs: now.getTime() }).catch(() => {});
+    }
   }
   return ponds;
 }
 
-async function syncPondOverviewEntry(companyId, pondId, afterPond, now = new Date()) {
+async function syncPondOverviewEntry(companyId, pondId, afterPond, nextRevision, now = new Date()) {
   const ref = pondOverviewRef(companyId);
   await db().runTransaction(async transaction => {
     const snap = await transaction.get(ref);
@@ -132,6 +148,7 @@ async function syncPondOverviewEntry(companyId, pondId, afterPond, now = new Dat
     const payload = {
       version: POND_OVERVIEW_VERSION,
       ready: true,
+      revision: Number.isInteger(nextRevision) ? nextRevision : (Number(data.revision) || 0) + 1,
       timeZone,
       date,
       operationalDate,
@@ -210,16 +227,17 @@ function onlyOverwatchPondFieldsChanged(before, after) {
 
 async function pondOverview(request) {
   const companyId = request.data?.companyId;
-  const userSnap = request._guardedAccess?.uid === request.auth?.uid ? request._guardedAccess.userSnap : undefined;
+  const requestedRevision = Number.isInteger(request.data?.revision) ? request.data.revision : undefined;
+  const userSnap = request.auth?.uid && request._guardedAccess?.uid === request.auth.uid ? request._guardedAccess.userSnap : undefined;
   const company = await assertCompanyMemberForCallable(db(), request.auth?.uid, companyId, 'viewFarm', { userSnap });
-  return clean({ ponds: await readPondOverview(companyId, company.timeZone, request.auth.uid) });
+  return clean({ ponds: await readPondOverview(companyId, company.timeZone, request.auth.uid, { requestedRevision }) });
 }
 exports.getWebPondOverview = onCall({ region: 'us-central1', timeoutSeconds: 120, memory: '512MiB' }, pondOverview);
 exports.getWebPondOverviewSingapore = onCall({ region: 'asia-southeast1', timeoutSeconds: 120, memory: '512MiB' }, pondOverview);
 
 async function financeView(request) {
   const companyId = request.data?.companyId;
-  const userSnap = request._guardedAccess?.uid === request.auth?.uid ? request._guardedAccess.userSnap : undefined;
+  const userSnap = request.auth?.uid && request._guardedAccess?.uid === request.auth.uid ? request._guardedAccess.userSnap : undefined;
   await assertCompanyMemberForCallable(db(), request.auth?.uid, companyId, 'viewFinance', { userSnap });
   const data = request.data || {}, scope = typeof data.scope === 'string' ? data.scope : 'all';
   if (scope.length > 160 || scope.includes('/')) throw new HttpsError('invalid-argument', 'Invalid cycle.');
@@ -266,9 +284,10 @@ async function handleWebPondChange(event) {
   if (onlyOverwatchPondFieldsChanged(before, after)) return;
   const { companyId, pondId } = event.params;
   if (before?.cycleId !== after?.cycleId || before?.pondCycleId !== after?.pondCycleId) await index().invalidate(companyId);
-  if (pondId) await syncPondOverviewEntry(companyId, pondId, after || null);
+  const revisions = await notify(companyId, 'pond', before, after);
+  const nextPondRevision = revisions?.webPondRevision;
+  if (pondId) await syncPondOverviewEntry(companyId, pondId, after || null, nextPondRevision);
   else await invalidatePondOverview(companyId);
-  await notify(companyId, 'pond', before, after);
 }
 exports.handleWebPondChange = handleWebPondChange;
 exports.onWebPondChange = onDocumentWritten({ document: 'companies/{companyId}/ponds/{pondId}', region: 'asia-southeast1', retry: true }, handleWebPondChange);
