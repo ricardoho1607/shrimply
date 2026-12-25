@@ -1461,83 +1461,193 @@ export const useFeedAdditiveStore = create<FeedAdditiveStore>((set, get) => ({
   },
 
   getRecentTransactions: (limit = 10, options?: { includeVoided?: boolean }) => {
-    const { feeds, additives } = get();
-    const txs: any[] = [];
+    if (typeof limit !== 'number' || Number.isNaN(limit) || limit <= 0) return [];
+    const maxResults = Number.isFinite(limit) ? Math.floor(limit) : Infinity;
+    if (maxResults <= 0) return [];
+
+    const { feeds = [], additives = [] } = get();
     const includeVoided = Boolean(options?.includeVoided);
+    const dateCache = new Map<string, number>();
 
-    feeds.forEach((f) => {
-      (f.stockInHistory || []).forEach((h) => {
-        if (!h.voided || includeVoided) {
-          txs.push({
-            id: h.id,
-            type: 'Stock In',
-            item: f.feedName,
-            category: 'Feed',
-            date: h.date,
-            quantity: h.quantity,
-            price: h.price,
-            total: (h.quantity * h.price),
-            createdAt: h.createdAt,
-            voided: Boolean(h.voided),
-            voidedAt: h.voidedAt,
-            voidedBy: h.voidedBy,
-          });
+    type RecentCandidate = { time: number; seq: number; tx: any };
+    const top: RecentCandidate[] = [];
+    const useHeap = Number.isFinite(maxResults) && maxResults > 64;
+    let minTime = -Infinity;
+    let seq = 0;
+
+    const resolveTime = (createdAt: any, date: any): number => {
+      const createdMs = typeof createdAt?.toMillis === 'function' ? createdAt.toMillis() : 0;
+      if (createdMs && Number.isFinite(createdMs)) return createdMs;
+      if (typeof date === 'string') {
+        let ms = dateCache.get(date);
+        if (ms === undefined) {
+          const parsed = new Date(date).getTime();
+          ms = Number.isNaN(parsed) ? -Infinity : parsed;
+          dateCache.set(date, ms);
         }
-      });
-      (f.usageHistory || []).forEach((h) => {
-        txs.push({
-          id: h.id,
-          type: 'Usage',
-          item: f.feedName,
-          category: 'Feed',
-          date: h.date,
-          quantity: h.quantity,
-          pondId: h.pondId,
-          createdAt: h.createdAt,
-        });
-      });
-    });
+        return ms;
+      }
+      const parsed = date instanceof Date ? date.getTime() : new Date(date).getTime();
+      return Number.isNaN(parsed) ? -Infinity : parsed;
+    };
 
-    additives.filter((item) => item.inventoryKind !== 'treatmentMix').forEach((a) => {
-      (a.stockInHistory || []).forEach((h) => {
-        if (!h.voided || includeVoided) {
-          txs.push({
-            id: h.id,
-            type: 'Stock In',
-            item: a.additiveName,
-            category: 'Additive',
-            date: h.date,
-            quantity: h.quantity,
-            price: h.price,
-            total: (h.quantity * h.price),
-            createdAt: h.createdAt,
-            voided: Boolean(h.voided),
-            voidedAt: h.voidedAt,
-            voidedBy: h.voidedBy,
-          });
+    const compareDescending = (a: RecentCandidate, b: RecentCandidate): number =>
+      (b.time - a.time) || (a.seq - b.seq);
+
+    const isWorse = (a: RecentCandidate, b: RecentCandidate): boolean =>
+      a.time < b.time || (a.time === b.time && a.seq > b.seq);
+
+    const siftDown = (startIndex: number) => {
+      const len = top.length;
+      let idx = startIndex;
+      const item = top[idx];
+      while (true) {
+        const left = (idx << 1) + 1;
+        if (left >= len) break;
+        const right = left + 1;
+        let worstChild = left;
+        if (right < len && isWorse(top[right], top[left])) {
+          worstChild = right;
         }
-      });
-      (a.usageHistory || []).forEach((h) => {
-        txs.push({
-          id: h.id,
-          type: 'Usage',
-          item: a.additiveName,
-          category: 'Additive',
-          date: h.date,
-          quantity: h.quantity,
-          pondId: h.pondId,
-          createdAt: h.createdAt,
-        });
-      });
-    });
+        if (!isWorse(top[worstChild], item)) break;
+        top[idx] = top[worstChild];
+        idx = worstChild;
+      }
+      top[idx] = item;
+    };
 
-    return txs
-      .sort((a, b) => {
-        const timeA = a.createdAt?.toMillis?.() || new Date(a.date).getTime();
-        const timeB = b.createdAt?.toMillis?.() || new Date(b.date).getTime();
-        return timeB - timeA;
-      })
-      .slice(0, limit);
+    const insertCandidate = (time: number, tx: any) => {
+      const candidate: RecentCandidate = { time, seq: seq++, tx };
+      if (top.length < maxResults) {
+        top.push(candidate);
+        if (top.length === maxResults) {
+          if (useHeap) {
+            for (let i = (maxResults >> 1) - 1; i >= 0; i--) siftDown(i);
+            minTime = top[0].time;
+          } else {
+            top.sort(compareDescending);
+            minTime = top[maxResults - 1].time;
+          }
+        }
+        return;
+      }
+
+      if (useHeap) {
+        top[0] = candidate;
+        siftDown(0);
+        minTime = top[0].time;
+      } else {
+        let i = maxResults - 1;
+        while (i > 0 && top[i - 1].time < time) {
+          top[i] = top[i - 1];
+          i--;
+        }
+        top[i] = candidate;
+        minTime = top[maxResults - 1].time;
+      }
+    };
+
+    for (let fi = 0; fi < feeds.length; fi++) {
+      const f = feeds[fi];
+      const stockInHistory = f.stockInHistory;
+      if (stockInHistory) {
+        for (let hi = 0; hi < stockInHistory.length; hi++) {
+          const h = stockInHistory[hi];
+          if (!h.voided || includeVoided) {
+            const time = resolveTime(h.createdAt, h.date);
+            if (top.length < maxResults || time > minTime) {
+              insertCandidate(time, {
+                id: h.id,
+                type: 'Stock In',
+                item: f.feedName,
+                category: 'Feed',
+                date: h.date,
+                quantity: h.quantity,
+                price: h.price,
+                total: (h.quantity * h.price),
+                createdAt: h.createdAt,
+                voided: Boolean(h.voided),
+                voidedAt: h.voidedAt,
+                voidedBy: h.voidedBy,
+              });
+            }
+          }
+        }
+      }
+      const usageHistory = f.usageHistory;
+      if (usageHistory) {
+        for (let hi = 0; hi < usageHistory.length; hi++) {
+          const h = usageHistory[hi];
+          const time = resolveTime(h.createdAt, h.date);
+          if (top.length < maxResults || time > minTime) {
+            insertCandidate(time, {
+              id: h.id,
+              type: 'Usage',
+              item: f.feedName,
+              category: 'Feed',
+              date: h.date,
+              quantity: h.quantity,
+              pondId: h.pondId,
+              createdAt: h.createdAt,
+            });
+          }
+        }
+      }
+    }
+
+    for (let ai = 0; ai < additives.length; ai++) {
+      const a = additives[ai];
+      if (a.inventoryKind === 'treatmentMix') continue;
+      const stockInHistory = a.stockInHistory;
+      if (stockInHistory) {
+        for (let hi = 0; hi < stockInHistory.length; hi++) {
+          const h = stockInHistory[hi];
+          if (!h.voided || includeVoided) {
+            const time = resolveTime(h.createdAt, h.date);
+            if (top.length < maxResults || time > minTime) {
+              insertCandidate(time, {
+                id: h.id,
+                type: 'Stock In',
+                item: a.additiveName,
+                category: 'Additive',
+                date: h.date,
+                quantity: h.quantity,
+                price: h.price,
+                total: (h.quantity * h.price),
+                createdAt: h.createdAt,
+                voided: Boolean(h.voided),
+                voidedAt: h.voidedAt,
+                voidedBy: h.voidedBy,
+              });
+            }
+          }
+        }
+      }
+      const usageHistory = a.usageHistory;
+      if (usageHistory) {
+        for (let hi = 0; hi < usageHistory.length; hi++) {
+          const h = usageHistory[hi];
+          const time = resolveTime(h.createdAt, h.date);
+          if (top.length < maxResults || time > minTime) {
+            insertCandidate(time, {
+              id: h.id,
+              type: 'Usage',
+              item: a.additiveName,
+              category: 'Additive',
+              date: h.date,
+              quantity: h.quantity,
+              pondId: h.pondId,
+              createdAt: h.createdAt,
+            });
+          }
+        }
+      }
+    }
+
+    if (useHeap || top.length < maxResults) {
+      top.sort(compareDescending);
+    }
+    return top.map((entry) => entry.tx);
   },
 
   getLowStockItems: (threshold = 50) => {
