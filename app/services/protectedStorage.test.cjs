@@ -10,14 +10,17 @@ test('logout preserves encrypted pending work for the same account and blocks ac
   'expo-secure-store': {isAvailableAsync:async()=>true,getItemAsync:async k=>secure.get(k)??null,setItemAsync:async(k,v)=>secure.set(k,v),deleteItemAsync:async k=>secure.delete(k)},
   'react-native': {Platform:{OS:'android'}},
  });
- const { getPendingSyncKey, getFarmCacheKey } = require('../../shared/farmCache.ts');
- const pending = getPendingSyncKey('alice','farm'), cache = getFarmCacheKey('alice','farm');
+ const { getPendingSyncKey, getFarmCacheKey, getFarmCacheMetaKey } = require('../../shared/farmCache.ts');
+ const pending = getPendingSyncKey('alice','farm'), cache = getFarmCacheKey('alice','farm'), meta = getFarmCacheMetaKey('alice','farm');
  api.enableProtectedStorageForUser('alice');
  await api.writeProtectedItem('alice',pending,'pending feed');
  await api.writeProtectedItem('alice',cache,'private farm');
+ await api.writeProtectedItem('alice',meta,'{"version":1,"userId":"alice","companyId":"farm","lastSyncedAt":1760000000000}');
  assert.notEqual(storage.get(pending),'pending feed');
+ assert.notEqual(storage.get(meta),'{"version":1,"userId":"alice","companyId":"farm","lastSyncedAt":1760000000000}');
  await api.clearProtectedStorageForUser('alice',true);
  assert.equal(storage.has(cache),false);
+ assert.equal(storage.has(meta),false);
  assert.equal(await api.readProtectedItem('alice',pending),null);
  api.enableProtectedStorageForUser('alice');
  assert.equal(await api.readProtectedItem('alice',pending),'pending feed');

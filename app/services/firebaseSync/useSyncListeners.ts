@@ -10,9 +10,10 @@ import {
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { overlayDailyFeedIntents } from '../../../shared/dailyFeedTransaction';
 import {
+  areCollectionsEqual,
   getIncrementalSyncCursorMs,
   getTimestampSortMs,
-  mergeIncrementalCollection,
+  mergeIncrementalCollectionWithDiff,
 } from '../../../shared/incrementalSync';
 import {
   shouldApplyRemoteCollectionSnapshot
@@ -25,11 +26,19 @@ import {
 } from '../../../shared/offlineWorkspace';
 import { createFirebaseSyncListenerOwner } from '../../hooks/firebaseSyncListenerOwner';
 import { FarmCycle, HarvestRecord, normalizePondLifecycle, PhysicalPond, Pond, usePondStore } from '../../store/pondStore';
-import { scheduleFarmCachePersist } from '../farmCache';
+import { scheduleFarmCacheFreshnessPersist, scheduleFarmCachePersist } from '../farmCache';
 import { listOfflineMutations } from '../offlineWorkspace';
 import { applyPendingEntityChanges, applyPendingPhysicalPondChanges } from './syncReconciliation';
-import type { SyncRuntime } from './syncTypes';
+import type { PendingChange, SyncRuntime } from './syncTypes';
 import type { SyncQueue } from './useSyncQueue';
+
+const FRESHNESS_PERSIST_COOLDOWN_MS = 5000;
+
+const isPondPendingChange = (change: PendingChange): boolean =>
+  change.type === 'pond'
+  || change.type === 'sampling'
+  || change.type === 'mortality'
+  || change.type === 'harvest';
 interface CachedOfflineMutationsEntry {
   mutations: OfflineMutation[];
   hasDailyFeedIntents: boolean;
@@ -77,18 +86,38 @@ export function useSyncListeners({ activeCompanyId, user, setSyncStatus }: SyncR
       const state = usePondStore.getState();
       return active && state.currentCompanyId === companyId && state.farmCacheUserId === userId;
     };
-    const persistCurrentFarmSnapshot = (fromCache: boolean) => {
+    const initialState = usePondStore.getState();
+    let hasPersistedFullCache = initialState.currentCompanyId === companyId
+      && initialState.farmCacheUserId === userId
+      && initialState.farmCacheStatus === 'ready';
+    let lastFreshnessPersistAt = 0;
+
+    const persistCurrentFarmSnapshot = (fromCache: boolean, syncedAt?: number) => {
       const state = usePondStore.getState();
       if (!isActiveFarmIdentity()) return;
+      hasPersistedFullCache = true;
       scheduleFarmCachePersist(
         userId,
         companyId,
         state,
-        fromCache ? state.lastFarmCacheUpdate : Date.now(),
+        fromCache ? state.lastFarmCacheUpdate : (syncedAt ?? Date.now()),
       );
     };
+    const persistFreshnessUpdate = (syncedAt: number) => {
+      if (!isActiveFarmIdentity()) return;
+      if (!hasPersistedFullCache) {
+        persistCurrentFarmSnapshot(false, syncedAt);
+        return;
+      }
+      if (lastFreshnessPersistAt > 0 && syncedAt - lastFreshnessPersistAt < FRESHNESS_PERSIST_COOLDOWN_MS) {
+        return;
+      }
+      lastFreshnessPersistAt = syncedAt;
+      if (typeof scheduleFarmCacheFreshnessPersist === 'function') {
+        scheduleFarmCacheFreshnessPersist(userId, companyId, syncedAt);
+      }
+    };
     try {
-      const initialState = usePondStore.getState();
       const canUseDeltaPrimitives = typeof where === 'function' && typeof Timestamp?.fromMillis === 'function';
       const isWarmCache = canUseDeltaPrimitives
         && initialState.currentCompanyId === companyId
@@ -162,27 +191,48 @@ export function useSyncListeners({ activeCompanyId, user, setSyncStatus }: SyncR
               return getTime(a) - getTime(b);
             };
             const currentState = usePondStore.getState();
-            const mergedServerCycles = cyclesDeltaCursor !== null
-              ? mergeIncrementalCollection(currentState.cycles, serverCycles, sortCycles)
-              : [...serverCycles].sort(sortCycles);
-            if (cyclesDeltaCursor === null && !shouldApplyRemoteCollectionSnapshot({
-              fromCache: snapshot.metadata.fromCache,
-              incomingCount: mergedServerCycles.length,
-              currentCount: currentState.cycles.length,
-            })) return;
-            const nextCycles = applyPendingEntityChanges(mergedServerCycles, pendingChangesRef.current, 'cycle');
-            const hasChanges = JSON.stringify(currentState.cycles) !== JSON.stringify(nextCycles);
+            const pendingCycleChanges = pendingChangesRef.current.filter((change) => change.type === 'cycle');
+            let nextCycles: FarmCycle[];
+            let hasChanges: boolean;
+
+            if (cyclesDeltaCursor !== null && serverCycles.length === 0 && pendingCycleChanges.length === 0) {
+              nextCycles = currentState.cycles;
+              hasChanges = false;
+            } else if (cyclesDeltaCursor !== null && pendingCycleChanges.length === 0) {
+              const merged = mergeIncrementalCollectionWithDiff(currentState.cycles, serverCycles, sortCycles);
+              nextCycles = merged.items;
+              hasChanges = merged.changed;
+            } else {
+              const mergedServerCycles = cyclesDeltaCursor !== null
+                ? mergeIncrementalCollectionWithDiff(currentState.cycles, serverCycles, sortCycles).items
+                : [...serverCycles].sort(sortCycles);
+              if (cyclesDeltaCursor === null && !shouldApplyRemoteCollectionSnapshot({
+                fromCache: snapshot.metadata.fromCache,
+                incomingCount: mergedServerCycles.length,
+                currentCount: currentState.cycles.length,
+              })) return;
+              nextCycles = pendingCycleChanges.length > 0
+                ? applyPendingEntityChanges(mergedServerCycles, pendingCycleChanges, 'cycle')
+                : mergedServerCycles;
+              hasChanges = !areCollectionsEqual(currentState.cycles, nextCycles);
+            }
+
             const freshnessChanged = !snapshot.metadata.fromCache && !cyclesAuthoritative;
             if (!hasChanges && !freshnessChanged) return;
             if (!snapshot.metadata.fromCache) cyclesAuthoritative = true;
+            const syncedAt = snapshot.metadata.fromCache
+              ? usePondStore.getState().lastFarmCacheUpdate
+              : Date.now();
             usePondStore.setState({
               ...(hasChanges ? { cycles: nextCycles } : {}),
               farmCacheStatus: 'ready',
-              lastFarmCacheUpdate: snapshot.metadata.fromCache
-                ? usePondStore.getState().lastFarmCacheUpdate
-                : Date.now(),
+              lastFarmCacheUpdate: syncedAt,
             });
-            persistCurrentFarmSnapshot(snapshot.metadata.fromCache);
+            if (hasChanges) {
+              persistCurrentFarmSnapshot(snapshot.metadata.fromCache, syncedAt);
+            } else if (typeof syncedAt === 'number') {
+              persistFreshnessUpdate(syncedAt);
+            }
           } catch (error) {
             console.error('Error processing cycles snapshot:', error);
             setSyncStatus(prev => ({ ...prev, error: 'Error processing cycle data' }));
@@ -228,34 +278,58 @@ export function useSyncListeners({ activeCompanyId, user, setSyncStatus }: SyncR
               });
             });
             const currentState = usePondStore.getState();
-            const mergedPhysicalPonds = physicalPondsDeltaCursor !== null
-              ? mergeIncrementalCollection(
-                  currentState.physicalPonds,
-                  serverPhysicalPonds,
-                  (a, b) => getTimestampSortMs(a.createdAt) - getTimestampSortMs(b.createdAt),
-                )
-              : serverPhysicalPonds;
-            if (physicalPondsDeltaCursor === null && !shouldApplyRemoteCollectionSnapshot({
-              fromCache: snapshot.metadata.fromCache,
-              incomingCount: mergedPhysicalPonds.length,
-              currentCount: currentState.physicalPonds.length,
-            })) return;
-            const nextPhysicalPonds = applyPendingPhysicalPondChanges(
-              mergedPhysicalPonds,
-              pendingChangesRef.current
-            );
-            const hasChanges = JSON.stringify(currentState.physicalPonds) !== JSON.stringify(nextPhysicalPonds);
+            const pendingPhysicalPondChanges = pendingChangesRef.current.filter((change) => change.type === 'physicalPond');
+            const sortPhysicalPonds = (a: PhysicalPond, b: PhysicalPond) =>
+              getTimestampSortMs(a.createdAt) - getTimestampSortMs(b.createdAt);
+            let nextPhysicalPonds: PhysicalPond[];
+            let hasChanges: boolean;
+
+            if (physicalPondsDeltaCursor !== null && serverPhysicalPonds.length === 0 && pendingPhysicalPondChanges.length === 0) {
+              nextPhysicalPonds = currentState.physicalPonds;
+              hasChanges = false;
+            } else if (physicalPondsDeltaCursor !== null && pendingPhysicalPondChanges.length === 0) {
+              const merged = mergeIncrementalCollectionWithDiff(
+                currentState.physicalPonds,
+                serverPhysicalPonds,
+                sortPhysicalPonds,
+              );
+              nextPhysicalPonds = merged.items;
+              hasChanges = merged.changed;
+            } else {
+              const mergedPhysicalPonds = physicalPondsDeltaCursor !== null
+                ? mergeIncrementalCollectionWithDiff(
+                    currentState.physicalPonds,
+                    serverPhysicalPonds,
+                    sortPhysicalPonds,
+                  ).items
+                : serverPhysicalPonds;
+              if (physicalPondsDeltaCursor === null && !shouldApplyRemoteCollectionSnapshot({
+                fromCache: snapshot.metadata.fromCache,
+                incomingCount: mergedPhysicalPonds.length,
+                currentCount: currentState.physicalPonds.length,
+              })) return;
+              nextPhysicalPonds = pendingPhysicalPondChanges.length > 0
+                ? applyPendingPhysicalPondChanges(mergedPhysicalPonds, pendingPhysicalPondChanges)
+                : mergedPhysicalPonds;
+              hasChanges = !areCollectionsEqual(currentState.physicalPonds, nextPhysicalPonds);
+            }
+
             const freshnessChanged = !snapshot.metadata.fromCache && !physicalPondsAuthoritative;
             if (!hasChanges && !freshnessChanged) return;
             if (!snapshot.metadata.fromCache) physicalPondsAuthoritative = true;
+            const syncedAt = snapshot.metadata.fromCache
+              ? usePondStore.getState().lastFarmCacheUpdate
+              : Date.now();
             usePondStore.setState({
               ...(hasChanges ? { physicalPonds: nextPhysicalPonds } : {}),
               farmCacheStatus: 'ready',
-              lastFarmCacheUpdate: snapshot.metadata.fromCache
-                ? usePondStore.getState().lastFarmCacheUpdate
-                : Date.now(),
+              lastFarmCacheUpdate: syncedAt,
             });
-            persistCurrentFarmSnapshot(snapshot.metadata.fromCache);
+            if (hasChanges) {
+              persistCurrentFarmSnapshot(snapshot.metadata.fromCache, syncedAt);
+            } else if (typeof syncedAt === 'number') {
+              persistFreshnessUpdate(syncedAt);
+            }
           } catch (error) {
             console.error('Error processing physical ponds snapshot:', error);
             setSyncStatus(prev => ({ ...prev, error: 'Error processing physical pond data' }));
@@ -341,45 +415,72 @@ export function useSyncListeners({ activeCompanyId, user, setSyncStatus }: SyncR
             });
 
             const currentPondsBeforeOverlay = usePondStore.getState().ponds;
-            const basePonds = pondsDeltaCursor !== null
-              ? mergeIncrementalCollection(currentPondsBeforeOverlay, serverPonds)
-              : serverPonds;
             if (pondsDeltaCursor === null && !shouldApplyRemoteCollectionSnapshot({
               fromCache: snapshot.metadata.fromCache,
-              incomingCount: basePonds.length,
+              incomingCount: serverPonds.length,
               currentCount: currentPondsBeforeOverlay.length,
             })) return;
 
-            // Only update if this is the initial load or if we have actual changes
             const mutations = await getCachedOfflineMutations(userId, companyId);
             if (!isActiveFarmIdentity() || version !== pondSnapshotVersion) return;
             const intents = mutations.flatMap(mutation => mutation.dailyFeed ? [mutation.dailyFeed] : []);
-            const mergedPonds = overlayDailyFeedIntents(applyPendingPondChanges(basePonds, sortPendingChanges(pendingChangesRef.current)), intents)
-              .map(normalizePondLifecycle);
-            const currentPonds = usePondStore.getState().ponds;
-            const hasChanges = !initialLoadComplete.current ||
-              JSON.stringify(currentPonds) !== JSON.stringify(mergedPonds);
+            const pondPendingChanges = pendingChangesRef.current.filter(isPondPendingChange);
+            const currentState = usePondStore.getState();
+            const currentPonds = currentState.ponds;
+            let mergedPonds: Pond[];
+            let hasChanges: boolean;
+
+            if (pondsDeltaCursor !== null && serverPonds.length === 0 && pondPendingChanges.length === 0 && intents.length === 0) {
+              mergedPonds = currentPonds;
+              hasChanges = false;
+            } else if (pondsDeltaCursor !== null && pondPendingChanges.length === 0 && intents.length === 0) {
+              const merged = mergeIncrementalCollectionWithDiff(currentPonds, serverPonds);
+              mergedPonds = merged.items;
+              hasChanges = merged.changed;
+            } else {
+              const basePonds = pondsDeltaCursor !== null
+                ? mergeIncrementalCollectionWithDiff(currentPonds, serverPonds).items
+                : serverPonds;
+              const withPending = pondPendingChanges.length > 0
+                ? applyPendingPondChanges(basePonds, sortPendingChanges(pondPendingChanges))
+                : basePonds;
+              const withIntents = intents.length > 0
+                ? overlayDailyFeedIntents(withPending, intents)
+                : withPending;
+              const currentPondSet = new Set(currentPonds);
+              mergedPonds = withIntents.map((pond) => (currentPondSet.has(pond) ? pond : normalizePondLifecycle(pond)));
+              const needsColdInitialState = pondsDeltaCursor === null
+                && !initialLoadComplete.current
+                && currentState.farmCacheStatus !== 'ready';
+              hasChanges = needsColdInitialState || !areCollectionsEqual(currentPonds, mergedPonds);
+            }
+
             const freshnessChanged = !snapshot.metadata.fromCache && !pondsAuthoritative;
 
             if (hasChanges) {
               console.log(`Updating local store with ${serverPonds.length} ponds from server`);
               if (!snapshot.metadata.fromCache) pondsAuthoritative = true;
+              const syncedAt = snapshot.metadata.fromCache
+                ? usePondStore.getState().lastFarmCacheUpdate
+                : Date.now();
               usePondStore.setState({
                 ponds: mergedPonds,
                 farmCacheStatus: 'ready',
-                lastFarmCacheUpdate: snapshot.metadata.fromCache
-                  ? usePondStore.getState().lastFarmCacheUpdate
-                  : Date.now(),
+                lastFarmCacheUpdate: syncedAt,
               });
               initialLoadComplete.current = true;
-              persistCurrentFarmSnapshot(snapshot.metadata.fromCache);
+              persistCurrentFarmSnapshot(snapshot.metadata.fromCache, syncedAt);
             } else if (freshnessChanged) {
               pondsAuthoritative = true;
+              initialLoadComplete.current = true;
+              const syncedAt = Date.now();
               usePondStore.setState({
                 farmCacheStatus: 'ready',
-                lastFarmCacheUpdate: Date.now(),
+                lastFarmCacheUpdate: syncedAt,
               });
-              persistCurrentFarmSnapshot(false);
+              persistFreshnessUpdate(syncedAt);
+            } else if (pondsDeltaCursor !== null && !initialLoadComplete.current) {
+              initialLoadComplete.current = true;
             }
 
             setSyncStatus(prev => ({ ...prev, lastSync: new Date(), error: pendingChangesRef.current.length ? prev.error : undefined }));
@@ -426,19 +527,27 @@ export function useSyncListeners({ activeCompanyId, user, setSyncStatus }: SyncR
               currentCount: currentState.harvestRecords.length,
             })) return;
 
-            const nextHarvestRecords = applyPendingHarvestChanges(serverHarvestRecords, pendingChangesRef.current);
-            const hasChanges = JSON.stringify(currentState.harvestRecords) !== JSON.stringify(nextHarvestRecords);
+            const pendingHarvestChanges = pendingChangesRef.current.filter((change) => change.type === 'harvest');
+            const nextHarvestRecords = pendingHarvestChanges.length > 0
+              ? applyPendingHarvestChanges(serverHarvestRecords, pendingHarvestChanges)
+              : serverHarvestRecords;
+            const hasChanges = !areCollectionsEqual(currentState.harvestRecords, nextHarvestRecords);
             const freshnessChanged = !snapshot.metadata.fromCache && !harvestAuthoritative;
             if (!hasChanges && !freshnessChanged) return;
             if (!snapshot.metadata.fromCache) harvestAuthoritative = true;
+            const syncedAt = snapshot.metadata.fromCache
+              ? usePondStore.getState().lastFarmCacheUpdate
+              : Date.now();
             usePondStore.setState({
               ...(hasChanges ? { harvestRecords: nextHarvestRecords } : {}),
               farmCacheStatus: 'ready',
-              lastFarmCacheUpdate: snapshot.metadata.fromCache
-                ? usePondStore.getState().lastFarmCacheUpdate
-                : Date.now(),
+              lastFarmCacheUpdate: syncedAt,
             });
-            persistCurrentFarmSnapshot(snapshot.metadata.fromCache);
+            if (hasChanges) {
+              persistCurrentFarmSnapshot(snapshot.metadata.fromCache, syncedAt);
+            } else if (typeof syncedAt === 'number') {
+              persistFreshnessUpdate(syncedAt);
+            }
             console.log(`Received ${serverHarvestRecords.length} harvest records from server`);
           } catch (error) {
             console.error('Error processing harvest records snapshot:', error);
