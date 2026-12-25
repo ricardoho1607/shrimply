@@ -117,3 +117,186 @@ test('COGS/kg includes main and sub-grade harvest and production carry-forward',
   const empty = { ...data, details: { ...cogs.details, harvestedKg: 0 } };
   assert.ok(generateCOGSHTML(empty, { backgroundBase64: '', logoBase64: '' }, 'en').includes('COGS per kg of harvested shrimp</span><strong>N/A'));
 });
+
+test('harvest/revenue matching preserves exact semantics for duplicates, voided/out-of-period harvests, orphans, boundaries, and scoped datasets', () => {
+  const input = {
+    ponds: [
+      { id: 'p1', pondName: 'A1', pondCycleId: 'pc1', cycleId: 'c1', cycleName: 'Cycle 1' },
+      { id: 'p2', pondName: 'A2', pondCycleId: 'pc2', cycleId: 'c1', cycleName: 'Cycle 1' },
+      { id: 'p3', pondName: 'B1', pondCycleId: 'pc3', cycleId: 'c2', cycleName: 'Cycle 2' },
+    ],
+    expenses: [
+      { date: '2026-09-01', category: 'Labor', amount: 120, pondAllocations: [{ pondId: 'p1', pondCycleId: 'pc1', amount: 50 }, { pondId: 'p3', pondCycleId: 'pc3', amount: 70 }] },
+    ],
+    feedUsage: [
+      { date: '2026-09-01', pondId: 'p1', totalCost: 40 }, // cycle inferred from pond
+      { date: '2026-09-30', pondId: 'p2', pondCycleId: 'pc2', cycleId: 'c1', totalCost: 60 },
+      { date: '2026-10-01', pondId: 'p1', cycleId: 'c1', totalCost: 999 }, // outside period end
+    ],
+    additiveUsage: [],
+    harvests: [
+      // Duplicate id: first entry is out of period (2026-08-31), second is in period (2026-09-10).
+      // Revenue reference lookup must still match the first input harvest before period filtering.
+      { id: 'dup', date: '2026-08-31', cycleId: 'c1', ponds: [{ pondId: 'p1', biomass: 10, price: 10 }] },
+      { id: 'dup', date: '2026-09-10', cycleId: 'c1', ponds: [{ pondId: 'p2', biomass: 5, price: 10 }] },
+      // Voided harvest in period: excluded from harvest reconciliation, still visible in input.harvests lookup.
+      { id: 'voided', voided: true, date: '2026-09-12', cycleId: 'c1', ponds: [{ pondId: 'p1', biomass: 4, price: 25 }] },
+      // Normal multi-pond harvest with duplicate sales (one valid, one invalid amount).
+      { id: 'h-dup-sale', date: '2026-09-15', cycleId: 'c1', ponds: [{ pondId: 'p1', biomass: 10, price: 10 }, { pondId: 'p2', biomass: 5, price: 20 }] },
+      // Direct-pond revenue carrying a harvest reference must still link during harvest reconciliation.
+      { id: 'h-direct', date: '2026-09-20', cycleId: 'c1', ponds: [{ pondId: 'p2', biomass: 8, price: 10 }] },
+      // Harvest whose only matching revenue is non-operating income (excluded from revenues -> missing sale).
+      { id: 'h-nonop', date: '2026-09-22', cycleId: 'c1', ponds: [{ pondId: 'p1', biomass: 2, price: 15 }] },
+      // Harvest with zero sales and no linked revenue (not counted as missing).
+      { id: 'h-zero', date: '2026-09-25', cycleId: 'c1', ponds: [{ pondId: 'p1', biomass: 0, price: 10 }] },
+      // Harvest in another cycle (c2) must be ignored in c1 scope.
+      { id: 'h-other', date: '2026-09-18', cycleId: 'c2', ponds: [{ pondId: 'p3', biomass: 10, price: 50 }] },
+    ],
+    revenues: [
+      { date: '2026-09-10', cycleId: 'c1', amount: 100, reference: 'HARVEST-dup', category: 'Shrimp Sales' },
+      { date: '2026-09-12', cycleId: 'c1', amount: 100, reference: 'HARVEST-voided', category: 'Shrimp Sales' },
+      { date: '2026-09-15', cycleId: 'c1', amount: 200, reference: 'HARVEST-h-dup-sale', category: 'Shrimp Sales' },
+      { date: '2026-09-15', cycleId: 'c1', amount: 'not-a-number', reference: 'HARVEST-h-dup-sale', category: 'Shrimp Sales' },
+      { date: '2026-09-20', pondId: 'p2', amount: 80, reference: 'HARVEST-h-direct', category: 'Shrimp Sales' }, // cycle inferred from pondId
+      { date: '2026-09-22', cycleId: 'c1', amount: 30, reference: 'HARVEST-h-nonop', category: 'Loan Received' },
+      { date: '2026-09-26', cycleId: 'c1', amount: 45, reference: 'HARVEST-missing-id', category: 'Shrimp Sales' }, // orphan harvest ref
+      { date: '2026-09-27', cycleId: 'c1', amount: 25, reference: 'MANUAL-REF-1', category: 'Shrimp Sales' }, // fallback non-harvest ref
+      { date: '2026-09-28', cycleId: 'c1', amount: 15, category: 'Shrimp Sales' }, // missing ref
+      { date: '2026-09-28', cycleId: 'c1', amount: 999, voided: true, reference: 'HARVEST-h-nonop', category: 'Shrimp Sales' }, // voided revenue
+      { date: '2026-08-31', cycleId: 'c1', amount: 999, reference: 'HARVEST-h-nonop', category: 'Shrimp Sales' }, // before start boundary
+      { date: '2026-09-18', cycleId: 'c2', amount: 500, reference: 'HARVEST-h-other', category: 'Shrimp Sales' }, // other cycle
+    ],
+    cycleScope: 'c1',
+    scopeLabel: 'Cycle 1',
+    startDateKey: '2026-09-01',
+    endDateKey: '2026-09-30',
+    normalizeCategory: value => value,
+  };
+
+  const result = buildCogsReport(input);
+  assert.equal(result.totalProductionCost, 150);
+  assert.equal(result.revenue, 565);
+  assert.deepEqual(
+    result.details.pondRows.map(row => ({ pondId: row.pondId, total: row.total, revenue: row.revenue, harvestedKg: row.harvestedKg })),
+    [
+      { pondId: 'p1', total: 90, revenue: 300, harvestedKg: 12 },
+      { pondId: 'p2', total: 60, revenue: 180, harvestedKg: 18 },
+    ],
+  );
+  assert.equal(result.details.unallocatedCost, 0);
+  assert.equal(result.details.unallocatedRevenue, 85); // 45 orphan + 25 manual + 15 no-ref
+  assert.equal(result.details.revenueRecordCount, 7);
+  assert.equal(result.details.missingRevenueAmountCount, 1);
+  assert.equal(result.details.harvestSales, 360); // dup(in-period:50) + h-dup-sale(200) + h-direct(80) + h-nonop(30) + h-zero(0)
+  assert.equal(result.details.harvestedKg, 30);
+  assert.equal(result.details.linkedHarvestRevenue, 380); // dup(100) + h-dup-sale(200+0) + h-direct(80)
+  assert.equal(result.details.missingHarvestRevenueCount, 1); // h-nonop
+  assert.equal(result.details.mismatchedHarvestRevenueCount, 1); // dup in-period sales 50 vs linked 100
+  assert.equal(result.details.duplicateHarvestRevenueCount, 1); // h-dup-sale has 2 linked revenues (valid + invalid)
+});
+
+test('partial and reconnected pond/harvest datasets reconcile identically across open-start boundaries', () => {
+  const result = buildCogsReport({
+    ponds: [
+      { id: 'p1', pondName: 'P1', pondCycleId: 'pc-new', cycleId: 'c2', cycleName: 'Cycle 2' },
+    ],
+    expenses: [],
+    feedUsage: [
+      { date: '2026-08-15', pondId: 'p1', pondCycleId: 'pc-old', cycleId: 'c1', totalCost: 75 },
+      { date: '2026-09-10', pondId: 'p1', pondCycleId: 'pc-new', cycleId: 'c2', totalCost: 125 },
+    ],
+    additiveUsage: [],
+    harvests: [
+      { id: 'old-h', date: '2026-08-20', cycleId: 'c1', ponds: [{ pondId: 'p1', pondCycleId: 'pc-old', biomass: 20, price: 5 }] },
+      { id: 'new-h', date: '2026-09-20', cycleId: 'c2', ponds: [{ pondId: 'p1', pondCycleId: 'pc-new', biomass: 30, price: 6 }] },
+    ],
+    revenues: [
+      { date: '2026-08-20', cycleId: 'c1', amount: 100, reference: 'HARVEST-old-h', category: 'Shrimp Sales' },
+      { date: '2026-09-20', cycleId: 'c2', amount: 180, reference: 'HARVEST-new-h', category: 'Shrimp Sales' },
+    ],
+    cycleScope: 'all',
+    scopeLabel: 'All',
+    startDateKey: null,
+    endDateKey: '2026-09-30',
+    normalizeCategory: value => value,
+  });
+
+  assert.equal(result.totalProductionCost, 200);
+  assert.equal(result.details.unallocatedCost, 75);
+  assert.equal(result.revenue, 280);
+  assert.equal(result.details.unallocatedRevenue, 100);
+  assert.equal(result.details.pondRows[0].total, 125);
+  assert.equal(result.details.pondRows[0].revenue, 180);
+  assert.equal(result.details.pondRows[0].harvestedKg, 30);
+  assert.equal(result.details.harvestSales, 280);
+  assert.equal(result.details.linkedHarvestRevenue, 280);
+  assert.equal(result.details.missingHarvestRevenueCount, 0);
+  assert.equal(result.details.mismatchedHarvestRevenueCount, 0);
+});
+
+test('harvest and revenue matching uses O(N) reference reads instead of nested O(H * R) scans', () => {
+  const count = 400;
+  const ponds = Array.from({ length: 40 }, (_, i) => ({ id: `p${i}`, pondName: `P${i}`, cycleId: 'c1' }));
+  const harvests = Array.from({ length: count }, (_, i) => ({
+    id: `h${i}`,
+    date: '2026-09-15',
+    cycleId: 'c1',
+    ponds: [{ pondId: ponds[i % ponds.length].id, biomass: 100, price: 5 }],
+  }));
+  const revenues = harvests.map(harvest => ({
+    date: harvest.date,
+    cycleId: harvest.cycleId,
+    amount: 500,
+    reference: `HARVEST-${harvest.id}`,
+    category: 'Shrimp Sales',
+  }));
+  revenues.push({
+    date: '2026-09-16',
+    cycleId: 'c1',
+    amount: 500,
+    reference: 'HARVEST-h0',
+    category: 'Shrimp Sales',
+  });
+  revenues.push({
+    date: '2026-09-17',
+    cycleId: 'c1',
+    amount: 90,
+    reference: 'HARVEST-orphan',
+    category: 'Shrimp Sales',
+  });
+
+  let referenceReads = 0;
+  for (const row of revenues) {
+    const value = row.reference;
+    Object.defineProperty(row, 'reference', {
+      enumerable: true,
+      get() {
+        referenceReads++;
+        return value;
+      },
+    });
+  }
+
+  const result = buildCogsReport({
+    ponds,
+    expenses: [],
+    revenues,
+    feedUsage: [],
+    additiveUsage: [],
+    harvests,
+    cycleScope: 'all',
+    scopeLabel: 'All',
+    startDateKey: '2026-09-01',
+    endDateKey: '2026-09-30',
+    normalizeCategory: value => value,
+  });
+
+  assert.equal(result.revenue, count * 500 + 590);
+  assert.equal(result.details.harvestSales, count * 500);
+  assert.equal(result.details.linkedHarvestRevenue, (count + 1) * 500);
+  assert.equal(result.details.duplicateHarvestRevenueCount, 1);
+  assert.equal(result.details.mismatchedHarvestRevenueCount, 1);
+  assert.equal(result.details.unallocatedRevenue, 90);
+  // Nested scans perform ~240,000+ reads here; per-report Map indexing reads each reference at most once.
+  assert.ok(referenceReads <= revenues.length, `expected <= ${revenues.length} reference reads, got ${referenceReads}`);
+});

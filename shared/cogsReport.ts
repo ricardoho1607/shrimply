@@ -1,6 +1,6 @@
 import { isDateKeyInRange } from './farmDate';
 import { NON_PRODUCTION_CATEGORIES, NON_OPERATING_INCOME, isInventoryTransfer } from './financeIntegrity';
-import { allocationCycleId, expenseMatchesCycle, expenseAmountForCycle, hasValidExpenseAllocations, requiresProductionAllocation, type ExpenseAllocationLink } from './financeExpenseAllocation';
+import { expenseAmountForCycle, hasValidExpenseAllocations, requiresProductionAllocation, type ExpenseAllocationLink } from './financeExpenseAllocation';
 
 export interface CogsPond {
   id: string;
@@ -81,11 +81,30 @@ export function buildCogsReport(input: {
   timeZone?: string;
   normalizeCategory: (category: string) => string;
 }) {
-  const findPond = (record: { pondId?: string; pondCycleId?: string; cycleId?: string }) => input.ponds.find(pond =>
-    (record.pondCycleId ? (pond.pondCycleId || pond.id) === record.pondCycleId : pond.id === record.pondId)
-    && (!record.cycleId || pond.cycleId === record.cycleId));
+  const pondsById = new Map<string | undefined, CogsPond[]>();
+  const pondsByCycleKey = new Map<string | undefined, CogsPond[]>();
+  for (const pond of input.ponds) {
+    const byId = pondsById.get(pond.id);
+    if (byId) byId.push(pond); else pondsById.set(pond.id, [pond]);
+    const cycleKey = pond.pondCycleId || pond.id;
+    const byCycleKey = pondsByCycleKey.get(cycleKey);
+    if (byCycleKey) byCycleKey.push(pond); else pondsByCycleKey.set(cycleKey, [pond]);
+  }
+  const findPond = (record: { pondId?: string; pondCycleId?: string; cycleId?: string }) => {
+    const candidates = record.pondCycleId ? pondsByCycleKey.get(record.pondCycleId) : pondsById.get(record.pondId);
+    if (!candidates) return undefined;
+    if (!record.cycleId) return candidates[0];
+    for (let i = 0; i < candidates.length; i++) {
+      if (candidates[i].cycleId === record.cycleId) return candidates[i];
+    }
+    return undefined;
+  };
+  const resolveAllocationCycleId = (allocation: Allocation, record: CogsTransaction) =>
+    allocation.cycleId || record.cycleId || (allocation.pondCycleId ? pondsByCycleKey.get(allocation.pondCycleId)?.[0] : pondsById.get(allocation.pondId)?.[0])?.cycleId;
   const inPeriod = (record: { date?: string; voided?: boolean }) => Boolean(!record.voided && record.date && isDateKeyInRange(record.date, input.startDateKey, input.endDateKey, input.timeZone));
-  const inScope = (record: CogsTransaction) => expenseMatchesCycle(record, input.cycleScope, input.ponds);
+  const inScope = (record: CogsTransaction) => input.cycleScope === 'all' || (record.pondAllocations?.length
+    ? record.pondAllocations.some(allocation => resolveAllocationCycleId(allocation, record) === input.cycleScope)
+    : (record.cycleId || pondsById.get(record.pondId)?.[0]?.cycleId) === input.cycleScope);
   const rows = new Map<string, PondCogsRow>();
   input.ponds.filter(pond => input.cycleScope === 'all' || pond.cycleId === input.cycleScope).forEach(pond => rows.set(pond.id, {
     pondId: pond.id, pondName: pond.pondName, cycleName: pond.cycleName || pond.cycleId || 'Unassigned cycle',
@@ -106,7 +125,7 @@ export function buildCogsReport(input: {
     // Invalid allocation totals are left unallocated instead of silently scaling or double counting them.
     if (allocations?.length && hasValidExpenseAllocations(record)) {
       for (const allocation of allocations) {
-        const cycleId = allocationCycleId(allocation, record, input.ponds) || undefined;
+        const cycleId = resolveAllocationCycleId(allocation, record) || undefined;
         if (input.cycleScope !== 'all' && cycleId !== input.cycleScope) continue;
         const pond = findPond({ ...allocation, cycleId });
         const row = pond && rows.get(pond.id);
@@ -146,10 +165,22 @@ export function buildCogsReport(input: {
   }
   const revenues = input.revenues.filter(record => inPeriod(record) && inScope(record) && !NON_OPERATING_INCOME.includes(input.normalizeCategory(record.category || '')));
   const harvests = input.harvests.filter(inPeriod);
+  const harvestByReference = new Map<string, CogsHarvest>();
+  for (const harvest of input.harvests) {
+    const key = `HARVEST-${harvest.id}`;
+    if (!harvestByReference.has(key)) harvestByReference.set(key, harvest);
+  }
+  const revenuesByReference = new Map<string, CogsTransaction[]>();
   const sale = (pond: CogsHarvest['ponds'][number]) => (number(pond.biomass) ?? 0) * (number(pond.price) ?? 0)
     + (number(pond.subBiomass) ?? 0) * (number(pond.subPrice) ?? 0);
   let revenue = 0;
   for (const record of revenues) {
+    const reference = record.reference;
+    const harvestReference = typeof reference === 'string' && reference.startsWith('HARVEST-') ? reference : null;
+    if (harvestReference) {
+      const grouped = revenuesByReference.get(harvestReference);
+      if (grouped) grouped.push(record); else revenuesByReference.set(harvestReference, [record]);
+    }
     const amount = number(record.amount);
     if (amount === null) { details.missingRevenueAmountCount++; continue; }
     revenue += amount;
@@ -157,7 +188,7 @@ export function buildCogsReport(input: {
     const pond = findPond(record);
     const row = pond && rows.get(pond.id);
     if (row) { row.revenue += amount; continue; }
-    const harvest = input.harvests.find(h => record.reference === `HARVEST-${h.id}`);
+    const harvest = harvestReference ? harvestByReference.get(harvestReference) : undefined;
     const sales = harvest?.ponds.reduce((sum, p) => sum + sale(p), 0) ?? 0;
     if (harvest && Math.abs(sales - amount) < 0.01) {
       let assigned = 0;
@@ -175,7 +206,7 @@ export function buildCogsReport(input: {
     const sales = lines.reduce((sum, p) => sum + sale(p), 0);
     details.harvestSales += sales;
     details.harvestedKg += lines.reduce((sum, line) => sum + Math.max(0, number(line.biomass) ?? 0) + Math.max(0, number(line.subBiomass) ?? 0), 0);
-    const linked = revenues.filter(r => r.reference === `HARVEST-${harvest.id}`);
+    const linked = revenuesByReference.get(`HARVEST-${harvest.id}`) ?? [];
     const linkedAmount = linked.reduce((sum, r) => sum + (number(r.amount) ?? 0), 0);
     details.linkedHarvestRevenue += linkedAmount;
     if (!linked.length && sales > 0) details.missingHarvestRevenueCount++;
