@@ -60,6 +60,7 @@ export const replayPendingFarmChanges = (
   companyId: string,
   changes: PendingChange[],
 ): void => {
+  if (changes.length === 0) return;
   const state = usePondStore.getState();
   if (state.currentCompanyId !== companyId || state.farmCacheUserId !== userId) return;
 

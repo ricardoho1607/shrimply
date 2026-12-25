@@ -27,23 +27,28 @@ function hooks() {
   return {
     react,
     mount(fn) { renderHook = fn; render(); return value; },
+    rerender() { if (mounted) render(); return value; },
     async settle() { for (let i = 0; i < 6; i++) { await new Promise(resolve => setImmediate(resolve)); if (dirty && mounted) render(); } return value; },
     unmount() { mounted = false; slots.forEach(slot => slot?.cleanup?.()); },
     get value() { return value; },
   };
 }
 
-function fixture({ stored = [], write = async () => {}, read } = {}) {
+function fixture({ stored = [], write = async () => {}, read, flushCache } = {}) {
   let state = { currentCompanyId: 'farm', farmCacheUserId: 'user', ponds: [{ id: 'pond', samplings: [] }], physicalPonds: [], cycles: [], harvestRecords: [] };
   const key = getPendingSyncKey('user', 'farm');
-  const disk = new Map([[key, JSON.stringify(stored)]]), writes = [], timers = new Map();
-  let timerId = 0, status = {}, flushes = 0;
-  const store = { getState: () => state, setState: update => { state = { ...state, ...(typeof update === 'function' ? update(state) : update) }; } };
+  const disk = new Map(stored === null ? [] : [[key, JSON.stringify(stored)]]), writes = [], timers = new Map();
+  const cachePersists = [], cacheFlushes = [];
+  let timerId = 0, status = {}, flushes = 0, setStateCalls = 0;
+  const store = { getState: () => state, setState: update => { setStateCalls++; state = { ...state, ...(typeof update === 'function' ? update(state) : update) }; } };
   const runtime = { activeCompanyId: 'farm', activeUserId: 'user', user: { uid: 'user' }, company: { id: 'farm' }, isOnlineRef: { current: false }, syncPendingChangesRef: { current: () => { flushes++; } }, setSyncStatus(update) { status = update(status); } };
   const globals = { Error, __DEV__: false, console: { log() {}, error() {} }, setTimeout(fn, delay) { const id = ++timerId; timers.set(id, { fn, delay }); return id; }, clearTimeout(id) { timers.delete(id); } };
   const common = {
     '../../store/pondStore': { usePondStore: store, normalizePondLifecycle: x => x },
-    '../farmCache': { scheduleFarmCachePersist() {}, flushFarmCachePersist: async () => {} },
+    '../farmCache': {
+      scheduleFarmCachePersist(userId, companyId, snapshot, lastSyncedAt) { cachePersists.push({ userId, companyId, snapshot, lastSyncedAt }); },
+      flushFarmCachePersist: async (userId, companyId) => { cacheFlushes.push({ userId, companyId }); if (flushCache) await flushCache(userId, companyId); },
+    },
     '../offlineWorkspace': { listOfflineMutations: async () => [], requestOfflineMutationFlush() {} },
   };
   common['./syncReconciliation'] = loadModule(folder + 'syncReconciliation.ts', common, globals);
@@ -51,14 +56,14 @@ function fixture({ stored = [], write = async () => {}, read } = {}) {
   const { useSyncQueue } = loadModule(folder + 'useSyncQueue.ts', {
     ...common, react: queueHooks.react,
     '../protectedStorage': {
-      readProtectedItem: async () => read ? read() : disk.get(key),
+      readProtectedItem: async (user, storageKey) => read ? read(user, storageKey) : disk.get(storageKey),
       writeProtectedItem: async (user, storageKey, value) => { await write(value); disk.set(storageKey, value); writes.push({ user, storageKey, value }); },
       removeProtectedItem: async storageKey => { await write(null); disk.delete(storageKey); writes.push({ storageKey, value: null }); },
     },
   }, globals);
   queueHooks.mount(() => useSyncQueue(runtime));
-  return { queueHooks, runtime, common, globals, disk, writes, timers, key, store,
-    get queue() { return queueHooks.value; }, get state() { return state; }, get status() { return status; }, get flushes() { return flushes; } };
+  return { queueHooks, runtime, common, globals, disk, writes, timers, key, store, cachePersists, cacheFlushes,
+    get queue() { return queueHooks.value; }, get state() { return state; }, get status() { return status; }, get flushes() { return flushes; }, get setStateCalls() { return setStateCalls; } };
 }
 
 test('cold restart restores the protected queue and replays sampling without inventory changes', async () => {
@@ -227,4 +232,200 @@ test('a failed lifecycle batch accepts none of its related operations', async ()
   assert.equal(f.queue.pendingChangesRef.current.length, 0);
   assert.deepEqual(JSON.parse(f.disk.get(f.key)), []);
   f.queueHooks.unmount();
+});
+
+test('empty pending sync queue skips store replacement and cache rewrite', async () => {
+  for (const stored of [[], null]) {
+    const f = fixture({ stored });
+    const { ponds, physicalPonds, cycles, harvestRecords } = f.state;
+    await f.queueHooks.settle();
+    assert.equal(f.queue.pendingStorageReady, true);
+    assert.equal(f.queue.pendingIdentityRef.current, f.key);
+    assert.equal(f.queue.pendingChanges.length, 0);
+    assert.equal(f.setStateCalls, 0);
+    assert.equal(f.state.ponds, ponds);
+    assert.equal(f.state.physicalPonds, physicalPonds);
+    assert.equal(f.state.cycles, cycles);
+    assert.equal(f.state.harvestRecords, harvestRecords);
+    assert.equal(f.cachePersists.length, 0);
+    assert.equal(f.cacheFlushes.length, 0);
+    f.queueHooks.unmount();
+  }
+});
+
+test('non-empty pending sync queue still replays state and flushes farm cache', async () => {
+  const f = fixture({ stored: [operation('queued-1')] });
+  const initialPonds = f.state.ponds;
+  await f.queueHooks.settle();
+  assert.equal(f.queue.pendingStorageReady, true);
+  assert.equal(f.queue.pendingChanges.length, 1);
+  assert.equal(f.setStateCalls, 1);
+  assert.notEqual(f.state.ponds, initialPonds);
+  assert.deepEqual(plain(f.state.ponds[0].samplings), [operation('queued-1').data]);
+  assert.equal(f.cachePersists.length, 1);
+  assert.equal(f.cachePersists[0].userId, 'user');
+  assert.equal(f.cachePersists[0].companyId, 'farm');
+  assert.equal(f.cacheFlushes.length, 1);
+  assert.deepEqual(f.cacheFlushes[0], { userId: 'user', companyId: 'farm' });
+  f.queueHooks.unmount();
+});
+
+test('account switches skip cache rewrite for empty queues and still replay non-empty queues', async () => {
+  const f = fixture({ stored: [] });
+  const farm1Ponds = f.state.ponds;
+  await f.queueHooks.settle();
+  assert.equal(f.state.ponds, farm1Ponds);
+  assert.equal(f.cachePersists.length, 0);
+  assert.equal(f.cacheFlushes.length, 0);
+
+  // Switch to second account with an empty pending queue.
+  const farm2Ponds = [{ id: 'pond', samplings: [{ id: 'cached-2', date: '2026-10-12', mbw: 9, feed: 10 }] }];
+  f.store.setState({ currentCompanyId: 'farm-2', farmCacheUserId: 'user-2', ponds: farm2Ponds, physicalPonds: [], cycles: [], harvestRecords: [] });
+  const callsAfterSwitch2 = f.setStateCalls;
+  f.runtime.activeCompanyId = 'farm-2';
+  f.runtime.activeUserId = 'user-2';
+  f.queueHooks.rerender();
+  await f.queueHooks.settle();
+  assert.equal(f.queue.pendingIdentityRef.current, getPendingSyncKey('user-2', 'farm-2'));
+  assert.equal(f.queue.pendingChanges.length, 0);
+  assert.equal(f.setStateCalls, callsAfterSwitch2);
+  assert.equal(f.state.ponds, farm2Ponds);
+  assert.equal(f.cachePersists.length, 0);
+  assert.equal(f.cacheFlushes.length, 0);
+
+  // Switch to third account with one pending change.
+  const farm3Key = getPendingSyncKey('user-3', 'farm-3');
+  f.disk.set(farm3Key, JSON.stringify([operation('farm3-op')]));
+  const farm3Ponds = [{ id: 'pond', samplings: [] }];
+  f.store.setState({ currentCompanyId: 'farm-3', farmCacheUserId: 'user-3', ponds: farm3Ponds, physicalPonds: [], cycles: [], harvestRecords: [] });
+  const callsAfterSwitch3 = f.setStateCalls;
+  f.runtime.activeCompanyId = 'farm-3';
+  f.runtime.activeUserId = 'user-3';
+  f.queueHooks.rerender();
+  await f.queueHooks.settle();
+  assert.equal(f.queue.pendingIdentityRef.current, farm3Key);
+  assert.equal(f.queue.pendingChanges.length, 1);
+  assert.equal(f.setStateCalls, callsAfterSwitch3 + 1);
+  assert.notEqual(f.state.ponds, farm3Ponds);
+  assert.deepEqual(plain(f.state.ponds[0].samplings), [operation('farm3-op').data]);
+  assert.equal(f.cachePersists.length, 1);
+  assert.equal(f.cacheFlushes.length, 1);
+  assert.deepEqual(f.cacheFlushes[0], { userId: 'user-3', companyId: 'farm-3' });
+
+  // Switch back to first account (empty queue) and verify no extra write happens.
+  f.store.setState({ currentCompanyId: 'farm', farmCacheUserId: 'user', ponds: farm1Ponds, physicalPonds: [], cycles: [], harvestRecords: [] });
+  const callsAfterReturn = f.setStateCalls;
+  f.runtime.activeCompanyId = 'farm';
+  f.runtime.activeUserId = 'user';
+  f.queueHooks.rerender();
+  await f.queueHooks.settle();
+  assert.equal(f.queue.pendingChanges.length, 0);
+  assert.equal(f.setStateCalls, callsAfterReturn);
+  assert.equal(f.state.ponds, farm1Ponds);
+  assert.equal(f.cachePersists.length, 1);
+  assert.equal(f.cacheFlushes.length, 1);
+  f.queueHooks.unmount();
+});
+
+test('offline startup, dropped connection, offline edit, reconnect flush, and clean restart behave safely', async () => {
+  // Cold start offline with empty queue: no store replacement or cache rewrite.
+  const f1 = fixture({ stored: null });
+  const f1Ponds = f1.state.ponds;
+  await f1.queueHooks.settle();
+  assert.equal(f1.state.ponds, f1Ponds);
+  assert.equal(f1.cachePersists.length, 0);
+  assert.equal(f1.cacheFlushes.length, 0);
+
+  // Connect, then drop connection and record an offline change.
+  const committed = [];
+  const r1 = mountRetry(f1, async changes => {
+    committed.push(...changes.map(c => c.id));
+    return { processedIds: changes.map(c => c.id), committedLegacyPonds: {} };
+  });
+  r1.online();
+  await r1.h.settle();
+  r1.offline();
+  await r1.h.settle();
+  const outcome = await f1.queue.addPendingChange(operation('offline-edit'));
+  assert.equal(outcome.success, true);
+  assert.equal(committed.length, 0);
+  assert.equal(f1.cachePersists.length, 1);
+  assert.equal(f1.cacheFlushes.length, 1);
+  const persistedQueue = JSON.parse(f1.disk.get(f1.key));
+  r1.h.unmount();
+  f1.queueHooks.unmount();
+
+  // Cold restart while still offline: non-empty queue replays and writes cache.
+  const f2 = fixture({ stored: persistedQueue });
+  await f2.queueHooks.settle();
+  assert.deepEqual(plain(f2.state.ponds[0].samplings), [operation('offline-edit').data]);
+  assert.equal(f2.cachePersists.length, 1);
+  assert.equal(f2.cacheFlushes.length, 1);
+
+  // Reconnect flushes the queued change and deletes the pending sync key.
+  const r2 = mountRetry(f2, async changes => {
+    committed.push(...changes.map(c => c.id));
+    return { processedIds: changes.map(c => c.id), committedLegacyPonds: {} };
+  });
+  r2.online();
+  await r2.h.settle();
+  assert.deepEqual(committed, ['offline-edit']);
+  assert.equal(f2.queue.pendingChangesRef.current.length, 0);
+  assert.equal(f2.disk.has(f2.key), false);
+  r2.h.unmount();
+  f2.queueHooks.unmount();
+
+  // Next restart with the cleared queue skips replay and cache rewrite.
+  const f3 = fixture({ stored: null });
+  const f3Ponds = f3.state.ponds;
+  await f3.queueHooks.settle();
+  assert.equal(f3.setStateCalls, 0);
+  assert.equal(f3.state.ponds, f3Ponds);
+  assert.equal(f3.cachePersists.length, 0);
+  assert.equal(f3.cacheFlushes.length, 0);
+  f3.queueHooks.unmount();
+});
+
+test('slow storage on empty queue avoids blocked cache flush while non-empty queue still flushes', async () => {
+  const readGate = deferred();
+  const flushGate = deferred();
+  let flushResolved = false;
+  const fEmpty = fixture({
+    read: () => readGate.promise,
+    flushCache: async () => { await flushGate.promise; flushResolved = true; },
+  });
+  const initialPonds = fEmpty.state.ponds;
+  await fEmpty.queueHooks.settle();
+  assert.equal(fEmpty.queue.pendingStorageReady, false);
+  assert.equal(fEmpty.setStateCalls, 0);
+
+  readGate.resolve(JSON.stringify([]));
+  await fEmpty.queueHooks.settle();
+  assert.equal(fEmpty.queue.pendingStorageReady, true);
+  assert.equal(fEmpty.setStateCalls, 0);
+  assert.equal(fEmpty.state.ponds, initialPonds);
+  assert.equal(fEmpty.cachePersists.length, 0);
+  assert.equal(fEmpty.cacheFlushes.length, 0);
+  assert.equal(flushResolved, false);
+  fEmpty.queueHooks.unmount();
+
+  // Positive control: slow storage with a non-empty queue still replays and invokes cache flush.
+  const readGate2 = deferred();
+  const flushGate2 = deferred();
+  let flush2Finished = false;
+  const fNonEmpty = fixture({
+    read: () => readGate2.promise,
+    flushCache: async () => { await flushGate2.promise; flush2Finished = true; },
+  });
+  readGate2.resolve(JSON.stringify([operation('slow-op')]));
+  await fNonEmpty.queueHooks.settle();
+  assert.equal(fNonEmpty.queue.pendingStorageReady, true);
+  assert.deepEqual(plain(fNonEmpty.state.ponds[0].samplings), [operation('slow-op').data]);
+  assert.equal(fNonEmpty.cachePersists.length, 1);
+  assert.equal(fNonEmpty.cacheFlushes.length, 1);
+  assert.equal(flush2Finished, false);
+  flushGate2.resolve();
+  await fNonEmpty.queueHooks.settle();
+  assert.equal(flush2Finished, true);
+  fNonEmpty.queueHooks.unmount();
 });
