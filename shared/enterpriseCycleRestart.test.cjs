@@ -5,6 +5,8 @@ const ts = require('typescript');
 const test = require('node:test');
 const { loadCallback } = require('../scripts/test-module.cjs');
 const domain = require('./enterpriseCycles.ts');
+const availabilityPath = require('node:path').join(__dirname, 'enterpriseCycleAvailability.ts');
+const availability = fs.existsSync(availabilityPath) ? require('./enterpriseCycleAvailability.ts') : {};
 const setup = require('./enterpriseCycleSetup.ts');
 const dates = require('./farmDate.ts');
 
@@ -38,14 +40,15 @@ function callback(file, name, bindings) {
 for (const file of ['app/components/enterprise/EnterpriseCycleDashboard.tsx', 'web/src/components/EnterpriseCycleDashboard.tsx']) {
   test(`${file}: inactive C5-C8 opens a new cycle instead of continuing Siklus 15`, () => {
     const values = {};
-    const bindings = { ...domain, ...setup, ...dates, physicalPonds, ponds, sortedBlocks: [block], openCycles: [oldCycle], cycles: [oldCycle], timeZone: 'UTC', canStartCycles: true,
+    const bindings = { ...domain, ...availability, ...setup, ...dates, physicalPonds, ponds, sortedBlocks: [block], openCycles: [oldCycle], cycles: [oldCycle], timeZone: 'UTC', canStartCycles: true,
       activePhysicalPondIds: new Set(physicalPonds.slice(0, 4).map((pond) => pond.id)), activePondNames: new Set(['c1', 'c2', 'c3', 'c4']),
       copy: { defaultCycleName: 'Cycle {{number}}' }, openCycleForm() { assert.fail('Expected a block'); },
     };
     for (const name of ['EditingCycle', 'StockingCycle', 'CycleFormOpen', 'CycleName', 'PlannedStartDate', 'CycleStartMode', 'SelectedBlockIds', 'PondSetupValues', 'ExpandedSetupPondId', 'CycleFormStep']) {
       bindings[`set${name}`] = (value) => { values[name] = value; };
     }
-    bindings.openCycleByBlockId = callback(file, 'openCycleByBlockId', bindings)();
+    bindings.cycleAvailability = callback(file, 'cycleAvailability', bindings)();
+    bindings.openCycleByBlockId = callback(file, 'openCycleByBlockId', bindings);
     assert.equal(bindings.openCycleByBlockId.has('C'), false);
     callback(file, 'openCycleFormForBlock', bindings)('C');
     assert.equal(values.StockingCycle, null);
@@ -55,7 +58,8 @@ for (const file of ['app/components/enterprise/EnterpriseCycleDashboard.tsx', 'w
 
     const continuing = { ...oldCycle, id: 'planned', status: 'stocking', plannedPondIds: ['c5', 'c6', 'c7', 'c8'] };
     bindings.openCycles = [oldCycle, continuing];
-    bindings.openCycleByBlockId = callback(file, 'openCycleByBlockId', bindings)();
+    bindings.cycleAvailability = callback(file, 'cycleAvailability', bindings)();
+    bindings.openCycleByBlockId = callback(file, 'openCycleByBlockId', bindings);
     callback(file, 'openCycleFormForBlock', bindings)('C');
     assert.equal(values.StockingCycle.id, continuing.id);
     assert.equal(values.CycleFormStep, 'ponds');
@@ -130,4 +134,289 @@ test('web creates a separate four-pond cycle atomically and rejects a competing 
   await save({ preventDefault() {} });
   assert.equal(writes.length, count, 'Server pointers reject a second start from stale form data');
   assert.equal(alerts.length, 1);
+});
+
+function countArrayReads(array, counter) {
+  return new Proxy(array, {
+    get(target, prop, receiver) {
+      if (typeof prop === 'string' && /^\d+$/.test(prop)) counter.count += 1;
+      return Reflect.get(target, prop, receiver);
+    },
+  });
+}
+
+function evaluateDashboardAvailabilityMemos(file, bindings) {
+  const source = fs.readFileSync(file, 'utf8');
+  const startMarker = source.includes('  const cycleAvailability = useMemo(')
+    ? '  const cycleAvailability = useMemo('
+    : '  const cycleBlockOptions = useMemo(';
+  const endMarker = '  const inactiveBlockRows = useMemo(';
+  const start = source.indexOf(startMarker);
+  const end = source.indexOf(endMarker);
+  assert.ok(start >= 0 && end > start, `Could not locate availability memos in ${file}`);
+  const js = ts.transpileModule(
+    `${source.slice(start, end)}\n({ cycleBlockOptions, openCycleByBlockId });`,
+    { compilerOptions: { target: ts.ScriptTarget.ES2022 } },
+  ).outputText;
+  return vm.runInNewContext(js, {
+    console: { ...console, error() {} },
+    Date,
+    Map,
+    Set,
+    useMemo: (fn) => fn(),
+    ...domain,
+    ...availability,
+    ...bindings,
+  });
+}
+
+for (const file of ['app/components/enterprise/EnterpriseCycleDashboard.tsx', 'web/src/components/EnterpriseCycleDashboard.tsx']) {
+  test(`${file}: availability memos scale linearly without quadratic per-block rescanning`, () => {
+    const blockCount = 24;
+    const pondsPerBlock = 10;
+    const sortedBlocks = [];
+    const rawPhysicalPonds = [];
+    const rawOpenCycles = [];
+    const rawPonds = [];
+    for (let b = 0; b < blockCount; b += 1) {
+      const blockId = `b${b}`;
+      const cycleId = `c${b}`;
+      const plannedPondIds = [];
+      sortedBlocks.push({ id: blockId, name: `Block ${b}` });
+      for (let p = 0; p < pondsPerBlock; p += 1) {
+        const pondId = `p${b}-${p}`;
+        const pondName = `Pond ${b}-${p}`;
+        const activePondId = p < 5 ? `r-${pondId}` : null;
+        plannedPondIds.push(pondId);
+        rawPhysicalPonds.push({ id: pondId, pondName, blockId, status: activePondId ? 'active' : 'idle', activePondId });
+        if (activePondId) {
+          rawPonds.push({ id: activePondId, physicalPondId: pondId, pondName, blockId, cycleId, cycleStatus: 'active' });
+        }
+        rawPonds.push({ id: `old-${pondId}`, physicalPondId: pondId, pondName, blockId, cycleId: `old-${cycleId}`, cycleStatus: 'ended' });
+      }
+      rawOpenCycles.push({ id: cycleId, cycleName: cycleId, status: 'stocking', blockIds: [blockId], plannedPondIds });
+    }
+
+    const cycleReads = { count: 0 };
+    const physicalReads = { count: 0 };
+    const pondReads = { count: 0 };
+    const result = evaluateDashboardAvailabilityMemos(file, {
+      sortedBlocks,
+      physicalPonds: countArrayReads(rawPhysicalPonds, physicalReads),
+      openCycles: countArrayReads(rawOpenCycles, cycleReads),
+      ponds: countArrayReads(rawPonds, pondReads),
+      editingCycle: null,
+    });
+
+    assert.equal(result.cycleBlockOptions.length, 0);
+    assert.equal(result.openCycleByBlockId.size, blockCount);
+    assert.ok(
+      cycleReads.count <= rawOpenCycles.length * 2,
+      `Expected linear openCycles reads <= ${rawOpenCycles.length * 2}, got ${cycleReads.count}`,
+    );
+    assert.ok(
+      physicalReads.count <= rawPhysicalPonds.length * 2,
+      `Expected linear physicalPonds reads <= ${rawPhysicalPonds.length * 2}, got ${physicalReads.count}`,
+    );
+    assert.ok(
+      pondReads.count <= rawPonds.length * 2,
+      `Expected linear ponds reads <= ${rawPonds.length * 2}, got ${pondReads.count}`,
+    );
+
+    // Reusing cycleAvailability for setupPonds and openCycleFormForBlock should not rescan source arrays.
+    const beforeSetup = {
+      cycles: cycleReads.count,
+      physical: physicalReads.count,
+      ponds: pondReads.count,
+    };
+    const activePhysicalPondIds = new Set(rawPonds.filter((r) => r.cycleStatus !== 'ended').map((r) => r.physicalPondId));
+    const activePondNames = new Set(rawPonds.filter((r) => r.cycleStatus !== 'ended').map((r) => r.pondName.trim().toLowerCase()));
+    const setupBindings = {
+      ...domain,
+      ...availability,
+      ...setup,
+      ...dates,
+      sortedBlocks,
+      physicalPonds: countArrayReads(rawPhysicalPonds, physicalReads),
+      openCycles: countArrayReads(rawOpenCycles, cycleReads),
+      ponds: countArrayReads(rawPonds, pondReads),
+      cycles: rawOpenCycles,
+      timeZone: 'UTC',
+      canStartCycles: true,
+      activePhysicalPondIds,
+      activePondNames,
+      copy: { defaultCycleName: 'Cycle {{number}}' },
+      openCycleForm() {},
+      cycleAvailability: availability.buildEnterpriseCycleAvailability(
+        sortedBlocks,
+        rawOpenCycles,
+        rawPhysicalPonds,
+        rawPonds,
+      ),
+      selectedSetupBlock: sortedBlocks[0],
+      stockingCycle: rawOpenCycles[0],
+    };
+    setupBindings.openCycleByBlockId = setupBindings.cycleAvailability.openCycleByBlockId;
+    for (const name of ['EditingCycle', 'StockingCycle', 'CycleFormOpen', 'CycleName', 'PlannedStartDate', 'CycleStartMode', 'SelectedBlockIds', 'PondSetupValues', 'ExpandedSetupPondId', 'CycleFormStep']) {
+      setupBindings[`set${name}`] = () => {};
+    }
+    const setupResult = callback(file, 'setupPonds', setupBindings)();
+    assert.equal(setupResult.length, 5);
+    callback(file, 'openCycleFormForBlock', setupBindings)(sortedBlocks[0].id);
+    assert.equal(cycleReads.count, beforeSetup.cycles, 'setupPonds/openCycleFormForBlock must not rescan openCycles');
+    assert.equal(physicalReads.count, beforeSetup.physical, 'setupPonds/openCycleFormForBlock must not rescan physicalPonds');
+    assert.equal(pondReads.count, beforeSetup.ponds, 'setupPonds/openCycleFormForBlock must not rescan ponds');
+  });
+}
+
+function referenceAvailability(sortedBlocks, openCycles, physicalPonds, ponds, editingCycle = null) {
+  const available = domain.getEnterpriseCycleAvailableBlocks(sortedBlocks, openCycles, ponds, physicalPonds);
+  const currentBlockIds = editingCycle ? domain.getEnterpriseCycleBlockIds(editingCycle, ponds) : [];
+  const cycleBlockOptions = sortedBlocks.filter((b) => currentBlockIds.includes(b.id) || available.some((item) => item.id === b.id));
+  const openCycleByBlockId = new Map();
+  sortedBlocks.forEach((b) => {
+    if (domain.getEnterpriseCycleAvailablePonds(b.id, physicalPonds, openCycles, ponds).length > 0) return;
+    const cycle = domain.getEnterpriseBlockStockingCycle(b.id, openCycles, physicalPonds, ponds);
+    if (cycle) openCycleByBlockId.set(b.id, cycle);
+  });
+  return { available, cycleBlockOptions, openCycleByBlockId };
+}
+
+test('buildEnterpriseCycleAvailability matches enterpriseCycles reference 100% across edge cases', () => {
+  const sortedBlocks = [
+    { id: 'B1', name: 'Block 1' },
+    { id: 'B2', name: 'Block 2' },
+    { id: 'B3', name: 'Block 3' },
+    { id: 'B4', name: 'Block 4' },
+    { id: 'B5', name: 'Block 5' },
+    { id: 'B6', name: 'Block 6' },
+    { id: 'B7', name: 'Block 7' },
+    { id: 'B8', name: 'Block 8' },
+  ];
+
+  // Deliberately unsorted / partial / overlapping / legacy / reconnecting data.
+  const testPhysicalPonds = [
+    // B1: explicit subgroup plannedPondIds listed in reverse order + duplicate + missing pond id
+    { id: 'p1-a', pondName: 'P1-1', blockId: 'B1', status: 'idle', activePondId: null },
+    { id: 'p1-b', pondName: 'P1-2', blockId: 'B1', status: 'idle', activePondId: null },
+    { id: 'p1-c', pondName: 'P1-3', blockId: 'B1', status: 'active', activePondId: 'run-p1-c' },
+    // B2: overlapping open cycles (ambiguous stocking cycle, ponds still reserved)
+    { id: 'p2-a', pondName: 'P2-1', blockId: 'B2', status: 'idle', activePondId: null },
+    { id: 'p2-b', pondName: 'P2-2', blockId: 'B2', status: 'idle', activePondId: null },
+    // B3: legacy single blockId cycle with one ended run (reusable!) and one unstarted pond (reserved)
+    { id: 'p3-a', pondName: 'P3-1', blockId: 'B3', status: 'idle', activePondId: null },
+    { id: 'p3-b', pondName: 'P3-2', blockId: 'B3', status: 'idle', activePondId: null },
+    // B4: legacy cycle with neither blockIds nor blockId (inferred only from ponds run)
+    { id: 'p4-a', pondName: 'P4-1', blockId: 'B4', status: 'active', activePondId: 'run-p4-a' },
+    { id: 'p4-b', pondName: 'P4-2', blockId: 'B4', status: 'idle', activePondId: null },
+    // B5: active run linked only via whitespace/case-insensitive pondName + blockId, plus idle unreserved pond
+    { id: 'p5-a', pondName: 'Pond 5A', blockId: 'B5', status: 'idle', activePondId: null },
+    { id: 'p5-b', pondName: 'Pond 5B', blockId: 'B5', status: 'idle', activePondId: null },
+    // B6: cycle with explicit empty plannedPondIds: [] and a closed cycle mixed into openCycles
+    { id: 'p6-a', pondName: 'P6-1', blockId: 'B6', status: 'idle', activePondId: null },
+    // B7: multi-block legacy cycle whose blockIds are reversed relative to physicalPonds order
+    { id: 'p7-a', pondName: 'P7-1', blockId: 'B7', status: 'idle', activePondId: null },
+    { id: 'p8-a', pondName: 'P8-1', blockId: 'B8', status: 'idle', activePondId: null },
+    // Unassigned / missing blockId pond referenced by a plan without blockIds
+    { id: 'p-orphan', pondName: 'Orphan', blockId: null, status: 'idle', activePondId: null },
+  ];
+
+  const testPonds = [
+    { id: 'run-p1-c', physicalPondId: 'p1-c', pondName: 'P1-3', blockId: 'B1', cycleId: 'c1', cycleStatus: 'active' },
+    // Ended run in c3 makes p3-a reusable even though c3 is open for B3
+    { id: 'run-p3-a-ended', previousCyclePondId: 'p3-a', pondName: 'P3-1', blockId: 'B3', cycleId: 'c3', cycleStatus: 'ended' },
+    // Active run infers block B4 for c4
+    { id: 'run-p4-a', physicalPondId: 'p4-a', pondName: 'P4-1', blockId: 'B4', cycleId: 'c4', cycleStatus: 'active' },
+    // Name+block match only (missing physicalPondId/previousCyclePondId)
+    { id: 'run-p5-a', pondName: '  pond 5a ', blockId: 'B5', cycleId: 'c5-external', cycleStatus: 'active' },
+    // Ended run for a closed editing cycle on B2
+    { id: 'run-edit-closed', physicalPondId: 'p2-a', pondName: 'P2-1', blockId: 'B2', cycleId: 'c-closed-edit', cycleStatus: 'ended' },
+  ];
+
+  const testOpenCycles = [
+    { id: 'c1', cycleName: 'C1', status: 'stocking', blockIds: ['B1'], plannedPondIds: ['p1-b', 'p1-a', 'p1-b', 'p1-missing'] },
+    { id: 'c2-a', cycleName: 'C2A', status: 'stocking', blockIds: ['B2'], plannedPondIds: ['p2-a', 'p2-b'] },
+    { id: 'c2-b', cycleName: 'C2B', status: 'planning', blockIds: ['B2'], plannedPondIds: ['p2-b'] },
+    { id: 'c3', cycleName: 'C3', status: 'active', blockId: 'B3' },
+    { id: 'c4', cycleName: 'C4', status: 'planning' },
+    { id: 'c6-empty', cycleName: 'C6Empty', status: 'stocking', blockIds: ['B6'], plannedPondIds: [] },
+    { id: 'c6-closed', cycleName: 'C6Closed', status: 'closed', blockIds: ['B6'], plannedPondIds: ['p6-a'] },
+    { id: 'c7-multi', cycleName: 'C7Multi', status: 'stocking', blockIds: ['B8', 'B7'] },
+    { id: 'c-orphan', cycleName: 'Orphan', status: 'planning', plannedPondIds: ['p-orphan'] },
+  ];
+
+  const closedEditingCycle = { id: 'c-closed-edit', cycleName: 'Closed Edit', status: 'closed' };
+  const multiEditingCycle = { id: 'c-multi-edit', cycleName: 'Multi Edit', status: 'active', blockIds: ['B2', 'B4'] };
+  const legacyEditingCycle = { id: 'c-legacy-edit', cycleName: 'Legacy Edit', status: 'active', blockId: 'B7' };
+  const emptyBlockIdsEditingCycle = { id: 'c-empty-ids', cycleName: 'Empty Ids', status: 'active', blockIds: [''] };
+
+  const computed = availability.buildEnterpriseCycleAvailability(sortedBlocks, testOpenCycles, testPhysicalPonds, testPonds);
+
+  for (const editingCycle of [null, testOpenCycles[0], closedEditingCycle, multiEditingCycle, legacyEditingCycle, emptyBlockIdsEditingCycle]) {
+    const ref = referenceAvailability(sortedBlocks, testOpenCycles, testPhysicalPonds, testPonds, editingCycle);
+    assert.deepEqual(
+      computed.getBlockOptions(editingCycle).map((b) => b.id),
+      ref.cycleBlockOptions.map((b) => b.id),
+      `getBlockOptions mismatch for editingCycle=${editingCycle?.id ?? 'null'}`,
+    );
+    assert.deepEqual(
+      [...computed.openCycleByBlockId.entries()].map(([k, v]) => [k, v.id]),
+      [...ref.openCycleByBlockId.entries()].map(([k, v]) => [k, v.id]),
+      'openCycleByBlockId mismatch',
+    );
+  }
+
+  // Verify specific edge-case semantics explicitly
+  assert.equal(computed.openCycleByBlockId.get('B1')?.id, 'c1');
+  assert.equal(computed.openCycleByBlockId.has('B2'), false, 'Overlapping open cycles must not pick an arbitrary cycle');
+  assert.equal(computed.openCycleByBlockId.has('B3'), false, 'Block with reusable ended pond starts a new cycle instead of continuing');
+  assert.equal(computed.openCycleByBlockId.get('B4')?.id, 'c4', 'Legacy cycle inferred from ponds continues cleanly');
+  assert.equal(computed.openCycleByBlockId.has('B5'), false);
+  assert.equal(computed.openCycleByBlockId.has('B6'), false);
+  assert.equal(computed.openCycleByBlockId.get('B7')?.id, 'c7-multi');
+  assert.equal(computed.openCycleByBlockId.get('B8')?.id, 'c7-multi');
+
+  // Verify per-block available ponds match reference 100% including order
+  for (const b of [...sortedBlocks, { id: '' }, { id: 'nonexistent' }]) {
+    const refPonds = domain.getEnterpriseCycleAvailablePonds(b.id, testPhysicalPonds, testOpenCycles, testPonds);
+    assert.deepEqual(
+      computed.getAvailablePondsForBlock(b.id).map((p) => p.id),
+      refPonds.map((p) => p.id),
+      `getAvailablePondsForBlock mismatch for block=${b.id}`,
+    );
+  }
+
+  // Verify per-cycle unstarted ponds match reference 100% including order and closed/non-open cycle fallback
+  for (const cycle of [...testOpenCycles, closedEditingCycle, { id: 'c-not-in-open', cycleName: 'Late', status: 'closed', blockIds: ['B6'], plannedPondIds: ['p6-a'] }]) {
+    const refUnstarted = domain.getEnterpriseCycleUnstartedPonds(cycle, testPhysicalPonds, testPonds);
+    assert.deepEqual(
+      computed.getUnstartedPondsForCycle(cycle).map((p) => p.id),
+      refUnstarted.map((p) => p.id),
+      `getUnstartedPondsForCycle mismatch for cycle=${cycle.id}`,
+    );
+  }
+
+  // Verify both mobile and web dashboard memos match reference 100%
+  for (const file of ['app/components/enterprise/EnterpriseCycleDashboard.tsx', 'web/src/components/EnterpriseCycleDashboard.tsx']) {
+    for (const editingCycle of [null, closedEditingCycle, multiEditingCycle]) {
+      const ref = referenceAvailability(sortedBlocks, testOpenCycles, testPhysicalPonds, testPonds, editingCycle);
+      const result = evaluateDashboardAvailabilityMemos(file, {
+        sortedBlocks,
+        physicalPonds: testPhysicalPonds,
+        openCycles: testOpenCycles,
+        ponds: testPonds,
+        editingCycle,
+      });
+      assert.deepEqual(
+        result.cycleBlockOptions.map((b) => b.id),
+        ref.cycleBlockOptions.map((b) => b.id),
+        `${file} cycleBlockOptions mismatch`,
+      );
+      assert.deepEqual(
+        [...result.openCycleByBlockId.entries()].map(([k, v]) => [k, v.id]),
+        [...ref.openCycleByBlockId.entries()].map(([k, v]) => [k, v.id]),
+        `${file} openCycleByBlockId mismatch`,
+      );
+    }
+  }
 });
