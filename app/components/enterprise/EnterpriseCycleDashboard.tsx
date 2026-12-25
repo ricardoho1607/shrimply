@@ -33,7 +33,16 @@ import {
   summarizeEnterpriseCycle,
 } from '../../../shared/enterpriseCycles';
 import { buildEnterpriseCycleAvailability } from '../../../shared/enterpriseCycleAvailability';
-import { differenceInFarmCalendarDays, getFarmDateKey } from '../../../shared/farmDate';
+import {
+  buildActiveEnterprisePondStatusMap,
+  resolveSelectedEnterprisePond,
+  resolveSelectedEnterprisePondStatus,
+} from '../../../shared/enterpriseCycleStatus';
+import {
+  differenceInFarmCalendarDays,
+  FARM_OPERATIONAL_DAY_ROLLOVER_HOUR,
+  getFarmDateKey,
+} from '../../../shared/farmDate';
 import {
   countCompletedEnterprisePondSetups,
   createEnterprisePondSetupValues,
@@ -160,19 +169,31 @@ export default function EnterpriseCycleDashboard({
   const activePonds = useMemo(() => ponds.filter((pond) => pond.cycleStatus !== 'ended'), [ponds]);
   const openCycles = useMemo(() => cycles.filter(isEnterpriseCycleOpen), [cycles]);
   const farmDay = useFarmDateKey(timeZone);
-  const statusByPond = useMemo(() => new Map(ponds.map((pond) => [
-    pond.id,
-    getEnterprisePondStatus(pond, timeZone),
-  // Refresh date-only readings at farm midnight even when data is unchanged.
+  const operationalDay = useFarmDateKey(timeZone, FARM_OPERATIONAL_DAY_ROLLOVER_HOUR);
+  const statusByPond = useMemo(() => buildActiveEnterprisePondStatusMap(
+    activePonds,
+    (pond) => getEnterprisePondStatus(pond, timeZone),
+  // Refresh date-only readings and DOC at farm day boundaries even when data is unchanged.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  ])), [ponds, timeZone, farmDay]);
+  ), [activePonds, timeZone, farmDay, operationalDay]);
   const activePhysicalPondIds = useMemo(() => new Set(ponds
     .filter((pond) => pond.cycleStatus !== 'ended')
     .flatMap((pond) => [pond.physicalPondId, pond.previousCyclePondId].filter((id): id is string => Boolean(id)))), [ponds]);
   const activePondNames = useMemo(() => new Set(ponds
     .filter((pond) => pond.cycleStatus !== 'ended')
     .map((pond) => pond.pondName.trim().toLowerCase())), [ponds]);
-  const selectedStatus = selectedPond ? statusByPond.get(selectedPond.id) : undefined;
+  const currentSelectedPond = useMemo(
+    () => resolveSelectedEnterprisePond(selectedPond, ponds),
+    [selectedPond, ponds],
+  );
+  const selectedStatus = useMemo(() => resolveSelectedEnterprisePondStatus(
+    selectedPond,
+    ponds,
+    statusByPond,
+    (pond) => getEnterprisePondStatus(pond, timeZone),
+  // Refresh date-only readings and DOC at farm day boundaries even when data is unchanged.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  ), [selectedPond, ponds, statusByPond, timeZone, farmDay, operationalDay]);
   const cycleAvailability = useMemo(
     () => buildEnterpriseCycleAvailability(sortedBlocks, openCycles, physicalPonds, ponds),
     [openCycles, physicalPonds, ponds, sortedBlocks],
@@ -746,9 +767,9 @@ export default function EnterpriseCycleDashboard({
         </TouchableWithoutFeedback>
       </Modal>
 
-      <Modal visible={Boolean(selectedPond && selectedStatus)} transparent animationType="fade" onRequestClose={() => setSelectedPond(null)}>
+      <Modal visible={Boolean(currentSelectedPond && selectedStatus)} transparent animationType="fade" onRequestClose={() => setSelectedPond(null)}>
         <View style={styles.centeredBackdrop}><View style={styles.dialogCard}>
-          <View style={styles.modalHeader}><View style={styles.modalHeaderCopy}><Text style={styles.modalTitle}>{selectedPond?.pondName}</Text><Text style={styles.modalText}>DOC {selectedStatus?.doc}</Text></View><TouchableOpacity style={styles.closeModalButton} onPress={() => setSelectedPond(null)} accessibilityLabel={t.harvest.close}><Ionicons name="close" size={21} color="#334B5C" /></TouchableOpacity></View>
+          <View style={styles.modalHeader}><View style={styles.modalHeaderCopy}><Text style={styles.modalTitle}>{currentSelectedPond?.pondName}</Text><Text style={styles.modalText}>DOC {selectedStatus?.doc}</Text></View><TouchableOpacity style={styles.closeModalButton} onPress={() => setSelectedPond(null)} accessibilityLabel={t.harvest.close}><Ionicons name="close" size={21} color="#334B5C" /></TouchableOpacity></View>
           <ScrollView style={{ flexShrink: 1 }} contentContainerStyle={{ gap: 10 }}>
             {selectedStatus?.risk === 'stable' && <View style={styles.stablePanel}><Ionicons name="checkmark-circle" size={22} color="#1F6A39" /><Text style={styles.stableText}>{copy.noAlerts}</Text></View>}
             {visiblePondAlerts(selectedStatus?.warnings ?? []).map(item => localizeAlert(item, currentLanguage)).map(warning => (
@@ -770,7 +791,7 @@ export default function EnterpriseCycleDashboard({
             {!!selectedStatus?.performance?.length && <Text style={styles.alertTitle}>{copy.performance}</Text>}
             {selectedStatus?.performance?.map(item => <Text key={item.code} style={styles.alertText}>{localizeAlert(item, currentLanguage).label}</Text>)}
           </ScrollView>
-          <TouchableOpacity style={styles.primaryButton} onPress={() => { const pondId = selectedPond?.id; setSelectedPond(null); if (pondId) router.push({ pathname: '/ponddetails', params: { pondId } }); }}><Text style={styles.primaryButtonText}>{t.enterprise.openPondDetails}</Text></TouchableOpacity>
+          <TouchableOpacity style={styles.primaryButton} onPress={() => { const pondId = currentSelectedPond?.id; setSelectedPond(null); if (pondId) router.push({ pathname: '/ponddetails', params: { pondId } }); }}><Text style={styles.primaryButtonText}>{t.enterprise.openPondDetails}</Text></TouchableOpacity>
         </View></View>
       </Modal>
 
