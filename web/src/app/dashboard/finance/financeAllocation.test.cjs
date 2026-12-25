@@ -25,7 +25,7 @@ function initializer(name, env) {
 const cycles = [{ id: 'c1', cycleName: 'Cycle 1', status: 'active' }];
 const ponds = Array.from({ length: 10 }, (_, i) => ({ id: `p${i}`, pondName: `C${i + 1}`, cycleId: 'c1', pondArea: (i + 1) * 100, docStart: '2026-09-01', cycleStatus: 'active' }));
 function preview(selectedAreaIds, options = {}) {
-  const env = { ...allocation, cycles, ponds, company: { id: 'farm', timeZone: 'Asia/Jakarta' }, formData: { date: '2026-09-10', category: 'Utilities', item: 'Preparation', amount: '1000000', paymentType: 'Cash' }, formType: 'expense', selectedAreaIds, fixedAllocationPonds: null, selectedPlIds: [], plQuantities: {}, editingTransaction: null, currencyConfig: { code: 'IDR', decimalPlaces: 0 }, ...options };
+  const env = { ...allocation, useMemo: fn => fn(), isModalOpen: true, cycles, ponds, company: { id: 'farm', timeZone: 'Asia/Jakarta' }, formData: { date: '2026-09-10', category: 'Utilities', item: 'Preparation', amount: '1000000', paymentType: 'Cash' }, formType: 'expense', selectedAreaIds, fixedAllocationPonds: null, selectedPlIds: [], plQuantities: {}, editingTransaction: null, currencyConfig: { code: 'IDR', decimalPlaces: 0 }, ...options };
   const start = source.text.indexOf('  const allocationMethod =');
   const end = source.text.indexOf('  const editedCycle =', start);
   assert.ok(start >= 0 && end > start);

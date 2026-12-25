@@ -39,8 +39,11 @@ const pondAreaValue = (pond) => (0, financeIntegrity_1.monetaryValue)(pond.pondA
 exports.pondAreaValue = pondAreaValue;
 const pondPlQuantity = (pond) => (0, financeIntegrity_1.monetaryValue)(pond.initialPopulation ?? pond.initialStock);
 exports.pondPlQuantity = pondPlQuantity;
-const sortPonds = (ponds) => [...ponds].sort((a, b) => String(a.blockName || '').localeCompare(String(b.blockName || ''), undefined, { numeric: true }) ||
-    a.pondName.localeCompare(b.pondName, undefined, { numeric: true }) || a.id.localeCompare(b.id));
+const numericCollator = new Intl.Collator(undefined, { numeric: true });
+const idCollator = new Intl.Collator();
+const sortPonds = (ponds) => [...ponds].sort((a, b) => numericCollator.compare(String(a.blockName || ''), String(b.blockName || '')) ||
+    numericCollator.compare(a.pondName, b.pondName) ||
+    idCollator.compare(a.id, b.id));
 const getActiveExpensePonds = (ponds, cycles, date, timeZone) => {
     const openIds = new Set(cycles.filter(cycle => ['stocking', 'active'].includes(cycle.status || '')).map(cycle => cycle.id));
     const key = (0, farmDate_1.normalizeFarmDateKey)(date, timeZone);
@@ -129,7 +132,86 @@ function expenseAmountForCycle(record, cycleId, ponds = []) {
 function scopeExpenseRecords(records, cycleId, ponds = []) {
     if (cycleId === 'all')
         return records;
-    return records.filter(record => (0, exports.expenseMatchesCycle)(record, cycleId, ponds)).map(record => ({ ...record, amount: expenseAmountForCycle(record, cycleId, ponds) ?? Number.NaN, billAmount: (0, financeIntegrity_1.monetaryValue)(record.amount) ?? Number.NaN }));
+    if (!records.length)
+        return [];
+    let pondById = null;
+    let pondByCycleId = null;
+    const ensurePondMaps = () => {
+        if (pondById)
+            return;
+        pondById = new Map();
+        pondByCycleId = new Map();
+        for (let i = 0; i < ponds.length; i++) {
+            const pond = ponds[i];
+            if (!pondById.has(pond.id))
+                pondById.set(pond.id, pond);
+            const pondCycleKey = pond.pondCycleId || pond.id;
+            if (!pondByCycleId.has(pondCycleKey))
+                pondByCycleId.set(pondCycleKey, pond);
+        }
+    };
+    const resolveRowCycle = (row, record) => {
+        if (row.cycleId)
+            return row.cycleId;
+        if (record.cycleId)
+            return record.cycleId;
+        if (!ponds.length)
+            return undefined;
+        ensurePondMaps();
+        return row.pondCycleId ? pondByCycleId.get(row.pondCycleId)?.cycleId : pondById.get(row.pondId)?.cycleId;
+    };
+    const scoped = [];
+    for (let i = 0; i < records.length; i++) {
+        const record = records[i];
+        const rows = record.pondAllocations;
+        const amount = (0, financeIntegrity_1.monetaryValue)(record.amount);
+        if (!rows?.length) {
+            let recordCycleId = record.cycleId;
+            if (!recordCycleId && record.pondId != null && ponds.length) {
+                ensurePondMaps();
+                recordCycleId = pondById.get(record.pondId)?.cycleId;
+            }
+            if (recordCycleId !== cycleId)
+                continue;
+            scoped.push({ ...record, amount: amount ?? Number.NaN, billAmount: amount ?? Number.NaN });
+            continue;
+        }
+        let matched = false;
+        let matchedSum = 0;
+        let totalSum = 0;
+        let valid = amount !== null;
+        const seen = valid ? new Set() : null;
+        for (let j = 0; j < rows.length; j++) {
+            const row = rows[j];
+            if (resolveRowCycle(row, record) === cycleId) {
+                matched = true;
+                if (valid)
+                    matchedSum += Number(row.amount);
+            }
+            if (valid) {
+                const rowAmount = (0, financeIntegrity_1.monetaryValue)(row.amount);
+                const rowKey = row.pondCycleId || row.pondId;
+                if (!row.pondId || rowAmount === null || Number(row.amount) < 0 || seen.has(rowKey)) {
+                    valid = false;
+                }
+                else {
+                    seen.add(rowKey);
+                    totalSum += Number(row.amount);
+                }
+            }
+        }
+        if (!matched)
+            continue;
+        if (valid && Math.round(totalSum * 100) !== Math.round(amount * 100))
+            valid = false;
+        const scopedAmount = amount === null
+            ? Number.NaN
+            : valid
+                ? Math.round(matchedSum * 100) / 100
+                : record.cycleId === cycleId ? amount : Number.NaN;
+        scoped.push({ ...record, amount: scopedAmount, billAmount: amount ?? Number.NaN });
+    }
+    return scoped;
 }
 const savedAllocationPonds = (record) => {
     if (!['active_pond_area', 'pl_quantity'].includes(record.allocationMethod || '') || !record.pondAllocations?.length)

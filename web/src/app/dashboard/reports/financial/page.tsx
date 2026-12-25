@@ -125,7 +125,10 @@ export default function FinancialReportsPage() {
     harvestRecords: harvests,
     harvestsLoading,
   } = useCompanyPonds<CogsPond, CogsHarvest>('desc', { enabled: canViewFinance, live: false });
-  const invalidMoneyCount = [...rawExpenses, ...rawRevenues].filter(row => monetaryValue(row.amount) === null).length;
+  const invalidMoneyCount = useMemo(
+    () => [...rawExpenses, ...rawRevenues].filter(row => monetaryValue(row.amount) === null).length,
+    [rawExpenses, rawRevenues],
+  );
   const expenses = useMemo(() => rawExpenses.map(row => ({ ...row, amount: monetaryValue(row.amount) ?? Number.NaN })), [rawExpenses]);
   const revenues = useMemo(() => rawRevenues.map(row => ({ ...row, amount: monetaryValue(row.amount) ?? Number.NaN })), [rawRevenues]);
   const activeCycles = useMemo(() => getOpenFinanceCycles(cycles), [cycles]);
@@ -208,14 +211,18 @@ export default function FinancialReportsPage() {
     };
   }, [company?.timeZone, customDateRange, selectedPeriod]);
 
-  const filteredExpenses = scopeExpenseRecords(expenses, cycleScope, ponds).filter((expense) => (
+  const scopedExpenses = useMemo(
+    () => scopeExpenseRecords(expenses, cycleScope, ponds),
+    [expenses, cycleScope, ponds],
+  );
+  const filteredExpenses = useMemo(() => scopedExpenses.filter((expense) => (
     !expense.voided
     && isDateKeyInRange(expense.date, dateRange.startDateKey, dateRange.endDateKey, company?.timeZone)
-  ));
-  const filteredRevenues = revenues.filter((revenue) => (
+  )), [scopedExpenses, dateRange.startDateKey, dateRange.endDateKey, company?.timeZone]);
+  const filteredRevenues = useMemo(() => revenues.filter((revenue) => (
     !revenue.voided && (cycleScope === 'all' || revenue.cycleId === cycleScope)
     && isDateKeyInRange(revenue.date, dateRange.startDateKey, dateRange.endDateKey, company?.timeZone)
-  ));
+  )), [revenues, cycleScope, dateRange.startDateKey, dateRange.endDateKey, company?.timeZone]);
   const cogsInput = useMemo(() => ({
     ponds, expenses, revenues, harvests,
     feedUsage: feeds.flatMap(feed => feed.usageHistory || []),
@@ -231,10 +238,13 @@ export default function FinancialReportsPage() {
   const cogsTotal = cogs.totalProductionCost + openingInventory - closingInventory;
   const cogsGrossProfit = cogs.revenue - cogsTotal;
 
-  const totalRevenue = filteredRevenues.reduce((sum, revenue) => sum + revenue.amount, 0);
-  const totalExpenses = filteredExpenses.reduce((sum, expense) => sum + expense.amount, 0);
+  const totalRevenue = useMemo(() => filteredRevenues.reduce((sum, revenue) => sum + revenue.amount, 0), [filteredRevenues]);
+  const totalExpenses = useMemo(() => filteredExpenses.reduce((sum, expense) => sum + expense.amount, 0), [filteredExpenses]);
   const previewProfit = selectedReport === 'profit-loss' ? pl.netProfit : totalRevenue - totalExpenses;
-  const openingBalance = transactionOpeningPosition({ expenses, revenues, cycleScope, startDateKey: dateRange.startDateKey, timeZone: company?.timeZone });
+  const openingBalance = useMemo(
+    () => transactionOpeningPosition({ expenses, revenues, cycleScope, startDateKey: dateRange.startDateKey, timeZone: company?.timeZone }),
+    [expenses, revenues, cycleScope, dateRange.startDateKey, company?.timeZone],
+  );
 
   const handleExport = async () => {
     if (!canExportReports) return;

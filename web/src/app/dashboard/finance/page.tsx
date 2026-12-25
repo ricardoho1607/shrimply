@@ -8,7 +8,7 @@ import { isSourceLinkedFinance, isSupplierReturn, appendSettlement, outstandingP
 import { useSaveOperation } from '../../../../../shared/useSaveOperation';
 import { createRecordOnce } from '@/lib/saveData';
 import { prepareSaveData as removeUndefinedFields } from '@/lib/saveData';
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { 
   Search, 
@@ -112,8 +112,8 @@ export default function FinancePage() {
   const financeView = useWebFinanceView<Transaction, FinancePond>(cycleScope, activeTab, debouncedSearchQuery, canViewFinance);
   const { ponds, loading, error: pondsError } = financeView;
   const pondsLoading = loading;
-  const expenses = financeView.records.filter(record => record.type === 'expense');
-  const income = financeView.records.filter(record => record.type === 'income');
+  const expenses = useMemo(() => financeView.records.filter(record => record.type === 'expense'), [financeView.records]);
+  const income = useMemo(() => financeView.records.filter(record => record.type === 'income'), [financeView.records]);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isInputMenuOpen, setInputMenuOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -137,21 +137,93 @@ export default function FinancePage() {
   const [plQuantities, setPlQuantities] = useState<Record<string, string | number>>({});
   const [fixedAllocationPonds, setFixedAllocationPonds] = useState<ExpensePond[] | null>(null);
   const allocationMethod = formType === 'expense' ? productionAllocationMethod(formData.category) : null;
-  const financePonds = ponds.map(pond => ({ ...pond, cycleName: pond.cycleName || cycles.find(cycle => cycle.id === pond.cycleId)?.cycleName }));
-  const activeAreaPonds = fixedAllocationPonds || getActiveExpensePonds(financePonds, cycles, formData.date, company?.timeZone);
-  const selectableAreaPonds = getActiveExpensePonds(financePonds, cycles, '9999-12-31', company?.timeZone);
-  fixedAllocationPonds?.forEach(pond => { const index = selectableAreaPonds.findIndex(row => row.id === pond.id); if (index < 0) selectableAreaPonds.push(pond); else selectableAreaPonds[index] = pond; });
-  const areaIds = selectedAreaIds ?? activeAreaPonds.map(pond => pond.id);
-  const areaTargets = selectedAreaIds === null ? activeAreaPonds : areaIds.map(id => selectableAreaPonds.find(pond => pond.id === id)).filter((pond): pond is ExpensePond => Boolean(pond));
-  const selectablePlPonds = [...getPlExpensePonds(financePonds, cycles, formData.date, company?.timeZone)];
-  fixedAllocationPonds?.forEach(pond => { const index = selectablePlPonds.findIndex(row => row.id === pond.id); if (index < 0) selectablePlPonds.push(pond); else selectablePlPonds[index] = pond; });
-  const plTargets = selectedPlIds.map(id => selectablePlPonds.find(pond => pond.id === id)).filter((pond): pond is ExpensePond => Boolean(pond));
+  const needsAreaAllocation = isModalOpen && allocationMethod === 'active_pond_area';
+  const needsPlAllocation = isModalOpen && allocationMethod === 'pl_quantity';
+  const financePonds = useMemo(() => {
+    if (!isModalOpen || !allocationMethod) return [] as ExpensePond[];
+    const cycleNames = new Map<string, string>();
+    for (const cycle of cycles) {
+      if (!cycleNames.has(cycle.id)) cycleNames.set(cycle.id, cycle.cycleName);
+    }
+    return ponds.map(pond => ({ ...pond, cycleName: pond.cycleName || (pond.cycleId != null ? cycleNames.get(pond.cycleId) : undefined) }));
+  }, [isModalOpen, allocationMethod, ponds, cycles]);
+  const activeAreaPonds = useMemo(() => {
+    if (!needsAreaAllocation) return [] as ExpensePond[];
+    return fixedAllocationPonds || getActiveExpensePonds(financePonds, cycles, formData.date, company?.timeZone);
+  }, [needsAreaAllocation, fixedAllocationPonds, financePonds, cycles, formData.date, company?.timeZone]);
+  const selectableAreaPonds = useMemo(() => {
+    if (!needsAreaAllocation) return [] as ExpensePond[];
+    const rows = getActiveExpensePonds(financePonds, cycles, '9999-12-31', company?.timeZone);
+    if (!fixedAllocationPonds?.length) return rows;
+    const merged = [...rows];
+    const indexById = new Map<string, number>();
+    merged.forEach((row, index) => { if (!indexById.has(row.id)) indexById.set(row.id, index); });
+    fixedAllocationPonds.forEach(pond => {
+      const index = indexById.get(pond.id);
+      if (index === undefined) {
+        indexById.set(pond.id, merged.length);
+        merged.push(pond);
+      } else {
+        merged[index] = pond;
+      }
+    });
+    return merged;
+  }, [needsAreaAllocation, financePonds, cycles, company?.timeZone, fixedAllocationPonds]);
+  const areaIds = useMemo(() => (
+    !needsAreaAllocation ? [] : (selectedAreaIds ?? activeAreaPonds.map(pond => pond.id))
+  ), [needsAreaAllocation, selectedAreaIds, activeAreaPonds]);
+  const areaTargets = useMemo(() => {
+    if (!needsAreaAllocation) return [] as ExpensePond[];
+    if (selectedAreaIds === null) return activeAreaPonds;
+    const pondById = new Map<string, ExpensePond>();
+    for (const pond of selectableAreaPonds) {
+      if (!pondById.has(pond.id)) pondById.set(pond.id, pond);
+    }
+    return areaIds.map(id => pondById.get(id)).filter((pond): pond is ExpensePond => Boolean(pond));
+  }, [needsAreaAllocation, selectedAreaIds, activeAreaPonds, selectableAreaPonds, areaIds]);
+  const selectablePlPonds = useMemo(() => {
+    if (!needsPlAllocation) return [] as ExpensePond[];
+    const merged = [...getPlExpensePonds(financePonds, cycles, formData.date, company?.timeZone)];
+    if (!fixedAllocationPonds?.length) return merged;
+    const indexById = new Map<string, number>();
+    merged.forEach((row, index) => { if (!indexById.has(row.id)) indexById.set(row.id, index); });
+    fixedAllocationPonds.forEach(pond => {
+      const index = indexById.get(pond.id);
+      if (index === undefined) {
+        indexById.set(pond.id, merged.length);
+        merged.push(pond);
+      } else {
+        merged[index] = pond;
+      }
+    });
+    return merged;
+  }, [needsPlAllocation, financePonds, cycles, formData.date, company?.timeZone, fixedAllocationPonds]);
+  const plTargets = useMemo(() => {
+    if (!needsPlAllocation) return [] as ExpensePond[];
+    const pondById = new Map<string, ExpensePond>();
+    for (const pond of selectablePlPonds) {
+      if (!pondById.has(pond.id)) pondById.set(pond.id, pond);
+    }
+    return selectedPlIds.map(id => pondById.get(id)).filter((pond): pond is ExpensePond => Boolean(pond));
+  }, [needsPlAllocation, selectablePlPonds, selectedPlIds]);
   const allocationDecimals = editingTransaction?.allocationDecimalPlaces ?? currencyConfig.decimalPlaces;
-  const allocationPreview = buildProductionAllocation(Number(formData.amount), allocationMethod || 'active_pond_area', allocationMethod === 'pl_quantity' ? plTargets : areaTargets, plQuantities, allocationDecimals);
-  if (allocationMethod === 'pl_quantity' && plTargets.length !== selectedPlIds.length) allocationPreview.error = 'noPonds';
-  if (allocationMethod === 'active_pond_area' && areaTargets.length !== areaIds.length) allocationPreview.error = 'noPonds';
-  const editedCycle = cycles.find(cycle => cycle.id === editingTransaction?.cycleId);
-  const formCycles = editedCycle && !activeCycles.some(cycle => cycle.id === editedCycle.id) ? [...activeCycles, editedCycle] : activeCycles;
+  const allocationPreview = useMemo(() => {
+    if (!isModalOpen || !allocationMethod) {
+      return { allocations: [], totalBasis: 0, rate: 0, blockCount: 0, error: null };
+    }
+    const preview = buildProductionAllocation(
+      Number(formData.amount),
+      allocationMethod,
+      allocationMethod === 'pl_quantity' ? plTargets : areaTargets,
+      plQuantities,
+      allocationDecimals,
+    );
+    if (allocationMethod === 'pl_quantity' && plTargets.length !== selectedPlIds.length) preview.error = 'noPonds';
+    if (allocationMethod === 'active_pond_area' && areaTargets.length !== areaIds.length) preview.error = 'noPonds';
+    return preview;
+  }, [isModalOpen, allocationMethod, formData.amount, plTargets, areaTargets, plQuantities, allocationDecimals, selectedPlIds.length, areaIds.length]);
+  const editedCycle = useMemo(() => cycles.find(cycle => cycle.id === editingTransaction?.cycleId), [cycles, editingTransaction?.cycleId]);
+  const formCycles = useMemo(() => editedCycle && !activeCycles.some(cycle => cycle.id === editedCycle.id) ? [...activeCycles, editedCycle] : activeCycles, [editedCycle, activeCycles]);
   const isCompanyWideExpense = formType === 'expense' && isCompanyWideExpenseCategory(formData.category);
 
   useEffect(() => {
@@ -194,14 +266,43 @@ export default function FinancePage() {
   const balancePositive = balanceAvailable && stats.profit > 0;
   const balanceColor = balanceNeutral ? 'var(--text-muted)' : balancePositive ? '#27AE60' : '#ef4444';
   const operatingMarginDisplay = getOperatingMarginDisplay(stats.totalIncome, stats.profit);
-  const monthlyPerformance = (summary?.months || []).map(month => ({ ...month,
+  const monthlyPerformance = useMemo(() => (summary?.months || []).map(month => ({ ...month,
     label: new Date(`${month.key}-01T00:00:00`).toLocaleDateString(undefined, { month: 'short' }),
-  }));
-  const monthlyScale = Math.max(1, ...monthlyPerformance.flatMap(month => [month.income, month.expenses]));
-  const scopeRows = (rows: Transaction[]) => rows.flatMap(record => record.type === 'expense'
-    ? scopeExpenseRecords([record], cycleScope, ponds) : [record]);
-  const recentTransactions = scopeRows(financeView.recent);
-  const filteredTransactions = scopeRows(financeView.page);
+  })), [summary?.months]);
+  const monthlyScale = useMemo(() => Math.max(1, ...monthlyPerformance.flatMap(month => [month.income, month.expenses])), [monthlyPerformance]);
+  const scopeRows = useCallback((rows: Transaction[]): (Transaction & { billAmount?: number })[] => {
+    if (cycleScope === 'all' || !rows.length) return rows;
+    const expenseRecords: Transaction[] = [];
+    let hasNonExpense = false;
+    for (let i = 0; i < rows.length; i++) {
+      const record = rows[i];
+      if (record.type === 'expense') expenseRecords.push(record);
+      else hasNonExpense = true;
+    }
+    if (!expenseRecords.length) return rows;
+    if (!hasNonExpense) return scopeExpenseRecords(expenseRecords, cycleScope, ponds);
+    const taggedExpenses = expenseRecords.map((record, index) => ({ ...record, __scopeIdx: index }));
+    const scopedExpenses = scopeExpenseRecords(taggedExpenses, cycleScope, ponds);
+    const scopedByIndex = new Map<number, Transaction & { billAmount?: number }>();
+    for (let i = 0; i < scopedExpenses.length; i++) {
+      const { __scopeIdx, ...clean } = scopedExpenses[i];
+      scopedByIndex.set(__scopeIdx, clean as Transaction & { billAmount?: number });
+    }
+    const result: (Transaction & { billAmount?: number })[] = [];
+    let expenseIndex = 0;
+    for (let i = 0; i < rows.length; i++) {
+      const record = rows[i];
+      if (record.type === 'expense') {
+        const scoped = scopedByIndex.get(expenseIndex++);
+        if (scoped) result.push(scoped);
+      } else {
+        result.push(record);
+      }
+    }
+    return result;
+  }, [cycleScope, ponds]);
+  const recentTransactions = useMemo(() => scopeRows(financeView.recent), [scopeRows, financeView.recent]);
+  const filteredTransactions = useMemo(() => scopeRows(financeView.page), [scopeRows, financeView.page]);
 
   const handlePost = async (e: React.FormEvent) => {
     e.preventDefault();
