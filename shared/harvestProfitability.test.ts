@@ -362,3 +362,221 @@ export const runHarvestProfitabilitySelfTest = () => {
   assert(result.feedUnitCostPerKg === null, 'priced rows with missing quantity cannot produce a unit price');
   assert(result.costsToDate.generalExpenses === null, 'partially priced operating expenses cannot become a complete cost');
 }
+
+export const runHarvestProfitabilityCostOptimizationSelfTest = () => {
+  // 1. Parity across direct, shared, explicit pondAllocations, ended ponds, and exact includedRecordIds order
+  const ponds: ProfitabilityPond[] = [
+    { id: 'p1', pondCycleId: 'pc1', cycleId: 'c1', cycleStartedAt: '2026-07-01', cycleStatus: 'active' },
+    { id: 'p2', pondCycleId: 'pc2', cycleId: 'c1', docStart: '2026-07-05', cycleEndedAt: '2026-07-15', cycleStatus: 'ended' },
+    { id: 'p3', pondCycleId: 'pc3', cycleId: 'c2', cycleStartedAt: '2026-07-01', cycleStatus: 'ended' }, // ended without date: never active
+    { id: 'p4', pondCycleId: 'pc4', cycleId: 'c2', cycleStartedAt: '2026-07-01', cycleStatus: 'active' },
+  ];
+
+  const allocation = allocateCostsToPond({
+    pond: ponds[0],
+    ponds,
+    records: [
+      { id: 'out-before', date: '2026-06-30', amount: 999, pondId: 'p1', pondCycleId: 'pc1', source: 'expense' },
+      { id: 'direct-hit', date: '2026-07-02', amount: 50, pondId: 'p1', pondCycleId: 'pc1', cycleId: 'c1', source: 'expense' },
+      { id: 'direct-other', date: '2026-07-02', amount: 80, pondId: 'p2', pondCycleId: 'pc2', cycleId: 'c1', source: 'expense' },
+      { id: 'explicit-valid', date: '2026-07-16', amount: 400, allocationMethod: 'active_pond_area', pondAllocations: [
+        { pondId: 'p1', pondCycleId: 'pc1', cycleId: 'c1', amount: 150 },
+        { pondId: 'p2', pondCycleId: 'pc2', cycleId: 'c1', amount: 250 },
+      ], source: 'expense' },
+      { id: 'explicit-invalid', date: '2026-07-16', amount: 300, allocationMethod: 'active_pond_area', pondAllocations: [
+        { pondId: 'p1', pondCycleId: 'pc1', cycleId: 'c1', amount: 100 },
+      ], source: 'expense' },
+      { id: 'shared-c1-before-p2', date: '2026-07-03', amount: 100, cycleId: 'c1', source: 'expense' }, // only p1 active in c1
+      { id: 'shared-c1-both', date: '2026-07-10', amount: 100, cycleId: 'c1', source: 'expense' }, // p1 + p2 active in c1
+      { id: 'shared-company-3', date: '2026-07-10', amount: 300, source: 'additive_usage' }, // p1 + p2 + p4 active (p3 ended without date)
+      { id: 'shared-after-p2-ended', date: '2026-07-16', amount: 200, source: 'expense' }, // p1 + p4 active
+      { id: 'shared-unallocated', date: '2026-07-10', amount: 75, cycleId: 'missing', source: 'expense' },
+      { id: 'out-after', date: '2026-07-21', amount: 999, source: 'expense' },
+    ],
+    startDate: '2026-07-01',
+    endDate: '2026-07-20',
+    excludedInventoryPurchaseIds: ['inv-1'],
+    timeZone: 'UTC',
+  });
+  assert(allocation.directAmount === 200, 'combines direct pond cost and valid explicit pondAllocations');
+  assert(allocation.sharedAmount === 350, 'splits shared costs across exact active ponds on each date');
+  assert(allocation.allocatedAmount === 550, 'sums direct and shared allocation');
+  assert(allocation.unallocatedAmount === 375, 'tracks invalid explicit allocations and empty-pool shared costs');
+  assert(
+    JSON.stringify(allocation.includedRecordIds) === JSON.stringify([
+      'direct-hit',
+      'explicit-valid',
+      'shared-c1-before-p2',
+      'shared-c1-both',
+      'shared-company-3',
+      'shared-after-p2-ended',
+    ]),
+    'preserves exact includedRecordIds order',
+  );
+  assert(JSON.stringify(allocation.excludedInventoryPurchaseIds) === JSON.stringify(['inv-1']), 'preserves excludedInventoryPurchaseIds');
+
+  // 2. Timezone rollover and Firestore-like Timestamp objects without cache collisions
+  const tzPonds: ProfitabilityPond[] = [
+    { id: 'tz1', pondCycleId: 'tzpc1', cycleId: 'c1', cycleStartedAt: '2026-07-01T18:00:00Z', cycleStatus: 'active' }, // 2026-07-02 in Asia/Jakarta
+    { id: 'tz2', pondCycleId: 'tzpc2', cycleId: 'c1', cycleStartedAt: '2026-07-01', cycleEndedAt: '2026-07-02T16:00:00Z', cycleStatus: 'ended' }, // ends 2026-07-02 in Jakarta
+  ];
+  const tzAlloc = allocateCostsToPond({
+    pond: tzPonds[0],
+    ponds: tzPonds,
+    records: [
+      { id: 'before-tz-start', date: '2026-07-01', amount: 100, cycleId: 'c1', source: 'expense' }, // only tz2 active in Jakarta
+      { id: 'both-active', date: '2026-07-02T10:00:00Z', amount: 100, cycleId: 'c1', source: 'expense' }, // 2026-07-02 in Jakarta: both active
+      { id: 'after-tz2-end', date: '2026-07-02T18:00:00Z', amount: 100, cycleId: 'c1', source: 'expense' }, // 2026-07-03 in Jakarta: only tz1 active
+      { id: 'ts-day-1', date: { toDate: () => new Date('2026-07-02T05:00:00Z') } as any, amount: 60, cycleId: 'c1', source: 'expense' }, // both active -> 30
+      { id: 'ts-day-2', date: { seconds: Math.floor(Date.parse('2026-07-03T05:00:00Z') / 1000) } as any, amount: 60, cycleId: 'c1', source: 'expense' }, // only tz1 active -> 60
+    ],
+    timeZone: 'Asia/Jakarta',
+  });
+  assert(tzAlloc.sharedAmount === 240, 'respects timezone date rollovers and avoids Timestamp object cache collisions');
+  assert(
+    JSON.stringify(tzAlloc.includedRecordIds) === JSON.stringify(['both-active', 'after-tz2-end', 'ts-day-1', 'ts-day-2']),
+    'includes only records where pond is active in the target timezone',
+  );
+
+  // 3. Full snapshot parity: voided, transfers, returns, shared usage, unpriced, missing qty, PL, warning order and wording
+  const complexSnapshot = buildPondProfitabilityCostSnapshot({
+    pond: ponds[0],
+    ponds,
+    feeds: [
+      {
+        id: 'feed-a',
+        usageHistory: [
+          { id: 'f-other', date: '2026-07-06', pondId: 'p2', pondCycleId: 'pc2', quantity: 99, totalCost: 999 },
+          { id: 'f-direct', date: '2026-07-06', pondId: 'p1', pondCycleId: 'pc1', quantity: 10, totalCost: 20 },
+          { id: 'f-shared', date: '2026-07-10', cycleId: 'c1', quantity: 10, unitPrice: 4 }, // split 50/50 with p2 -> 5 kg, $20
+          { id: 'f-return', date: '2026-07-10', pondId: 'p1', pondCycleId: 'pc1', quantity: -2, totalCost: -4, source: 'daily_feed_record', feedRecordId: 'fr-1' },
+          { id: 'f-transfer', date: '2026-07-10', pondId: 'p1', pondCycleId: 'pc1', quantity: 50, totalCost: 100, transfer: true } as any,
+          { id: 'f-void', date: '2026-07-10', pondId: 'p1', pondCycleId: 'pc1', quantity: 50, totalCost: 100, voided: true } as any,
+          { id: 'f-unpriced-shared', date: '2026-07-10', cycleId: 'c1', quantity: 4 }, // shared unpriced gap
+          { id: 'f-missing-qty', date: '2026-07-10', pondId: 'p1', pondCycleId: 'pc1', totalCost: 10 }, // missing quantity gap
+        ],
+      },
+    ],
+    additives: [
+      {
+        id: 'add-a',
+        usageHistory: [
+          { id: 'a-shared-unalloc', date: '2026-07-10', cycleId: 'no-such-cycle', quantity: 2, totalCost: 40 },
+          { id: 'a-unpriced', date: '2026-07-10', pondId: 'p1', pondCycleId: 'pc1', quantity: 2 },
+          { id: 'a-transfer', date: '2026-07-10', pondId: 'p1', pondCycleId: 'pc1', source: 'treatmentMixProduction', quantity: 5, totalCost: 50 },
+        ],
+      },
+    ],
+    expenses: [
+      { id: 'inv-buy', date: '2026-07-05', amount: 500, reference: 'INVENTORY-feed-1', voided: true },
+      { id: 'cap-equip', date: '2026-07-05', amount: 1000, category: 'Equipment' },
+      { id: 'pl-seed', date: '2026-07-01', amount: 600, category: 'Bibit / PL', allocationMethod: 'pl_quantity', pondAllocations: [
+        { pondId: 'p1', pondCycleId: 'pc1', cycleId: 'c1', amount: 250 },
+        { pondId: 'p2', pondCycleId: 'pc2', cycleId: 'c1', amount: 350 },
+      ] },
+      { id: 'op-known', date: '2026-07-10', amount: 100, cycleId: 'c1', category: 'Maintenance' },
+      { id: 'op-missing', date: '2026-07-10', amount: null, pondId: 'p1', pondCycleId: 'pc1', category: 'Maintenance' },
+    ],
+    startDate: '2026-07-01',
+    endDate: '2026-07-20',
+    timeZone: 'UTC',
+  });
+  assert(complexSnapshot.recordedFeedCostSubtotal === 46, 'preserves recorded feed cost subtotal across direct, shared, and return rows');
+  assert(complexSnapshot.feedCostCompleteness === 'partial', 'marks feed cost partial when shared unpriced usage exists');
+  assert(complexSnapshot.costsToDate.feed === null, 'withholds complete feed cost when unpriced usage exists');
+  assert(complexSnapshot.costsToDate.additives === null, 'withholds complete additive cost when unpriced usage exists');
+  assert(complexSnapshot.costsToDate.generalExpenses === null, 'withholds operating expenses when any allocated expense amount is missing');
+  assert(complexSnapshot.costsToDate.other === 250, 'routes Seed / PL allocations to one-time other cost');
+  assert(complexSnapshot.feedUnitCostPerKg === null, 'withholds feed unit cost when unpriced or missing-quantity rows exist');
+  assert(JSON.stringify(complexSnapshot.excludedInventoryPurchaseIds) === JSON.stringify(['inv-buy']), 'tracks excluded inventory purchase ids');
+  assert(
+    JSON.stringify(complexSnapshot.warnings) === JSON.stringify([
+      'Some costs could not be allocated. Review saved pond shares and the ponds active on the record date.',
+      'Inventory stock-in purchases were excluded; only consumed feed and additive usage is counted.',
+      'Consumed feed includes unpriced usage; complete feed cost and unit cost are unavailable.',
+      'Consumed additives include unpriced usage; complete additive cost is unavailable.',
+      'Some priced feed usage has no quantity; unit cost is unavailable.',
+      'Some operating-expense amounts are missing; complete operating cost is unavailable.',
+      'Recorded additive costs are unavailable for this pond and period.',
+      'Recorded operating expenses are unavailable for this pond and period.',
+    ]),
+    'preserves exact warning order and wording',
+  );
+
+  // 4. Work-count bounds: O(P + R) date reads in allocateCostsToPond and single-pass direct skip in buildPondProfitabilityCostSnapshot
+  let pondStartReads = 0;
+  let pondEndReads = 0;
+  const instrumentedPonds: ProfitabilityPond[] = Array.from({ length: 200 }, (_, i) => ({
+    id: `P${i}`,
+    cycleId: 'C1',
+    cycleStatus: 'active',
+    get cycleStartedAt() {
+      pondStartReads += 1;
+      return '2026-01-01';
+    },
+    get cycleEndedAt() {
+      pondEndReads += 1;
+      return null;
+    },
+  }));
+  const sharedRecords: AllocatableCostRecord[] = Array.from({ length: 200 }, (_, i) => ({
+    id: `E${i}`,
+    date: `2026-01-${String(1 + (i % 20)).padStart(2, '0')}`,
+    amount: 200,
+    cycleId: 'C1',
+    source: 'expense',
+  }));
+  const sharedAlloc = allocateCostsToPond({
+    pond: instrumentedPonds[0],
+    ponds: instrumentedPonds,
+    records: sharedRecords,
+    startDate: '2026-01-01',
+    endDate: '2026-01-31',
+    timeZone: 'Asia/Jakarta',
+  });
+  assert(sharedAlloc.sharedAmount === 200, 'allocates 200 shared records across 200 ponds accurately');
+  assert(
+    pondStartReads <= instrumentedPonds.length && pondEndReads <= instrumentedPonds.length,
+    `expected at most ${instrumentedPonds.length} pond date reads, saw start=${pondStartReads} end=${pondEndReads}`,
+  );
+
+  let nonMatchingDateReads = 0;
+  let matchingDateReads = 0;
+  pondStartReads = 0;
+  pondEndReads = 0;
+  const instrumentedFeeds = Array.from({ length: 10 }, (_, f) => ({
+    id: `feed-${f}`,
+    usageHistory: Array.from({ length: 200 }, (_, i) => {
+      const targetId = `P${i}`;
+      return {
+        id: `U-${f}-${i}`,
+        pondId: targetId,
+        cycleId: 'C1',
+        quantity: 2,
+        totalCost: 10,
+        get date() {
+          if (targetId === 'P0') matchingDateReads += 1;
+          else nonMatchingDateReads += 1;
+          return '2026-01-10';
+        },
+      };
+    }),
+  }));
+  const fastSnapshot = buildPondProfitabilityCostSnapshot({
+    pond: instrumentedPonds[0],
+    ponds: instrumentedPonds,
+    feeds: instrumentedFeeds,
+    additives: [],
+    expenses: [],
+    startDate: '2026-01-01',
+    endDate: '2026-01-31',
+    timeZone: 'Asia/Jakarta',
+  });
+  assert(fastSnapshot.costsToDate.feed === 100, 'computes exact direct feed cost in single pass');
+  assert(fastSnapshot.feedUnitCostPerKg === 5, 'computes exact feed unit cost in single pass');
+  assert(nonMatchingDateReads === 0, `expected 0 date reads for other-pond direct rows, saw ${nonMatchingDateReads}`);
+  assert(matchingDateReads === 10, `expected 1 date read per matching row (10 total), saw ${matchingDateReads}`);
+  assert(pondStartReads === 0 && pondEndReads === 0, 'skips shared pond indexing completely when no shared records exist');
+};
+
+runHarvestProfitabilityCostOptimizationSelfTest();
