@@ -6,7 +6,14 @@ import { getUserErrorMessage } from '../shared/userError';
 import { AppAlert as Alert } from '../components/alerts/appAlert';
 import { filterPondRecordsForUser } from '../shared/pondAssignments';
 import { reportCalculationOptions, buildPondReportSnapshot } from '../shared/reportSnapshots';
-import { calculatePondMetricsWithHarvest as calculateReportMetrics } from '../shared/pondCalculations';
+import {
+  calculatePondMetricsWithHarvest as calculateReportMetrics,
+  calculateSamplingAdg,
+  getPondCurrentDoc,
+  getSamplingMbw,
+  toFiniteNumber,
+} from '../shared/pondCalculations';
+import { withFinalHarvestDates, type HarvestRecordForReadiness } from '../shared/harvestCalculations';
 
 import { useEnterpriseBlocks } from './hooks/useEnterpriseBlocks';
 // app/shrimp-reports.tsx - Optimized with Android Consistency
@@ -17,14 +24,117 @@ import { ActivityIndicator, ScrollView, StyleSheet, Text, TouchableOpacity, View
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
-import { usePondStore, type Pond, getPondCurrentDoc, getPondPlSupplier, isBaselineSampling, isPondCycleActive } from './store/pondStore';
+import { usePondStore, type Pond, getPondPlSupplier, isBaselineSampling, isPondCycleActive } from './store/pondStore';
 import { exportSamplingReportPDF, prepareSamplingReportData } from './services/samplingReportExportService';
-import { calculateSamplingAdg, getSamplingMbw, toFiniteNumber } from '../shared/pondCalculations';
 import { hasFarmPermission } from '../shared/permissions';
 import { useFarmDateKey } from './hooks/useFarmDateKey';
 import { FARM_OPERATIONAL_DAY_ROLLOVER_HOUR } from '../shared/farmDate';
 
 const isAndroid = Platform.OS === 'android';
+
+interface PondReportCardStats {
+  doc: number;
+  currentPopulation: number;
+  biomass: number;
+  sr: number;
+  latestMBW: number;
+  samplingCount: number;
+}
+
+interface FinalHarvestRecordIndex {
+  byPondId: Map<string, HarvestRecordForReadiness[]>;
+  byPondCycleId: Map<string, HarvestRecordForReadiness[]>;
+}
+
+const EMPTY_POND_STATS: PondReportCardStats = {
+  doc: 0,
+  currentPopulation: 0,
+  biomass: 0,
+  sr: 0,
+  latestMBW: 0,
+  samplingCount: 0,
+};
+
+const indexFinalHarvestRecords = (records: HarvestRecordForReadiness[] = []): FinalHarvestRecordIndex => {
+  const byPondId = new Map<string, HarvestRecordForReadiness[]>();
+  const byPondCycleId = new Map<string, HarvestRecordForReadiness[]>();
+
+  for (let i = 0; i < records.length; i++) {
+    const record = records[i];
+    if (!record || record.voided || !record.date) continue;
+    const lines = record.ponds;
+    if (!lines || lines.length === 0) continue;
+
+    for (let j = 0; j < lines.length; j++) {
+      const line = lines[j];
+      if (!line || line.harvestType !== 'final') continue;
+      if (line.pondId) {
+        const list = byPondId.get(line.pondId);
+        if (!list) {
+          byPondId.set(line.pondId, [record]);
+        } else if (list[list.length - 1] !== record) {
+          list.push(record);
+        }
+      }
+      if (line.pondCycleId) {
+        const list = byPondCycleId.get(line.pondCycleId);
+        if (!list) {
+          byPondCycleId.set(line.pondCycleId, [record]);
+        } else if (list[list.length - 1] !== record) {
+          list.push(record);
+        }
+      }
+    }
+  }
+
+  return { byPondId, byPondCycleId };
+};
+
+const getCandidateFinalHarvestRecords = (
+  pond: Pond,
+  index: FinalHarvestRecordIndex,
+): HarvestRecordForReadiness[] => {
+  const byPondId = index.byPondId.get(pond.id);
+  const byPondCycleId = pond.pondCycleId ? index.byPondCycleId.get(pond.pondCycleId) : undefined;
+  if (!byPondId) return byPondCycleId || [];
+  if (!byPondCycleId) return byPondId;
+  const merged: HarvestRecordForReadiness[] = [...byPondId];
+  for (let i = 0; i < byPondCycleId.length; i++) {
+    const record = byPondCycleId[i];
+    if (!merged.includes(record)) merged.push(record);
+  }
+  return merged;
+};
+
+const buildPondStatsById = (
+  ponds: Pond[],
+  finalHarvestIndex: FinalHarvestRecordIndex,
+  companyTimeZone: string | undefined,
+  farmToday: string,
+  metricsTimeZone?: string,
+): Map<string, PondReportCardStats> => {
+  const statsMap = new Map<string, PondReportCardStats>();
+  for (let i = 0; i < ponds.length; i++) {
+    const pond = ponds[i];
+    const pondWithHarvestDates = withFinalHarvestDates(pond, getCandidateFinalHarvestRecords(pond, finalHarvestIndex));
+    const doc = getPondCurrentDoc(pondWithHarvestDates, companyTimeZone, farmToday);
+    const metrics = calculateReportMetrics(pondWithHarvestDates, metricsTimeZone);
+    const samplings = pond.samplings || [];
+    let samplingCount = 0;
+    for (let j = 0; j < samplings.length; j++) {
+      if (getSamplingMbw(samplings[j]) > 0) samplingCount++;
+    }
+    statsMap.set(pond.id, {
+      doc,
+      currentPopulation: metrics.currentPopulation,
+      biomass: metrics.currentBiomass,
+      sr: metrics.adjustedSR,
+      latestMBW: metrics.latestMbw,
+      samplingCount,
+    });
+  }
+  return statsMap;
+};
 
 const SummaryRow = ({ label, value }: { label: string; value: string }) => (
     <View style={s.summaryRow}>
@@ -40,10 +150,9 @@ export default function ShrimpReportsScreen() {
   const farmToday = useFarmDateKey(company?.timeZone, FARM_OPERATIONAL_DAY_ROLLOVER_HOUR);
   const { t, currentLanguage } = useLanguage();
   const cycles = usePondStore((state) => state.cycles);
-  const { ponds, harvestRecords, calculatePondMetricsWithHarvest } = usePondStore(useShallow((state) => ({
+  const { ponds, harvestRecords, currentTimeZone } = usePondStore(useShallow((state) => ({
     ponds: state.ponds,
     harvestRecords: state.harvestRecords,
-    calculatePondMetricsWithHarvest: state.calculatePondMetricsWithHarvest,
     currentTimeZone: state.currentTimeZone,
   })));
   const enterpriseBlocks = useEnterpriseBlocks(company?.businessSize === 'enterprise' ? company.id : undefined, user?.uid);
@@ -52,12 +161,26 @@ export default function ShrimpReportsScreen() {
   const canViewReports = hasFarmPermission(user, 'viewReports', company?.ownerId);
   const canExportReports = hasFarmPermission(user, 'exportReports', company?.ownerId);
 
-  const activePonds = useMemo(
-    () => filterPondRecordsForUser(ponds, { businessSize: company?.businessSize, role: user?.role, userId: user?.uid, blocks: enterpriseBlocks.blocks, cycles, companyOwnerId: company?.ownerId }).filter(pond => isPondCycleActive(pond) && getPondCurrentDoc(pond, company?.timeZone, farmToday) >= 0),
-    [cycles, company?.ownerId, company?.timeZone, company?.businessSize, user?.role, user?.uid, enterpriseBlocks.blocks, farmToday, ponds]
+  const finalHarvestIndex = useMemo(
+    () => indexFinalHarvestRecords(harvestRecords),
+    [harvestRecords]
   );
 
-  const pondMembership = activePonds.map(pond => pond.id).sort().join('|');
+  const activePonds = useMemo(
+    () => filterPondRecordsForUser(ponds, { businessSize: company?.businessSize, role: user?.role, userId: user?.uid, blocks: enterpriseBlocks.blocks, cycles, companyOwnerId: company?.ownerId }).filter((pond) => {
+      if (!isPondCycleActive(pond)) return false;
+      const pondWithHarvestDates = withFinalHarvestDates(pond, getCandidateFinalHarvestRecords(pond, finalHarvestIndex));
+      return getPondCurrentDoc(pondWithHarvestDates, company?.timeZone, farmToday) >= 0;
+    }),
+    [cycles, company?.ownerId, company?.timeZone, company?.businessSize, user?.role, user?.uid, enterpriseBlocks.blocks, farmToday, finalHarvestIndex, ponds]
+  );
+
+  const statsByPondId = useMemo(
+    () => buildPondStatsById(activePonds, finalHarvestIndex, company?.timeZone, farmToday, currentTimeZone),
+    [activePonds, finalHarvestIndex, company?.timeZone, farmToday, currentTimeZone]
+  );
+
+  const pondMembership = useMemo(() => activePonds.map(pond => pond.id).sort().join('|'), [activePonds]);
   const [previousMembership, setPreviousMembership] = useState('');
   if (previousMembership !== pondMembership) {
     const previousIds = new Set(previousMembership.split('|'));
@@ -145,17 +268,8 @@ export default function ShrimpReportsScreen() {
     }
   };
 
-  const getPondStats = (pond: Pond) => {
-    const doc = getPondCurrentDoc(pond, company?.timeZone, farmToday);
-    const metrics = calculatePondMetricsWithHarvest(pond);
-    return {
-      doc, currentPopulation: metrics.currentPopulation, biomass: metrics.currentBiomass, sr: metrics.adjustedSR,
-      latestMBW: metrics.latestMbw, samplingCount: pond.samplings.filter(s => getSamplingMbw(s) > 0).length,
-    };
-  };
-
   const renderPondCard = (pond: Pond) => {
-    const stats = getPondStats(pond);
+    const stats = statsByPondId.get(pond.id) ?? EMPTY_POND_STATS;
     const isSelected = selectedPonds.has(pond.id);
     return (
       <TouchableOpacity key={pond.id} accessibilityRole="checkbox" accessibilityState={{ checked: isSelected }} style={[s.card, isSelected && s.cardSelected]}
