@@ -1202,31 +1202,57 @@ export const detectFeedBiomassMismatchInsight = (
 ): FeedBiomassMismatchInsight | null => {
   const thresholdPercent = options.thresholdPercent ?? 20;
   const requiredRecords = options.requiredRecords ?? 2;
-  const sortedSamplings = sortByDateAsc(pond.samplings || []);
-  const qualifyingRecords = sortedSamplings
-    .filter((sampling) => !isBaselineSampling(sampling))
-    .map((sampling) => {
-      const mbw = getSamplingMbw(sampling);
-      const feedKg = getSamplingFeedAmount(sampling);
-      const feedRatePercent = getFeedRateFromMbw(mbw);
-      if (mbw <= 0 || feedKg <= 0 || !feedRatePercent) return null;
+  // For non-integer requiredRecords > 1 (including +Infinity), Array.prototype.slice(-requiredRecords)
+  // truncates toward zero and can never yield at least requiredRecords elements.
+  if (requiredRecords > 1 && !Number.isInteger(requiredRecords)) return null;
 
+  const sortedSamplings = sortByDateAsc(pond.samplings || []);
+  const candidates: {
+    index: number;
+    sampling: SharedSampling;
+    mbw: number;
+    feedKg: number;
+    feedRatePercent: number;
+  }[] = [];
+  for (let index = 0; index < sortedSamplings.length; index += 1) {
+    const sampling = sortedSamplings[index];
+    if (isBaselineSampling(sampling)) continue;
+    const mbw = getSamplingMbw(sampling);
+    const feedKg = getSamplingFeedAmount(sampling);
+    const feedRatePercent = getFeedRateFromMbw(mbw);
+    if (mbw <= 0 || feedKg <= 0 || !feedRatePercent) continue;
+    candidates.push({ index, sampling, mbw, feedKg, feedRatePercent });
+  }
+
+  const useBoundedReverseScan = Number.isInteger(requiredRecords) && requiredRecords >= 1;
+  if (useBoundedReverseScan && candidates.length < requiredRecords) return null;
+
+  let recentRecords: FeedBiomassMismatchRecord[];
+  if (requiredRecords === Number.NEGATIVE_INFINITY) {
+    recentRecords = [];
+  } else {
+    const samplingTimes = sortedSamplings.map((item) => getValidTime(item.date));
+    const mortalityRecords = pond.mortalityRecords || [];
+    const mortalityTimes = mortalityRecords.map((record) => getValidTime(record.date));
+
+    const evaluateCandidate = (candidate: typeof candidates[number]): FeedBiomassMismatchRecord | null => {
+      const { index, sampling, mbw, feedKg, feedRatePercent } = candidate;
+      const samplingTime = samplingTimes[index];
       const metricsToDate = calculatePondMetricsWithHarvest({
         ...pond,
-        samplings: sortedSamplings.filter((item) => {
-          const itemTime = getValidTime(item.date);
-          const samplingTime = getValidTime(sampling.date);
+        samplings: sortedSamplings.filter((item, itemIndex) => {
+          const itemTime = samplingTimes[itemIndex];
           if (itemTime === null || samplingTime === null) return item === sampling;
           return itemTime <= samplingTime;
         }),
-        mortalityRecords: (pond.mortalityRecords || []).filter((record) => {
-          const recordTime = getValidTime(record.date);
-          const samplingTime = getValidTime(sampling.date);
-          if (recordTime === null || samplingTime === null) return false;
-          return recordTime <= samplingTime;
-        }),
+        mortalityRecords: samplingTime === null
+          ? []
+          : mortalityRecords.filter((_, recordIndex) => {
+            const recordTime = mortalityTimes[recordIndex];
+            return recordTime !== null && recordTime <= samplingTime;
+          }),
       }, undefined, {
-        now: getValidTime(sampling.date) === null ? undefined : new Date(getValidTime(sampling.date)!),
+        now: samplingTime === null ? undefined : new Date(samplingTime),
         currentDateKey: sampling.date ? normalizeFarmDateKey(sampling.date) ?? undefined : undefined,
         skipFrOverride: true,
       });
@@ -1249,10 +1275,33 @@ export const detectFeedBiomassMismatchInsight = (
         feedBasedBiomassKg,
         differencePercent,
       };
-    })
-    .filter((record): record is FeedBiomassMismatchRecord => record !== null);
+    };
 
-  const recentRecords = qualifyingRecords.slice(-requiredRecords);
+    if (useBoundedReverseScan) {
+      // Walk newest qualifying candidates first and stop as soon as requiredRecords
+      // are collected or a recent qualifying record falls below thresholdPercent.
+      const recentRecordsReversed: FeedBiomassMismatchRecord[] = [];
+      for (let candidateIndex = candidates.length - 1; candidateIndex >= 0; candidateIndex -= 1) {
+        if (recentRecordsReversed.length + (candidateIndex + 1) < requiredRecords) return null;
+        const record = evaluateCandidate(candidates[candidateIndex]);
+        if (!record) continue;
+        if (!(record.differencePercent >= thresholdPercent)) return null;
+        recentRecordsReversed.push(record);
+        if (recentRecordsReversed.length === requiredRecords) break;
+      }
+      if (recentRecordsReversed.length < requiredRecords) return null;
+      recentRecords = recentRecordsReversed.reverse();
+    } else {
+      // Preserve exact slice(-requiredRecords) semantics for <= 0, 0 < requiredRecords < 1, and NaN.
+      const qualifyingRecords: FeedBiomassMismatchRecord[] = [];
+      for (let candidateIndex = 0; candidateIndex < candidates.length; candidateIndex += 1) {
+        const record = evaluateCandidate(candidates[candidateIndex]);
+        if (record) qualifyingRecords.push(record);
+      }
+      recentRecords = qualifyingRecords.slice(-requiredRecords);
+    }
+  }
+
   if (recentRecords.length < requiredRecords) return null;
 
   const triggered = recentRecords.every((record) => record.differencePercent >= thresholdPercent);
