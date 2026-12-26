@@ -9,6 +9,7 @@ import { article as runningMortality } from "./th_articles/udang-vaname-mati-lam
 import { article as blackGill } from "./th_articles/penyakit-insang-hitam-udang-vaname";
 import { article as shrimpSurfacing } from "./th_articles/udang-vaname-naik-ke-permukaan";
 import { article as partialHarvest } from "./th_articles/panen-parsial-udang-vaname";
+import { article as shrimpGrading } from "./th_articles/sortir-grading-udang-vaname";
 import { article as vannameiBrackishWater } from "./th_articles/udang-vaname-air-payau-salinitas-rendah";
 import { article as bioflocRoundTank } from "./th_articles/bioflok-udang-vaname-tambak-bundar";
 import { article as vannameiProbiotics } from "./th_articles/probiotik-udang-vaname";
@@ -94,6 +95,7 @@ export const resourceArticlesTH: ResourceArticle[] = [
   blackGill,
   shrimpSurfacing,
   partialHarvest,
+  shrimpGrading,
   shrimpMortalityTracking,
   whiteFecesDiseaseShrimp,
   ehpShrimpDisease,

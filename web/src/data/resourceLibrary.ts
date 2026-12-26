@@ -18,6 +18,7 @@ import { article as runningMortality } from "./en_articles/udang-vaname-mati-lam
 import { article as blackGill } from "./en_articles/penyakit-insang-hitam-udang-vaname";
 import { article as shrimpSurfacing } from "./en_articles/udang-vaname-naik-ke-permukaan";
 import { article as partialHarvest } from "./en_articles/panen-parsial-udang-vaname";
+import { article as shrimpGrading } from "./en_articles/sortir-grading-udang-vaname";
 import { article as vannameiBrackishWater } from "./en_articles/udang-vaname-air-payau-salinitas-rendah";
 import { article as bioflocRoundTank } from "./en_articles/bioflok-udang-vaname-tambak-bundar";
 import { article as vannameiProbiotics } from "./en_articles/probiotik-udang-vaname";
@@ -2718,6 +2719,7 @@ export const resourceArticles: ResourceArticle[] = [
   { ...shrimpSurfacing, author: { ...defaultResourceAuthor, name: "Tim Operasional Teknis Shrimply", type: "Organization" } },
   { ...aeration, author: { ...defaultResourceAuthor, type: "Organization" } },
   { ...partialHarvest, author: { ...defaultResourceAuthor, name: "Tim Operasional Teknis Shrimply", type: "Organization" } },
+  { ...shrimpGrading, author: { ...defaultResourceAuthor, type: "Organization" } },
   { ...vannameiBrackishWater, author: { ...defaultResourceAuthor, type: "Organization" } },
 ];
 
