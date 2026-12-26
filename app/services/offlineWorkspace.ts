@@ -18,7 +18,7 @@ import app, { auth, db, storage } from '../../config/firebase';
 import {
   createOfflineCollectionSnapshot,
   createOfflineMutationQueue,
-  applyOfflineMutationToCollection,
+  applyOfflineMutationsToCollection,
   getOfflineCollectionKey,
   getOfflineMutationQueueKey,
   parseOfflineCollectionSnapshot,
@@ -148,6 +148,20 @@ export const loadOfflineCollection = async <T>(
   }
 };
 
+const replayCollection = <T extends { id: string }>(
+  data: T[],
+  mutations: OfflineMutation[],
+  collectionPath: string[],
+): T[] => {
+  const matching = mutations.filter((mutation) => (
+    mutation.kind === 'inventory'
+      ? collectionPath[collectionPath.length - 1] === mutation.inventory?.collection
+      : mutation.path.length === collectionPath.length + 1
+        && collectionPath.every((segment, index) => mutation.path[index] === segment)
+  ));
+  return applyOfflineMutationsToCollection(data, matching);
+};
+
 export const loadOfflineCollectionWithMutations = async <T extends { id: string }>(
   userId: string,
   companyId: string,
@@ -158,14 +172,7 @@ export const loadOfflineCollectionWithMutations = async <T extends { id: string 
     loadOfflineCollection<T>(userId, companyId, scope),
     listOfflineMutations(userId, companyId),
   ]);
-  return mutations
-    .filter((mutation) => (
-      mutation.kind === 'inventory'
-        ? collectionPath[collectionPath.length - 1] === mutation.inventory?.collection
-        : mutation.path.length === collectionPath.length + 1
-          && collectionPath.every((segment, index) => mutation.path[index] === segment)
-    ))
-    .reduce((current, mutation) => applyOfflineMutationToCollection(current, mutation), cached);
+  return replayCollection(cached, mutations, collectionPath);
 };
 
 export const overlayOfflineMutations = async <T extends { id: string }>(
@@ -175,14 +182,7 @@ export const overlayOfflineMutations = async <T extends { id: string }>(
   collectionPath: string[],
 ): Promise<T[]> => {
   const mutations = await listOfflineMutations(userId, companyId);
-  return mutations
-    .filter((mutation) => (
-      mutation.kind === 'inventory'
-        ? collectionPath[collectionPath.length - 1] === mutation.inventory?.collection
-        : mutation.path.length === collectionPath.length + 1
-          && collectionPath.every((segment, index) => mutation.path[index] === segment)
-    ))
-    .reduce((current, mutation) => applyOfflineMutationToCollection(current, mutation), data);
+  return replayCollection(data, mutations, collectionPath);
 };
 
 export const persistCollectionAfterMutation = async <T extends { id: string }>(

@@ -11,6 +11,7 @@ const harvestCalculations = require('../shared/harvestCalculations.ts');
 const pondAssignments = require('../shared/pondAssignments.ts');
 const permissions = require('../shared/permissions.ts');
 const farmDate = require('../shared/farmDate.ts');
+const reportSnapshots = require('../shared/reportSnapshots.ts');
 
 const screenPath = path.join(__dirname, 'shrimp-reports.tsx');
 const compiledScreen = ts.transpileModule(fs.readFileSync(screenPath, 'utf8'), {
@@ -120,7 +121,8 @@ function extractText(node) {
   return '';
 }
 
-function mountShrimpReports(initialState) {
+function mountShrimpReports(initialState, snapshots = reportSnapshots) {
+  const reports = [];
   const state = {
     ponds: initialState.ponds,
     harvestRecords: initialState.harvestRecords,
@@ -277,7 +279,7 @@ function mountShrimpReports(initialState) {
     if (specifier === '../shared/userError') return { getUserErrorMessage: (_e, fallback) => fallback };
     if (specifier === '../components/alerts/appAlert') return { AppAlert: { alert() {} } };
     if (specifier === '../shared/pondAssignments') return pondAssignments;
-    if (specifier === '../shared/reportSnapshots') return { reportCalculationOptions: () => ({}), buildPondReportSnapshot: (p) => p };
+    if (specifier === '../shared/reportSnapshots') return snapshots;
     if (specifier === '../shared/pondCalculations') return wrappedPondCalculations;
     if (specifier === '../shared/harvestCalculations') return wrappedHarvestCalculations;
     if (specifier === './hooks/useEnterpriseBlocks') return { useEnterpriseBlocks: () => ({ blocks: stableBlocks }) };
@@ -285,7 +287,10 @@ function mountShrimpReports(initialState) {
     if (specifier === '../context/LanguageContext') return { useLanguage: () => ({ t: { actions: { back: 'Back' } }, currentLanguage: 'en' }) };
     if (specifier === './store/pondStore') return storeMock;
     if (specifier === './services/samplingReportExportService') {
-      return { exportSamplingReportPDF: async () => {}, prepareSamplingReportData: () => ({}) };
+      return {
+        prepareSamplingReportData: (...args) => args.at(-1),
+        exportSamplingReportPDF: async (ponds) => { reports.push(ponds); },
+      };
     }
     if (specifier === '../shared/permissions') return permissions;
     if (specifier === './hooks/useFarmDateKey') return { useFarmDateKey: () => state.farmToday };
@@ -309,8 +314,85 @@ function mountShrimpReports(initialState) {
     return tree;
   }
 
-  return { state, counters, resetCounters, render };
+  return { state, counters, resetCounters, render, reports };
 }
+
+const exportButton = (app) => collectNodes(app.render(), n => n.props?.accessibilityRole === 'button')[0].props;
+
+test('growth history shares one harvest index per export and matches full scans after a farm refresh', async () => {
+  const fixture = makeFixture({ pondCount: 2, harvestCount: 2 });
+  const [first] = fixture.harvestRecords;
+  first.date = '2026-06-12T18:00:00Z'; // June 12 sample in UTC, June 13 in Jakarta
+  fixture.harvestRecords.push(
+    { ...first, voided: true, date: 'invalid' },
+    { ...first, cycleId: 'previous', ponds: [{ ...first.ponds[0], cycleId: 'previous' }] },
+  );
+  const indexes = [];
+  const used = [];
+  const app = mountShrimpReports(fixture, {
+    ...reportSnapshots,
+    createReportSnapshotHarvestIndex(...args) {
+      const index = reportSnapshots.createReportSnapshotHarvestIndex(...args);
+      indexes.push(index);
+      return index;
+    },
+    buildPondReportSnapshot(...args) {
+      used.push(args[4]);
+      return reportSnapshots.buildPondReportSnapshot(...args);
+    },
+  });
+  const fullScan = mountShrimpReports(fixture, {
+    ...reportSnapshots,
+    buildPondReportSnapshot: (pond, date, records, zone) =>
+      reportSnapshots.buildPondReportSnapshot(pond, date, records, zone),
+  });
+
+  const corrected = [
+    { ...first, ponds: [{ ...first.ponds[0], biomass: '600' }] },
+    ...fixture.harvestRecords.slice(1),
+  ];
+  for (const [zone, records] of [['Asia/Jakarta', fixture.harvestRecords], ['UTC', fixture.harvestRecords], ['UTC', corrected]]) {
+    for (const screen of [app, fullScan]) {
+      screen.state.company = { ...screen.state.company, timeZone: zone };
+      screen.state.harvestRecords = records;
+      await exportButton(screen).onPress();
+    }
+    assert.equal(indexes.length, app.reports.length);
+    assert.equal(indexes.at(-1)?.timeZone, zone);
+    assert.equal(used.length, 18);
+    assert.ok(used.every(index => index === indexes.at(-1)));
+    assert.deepEqual(app.reports.at(-1), fullScan.reports.at(-1));
+    used.length = 0;
+  }
+  assert.equal(app.reports.length, 3);
+  assert.notDeepEqual(app.reports[0], app.reports[1]);
+  assert.notDeepEqual(app.reports[1], app.reports[2]);
+});
+
+test('empty, short and deselected histories do not build a harvest index', async () => {
+  const fixture = makeFixture({ pondCount: 1, harvestCount: 1 });
+  const [pond] = fixture.ponds;
+  let builds = 0;
+  const app = mountShrimpReports(fixture, {
+    ...reportSnapshots,
+    createReportSnapshotHarvestIndex(...args) {
+      builds++;
+      return reportSnapshots.createReportSnapshotHarvestIndex(...args);
+    },
+  });
+  app.state.ponds = [{ ...pond, samplings: undefined }];
+  await exportButton(app).onPress();
+  assert.deepEqual(app.reports[0][0].samplingHistory, []);
+  app.state.ponds = [{ ...pond, samplings: pond.samplings.slice(0, 3) }];
+  await exportButton(app).onPress();
+  assert.equal(app.reports[1][0].samplingHistory.length, 2);
+  collectNodes(app.render(), n => n.props?.accessibilityRole === 'checkbox')[0].props.onPress();
+  const button = exportButton(app);
+  assert.equal(button.disabled, true);
+  await button.onPress();
+  assert.equal(app.reports.length, 2);
+  assert.equal(builds, 0);
+});
 
 test('shrimp-reports checkbox taps perform 0 metric/DOC/harvest recomputations and keep exact card parity', () => {
   const fixture = makeFixture({ pondCount: 50, harvestCount: 200 });

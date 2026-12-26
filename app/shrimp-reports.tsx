@@ -5,7 +5,12 @@ import { useShallow } from 'zustand/react/shallow';
 import { getUserErrorMessage } from '../shared/userError';
 import { AppAlert as Alert } from '../components/alerts/appAlert';
 import { filterPondRecordsForUser } from '../shared/pondAssignments';
-import { reportCalculationOptions, buildPondReportSnapshot } from '../shared/reportSnapshots';
+import {
+  buildPondReportSnapshot,
+  createReportSnapshotHarvestIndex,
+  reportCalculationOptions,
+  type ReportSnapshotHarvestIndex,
+} from '../shared/reportSnapshots';
 import {
   calculatePondMetricsWithHarvest as calculateReportMetrics,
   calculateSamplingAdg,
@@ -31,6 +36,9 @@ import { useFarmDateKey } from './hooks/useFarmDateKey';
 import { FARM_OPERATIONAL_DAY_ROLLOVER_HOUR } from '../shared/farmDate';
 
 const isAndroid = Platform.OS === 'android';
+
+// With 12,000 past harvests, building the index cost about ten full scans.
+const MIN_GROWTH_ROWS_FOR_HARVEST_INDEX = 12;
 
 interface PondReportCardStats {
   doc: number;
@@ -200,15 +208,21 @@ export default function ShrimpReportsScreen() {
     });
   };
 
-  const transformSamplingData = (pond: Pond) => {
+  const getGrowthSamplings = (pond: Pond) => {
     const operationalSamplings = (pond.samplings || [])
       .filter((sampling) => !isBaselineSampling(sampling))
       .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
-    const growthSamplings = operationalSamplings.filter((sampling) => getSamplingMbw(sampling) > 0);
+    return operationalSamplings.filter((sampling) => getSamplingMbw(sampling) > 0);
+  };
 
+  const transformSamplingData = (
+    pond: Pond,
+    growthSamplings: Pond['samplings'],
+    harvestIndex?: ReportSnapshotHarvestIndex,
+  ) => {
     return growthSamplings
       .map((sampling, index) => {
-        const snapshot = buildPondReportSnapshot(pond, sampling.date, harvestRecords, company?.timeZone);
+        const snapshot = buildPondReportSnapshot(pond, sampling.date, harvestRecords, company?.timeZone, harvestIndex);
         const metricsToDate = calculateReportMetrics(snapshot, company?.timeZone, reportCalculationOptions(snapshot, sampling.date, company?.timeZone));
         const samplingDoc = metricsToDate.doc;
         const currentMbw = getSamplingMbw(sampling);
@@ -241,19 +255,25 @@ export default function ShrimpReportsScreen() {
     }
     setLoading(true);
     try {
-      const selectedPondData = activePonds.filter(p => selectedPonds.has(p.id));
-      const pondDataForPDF = selectedPondData.map(pond => {
+      const selectedPondData = activePonds
+        .filter(pond => selectedPonds.has(pond.id))
+        .map(pond => ({ pond, growthSamplings: getGrowthSamplings(pond) }));
+      const growthCount = selectedPondData.reduce((count, { growthSamplings }) => count + growthSamplings.length, 0);
+      const harvestIndex = growthCount >= MIN_GROWTH_ROWS_FOR_HARVEST_INDEX
+        ? createReportSnapshotHarvestIndex(harvestRecords, company?.timeZone)
+        : undefined;
+      const pondDataForPDF = selectedPondData.map(({ pond, growthSamplings }) => {
         return {
           pondNumber: pond.pondName, supplier: getPondPlSupplier(pond), stockingDate: pond.docStart, area: pond.pondArea, initialStock: pond.initialPopulation,
           density: pond.density,
           latestLabStatus: pond.latestLabStatus,
           isMidcycleBaseline: pond.cycleStartMode === 'midcycle',
           baselineDate: pond.baselineDate,
-          samplingHistory: transformSamplingData(pond),
+          samplingHistory: transformSamplingData(pond, growthSamplings, harvestIndex),
         };
       });
       const reportData = prepareSamplingReportData(company?.companyName || t.shrimpReports?.myFarm || 'My Farm',
-        [...new Set(selectedPondData.map(pond => pond.blockName).filter(Boolean))].join(', ') || 'Selected ponds', user?.name || t.shrimpReports?.unknown || 'Unknown',
+        [...new Set(selectedPondData.map(({ pond }) => pond.blockName).filter(Boolean))].join(', ') || 'Selected ponds', user?.name || t.shrimpReports?.unknown || 'Unknown',
         new Date().toISOString(), `${t.shrimpReports?.cultureCycle || 'Culture Cycle'} ${new Date().getFullYear()}`,
         company?.companyName || t.shrimpReports?.myCompany || 'My Company', pondDataForPDF);
       await exportSamplingReportPDF(reportData, currentLanguage);

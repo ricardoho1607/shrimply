@@ -1,3 +1,4 @@
+import { createActivePondStatusReader } from './activePondStatus';
 import { useFarmDateKey } from '../../hooks/useFarmDateKey';
 import Svg, { Path } from 'react-native-svg';
 import { groupEnterprisePonds } from '../../../shared/enterprisePondRows';
@@ -7,8 +8,8 @@ import { getUserErrorMessage } from '../../../shared/userError';
 import { AppAlert as Alert } from '../../../components/alerts/appAlert';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useRouter } from 'expo-router';
-import { type ReactNode, useMemo, useState } from 'react';
-import { ActivityIndicator, Keyboard, Modal, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, TouchableWithoutFeedback, useWindowDimensions, View } from 'react-native';
+import { type ReactNode, useEffect, useMemo, useState } from 'react';
+import { ActivityIndicator, AppState, Keyboard, Modal, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, TouchableWithoutFeedback, useWindowDimensions, View } from 'react-native';
 import { useAuth } from '../../../context/AuthContext';
 import { localizeAlert, readingLabel } from '../../../shared/enterpriseHealthCopy';
 import { useLanguage } from '../../../context/LanguageContext';
@@ -34,7 +35,6 @@ import {
 } from '../../../shared/enterpriseCycles';
 import { buildEnterpriseCycleAvailability } from '../../../shared/enterpriseCycleAvailability';
 import {
-  buildActiveEnterprisePondStatusMap,
   resolveSelectedEnterprisePond,
   resolveSelectedEnterprisePondStatus,
 } from '../../../shared/enterpriseCycleStatus';
@@ -128,7 +128,7 @@ export default function EnterpriseCycleDashboard({
   const router = useRouter();
   const { t, currentLanguage } = useLanguage();
   const copy = t.enterpriseCycle;
-  const { company } = useAuth();
+  const { company, user } = useAuth();
   const { width } = useWindowDimensions();
   const [measuredWidth, setMeasuredWidth] = useState(0);
   // The board has a 1px border and 12px padding on each side of the grid.
@@ -170,12 +170,27 @@ export default function EnterpriseCycleDashboard({
   const openCycles = useMemo(() => cycles.filter(isEnterpriseCycleOpen), [cycles]);
   const farmDay = useFarmDateKey(timeZone);
   const operationalDay = useFarmDateKey(timeZone, FARM_OPERATIONAL_DAY_ROLLOVER_HOUR);
-  const statusByPond = useMemo(() => buildActiveEnterprisePondStatusMap(
-    activePonds,
-    (pond) => getEnterprisePondStatus(pond, timeZone),
-  // Refresh date-only readings and DOC at farm day boundaries even when data is unchanged.
+  // Keep cached records local to this account and farm.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  ), [activePonds, timeZone, farmDay, operationalDay]);
+  const readStatuses = useMemo(() => createActivePondStatusReader(), [company?.id, user?.uid]);
+  const [statusRevision, setStatusRevision] = useState(0);
+  const activeSnapshot = useMemo(() => readStatuses(activePonds, timeZone),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [readStatuses, activePonds, timeZone, farmDay, operationalDay, statusRevision]);
+  const { statusByPond } = activeSnapshot;
+  useEffect(() => {
+    const update = () => setStatusRevision(value => value + 1);
+    const subscription = AppState.addEventListener('change', state => {
+      if (state === 'active') update();
+    });
+    const delay = activeSnapshot.nextRefreshAt - Date.now();
+    // Distant future readings will be revisited at the next farm day rollover.
+    const timer = delay <= 2_147_483_647 ? setTimeout(update, Math.max(0, delay)) : undefined;
+    return () => {
+      if (timer !== undefined) clearTimeout(timer);
+      subscription.remove();
+    };
+  }, [activeSnapshot]);
   const activePhysicalPondIds = useMemo(() => new Set(ponds
     .filter((pond) => pond.cycleStatus !== 'ended')
     .flatMap((pond) => [pond.physicalPondId, pond.previousCyclePondId].filter((id): id is string => Boolean(id)))), [ponds]);

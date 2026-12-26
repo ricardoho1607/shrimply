@@ -6,12 +6,14 @@ import {
   collectionGroup,
   deleteDoc,
   doc,
+  getCountFromServer,
   getDoc,
   getDocs,
   limit,
   query,
   serverTimestamp,
   updateDoc,
+  waitForPendingWrites,
   where,
   writeBatch,
   type DocumentData,
@@ -652,6 +654,38 @@ const sumAiUsageFromFirestore = async (since: Date) => {
   }
 };
 
+const withInventoryDeadline = async <T>(read: () => Promise<T>, ms: number): Promise<T | null> => {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      read(),
+      new Promise<null>(resolve => { timer = setTimeout(() => resolve(null), ms); }),
+    ]);
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+};
+
+const createInventoryCounter = (fromCache: boolean) => {
+  // Counts ignore local mutations. Share one short write check across the whole page.
+  const canCount = !fromCache && withInventoryDeadline(async () => {
+    await waitForPendingWrites(db);
+    return true;
+  }, 250);
+
+  return async (companyId: string, kind: 'feeds' | 'additives') => {
+    const ref = collection(db, 'companies', companyId, kind);
+    if (await canCount) {
+      const count = await withInventoryDeadline(async () => (await getCountFromServer(ref)).data().count, 5000);
+      if (count !== null) return count;
+    }
+    // Keep the SDK's local/cache behavior and the original per-collection error default.
+    return getDocs(ref).then(snapshot => snapshot.size).catch(() => 0);
+  };
+};
+
 const sumCompanyAiUsage = async (companyId: string) => {
   try {
     const snapshot = await getDocs(collection(db, 'companies', companyId, 'aiUsage'));
@@ -691,6 +725,7 @@ export const getFirestoreOverviewMetrics = async (periodDays: 7 | 30 = 7): Promi
     getDocs(collection(db, 'companies')),
   ]);
 
+  const countInventory = createInventoryCounter(usersSnapshot.metadata?.fromCache || companiesSnapshot.metadata?.fromCache);
   const usersById = new Map<string, Record<string, unknown>>();
   const dailyNewUsers = new Map<string, number>();
   const roleBreakdown: Record<string, number> = {};
@@ -732,12 +767,12 @@ export const getFirestoreOverviewMetrics = async (periodDays: 7 | 30 = 7): Promi
 
   const companies: CompanyOverviewItem[] = await Promise.all(companiesSnapshot.docs.map(async (companyDoc) => {
     const company = companyDoc.data();
-    const [pondsSnapshot, physicalPondsSnapshot, cyclesSnapshot, feedsSnapshot, additivesSnapshot, aiRequestCount] = await Promise.all([
+    const [pondsSnapshot, physicalPondsSnapshot, cyclesSnapshot, feedItemCount, additiveItemCount, aiRequestCount] = await Promise.all([
       getDocs(collection(db, 'companies', companyDoc.id, 'ponds')).catch(() => ({ docs: [], size: 0 })),
       getDocs(collection(db, 'companies', companyDoc.id, 'physicalPonds')).catch(() => ({ docs: [], size: 0 })),
       getDocs(collection(db, 'companies', companyDoc.id, 'cycles')).catch(() => ({ docs: [] })),
-      getDocs(collection(db, 'companies', companyDoc.id, 'feeds')).catch(() => ({ size: 0 })),
-      getDocs(collection(db, 'companies', companyDoc.id, 'additives')).catch(() => ({ size: 0 })),
+      countInventory(companyDoc.id, 'feeds'),
+      countInventory(companyDoc.id, 'additives'),
       sumCompanyAiUsage(companyDoc.id),
     ]);
 
@@ -777,8 +812,8 @@ export const getFirestoreOverviewMetrics = async (periodDays: 7 | 30 = 7): Promi
       activePondCount,
       inactivePondCount,
       activeCycleCount,
-      feedItemCount: feedsSnapshot.size,
-      additiveItemCount: additivesSnapshot.size,
+      feedItemCount,
+      additiveItemCount,
       aiRequestCount,
       createdAt: toIso(company.createdAt),
     };
@@ -1208,6 +1243,7 @@ export const getFirestoreDetailedFarms = async (): Promise<DetailedFarm[]> => {
     getDocs(collection(db, 'companies')),
   ]);
 
+  const countInventory = createInventoryCounter(usersSnapshot.metadata?.fromCache || companiesSnapshot.metadata?.fromCache);
   const usersById = new Map<string, Record<string, unknown>>();
   usersSnapshot.forEach((docSnap) => {
     usersById.set(docSnap.id, { id: docSnap.id, ...docSnap.data() });
@@ -1219,12 +1255,12 @@ export const getFirestoreDetailedFarms = async (): Promise<DetailedFarm[]> => {
       const companyId = companyDoc.id;
       const location = getLocation(company);
 
-      const [pondsSnap, physicalPondsSnap, cyclesSnap, feedsSnap, additivesSnap, aiUsage] = await Promise.all([
+      const [pondsSnap, physicalPondsSnap, cyclesSnap, feedItemCount, additiveItemCount, aiUsage] = await Promise.all([
         getDocs(collection(db, 'companies', companyId, 'ponds')).catch(() => ({ docs: [] })),
         getDocs(collection(db, 'companies', companyId, 'physicalPonds')).catch(() => ({ docs: [] })),
         getDocs(collection(db, 'companies', companyId, 'cycles')).catch(() => ({ docs: [] })),
-        getDocs(collection(db, 'companies', companyId, 'feeds')).catch(() => ({ size: 0 })),
-        getDocs(collection(db, 'companies', companyId, 'additives')).catch(() => ({ size: 0 })),
+        countInventory(companyId, 'feeds'),
+        countInventory(companyId, 'additives'),
         sumCompanyAiUsage(companyId),
       ]);
 
@@ -1336,8 +1372,8 @@ export const getFirestoreDetailedFarms = async (): Promise<DetailedFarm[]> => {
         totalAreaM2,
         activeCycleCount,
         teamMembersCount: team.length,
-        feedItemCount: feedsSnap.size,
-        additiveItemCount: additivesSnap.size,
+        feedItemCount,
+        additiveItemCount,
         aiRequestCount: aiUsage,
         ponds,
         team,

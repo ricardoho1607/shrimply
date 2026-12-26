@@ -12,6 +12,7 @@ const {
   resolveSelectedEnterprisePond,
   resolveSelectedEnterprisePondStatus,
 } = require('./enterpriseCycleStatus.ts');
+const { createActivePondStatusReader } = require('../app/components/enterprise/activePondStatus.ts');
 const { groupEnterprisePonds } = require('./enterprisePondRows.ts');
 const { getFarmDateKey } = require('./farmDate.ts');
 const { getWebPondStatus } = require('../web/src/lib/webPondOverview.ts');
@@ -320,7 +321,11 @@ for (const config of [
     assert.deepEqual(activePonds.map((p) => p.id), ['active-1']);
 
     // Startup: only active ponds are evaluated.
-    const statusByPond = evalMemo(config.file, 'statusByPond', { ...sharedBindings, activePonds });
+    const memoName = config.name === 'mobile' ? 'activeSnapshot' : 'statusByPond';
+    const snapshot = evalMemo(config.file, memoName, {
+      ...sharedBindings, activePonds, readStatuses: createActivePondStatusReader(trackedStatus),
+    });
+    const statusByPond = config.name === 'mobile' ? snapshot.statusByPond : snapshot;
     assert.deepEqual(calledFor, ['active-1']);
     assert.equal(statusByPond.size, 1);
     assert.equal(statusByPond.has('ended-1'), false);
@@ -369,7 +374,7 @@ for (const config of [
     assert.equal(calledFor.length, countBeforeDrop);
 
     // Verify dependency arrays keep timeZone, farmDay, and operationalDay refreshes intact.
-    const statusMemo = extractMemo(config.file, 'statusByPond');
+    const statusMemo = extractMemo(config.file, memoName);
     const selectedMemo = extractMemo(config.file, 'selectedStatus');
     for (const dep of ['activePonds', 'timeZone', 'farmDay', 'operationalDay']) {
       assert.ok(statusMemo.depsText.includes(dep), `${config.file} statusByPond missing dep ${dep}`);
@@ -383,3 +388,169 @@ for (const config of [
     }
   });
 }
+
+test('an incremental edit refreshes only the changed active pond in the mobile dashboard', () => {
+  const file = 'app/components/enterprise/EnterpriseCycleDashboard.tsx';
+  const { mergeIncrementalCollectionWithDiff } = require('./incrementalSync.ts');
+  const ponds = [makePond('a'), makePond('b')];
+  const edited = makePond('b', { samplings: [{ date: TODAY, doMorning: 1 }] });
+  const next = mergeIncrementalCollectionWithDiff(ponds, [edited]).items;
+  assert.strictEqual(next[0], ponds[0]);
+  const calls = [];
+  const compute = (pond, zone) => {
+    calls.push(pond.id);
+    return getEnterprisePondStatus(pond, zone, NOW);
+  };
+  const readStatuses = evalMemo(file, 'readStatuses', {
+    createActivePondStatusReader: () => createActivePondStatusReader(compute),
+  });
+  const deps = extractMemo(file, 'readStatuses').depsText;
+  assert.match(deps, /company\?\.id/);
+  assert.match(deps, /user\?\.uid/);
+  const refresh = (activePonds) => evalMemo(file, 'activeSnapshot', {
+    activePonds, readStatuses, timeZone: TIME_ZONE,
+  }).statusByPond;
+  refresh(ponds);
+  const statuses = refresh(next);
+  assert.deepEqual(calls, ['a', 'b', 'b']);
+  assert.deepEqual(statuses.get('b'), getEnterprisePondStatus(edited, TIME_ZONE, NOW));
+});
+
+function parityReader() {
+  const calls = [];
+  const read = createActivePondStatusReader((pond, zone, now) => {
+    calls.push(pond.id);
+    return getEnterprisePondStatus(pond, zone, now);
+  });
+  return (ponds, when, expectedCalls, zone = TIME_ZONE) => {
+    calls.length = 0;
+    const now = new Date(when);
+    const snapshot = read(ponds, zone, now);
+    assert.deepEqual(snapshot.statusByPond, buildActiveEnterprisePondStatusMap(
+      ponds, pond => getEnterprisePondStatus(pond, zone, now),
+    ));
+    assert.deepEqual(calls, expectedCalls);
+    return snapshot;
+  };
+}
+
+test('mobile status expires after exactly 24h, activates future fields and handles a backwards clock', () => {
+  const read = parityReader();
+  const measuredAt = '2026-12-24T05:00:00Z';
+  const old = makePond('old', { samplings: [{ date: '2026-12-24', measuredAt, doMorning: 1.1 }] });
+  const future = makePond('future', { samplings: [{
+    date: TODAY, doMorning: 1.2, phMorning: 7.9,
+    observedAtByField: { doMorning: new Date(+NOW + 2).toISOString(), phMorning: NOW.toISOString() },
+  }] });
+  const ponds = [old, future, makePond('untouched')];
+  const initial = read(ponds, NOW, ['old', 'future', 'untouched']);
+  assert.equal(initial.statusByPond.get('old').risk, 'high-risk');
+  assert.equal(initial.nextRefreshAt, +NOW + 1);
+  const expired = read(ponds, +NOW + 1, ['old']);
+  assert.equal(expired.statusByPond.get('old').risk, 'unknown');
+  assert.deepEqual(expired.statusByPond.get('future').missing, ['DO']);
+  assert.equal(expired.nextRefreshAt, +NOW + 2);
+  const active = read(ponds, +NOW + 2, ['future']);
+  assert.equal(active.statusByPond.get('future').risk, 'high-risk');
+  read(ponds, +NOW + 3, []);
+  read(ponds, NOW, ['old', 'future']);
+});
+
+test('mobile status follows independent future feed, lab, mortality and sampling clocks', () => {
+  const read = parityReader();
+  const after = ms => new Date(+NOW + ms).toISOString();
+  const ponds = [
+    makePond('feed', { samplings: [{ date: TODAY, feedData: {
+      totalDailyFeed: '30', feedingResponse: 'weak', measuredAt: after(1),
+    } }] }),
+    makePond('lab', {
+      samplings: [{ date: TODAY, doMorning: 3.8 }],
+      latestLabStatus: { byType: { water_quality: {
+        reportType: 'water_quality', sampleDate: TODAY, status: 'warning',
+        metrics: { schemaVersion: 2, waterQuality: { date: TODAY, measuredAt: after(2), tanMgL: 1.2 } },
+      } } },
+    }),
+    makePond('mortality', { mortalityRecords: [{
+      date: TODAY, count: 2000, observationType: 'estimated_total', observedAt: after(3),
+    }] }),
+    makePond('sample', { samplings: [{ date: TODAY, observedAt: { toDate: () => new Date(after(4)) }, doMorning: 1 }] }),
+  ];
+  const initial = read(ponds, NOW, ponds.map(p => p.id));
+  assert.equal(initial.nextRefreshAt, +NOW + 1);
+  const feed = read(ponds, after(1), ['feed']);
+  assert.ok(feed.statusByPond.get('feed').warnings.some(w => w.code === 'weak_appetite'));
+  const lab = read(ponds, after(2), ['lab']);
+  assert.ok(lab.statusByPond.get('lab').warnings.some(w => w.code === 'low_do_high_tan'));
+  read(ponds, after(3), ['mortality']);
+  read(ponds, after(4), ['sample']);
+});
+
+test('mobile status refreshes at farm midnight, operational rollover, timezone and account changes', () => {
+  const ponds = [makePond('a')];
+  const read = parityReader();
+  const start = read(ponds, '2026-12-25T16:59:59.999Z', ['a']);
+  const midnight = read(ponds, '2026-12-25T17:00:00Z', ['a']);
+  assert.notDeepEqual(midnight.statusByPond.get('a').missing, start.statusByPond.get('a').missing);
+  read(ponds, '2026-12-25T19:59:59.999Z', []);
+  const rollover = read(ponds, '2026-12-25T20:00:00Z', ['a']);
+  assert.equal(rollover.statusByPond.get('a').doc, midnight.statusByPond.get('a').doc + 1);
+  read(ponds, '2026-12-25T20:00:00Z', ['a'], 'Asia/Singapore');
+  parityReader()(ponds, '2026-12-25T20:00:00Z', ['a'], 'Asia/Singapore');
+});
+
+test('mobile status tracks offline edits, partial snapshots, reconnect and ended cycles with the same IDs', () => {
+  const { applyPendingPondChanges } = require('./offlineWorkspace.ts');
+  const read = parityReader();
+  const ponds = [makePond('a'), makePond('b', { cycleStatus: undefined })];
+  read(ponds, NOW, ['a', 'b']);
+  const offline = applyPendingPondChanges(ponds, [{
+    type: 'sampling', action: 'update', pondId: 'a', samplingId: 'a-s1',
+    data: { ...ponds[0].samplings[0], doMorning: 1.2 },
+  }]);
+  assert.equal(read(offline, NOW, ['a']).statusByPond.get('a').risk, 'high-risk');
+  read([offline[1]], NOW, []);
+  read([], NOW, []);
+  const restored = structuredClone(ponds);
+  assert.equal(read(restored, NOW, ['a', 'b']).statusByPond.get('a').risk, 'stable');
+  read([{ ...restored[0], cycleStatus: 'ended' }, restored[1]], NOW, []);
+});
+
+test('mobile dashboard schedules the next evidence change, refreshes on resume and cleans up', () => {
+  const file = 'app/components/enterprise/EnterpriseCycleDashboard.tsx';
+  const { sourceText, depsText } = extractMemo(file, 'activeSnapshot');
+  assert.match(depsText, /statusRevision/);
+  const source = ts.createSourceFile(file, sourceText, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  let effect;
+  function visit(node) {
+    if (ts.isCallExpression(node) && node.expression.getText(source) === 'useEffect'
+        && node.arguments[1]?.getText(source).includes('activeSnapshot')) effect = node.arguments[0];
+    ts.forEachChild(node, visit);
+  }
+  visit(source);
+  const js = ts.transpileModule(`(${effect.getText(source)})`, {
+    compilerOptions: { target: ts.ScriptTarget.ES2022 },
+  }).outputText;
+  let revision = 0, listener, timer;
+  const subscribe = vm.runInNewContext(js, {
+    activeSnapshot: { nextRefreshAt: +NOW + 1 },
+    Date: { now: () => +NOW },
+    setStatusRevision: update => { revision = update(revision); },
+    AppState: { addEventListener: (event, callback) => {
+      assert.equal(event, 'change');
+      listener = callback;
+      return { remove: () => { listener = null; } };
+    } },
+    setTimeout: (callback, delay) => { timer = { callback, delay }; return timer; },
+    clearTimeout: id => { assert.equal(id, timer); timer = null; },
+  });
+  const cleanup = subscribe();
+  assert.equal(timer.delay, 1);
+  timer.callback();
+  listener('background');
+  assert.equal(revision, 1);
+  listener('active');
+  assert.equal(revision, 2);
+  cleanup();
+  assert.equal(timer, null);
+  assert.equal(listener, null);
+});

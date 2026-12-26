@@ -156,6 +156,23 @@ function getSelectableFeedOptions(
       (!allAllocatedFeedIds.includes(feed.id) && isFeedStocked(feed)),
   );
 }
+
+function createLatestFeedLookup() {
+  // Snapshots replace pond objects. Read only visible ponds and reuse misses too.
+  const cache = new WeakMap<Pond, (FeedData & { date: string }) | undefined>();
+  return (pond: Pond) => {
+    if (cache.has(pond)) return cache.get(pond);
+    const logs = (pond.samplings || [])
+      .filter(s => s.feedData)
+      .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+    const latest = logs[0]?.feedData
+      ? { ...logs[0].feedData, date: logs[0].date }
+      : undefined;
+    cache.set(pond, latest);
+    return latest;
+  };
+}
+
 export default function FeedRecordsPage() {
   const { scope } = useCompanyId();
   return <FeedRecordsContent key={scope || 'signed-out'} />;
@@ -497,15 +514,7 @@ function FeedRecordsContent() {
     .slice()
     .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()), [selectedPondForHistory]);
 
-  const getLatestFeed = (pond: Pond) => {
-    const logs = (pond.samplings || [])
-      .filter(s => s.feedData)
-      .slice()
-      .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
-    return logs[0]?.feedData
-      ? { ...logs[0].feedData, date: logs[0].date }
-      : undefined;
-  };
+  const getLatestFeed = useMemo(() => createLatestFeedLookup(), []);
 
   const formAllocationTotal = sumFeedAllocations(formData.feedAllocations.map((allocation) => ({
     inventoryFeedId: allocation.inventoryFeedId,
