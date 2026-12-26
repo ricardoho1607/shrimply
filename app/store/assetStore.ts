@@ -18,6 +18,7 @@ import {
   persistOfflineCollection,
   requestOfflineMutationFlush,
   saveDurableMutation,
+  subscribeToAssetUploads,
 } from '../services/offlineWorkspace';
 
 export type AssetCategory = 'Equipment' | 'Infrastructure' | 'Vehicles' | 'Tools' | 'Technology';
@@ -413,7 +414,20 @@ export const useAssetStore = create<AssetStore>((set, get) => ({
         unsubscribeFn();
         return () => undefined;
       }
-      set({ unsubscribe: unsubscribeFn });
+      const stopUploads = subscribeToAssetUploads((mutation, urls) => {
+        if (mutation.userId !== userId || mutation.companyId !== companyId || initializationVersion !== assetInitializationVersion) return;
+        const uploaded = (path: string) => urls.get(path) ?? path;
+        set(state => ({
+          assets: state.assets.map(asset => asset.id !== mutation.path[1] ? asset : {
+            ...asset,
+            photos: asset.photos.map(uploaded),
+            maintenanceHistory: asset.maintenanceHistory.map(entry => ({
+              ...entry, photos: (entry.photos ?? []).map(uploaded),
+            })),
+          }),
+        }));
+      });
+      set({ unsubscribe: () => { stopUploads(); unsubscribeFn(); } });
       return makeRelease(companyId, userId);
     } catch (error) {
       if (initializationVersion === assetInitializationVersion) {

@@ -6,7 +6,7 @@ const test = require('node:test');
 const source = fs.readFileSync(path.join(__dirname, 'page.tsx'), 'utf8');
 
 test('financial reports replaces all-time with an applied custom date range', () => {
-  assert.match(source, /const PERIOD_OPTIONS = \['Today', 'This Week', 'This Month', 'This Year', 'Custom'\]/);
+  assert.match(source, /const PERIOD_OPTIONS = \['Today', 'Last 7 Days', 'This Month', 'This Year', 'Custom'\]/);
   assert.match(source, /const \[customDateRange, setCustomDateRange\]/);
   assert.match(source, /selectedPeriod === 'Custom' && customDateRange/);
   assert.match(source, /setSelectedPeriod\('Custom'\)/);

@@ -30,22 +30,6 @@ export const useDataBackup = () => {
     }
   }, [user?.uid, company]);
 
-  // Legacy restore method
-  const legacyRestore = useCallback(async () => {
-    if (!user?.uid || !company?.id) {
-      throw new Error('User and company must be available for restore');
-    }
-
-    try {
-      console.log('Legacy restore triggered for company:', company.id);
-      // Real-time sync handles this automatically through listeners
-      return Promise.resolve();
-    } catch (error) {
-      console.error('Legacy restore failed:', error);
-      throw error;
-    }
-  }, [user?.uid, company]);
-
   // Format last sync time for display
   const getLastSyncDisplay = useCallback(() => {
     if (!firebaseSync.syncStatus.lastSync) return 'Never';
@@ -64,7 +48,7 @@ export const useDataBackup = () => {
   return {
     // Legacy methods (for backward compatibility)
     manualBackup: legacyBackup,
-    manualRestore: legacyRestore,
+    manualRestore: firebaseSync.manualRestore,
     
     // Real-time sync status and controls
     syncStatus: firebaseSync.syncStatus,
@@ -89,7 +73,7 @@ export const useDataBackup = () => {
 
     // Legacy properties (keep for compatibility with existing code)
     isBackingUp: false,
-    isRestoring: false,
+    isRestoring: firebaseSync.isRestoring,
     lastBackupTime: firebaseSync.syncStatus.lastSync?.getTime(),
     lastBackupDisplay: getLastSyncDisplay(),
   };

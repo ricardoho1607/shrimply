@@ -179,3 +179,35 @@ test("company deletion cancellation allows any owner or co-owner to cancel pendi
   assert.equal(nonOwnerCancel.reason, "not-an-owner-or-co-owner");
 });
 
+
+test("team callable validates emails and creates invites only for authorized members", async () => {
+  const { loadModule } = require("../scripts/test-module.cjs");
+  const created = [];
+  const db = {
+    collection: name => ({ doc: id => ({ name, id }), where: () => ({ name }) }),
+    runTransaction: run => run({
+      get: ref => ref.name === "companyInvites" ? { docs: [] } : {
+        id: ref.id, exists: true,
+        data: () => ref.name === "companies" ? { ownerId: "owner" } : { companyId: "farm" },
+      },
+      create: (ref, record) => created.push({ ref, record }),
+    }),
+  };
+  const firestore = Object.assign(() => db, { Timestamp: { fromMillis: ms => ms } });
+  const { acceptCompanyInvite } = loadModule("functions/teamAccess.js", {
+    "./firebaseAdmin": { firestore },
+    "./shared/guardedCallable": { onCall: run => ({ run }) },
+  });
+  const invite = (email, uid = "owner") => acceptCompanyInvite.run({
+    auth: { uid, token: { email_verified: true, email: "owner@example.com" } },
+    data: { operation: "createCompanyInvite", companyId: "farm", email, role: "manager" },
+  });
+  for (const email of ["bad", "a@@example.com", "a@b", "a b@example.com", ["a@example.com"]]) {
+    await assert.rejects(invite(email), { code: "invalid-argument" });
+  }
+  await assert.rejects(invite("a@example.com", "outsider"), { code: "permission-denied" });
+  const result = await invite("  Manager+Team@Example.com ");
+  assert.equal(created.length, 1);
+  assert.equal(created[0].record.emailNormalized, "manager+team@example.com");
+  assert.equal(created[0].ref.id, hashInviteToken(result.inviteToken));
+});

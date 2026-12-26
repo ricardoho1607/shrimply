@@ -37,7 +37,7 @@ import { buildProductionAllocation, getActiveExpensePonds, getPlExpensePonds, pr
 import { getFinanceAllocationCopy, productionExpenseLabel } from '../shared/financeAllocationCopy';
 import { hasFarmPermission } from '../shared/permissions';
 
-const PERIOD_OPTIONS = ['Today', 'This Week', 'This Month', 'All Time'] as const;
+const PERIOD_OPTIONS = ['Today', 'Last 7 Days', 'This Month', 'All Time'] as const;
 const conciseFinanceDescription = (value: string) => value
   .replace(/\s*\(Batch:[^)]+\)/gi, '')
   .replace(/\s+/g, ' ')
@@ -367,7 +367,7 @@ function FinanceWorkspace({ goBack }: { goBack: () => void }) {
   const getTranslatedPeriod = (period: typeof PERIOD_OPTIONS[number]) => {
     switch (period) {
       case 'Today': return t.finance?.today || 'Today';
-      case 'This Week': return t.finance?.thisWeek || 'This Week';
+      case 'Last 7 Days': return t.finance?.thisWeek || 'Last 7 Days';
       case 'This Month': return t.finance?.thisMonth || 'This Month';
       case 'All Time': return t.finance?.allTime || 'All Time';
       default: return period;
@@ -602,7 +602,7 @@ function FinanceWorkspace({ goBack }: { goBack: () => void }) {
   const getFilteredData = useCallback(<T extends { date: string; category?: string; cycleId?: string; amount: number; pondAllocations?: ExpenseAllocationLink[] }>(data: T[], useCategory = true) => {
     const period = selectedPeriod === 'Today'
       ? 'today'
-      : selectedPeriod === 'This Week'
+      : selectedPeriod === 'Last 7 Days'
         ? 'week'
         : selectedPeriod === 'This Month'
           ? 'month'

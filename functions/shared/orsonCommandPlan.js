@@ -967,23 +967,24 @@ async function planCommands({
             previous?.source === "treatmentMixProduction"
           )
             fail("Correct this source through its original workflow.");
-          const delta = v.quantity - Number(previous?.quantity || 0);
+          const previousQuantity = previous ? numeric(previous.quantity, "Previous usage quantity") : 0;
+          const delta = v.quantity - previousQuantity;
           if (delta > available) fail("Insufficient inventory stock.");
-          const unitPrice =
-            delta < 0
-              ? getUsageReturnCost([previous], -delta).unitPrice
-              : cost / available;
+          // Older records only store unitPrice. Recover their value before pricing the change.
+          const original = previous ? getUsageReturnCost([previous], previousQuantity) : null;
+          const unitPrice = delta > 0 ? cost / available : original.unitPrice;
           if (!Number.isFinite(unitPrice) || unitPrice <= 0)
             fail("Inventory cost is missing.");
           basis.push({ previous, unitPrice });
           row.before = previous || {};
+          const totalCost = (original?.totalCost ?? 0) + delta * unitPrice;
           const usage = {
             ...previous,
             id: previous?.id || generatedId,
             date: c.date,
             quantity: v.quantity,
-            unitPrice,
-            totalCost: Number(previous?.totalCost || 0) + delta * unitPrice,
+            unitPrice: totalCost / v.quantity,
+            totalCost,
             pondId: pond.id,
             ...cycleKeys(pond),
             notes: v.notes || "",

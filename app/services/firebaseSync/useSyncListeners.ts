@@ -4,6 +4,7 @@ import {
   onSnapshot,
   orderBy,
   query,
+  type SnapshotMetadata,
   Timestamp,
   where,
 } from 'firebase/firestore';
@@ -26,7 +27,7 @@ import {
 } from '../../../shared/offlineWorkspace';
 import { createFirebaseSyncListenerOwner } from '../../hooks/firebaseSyncListenerOwner';
 import { FarmCycle, HarvestRecord, normalizePondLifecycle, PhysicalPond, Pond, usePondStore } from '../../store/pondStore';
-import { scheduleFarmCacheFreshnessPersist, scheduleFarmCachePersist } from '../farmCache';
+import { flushFarmCachePersist, scheduleFarmCacheFreshnessPersist, scheduleFarmCachePersist } from '../farmCache';
 import { listOfflineMutations } from '../offlineWorkspace';
 import { applyPendingEntityChanges, applyPendingPhysicalPondChanges } from './syncReconciliation';
 import type { PendingChange, SyncRuntime } from './syncTypes';
@@ -71,10 +72,20 @@ const getCachedOfflineMutations = async (
   return mutations;
 };
 
-export function useSyncListeners({ activeCompanyId, user, setSyncStatus }: SyncRuntime, { pendingChangesRef, pendingStorageReady }: SyncQueue) {
+interface RestoreRequest {
+  resolve: () => void;
+  reject: (error: unknown) => void;
+}
+
+export function useSyncListeners(
+  { activeCompanyId, user, setSyncStatus, isOnlineRef }: SyncRuntime,
+  { pendingChangesRef, pendingStorageReady, pendingStorageKey, pendingIdentityRef }: SyncQueue,
+) {
+  const restoring = useRef<RestoreRequest | null>(null);
+  const [isRestoring, setIsRestoring] = useState(false);
   const [listenerOwner] = useState(createFirebaseSyncListenerOwner);
   const initialLoadComplete = useRef(false);
-  const setupRealtimeListeners = useCallback((userId: string, companyId: string) => {
+  const setupRealtimeListeners = useCallback((userId: string, companyId: string, restore?: RestoreRequest) => {
     let active = true;
     invalidateOfflineMutationsCache(userId, companyId);
     let cyclesAuthoritative = false;
@@ -86,6 +97,8 @@ export function useSyncListeners({ activeCompanyId, user, setSyncStatus }: SyncR
       const state = usePondStore.getState();
       return active && state.currentCompanyId === companyId && state.farmCacheUserId === userId;
     };
+    const canApplySnapshot = (metadata: SnapshotMetadata) =>
+      isActiveFarmIdentity() && (!restore || (!metadata.fromCache && !metadata.hasPendingWrites));
     const initialState = usePondStore.getState();
     let hasPersistedFullCache = initialState.currentCompanyId === companyId
       && initialState.farmCacheUserId === userId
@@ -95,6 +108,8 @@ export function useSyncListeners({ activeCompanyId, user, setSyncStatus }: SyncR
     const persistCurrentFarmSnapshot = (fromCache: boolean, syncedAt?: number) => {
       const state = usePondStore.getState();
       if (!isActiveFarmIdentity()) return;
+      // Do not mark a partial restore as a fresh full cache.
+      if (restore && !(cyclesAuthoritative && physicalPondsAuthoritative && pondsAuthoritative && harvestAuthoritative)) return;
       hasPersistedFullCache = true;
       scheduleFarmCachePersist(
         userId,
@@ -102,10 +117,14 @@ export function useSyncListeners({ activeCompanyId, user, setSyncStatus }: SyncR
         state,
         fromCache ? state.lastFarmCacheUpdate : (syncedAt ?? Date.now()),
       );
+      if (restore) {
+        restore.resolve();
+        restore = undefined;
+      }
     };
     const persistFreshnessUpdate = (syncedAt: number) => {
       if (!isActiveFarmIdentity()) return;
-      if (!hasPersistedFullCache) {
+      if (restore || !hasPersistedFullCache) {
         persistCurrentFarmSnapshot(false, syncedAt);
         return;
       }
@@ -119,7 +138,7 @@ export function useSyncListeners({ activeCompanyId, user, setSyncStatus }: SyncR
     };
     try {
       const canUseDeltaPrimitives = typeof where === 'function' && typeof Timestamp?.fromMillis === 'function';
-      const isWarmCache = canUseDeltaPrimitives
+      const isWarmCache = !restore && canUseDeltaPrimitives
         && initialState.currentCompanyId === companyId
         && initialState.farmCacheUserId === userId;
       const cyclesDeltaCursor = isWarmCache
@@ -152,7 +171,7 @@ export function useSyncListeners({ activeCompanyId, user, setSyncStatus }: SyncR
       const unsubscribeCycles = onSnapshot(cyclesQuery, { includeMetadataChanges: true },
         (snapshot) => {
           try {
-            if (!isActiveFarmIdentity()) return;
+            if (!canApplySnapshot(snapshot.metadata)) return;
             const serverCycles: FarmCycle[] = [];
             snapshot.forEach(doc => {
               const data = doc.data();
@@ -234,11 +253,13 @@ export function useSyncListeners({ activeCompanyId, user, setSyncStatus }: SyncR
               persistFreshnessUpdate(syncedAt);
             }
           } catch (error) {
+            restore?.reject(error);
             console.error('Error processing cycles snapshot:', error);
             setSyncStatus(prev => ({ ...prev, error: 'Error processing cycle data' }));
           }
         },
         (error) => {
+          restore?.reject(error);
           console.error('Error listening to cycles:', error);
           setSyncStatus(prev => ({ ...prev, error: 'Unable to sync cycle data' }));
         }
@@ -259,7 +280,7 @@ export function useSyncListeners({ activeCompanyId, user, setSyncStatus }: SyncR
       const unsubscribePhysicalPonds = onSnapshot(physicalPondsQuery, { includeMetadataChanges: true },
         (snapshot) => {
           try {
-            if (!isActiveFarmIdentity()) return;
+            if (!canApplySnapshot(snapshot.metadata)) return;
             const serverPhysicalPonds: PhysicalPond[] = [];
             snapshot.forEach(doc => {
               const data = doc.data();
@@ -331,11 +352,13 @@ export function useSyncListeners({ activeCompanyId, user, setSyncStatus }: SyncR
               persistFreshnessUpdate(syncedAt);
             }
           } catch (error) {
+            restore?.reject(error);
             console.error('Error processing physical ponds snapshot:', error);
             setSyncStatus(prev => ({ ...prev, error: 'Error processing physical pond data' }));
           }
         },
         (error) => {
+          restore?.reject(error);
           console.error('Error listening to physical ponds:', error);
           setSyncStatus(prev => ({ ...prev, error: 'Unable to sync physical pond data' }));
         }
@@ -358,7 +381,7 @@ export function useSyncListeners({ activeCompanyId, user, setSyncStatus }: SyncR
         async (snapshot) => {
           const version = ++pondSnapshotVersion;
           try {
-            if (!isActiveFarmIdentity()) return;
+            if (!canApplySnapshot(snapshot.metadata)) return;
             const serverPonds: Pond[] = [];
 
             snapshot.forEach(doc => {
@@ -485,11 +508,13 @@ export function useSyncListeners({ activeCompanyId, user, setSyncStatus }: SyncR
 
             setSyncStatus(prev => ({ ...prev, lastSync: new Date(), error: pendingChangesRef.current.length ? prev.error : undefined }));
           } catch (error) {
+            restore?.reject(error);
             console.error('Error processing ponds snapshot:', error);
             setSyncStatus(prev => ({ ...prev, error: 'Error processing pond data' }));
           }
         },
         (error) => {
+          restore?.reject(error);
           console.error('Error listening to ponds:', error);
           setSyncStatus(prev => ({ ...prev, error: 'Unable to sync pond data' }));
         }
@@ -506,7 +531,7 @@ export function useSyncListeners({ activeCompanyId, user, setSyncStatus }: SyncR
       const unsubscribeHarvest = onSnapshot(harvestQuery, { includeMetadataChanges: true },
         (snapshot) => {
           try {
-            if (!isActiveFarmIdentity()) return;
+            if (!canApplySnapshot(snapshot.metadata)) return;
             const serverHarvestRecords: HarvestRecord[] = [];
 
             snapshot.forEach(doc => {
@@ -550,11 +575,13 @@ export function useSyncListeners({ activeCompanyId, user, setSyncStatus }: SyncR
             }
             console.log(`Received ${serverHarvestRecords.length} harvest records from server`);
           } catch (error) {
+            restore?.reject(error);
             console.error('Error processing harvest records snapshot:', error);
             setSyncStatus(prev => ({ ...prev, error: 'Error processing harvest data' }));
           }
         },
         (error) => {
+          restore?.reject(error);
           console.error('Error listening to harvest records:', error);
           setSyncStatus(prev => ({ ...prev, error: 'Unable to sync harvest data' }));
         }
@@ -562,6 +589,7 @@ export function useSyncListeners({ activeCompanyId, user, setSyncStatus }: SyncR
       newUnsubscribeCallbacks.push(unsubscribeHarvest);
       if (__DEV__) console.log('[FirebaseSync] harvestRecords listener attached');
     } catch (error) {
+      restore?.reject(error);
       active = false;
       newUnsubscribeCallbacks.splice(0).forEach((unsubscribe) => unsubscribe());
       console.error('Error setting up Firebase listeners:', error);
@@ -586,6 +614,7 @@ export function useSyncListeners({ activeCompanyId, user, setSyncStatus }: SyncR
     listenerOwner.start(activeCompanyId, () => setupRealtimeListeners(user.uid, activeCompanyId));
 
     return () => {
+      restoring.current?.reject(new Error('Farm changed during restore.'));
       const didStop = listenerOwner.stop(activeCompanyId);
       if (didStop) {
         initialLoadComplete.current = false;
@@ -594,4 +623,42 @@ export function useSyncListeners({ activeCompanyId, user, setSyncStatus }: SyncR
     };
   }, [activeCompanyId, listenerOwner, pendingStorageReady, setupRealtimeListeners, user?.uid]);
 
+  const manualRestore = useCallback(async () => {
+    const companyId = activeCompanyId;
+    const uid = user?.uid;
+    const state = usePondStore.getState();
+    if (!uid || !companyId || !isOnlineRef.current || !pendingStorageReady || !pendingStorageKey
+      || pendingIdentityRef.current !== pendingStorageKey || listenerOwner.getActiveCompanyId() !== companyId
+      || state.currentCompanyId !== companyId || state.farmCacheUserId !== uid || restoring.current) {
+      throw new Error('Farm sync is not ready for restore.');
+    }
+
+    // Reuse the normal snapshot handlers so queued edits are applied on top of server data.
+    setIsRestoring(true);
+    let timeout: ReturnType<typeof setTimeout> | undefined;
+    try {
+      await new Promise<void>((resolve, reject) => {
+        const request = { resolve, reject };
+        restoring.current = request;
+        timeout = setTimeout(() => reject(new Error('Cloud restore timed out.')), 30000);
+        listenerOwner.stop(companyId);
+        listenerOwner.start(companyId, () => setupRealtimeListeners(uid, companyId, request));
+      });
+      await flushFarmCachePersist(uid, companyId);
+      if (listenerOwner.getActiveCompanyId() !== companyId || pendingIdentityRef.current !== pendingStorageKey) {
+        throw new Error('Farm changed during restore.');
+      }
+    } catch (error) {
+      if (listenerOwner.stop(companyId)) {
+        listenerOwner.start(companyId, () => setupRealtimeListeners(uid, companyId));
+      }
+      throw error;
+    } finally {
+      clearTimeout(timeout);
+      restoring.current = null;
+      setIsRestoring(false);
+    }
+  }, [activeCompanyId, isOnlineRef, listenerOwner, pendingIdentityRef, pendingStorageKey, pendingStorageReady, setupRealtimeListeners, user?.uid]);
+
+  return { manualRestore, isRestoring };
 }

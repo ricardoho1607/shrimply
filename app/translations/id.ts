@@ -937,7 +937,7 @@ companySetup: {
     revenue: 'Pendapatan',
     profitLoss: 'Laba & Rugi',
     today: 'Hari Ini',
-    thisWeek: 'Minggu Ini',
+    thisWeek: '7 Hari Terakhir',
     thisMonth: 'Bulan Ini',
     allTime: 'Semua',
     all: 'Semua',
@@ -1196,7 +1196,7 @@ companySetup: {
     
     // Period Options
     today: 'Hari Ini',
-    thisWeek: 'Minggu Ini',
+    thisWeek: '7 Hari Terakhir',
     thisMonth: 'Bulan Ini',
     thisYear: 'Tahun Ini',
     custom: 'Kustom',

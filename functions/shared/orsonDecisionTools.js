@@ -1024,7 +1024,17 @@ const summarizePeriodFeedAndCost = async (args = {}, context = {}) => {
       if (!expDate || expDate < startDate || expDate > endDate) continue;
 
       const amount = finite(exp.amount);
-      if (amount === null || amount < 0) continue;
+      if (amount === null || amount < 0) {
+        const affected = targetPonds.filter(pond => {
+          if (exp.pondId) return exp.pondId === pond.id && !isStaleForPond(exp, pond);
+          if (Array.isArray(exp.pondIds) && exp.pondIds.length) return exp.pondIds.includes(pond.id);
+          if (exp.pondCycleId) return exp.pondCycleId === pond.pondCycleId;
+          if (exp.cycleId) return [pond.cycleId, pond.pondCycleId].includes(exp.cycleId);
+          return true;
+        });
+        if (affected.length) withholdExpense(exp, 'missing_or_invalid_expense_amount', affected);
+        continue;
+      }
       const category = String(exp.category || 'other').toLowerCase().trim();
       const rowCurrency = String(exp.currency || exp.currencyCode || exp.allocationCurrencyCode || '').trim().toUpperCase();
       const currencyMismatch = Boolean(configuredCurrency && rowCurrency && rowCurrency !== configuredCurrency);
@@ -1089,47 +1099,23 @@ const summarizePeriodFeedAndCost = async (args = {}, context = {}) => {
         continue;
       }
 
-      if (exp.pondCycleId) {
-        const cohort = allCompanyPondsByPondCycleId.get(exp.pondCycleId) || [];
+      if (exp.pondCycleId || exp.cycleId) {
+        const cycleKey = exp.pondCycleId || exp.cycleId;
+        const index = exp.pondCycleId ? allCompanyPondsByPondCycleId : allCompanyPondsByCycleId;
+        const cohort = index.get(cycleKey) || [];
         if (pondsTruncated || pondEnumerationFailed || cohort.length === 0) {
-          withholdExpense(exp, 'authoritative_pond_cycle_not_established');
+          const affected = cohort.filter(pond => targetPondsById.has(pond.id));
+          withholdExpense(exp, exp.pondCycleId ? 'authoritative_pond_cycle_not_established' : 'authoritative_cycle_cohort_not_established',
+            affected.length ? affected : targetPonds);
           continue;
         }
-        const allocations = allocateExpenseAcrossCyclePonds(amount, exp.pondCycleId, cohort);
-        if (amount === 0 && allocations.length === 0) {
-          for (const pond of cohort) {
-            if (targetPondsById.has(pond.id)) addExpense(pond.id, 0, category, rowCurrency, exp.id);
-          }
-        } else {
-          for (const allocation of allocations) {
-            if (targetPondsById.has(allocation.pondId)) {
-              addExpense(allocation.pondId, allocation.amount, category, rowCurrency, exp.id);
-            }
-          }
-        }
-        continue;
-      }
-
-      if (exp.cycleId) {
-        const cohort = allCompanyPondsByCycleId.get(exp.cycleId) || [];
-        if (pondsTruncated || pondEnumerationFailed || cohort.length === 0) {
-          const affected = targetPonds.filter((pond) =>
-            pond.cycleId === exp.cycleId || pond.pondCycleId === exp.cycleId
-          );
-          withholdExpense(exp, 'authoritative_cycle_cohort_not_established', affected.length ? affected : targetPonds);
-          continue;
-        }
-        const allocations = allocateExpenseAcrossCyclePonds(amount, exp.cycleId, cohort);
-        if (amount === 0 && allocations.length === 0) {
-          for (const pond of cohort) {
-            if (targetPondsById.has(pond.id)) addExpense(pond.id, 0, category, rowCurrency, exp.id);
-          }
-        } else {
-          for (const allocation of allocations) {
-            if (targetPondsById.has(allocation.pondId)) {
-              addExpense(allocation.pondId, allocation.amount, category, rowCurrency, exp.id);
-            }
-          }
+        // The shared allocator filters by company cycle ID. Project the matched
+        // cohort onto the ledger key so pond-cycle rows keep the same rounding.
+        const allocations = amount === 0
+          ? cohort.map(pond => ({ pondId: pond.id, amount: 0 }))
+          : allocateExpenseAcrossCyclePonds(amount, cycleKey, cohort.map(pond => ({ ...pond, cycleId: cycleKey })));
+        for (const allocation of allocations) {
+          addExpense(allocation.pondId, allocation.amount, category, rowCurrency, exp.id);
         }
         continue;
       }
@@ -1274,7 +1260,7 @@ const summarizePeriodFeedAndCost = async (args = {}, context = {}) => {
       const expenseEvidence = (expensesTruncated || expensesReadFailed || hasUnallocatedCompanyExpense || allocation.withheldSharedExpenses.length > 0 || allocation.staleCycleExpenseCount > 0)
         ? 'unavailable'
         : allocation.entryCount > 0 ? 'entries_found' : 'no_entries_found';
-      const expenseSubtotal = round(allocation.amount, 2);
+      const expenseSubtotal = allocation.entryCount === 0 && allocation.withheldSharedExpenses.length ? null : round(allocation.amount, 2);
       totalRecordedOperatingExpense += allocation.amount;
       if (expenseStatus !== 'complete') allPondExpenseRowsComplete = false;
       for (const [category, amount] of Object.entries(allocation.byCategory)) {
@@ -1286,7 +1272,7 @@ const summarizePeriodFeedAndCost = async (args = {}, context = {}) => {
       if (pondFeedMissingCostCount > 0) {
         missingEvidence.push(`unpriced_feed_usage_records:${pondFeedMissingCostCount}`);
       }
-      if (feedCurrencyIssues > 0 || expenseCurrencyIssueCount > 0) missingEvidence.push('mixed_or_mismatched_currency');
+      if (feedCurrencyIssues > 0 || additiveCurrencyIssues > 0 || expenseCurrencyIssueCount > 0) missingEvidence.push('mixed_or_mismatched_currency');
       if (financeRetrievalPartial) missingEvidence.push('one_or_more_finance_sources_incomplete');
       if (allocation.entryCount === 0 && expenseEvidence === 'no_entries_found') missingEvidence.push('no_expense_entries_recorded_actual_spend_unknown');
       if (allocation.withheldSharedExpenses.length > 0 || hasUnallocatedCompanyExpense) missingEvidence.push('shared_or_company_expense_not_attributed');
@@ -1296,9 +1282,9 @@ const summarizePeriodFeedAndCost = async (args = {}, context = {}) => {
         financeAllowed: true,
         currency: configuredCurrency,
         currencyStatus: configuredCurrency ? 'configured' : 'unspecified',
-        currencyDescription: !configuredCurrency && (unconfiguredExpenseCurrencyConflict || feedCurrencyIssues > 0)
+        currencyDescription: !configuredCurrency && (unconfiguredExpenseCurrencyConflict || feedCurrencyIssues > 0 || additiveCurrencyIssues > 0)
           ? 'Company currency is not configured; conflicting or mixed cost currencies are not combined.'
-          : configuredCurrency && (allocation.currencyMismatchCount > 0 || feedCurrencyIssues > 0)
+          : configuredCurrency && (allocation.currencyMismatchCount > 0 || feedCurrencyIssues > 0 || additiveCurrencyIssues > 0)
             ? `Some recorded costs do not match the configured ${configuredCurrency} currency and were excluded.`
             : baseCurrencyDescription,
         feedCurrencyCodes: Array.from(new Set(pondFeedUsage.map(getRowCurrency).filter(Boolean))).sort(),
@@ -1320,7 +1306,7 @@ const summarizePeriodFeedAndCost = async (args = {}, context = {}) => {
         expensesByCategory: expenseStatus === 'complete'
           ? Object.fromEntries(Object.entries(allocation.byCategory).map(([key, amount]) => [key, round(amount, 2)]))
           : null,
-        partialRecordedExpensesByCategory: expenseStatus === 'partial'
+        partialRecordedExpensesByCategory: expenseStatus === 'partial' && !unconfiguredExpenseCurrencyConflict
           ? Object.fromEntries(Object.entries(allocation.byCategory).map(([key, amount]) => [key, round(amount, 2)]))
           : null,
         operatingExpenseEntryCountIsPartial: expenseStatus === 'partial',
@@ -1332,7 +1318,9 @@ const summarizePeriodFeedAndCost = async (args = {}, context = {}) => {
     }
 
     feedCostSubtotal = hasAnyFeedCostSubtotal ? round(recordedFeedCostSum, 2) : null;
-    additiveCostSubtotal = hasAnyAdditiveCostSubtotal ? round(recordedAdditiveCostSum, 2) : null;
+    const additiveCurrencyConflict = !configuredCurrency && getCurrencyIssueCount(additiveUsage) > 0;
+    additiveCostSubtotal = hasAnyAdditiveCostSubtotal && !additiveCurrencyConflict ? round(recordedAdditiveCostSum, 2) : null;
+    if (additiveCurrencyConflict) allPondAdditiveCostsComplete = false;
     const feedCurrencyConflictAcrossPonds = !configuredCurrency && (
       allFeedCurrencyCodes.size > 1 ||
       (allFeedCurrencyCodes.size > 0 && allFeedHasUncodedCurrency)
@@ -1354,16 +1342,17 @@ const summarizePeriodFeedAndCost = async (args = {}, context = {}) => {
       : feedUsage.length === 0 ? 'unavailable' : 'partial';
     const totalAdditiveCostStatus = allPondAdditiveCostsComplete ? 'complete'
       : additiveUsage.length === 0 ? 'unavailable' : 'partial';
-    const rowExpenseTotal = expenseCurrencyConflictAcrossPonds ? null : round(totalRecordedOperatingExpense, 2);
+    const rowExpenseTotal = expenseCurrencyConflictAcrossPonds || (totalExpenseCount === 0 && withheldSharedExpenses.length)
+      ? null : round(totalRecordedOperatingExpense, 2);
     const unallocatedExpenseCurrencyConflict = !configuredCurrency && (
       unallocatedCompanyWideCurrencyCodes.size > 1 ||
       (unallocatedCompanyWideCurrencyCodes.size > 0 && unallocatedCompanyWideHasUncodedCurrency)
     );
     const unallocatedExpenseSubtotal = unallocatedExpenseCurrencyConflict || unallocatedCompanyWideSubtotalUnavailable
       ? null : round(unallocatedCompanyWideExpenseSubtotal, 2);
+    const totalsPartial = totalExpenseStatus !== 'complete' || totalFeedCostStatus !== 'complete' || totalAdditiveCostStatus === 'partial';
     const canReportFarmTotal = !requestedPondId && !enterpriseScoped && !pondsTruncated && !pondEnumerationFailed &&
-      !financeRetrievalPartial && allPondFeedCostsComplete && allPondExpenseRowsComplete &&
-      unallocatedCompanyWideExpenseCount === 0 && withheldSharedExpenses.length === 0;
+      !totalsPartial && withheldSharedExpenses.length === 0;
     farmTotal = canReportFarmTotal
       ? {
           available: true,
@@ -1387,7 +1376,7 @@ const summarizePeriodFeedAndCost = async (args = {}, context = {}) => {
       financeAllowed: true,
       currency: configuredCurrency,
       currencyStatus: configuredCurrency ? 'configured' : 'unspecified',
-      currencyDescription: feedCurrencyConflictAcrossPonds || expenseCurrencyConflictAcrossPonds || unallocatedExpenseCurrencyConflict
+      currencyDescription: feedCurrencyConflictAcrossPonds || additiveCurrencyConflict || expenseCurrencyConflictAcrossPonds || unallocatedExpenseCurrencyConflict
         ? 'Company currency is not configured; conflicting or mixed cost currencies are not combined.'
         : unallocatedCompanyWideSubtotalUnavailable && configuredCurrency
           ? `Some unallocated records do not match the configured ${configuredCurrency} currency and were excluded.`
@@ -1400,7 +1389,7 @@ const summarizePeriodFeedAndCost = async (args = {}, context = {}) => {
       expensesByCategory: totalExpenseStatus === 'complete'
         ? Object.fromEntries(Object.entries(totalExpensesByCategory).map(([key, amount]) => [key, round(amount, 2)]))
         : null,
-      partialRecordedExpensesByCategory: totalExpenseStatus === 'partial'
+      partialRecordedExpensesByCategory: totalExpenseStatus === 'partial' && !expenseCurrencyConflictAcrossPonds
         ? Object.fromEntries(Object.entries(totalExpensesByCategory).map(([key, amount]) => [key, round(amount, 2)]))
         : null,
       averageExpensePerDay: totalExpenseCount > 0 && totalExpenseStatus === 'complete'
@@ -1422,8 +1411,8 @@ const summarizePeriodFeedAndCost = async (args = {}, context = {}) => {
       staleCycleExpenseCount,
       sharedExpensesWithheld: withheldSharedExpenses.length > 0,
       withheldSharedExpenses,
-      completeness: totalExpenseStatus === 'complete' && totalFeedCostStatus === 'complete' ? 'complete' : 'partial',
-      totalsPartial: totalExpenseStatus !== 'complete' || totalFeedCostStatus !== 'complete',
+      completeness: totalsPartial ? 'partial' : 'complete',
+      totalsPartial,
     };
   }
 
@@ -1699,9 +1688,9 @@ const comparePondCycles = async (args = {}, context = {}) => {
     let cutoffDate = null;
 
     const cycleStartKey = normalizeFarmDateKey(cycleStart, tz);
+    const cycleThrough = normalizeFarmDateKey(cycleSnapshot?.cycleEndedAt || (isHistorical ? cycleDoc?.endDate : pondData.cycleEndedAt), tz) || farmToday(tz);
     const periodEnd = calendarRange ? args.endDate : docRange && cycleStartKey ? shiftDate(cycleStartKey, args.endDoc - 1)
-      : alignDoc !== null && cycleStartKey ? shiftDate(cycleStartKey, alignDoc - 1)
-      : normalizeFarmDateKey(cycleSnapshot?.cycleEndedAt || (isHistorical ? cycleDoc?.endDate : pondData.cycleEndedAt), tz) || farmToday(tz);
+      : alignDoc !== null && cycleStartKey ? shiftDate(cycleStartKey, alignDoc - 1) : cycleThrough;
     const periodStart = calendarRange ? args.startDate : docRange && cycleStartKey ? shiftDate(cycleStartKey, args.startDoc - 1) : cycleStartKey;
     if (!periodStart || !periodEnd || periodStart > periodEnd || (Date.parse(periodEnd) - Date.parse(periodStart)) / DAY_MS >= 366) return null;
     if (periodEnd > farmToday(tz)) return null;
@@ -1735,6 +1724,16 @@ const comparePondCycles = async (args = {}, context = {}) => {
       if (sz > 0 && bio > 0) {
         totalHarvestedPop += bio * sz;
       }
+    }
+
+    if (!Array.isArray(harvestRecords) || harvestRecords.length === 0) {
+      // Mobile writes harvest details separately. Never copy the live pond's
+      // totals into a historical cycle or backdate an undated aggregate.
+      const source = isHistorical ? cycleSnapshot : pondData;
+      totalHarvestedPop = finite(source?.totalHarvestedPopulation) ?? 0;
+      totalHarvestedBio = finite(source?.totalHarvestedBiomass) ?? 0;
+      const lastHarvest = normalizeFarmDateKey(source?.postHarvestBaselineDate, tz);
+      if ((totalHarvestedPop > 0 || totalHarvestedBio > 0) && periodEnd < (lastHarvest || cycleThrough)) return null;
     }
 
     const effectivePond = {
@@ -1818,7 +1817,7 @@ const comparePondCycles = async (args = {}, context = {}) => {
   if (!primaryResult || !secondaryResult) {
     return {
       status: 'insufficient_data',
-      reason: 'A cycle-specific population baseline or valid cycle start date is missing; the comparison was withheld.',
+      reason: 'The cycle baseline, start date or harvest totals at the requested cutoff could not be established; the comparison was withheld.',
     };
   }
 
@@ -1892,17 +1891,22 @@ const comparePondCycles = async (args = {}, context = {}) => {
     const [primarySummary, secondarySummary] = summaries;
     const primaryFeedCost = primarySummary.finance?.consumedFeedCost ?? null;
     const secondaryFeedCost = secondarySummary.finance?.consumedFeedCost ?? null;
-    const sameCurrency = primarySummary.finance?.currency === secondarySummary.finance?.currency;
+    const feedCurrency = summary => {
+      const codes = summary.ponds?.[0]?.finance?.feedCurrencyCodes;
+      return summary.finance?.currency || (codes?.length === 1 ? codes[0] : null);
+    };
+    const currency = feedCurrency(primarySummary);
+    const sameCurrency = currency !== null && currency === feedCurrency(secondarySummary);
     financeComparison = {
       financeAllowed: true,
       basis: 'recorded_consumption_in_selected_period',
-      currency: primarySummary.finance?.currency || null,
+      currency: sameCurrency ? currency : null,
       primaryFeedCost,
       secondaryFeedCost,
       feedCostDiff: sameCurrency && primaryFeedCost !== null && secondaryFeedCost !== null ? round(secondaryFeedCost - primaryFeedCost) : null,
       primary: primarySummary.ponds?.[0]?.finance || null,
       secondary: secondarySummary.ponds?.[0]?.finance || null,
-      completeness: primarySummary.finance?.completeness === 'complete' && secondarySummary.finance?.completeness === 'complete' ? 'complete' : 'partial',
+      completeness: sameCurrency && primarySummary.finance?.completeness === 'complete' && secondarySummary.finance?.completeness === 'complete' ? 'complete' : 'partial',
     };
   }
 
@@ -2500,11 +2504,11 @@ const executeDecisionTool = async (name, args = {}, context = {}) => {
   let evidence = { asOf: new Date().toISOString(), sourceDigest: null, consistency: 'source_verification_unavailable' };
   try {
     if (context.uid && context.user) {
-      const cachedCompany = context.cache?.get(`companies:${context.companyId}`);
-      const cachedUser = context.cache?.get(`users:${context.uid}`);
+      // Request snapshots can predate a revocation. Include both documents in
+      // the decision session so its final consistency check revalidates them.
       const [companySnap, userSnap] = await Promise.all([
-        cachedCompany || session.db.collection('companies').doc(context.companyId).get(),
-        cachedUser || session.db.collection('users').doc(context.uid).get(),
+        session.db.collection('companies').doc(context.companyId).get(),
+        session.db.collection('users').doc(context.uid).get(),
       ]);
       const currentCompany = { id: context.companyId, ...companySnap.data() };
       const currentUser = userSnap.data();

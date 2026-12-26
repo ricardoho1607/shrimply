@@ -27,7 +27,7 @@ import {
 } from './pondCalculations';
 
 const assertClose = (actual: number, expected: number, label: string) => {
-  if (Math.abs(actual - expected) > 0.0001) throw new Error(`${label}: expected ${expected}, received ${actual}`);
+  if (!Number.isFinite(actual) || !Number.isFinite(expected) || Math.abs(actual - expected) > 0.0001) throw new Error(`${label}: expected ${expected}, received ${actual}`);
 };
 
 {
@@ -317,7 +317,7 @@ export const runHarvestCalculationsSelfTest = () => {
   assertClose(latestIntervalAdg, 1, 'sampling ADG uses the latest interval even when it differs from the older trend');
 
   const taperedMbw = projectMbwWithTapering(8, 0.3, 14, 50);
-  if (taperedMbw <= 8 || taperedMbw >= 12.2) {
+  if (!Number.isFinite(taperedMbw) || taperedMbw <= 8 || taperedMbw >= 12.2) {
     throw new Error(`growth taper must grow more slowly than a straight line: ${taperedMbw}`);
   }
 

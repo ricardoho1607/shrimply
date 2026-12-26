@@ -3,6 +3,7 @@ const { createDecisionBudget } = require('./orsonDecisionReadSession');
 const { Buffer } = require('node:buffer');
 const { hasUserPermission } = require('./permissions');
 const { selectDailyFeedEntries } = require('./orsonDomain/orsonEvidence');
+const { hasWaterQualityData } = require('./readOnlyFarmApi');
 const { normalizeFarmDateKey } = require('./orsonDomain/farmDate');
 const { hasValidExpenseAllocations } = require('./orsonDomain/financeExpenseAllocation');
 const {
@@ -251,13 +252,22 @@ const buildPondTimeline = (pondId, pond, args, timeZone) => {
     });
 
   for (const record of sortedSamplings) {
+    const feed = record?.feedData;
+    // Some observations record a response without a feed quantity.
+    if (typeof feed?.feedingResponse === 'string' && feed.feedingResponse.trim()) {
+      const feedDate = dateKey(feed.measuredAt ?? feed.observedAt ?? feed.date ??
+        record.measuredAt ?? record.observedAt ?? record.farmDate ?? record.date, timeZone);
+      const feedDay = timeline.get(feedDate);
+      if (feedDay) feedDay.feedingResponse = feed.feedingResponse.trim().slice(0, 80);
+    }
     const date = dateKey(record?.measuredAt ?? record?.observedAt ?? record?.date, timeZone);
     if (!date || date < startDate || date > endDate) continue;
     const day = ensureDay(date);
 
     const recordTime = parseTimestampMs(record?.updatedAt) ?? parseTimestampMs(record?.measuredAt ?? record?.observedAt) ?? null;
     const isNewer = day.waterQualityTimestampMs === null || (recordTime !== null && recordTime >= day.waterQualityTimestampMs);
-    if (recordTime !== null && isNewer) {
+    if (recordTime !== null && isNewer && (hasWaterQualityData(record) ||
+      finite(record.waterDepthMorning) !== null || finite(record.waterDepthEvening) !== null)) {
       day.waterQualityTimestampMs = recordTime;
       day.waterQualityMeasuredAt = record?.measuredAt ?? record?.observedAt ?? null;
       day.waterQualityPrecision = record?.measuredAt || record?.observedAt ? 'timestamp' : 'date-only';
@@ -269,9 +279,6 @@ const buildPondTimeline = (pondId, pond, args, timeZone) => {
     const legacyMortality = finite(record.mortality);
     if (legacyMortality !== null && legacyMortality > 0) day.legacyMortalityCount = round((day.legacyMortalityCount ?? 0) + legacyMortality, 0);
 
-    if (typeof record.feedData?.feedingResponse === 'string' && record.feedData.feedingResponse.trim()) {
-      day.feedingResponse = record.feedData.feedingResponse.trim().slice(0, 80);
-    }
     setNumber(day, 'doMorningMgL', record.doMorning);
     setNumber(day, 'doEveningMgL', record.doEvening);
     const oxygen = [day.doMorningMgL, day.doEveningMgL].filter(value => value !== null);
@@ -348,6 +355,7 @@ const buildPondTimeline = (pondId, pond, args, timeZone) => {
   for (const entry of selectedFeedEntries) {
     if (entry.farmDate < startDate || entry.farmDate > endDate) continue;
     const day = ensureDay(entry.farmDate);
+    day.feedingResponse = entry.feedingResponse ?? day.feedingResponse;
     day.feedMeasuredAt = entry.measuredAt;
     day.feedPrecision = entry.precision;
     day.feedSourceId = entry.sourceIds[0] || null;
@@ -422,8 +430,8 @@ const buildPondTimeline = (pondId, pond, args, timeZone) => {
     pond: { id: pondId, name: String(pond.pondName || pond.name || pondId).slice(0, 160), pondCycleId: pond.pondCycleId || null, cycleId: pond.cycleId || null },
     coverage: {
       startDate, endDate, requestedDays: days,
-      recordedDays: args.fields ? rows.filter(row => args.fields.some(field =>
-        field === 'events' ? row.events.length > 0 : row[field] !== null)).length : rows.length,
+      recordedDays: rows.filter(row => (args.fields ?? timelineFields).some(field =>
+        field === 'events' ? row.events.length > 0 : row[field] != null)).length,
       missingDatesAreUnknown: true,
     },
     timeline: rows,

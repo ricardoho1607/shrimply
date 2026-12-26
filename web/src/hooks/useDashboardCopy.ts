@@ -660,6 +660,7 @@ const INDONESIAN_DASHBOARD_COPY: Record<string, string> = {
   'Closing Inventory': 'Persediaan Akhir',
   'Today': 'Hari Ini',
   'This Week': 'Minggu Ini',
+  'Last 7 Days': '7 Hari Terakhir',
   'This Month': 'Bulan Ini',
   'This Year': 'Tahun Ini',
   'Custom': 'Khusus',

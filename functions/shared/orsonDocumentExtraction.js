@@ -534,6 +534,7 @@ function normalizeObservationValues(rawValues, sessionHint = null, options = {})
         "surfaceScum", "scum", "surface_scum",
         "waterDepth", "depth", "waterDepthCm", "waterDepthCmMorning", "waterDepthCmEvening",
         "morningDepth", "eveningDepth", "depthMorning", "depthEvening", "waterDepthMorning", "waterDepthEvening",
+        "depthAm", "depthPm", "amDepth", "pmDepth",
         "nitriteMgL", "nitrite", "no2", "nitriteBasis", "nitrogenBasis", "nitriteUnit", "waterDepthUnit", "unit",
       ].includes(key)
     ) {

@@ -324,7 +324,7 @@ export const getFarmPeriodDateKeys = (
   const endDateKey = getFarmDateKey(date, timeZone);
   if (period === 'all') return { startDateKey: null, endDateKey };
   if (period === 'today') return { startDateKey: endDateKey, endDateKey };
-  if (period === 'week') return { startDateKey: shiftDateKey(endDateKey, -7), endDateKey };
+  if (period === 'week') return { startDateKey: shiftDateKey(endDateKey, -6), endDateKey };
   if (period === 'month') return { startDateKey: `${endDateKey.slice(0, 7)}-01`, endDateKey };
   return { startDateKey: `${endDateKey.slice(0, 4)}-01-01`, endDateKey };
 };

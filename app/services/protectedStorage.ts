@@ -99,7 +99,9 @@ const writeProtectedItemAtGeneration = async (
   }
   const key = await readOrCreateKey(userId);
   if (!key) {
-    if (required) throw new Error('Secure local storage is unavailable. Please try again on this device.');
+    if (required || isUserPendingWorkKey(storageKey, userId)) {
+      throw new Error('Secure local storage is unavailable. Please try again on this device.');
+    }
     if (isCurrentOperation(userId, generation)) await AsyncStorage.removeItem(storageKey);
     return;
   }
@@ -126,7 +128,14 @@ export const readProtectedItem = async (userId: string, storageKey: string): Pro
   if (!isCurrentOperation(userId, generation)) return null;
   const key = await readOrCreateKey(userId);
   if (!key) {
-    if (isCurrentOperation(userId, generation)) await AsyncStorage.removeItem(storageKey);
+    if (!isCurrentOperation(userId, generation)) return null;
+    if (isUserPendingWorkKey(storageKey, userId)) {
+      if (await AsyncStorage.getItem(storageKey) !== null) {
+        throw new Error('Secure local storage is unavailable. Please try again on this device.');
+      }
+      return null;
+    }
+    await AsyncStorage.removeItem(storageKey);
     return null;
   }
 

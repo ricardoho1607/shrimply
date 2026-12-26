@@ -939,7 +939,7 @@ companySetup: {
     revenue: 'Revenue',
     profitLoss: 'Profit & Loss',
     today: 'Today',
-    thisWeek: 'This Week',
+    thisWeek: 'Last 7 Days',
     thisMonth: 'This Month',
     allTime: 'All Time',
     all: 'All',
@@ -1200,7 +1200,7 @@ financialReports: {
   
   // Period Options
   today: 'Today',
-  thisWeek: 'This Week',
+  thisWeek: 'Last 7 Days',
   thisMonth: 'This Month',
   thisYear: 'This Year',
   custom: 'Custom',

@@ -429,3 +429,89 @@ test('slow storage on empty queue avoids blocked cache flush while non-empty que
   assert.equal(flush2Finished, true);
   fNonEmpty.queueHooks.unmount();
 });
+
+async function restoreFixture() {
+  const f = fixture({ stored: [operation('queued')] });
+  await f.queueHooks.settle();
+  f.runtime.isOnlineRef.current = true;
+  f.store.setState({ farmCacheStatus: 'ready', lastFarmCacheUpdate: Date.now() });
+  const h = hooks(), listeners = [];
+  const { useSyncListeners } = loadModule(folder + 'useSyncListeners.ts', {
+    ...f.common, react: h.react, '@/config/firebase': { db: {} },
+    'firebase/firestore': {
+      collection: (_db, ...parts) => parts.at(-1),
+      query: (name, ...constraints) => ({ name, constraints }),
+      orderBy: () => 'order', where: () => 'delta', Timestamp: { fromMillis: ms => ms },
+      onSnapshot(target, _options, next, error) {
+        const listener = { ...target, next, error, active: true };
+        listeners.push(listener);
+        return () => { listener.active = false; };
+      },
+    },
+  }, f.globals);
+  h.mount(() => useSyncListeners(f.runtime, f.queue));
+  const snapshot = (fromCache, rows = []) => ({
+    metadata: { fromCache },
+    forEach: fn => rows.forEach(id => fn({ id, data: () => ({ pondName: 'Fresh', samplings: [] }) })),
+  });
+  return { f, h, listeners, snapshot, close() { h.unmount(); f.queueHooks.unmount(); } };
+}
+
+test('manual restore needs all four full server snapshots and retains queued sampling', async () => {
+  const { f, h, listeners, snapshot, close } = await restoreFixture();
+  assert.ok(listeners.some(l => l.constraints.includes('delta')));
+  let done = false;
+  const result = h.value.manualRestore().then(() => { done = true; });
+  await h.settle();
+  const full = listeners.filter(l => l.active);
+  assert.equal(full.length, 4);
+  assert.ok(full.every(l => !l.constraints.includes('delta')));
+  for (const l of full) await l.next(snapshot(true, ['stale']));
+  assert.equal(f.state.ponds[0].id, 'pond');
+  for (const l of full.filter(l => l.name !== 'ponds')) await l.next(snapshot(false));
+  await h.settle();
+  assert.equal(done, false);
+  const ponds = full.find(l => l.name === 'ponds');
+  const pending = snapshot(false, ['unconfirmed']);
+  pending.metadata.hasPendingWrites = true;
+  await ponds.next(pending);
+  await h.settle();
+  assert.equal(done, false);
+  assert.equal(f.state.ponds[0].id, 'pond');
+  await ponds.next(snapshot(false, ['pond']));
+  await result;
+  assert.equal(f.state.ponds[0].pondName, 'Fresh');
+  assert.equal(f.state.ponds[0].samplings[0].id, 'queued');
+  assert.equal(f.queue.pendingChangesRef.current.length, 1);
+  close();
+});
+
+test('restore rejects offline, on listener failure, timeout and on account cleanup', async () => {
+  const { f, h, listeners, close } = await restoreFixture();
+  f.runtime.isOnlineRef.current = false;
+  await assert.rejects(h.value.manualRestore());
+  assert.equal(listeners.length, 4);
+  f.runtime.isOnlineRef.current = true;
+  const failed = h.value.manualRestore();
+  listeners.at(-1).error(new Error('permission denied'));
+  await assert.rejects(failed, /permission denied/);
+  const timedOut = h.value.manualRestore();
+  for (const timer of [...f.timers.values()]) timer.fn();
+  await assert.rejects(timedOut, /timed out/);
+  const interrupted = h.value.manualRestore();
+  close();
+  await assert.rejects(interrupted);
+  assert.ok(listeners.every(l => !l.active));
+});
+
+test('restore also finishes when the last server response contains no changes', async () => {
+  const { f, h, listeners, snapshot, close } = await restoreFixture();
+  const restored = h.value.manualRestore();
+  const full = listeners.filter(l => l.active);
+  for (const l of full) await l.next(snapshot(false, l.name === 'ponds' ? ['pond'] : []));
+  await h.settle();
+  assert.equal(h.value.isRestoring, false);
+  await restored;
+  assert.ok(f.cacheFlushes.length > 0);
+  close();
+});

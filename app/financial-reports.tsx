@@ -39,7 +39,7 @@ import { hasFarmPermission } from '../shared/permissions';
 
 type ReportTypeId = 'profit-loss' | 'cogs' | 'cash-flow' | 'transaction-history';
 type ReportType = { id: ReportTypeId; name: string; description: string };
-const PERIOD_OPTIONS = ['Today', 'This Week', 'This Month', 'This Year', 'Custom', 'All Time'] as const;
+const PERIOD_OPTIONS = ['Today', 'Last 7 Days', 'This Month', 'This Year', 'Custom', 'All Time'] as const;
 
 export default function FinancialReportsPage() {
   const router = useRouter();
@@ -80,7 +80,7 @@ export default function FinancialReportsPage() {
   const getTranslatedPeriod = (period: typeof PERIOD_OPTIONS[number]) => {
     const translations: Record<string, string> = {
       'Today': t.financialReports?.today || 'Today',
-      'This Week': t.financialReports?.thisWeek || 'This Week',
+      'Last 7 Days': t.financialReports?.thisWeek || 'Last 7 Days',
       'This Month': t.financialReports?.thisMonth || 'This Month',
       'This Year': t.financialReports?.thisYear || 'This Year',
       'Custom': t.financialReports?.custom || 'Custom',
@@ -198,7 +198,7 @@ export default function FinancialReportsPage() {
     } else {
       const period = selectedPeriod === 'Today'
         ? 'today'
-        : selectedPeriod === 'This Week'
+        : selectedPeriod === 'Last 7 Days'
           ? 'week'
           : selectedPeriod === 'This Month'
             ? 'month'

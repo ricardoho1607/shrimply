@@ -29,6 +29,7 @@ const TEAM_ACCESS_OPERATIONS = Object.freeze({
   approveCompanyDeletion: "approveCompanyDeletion",
   cancelCompanyDeletion: "cancelCompanyDeletion",
 });
+const isValidEmail = (value) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
 const isVerifiedAuth = (request) => request.auth?.token?.email_verified === true;
 
 const canManageTeam = (company, user, uid) => hasUserPermission({ company, user, uid, permission: "manageTeam" });
@@ -80,7 +81,7 @@ exports.createCompanyInvite = onCall(async (request) => {
   const uid = request.auth?.uid;
   const authEmail = request.auth?.token?.email;
   const companyId = typeof request.data?.companyId === "string" ? request.data.companyId.trim() : "";
-  const email = normalizeEmail(request.data?.email);
+  const email = typeof request.data?.email === "string" ? normalizeEmail(request.data.email) : "";
   const role = typeof request.data?.role === "string" ? request.data.role.trim() : "";
   const message = typeof request.data?.message === "string" ? request.data.message.trim().slice(0, 500) : "";
 

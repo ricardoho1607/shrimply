@@ -27,10 +27,12 @@ export const runFarmDateSelfTest = () => {
   assert(!isDateKeyInRange(null, '2026-07-01', '2026-07-31', 'Asia/Jakarta'), 'does not coerce missing dates to 1970');
   assert(differenceInFarmCalendarDays('2026-07-17', '2026-07-15') === 2, 'calculates calendar-day differences');
 
+  const yearBoundary = getFarmPeriodDateKeys('week', new Date('2026-12-31T18:00:00Z'), 'Asia/Jakarta');
+  assert(yearBoundary.startDateKey === '2026-12-26' && yearBoundary.endDateKey === '2027-01-01', 'seven local dates cross the year boundary');
   const week = getFarmPeriodDateKeys('week', instant, 'Asia/Jakarta');
-  assert(week.startDateKey === '2026-07-10' && week.endDateKey === '2026-07-17', 'builds farm-local reporting ranges');
+  assert(week.startDateKey === '2026-07-11' && week.endDateKey === '2026-07-17', 'builds farm-local reporting ranges');
   assert(isDateKeyInRange('2026-07-17', week.startDateKey, week.endDateKey, 'Asia/Jakarta'), 'includes the farm-local current day');
-  assert(!isDateKeyInRange('2026-07-09', week.startDateKey, week.endDateKey, 'Asia/Jakarta'), 'excludes records before the farm-local range');
+  assert(!isDateKeyInRange('2026-07-10', week.startDateKey, week.endDateKey, 'Asia/Jakarta'), 'excludes records before the farm-local range');
 
   assert(getPondCurrentDoc({ docStart: '2026-07-15' }, 'Asia/Jakarta', new Date('2026-07-16T19:59:59.000Z')) === 1, 'DOC stays on the prior operational day before 3am');
   assert(getPondCurrentDoc({ docStart: '2026-07-15' }, 'Asia/Jakarta', new Date('2026-07-16T20:00:00.000Z')) === 2, 'DOC increments at 3am farm time');

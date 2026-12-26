@@ -7,7 +7,7 @@ import {
 import type { FarmCycle, HarvestRecord, Pond } from '../store/pondStore';
 
 const assertClose = (actual: number, expected: number, label: string) => {
-  if (Math.abs(actual - expected) > 0.0001) throw new Error(`${label}: expected ${expected}, received ${actual}`);
+  if (!Number.isFinite(actual) || !Number.isFinite(expected) || Math.abs(actual - expected) > 0.0001) throw new Error(`${label}: expected ${expected}, received ${actual}`);
 };
 export const runCycleReportServiceSelfTest = () => {
   const records: HarvestRecord[] = [

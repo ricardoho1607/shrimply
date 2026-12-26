@@ -30,6 +30,14 @@ test('feeding response casing from model and document entries preserves the cano
   assert.throws(() => normalizeCommand(invalid), /feedingResponse/);
 });
 
+test('session depth aliases are consumed before validating the water command', () => {
+  for (const [am, pm] of [['depthAm', 'depthPm'], ['amDepth', 'pmDepth']]) {
+    const values = normalizeObservationValues({ [am]: '1.2', [pm]: '1.3', waterDepthUnit: 'm' });
+    const command = normalizeCommand({ id: 'depth', type: 'upsert_water_quality', date: '2026-09-21', values });
+    assert.deepEqual(command.values, { waterDepthCmMorning: 120, waterDepthCmEvening: 130 });
+  }
+});
+
 test("no scum maps to false across explicit negative observation phrases", () => {
   const negatives = [
     "no scum",

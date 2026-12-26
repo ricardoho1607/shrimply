@@ -82,7 +82,7 @@ type InventoryUsage = CogsUsage;
 interface InventoryItem { id: string; usageHistory?: InventoryUsage[] }
 interface CustomDateRange { startDateKey: string; endDateKey: string }
 
-const PERIOD_OPTIONS = ['Today', 'This Week', 'This Month', 'This Year', 'Custom'];
+const PERIOD_OPTIONS = ['Today', 'Last 7 Days', 'This Month', 'This Year', 'Custom'];
 const REPORT_TYPES = [
   { id: 'profit-loss', name: 'Profit & Loss', desc: 'Income Statement' },
   { id: 'cogs', name: 'COGS Report', desc: 'Cost of Production' },
@@ -197,7 +197,7 @@ export default function FinancialReportsPage() {
     }
     const period = selectedPeriod === 'Today'
       ? 'today'
-      : selectedPeriod === 'This Week'
+      : selectedPeriod === 'Last 7 Days'
         ? 'week'
         : selectedPeriod === 'This Month'
           ? 'month'

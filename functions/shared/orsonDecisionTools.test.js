@@ -407,7 +407,6 @@ test('summarize_period_feed_and_cost: calculates single pond feed totals and cov
 
   // Feed metrics
   // On 2026-09-01: 40kg, 2026-09-02: 0kg (explicit zero), 2026-09-05: 45kg -> total 85kg
-  // Old cycle feed (s-old) is strictly excluded
   assert.equal(result.feed.totalFeedKg, 85);
   assert.equal(result.feed.daysWithFeedRecorded, 3);
   assert.equal(result.feed.daysWithExplicitZero, 1);
@@ -424,6 +423,17 @@ test('summarize_period_feed_and_cost: calculates single pond feed totals and cov
   assert.equal(Object.hasOwn(result.retrieval, 'expensesTruncated'), false);
   assert.equal(result.ponds[0].retrieval.complete, true);
   assert.equal(result.ponds[0].retrieval.recordsRead.feedDaysSelected, 3);
+});
+
+test('an explicit current cycle omits old-cycle feed even inside the selected dates', async () => {
+  const fixture = createTestFarmFixture();
+  fixture.ponds['farm-1']['pond-a'].samplings.find(row => row.id === 's-old').date = '2026-09-03';
+  const context = { db: buildMockDb(fixture), companyId: 'farm-1', company: { timeZone: 'UTC' }, allowed: p => p === 'viewFarm' };
+  const dates = { pondId: 'pond-a', startDate: '2026-09-01', endDate: '2026-09-05' };
+  const all = await summarizePeriodFeedAndCost(dates, context);
+  const current = await summarizePeriodFeedAndCost({ ...dates, cycleId: 'current' }, context);
+  assert.equal(all.feed.totalFeedKg, 185);
+  assert.equal(current.feed.totalFeedKg, 85);
 });
 
 test('summarize_period_feed_and_cost: separates operating expenses from consumed inventory costs', async () => {
@@ -556,6 +566,43 @@ test('summarize_period_feed_and_cost: cycle expense shares conserve totals and s
   assert.equal(pondResult.finance.expensesByCategory, null);
   assert.equal(farmResult.finance.totalExpenses, null);
   assert.equal(farmResult.finance.recordedOperatingExpenseSubtotal, 1000);
+});
+
+test('pond-cycle costs use the matched pond cohort even when the company cycle ID differs', async () => {
+  const fixture = createTestFarmFixture();
+  fixture.ponds['farm-1']['pond-a'].cycleId = 'shared-cycle';
+  fixture.ponds['farm-1']['pond-b'].cycleId = 'shared-cycle';
+  fixture.expenses['farm-1'] = {
+    pondCycle: { date: '2026-09-01', pondCycleId: 'cycle-101', category: 'energy', amount: 500 },
+    olderFormat: { date: '2026-09-01', cycleId: 'cycle-201', category: 'energy', amount: 200 },
+  };
+  const result = await summarizePeriodFeedAndCost({ startDate: '2026-09-01', endDate: '2026-09-01' }, {
+    db: buildMockDb(fixture), companyId: 'farm-1', company: { timeZone: 'UTC' }, allowed: () => true,
+  });
+  assert.equal(result.finance.totalExpenses, 700);
+  assert.equal(result.ponds.find(p => p.pondId === 'pond-a').finance.recordedOperatingExpenseSubtotal, 500);
+  assert.equal(result.ponds.find(p => p.pondId === 'pond-b').finance.recordedOperatingExpenseSubtotal, 200);
+});
+
+test('missing expense amounts withhold complete totals without discarding known costs', async () => {
+  const fixture = createTestFarmFixture();
+  const date = '2026-09-01';
+  const pondId = 'pond-a';
+  fixture.ponds['farm-1'] = { [pondId]: fixture.ponds['farm-1'][pondId] };
+  fixture.feeds['farm-1'] = { feed: { usageHistory: [{ date, pondId, quantity: 1, totalCost: 5 }] } };
+  fixture.expenses['farm-1'] = { missing: { date, pondId, amount: null, category: 'energy' } };
+  const context = { db: buildMockDb(fixture), companyId: 'farm-1', company: { timeZone: 'UTC' }, allowed: () => true };
+  const dates = { startDate: date, endDate: date };
+  const result = await summarizePeriodFeedAndCost(dates, context);
+  assert.equal(result.finance.totalExpenses, null);
+  assert.equal(result.finance.recordedOperatingExpenseSubtotal, null);
+  assert.equal(result.finance.completeness, 'partial');
+  assert.equal(result.ponds[0].finance.operatingExpenseReadStatus, 'partial');
+  assert.equal(result.farmTotal.available, false);
+  fixture.expenses['farm-1'].known = { date, pondId, amount: 34, category: 'energy' };
+  const partial = await summarizePeriodFeedAndCost(dates, context);
+  assert.equal(partial.finance.totalExpenses, null);
+  assert.equal(partial.finance.recordedOperatingExpenseSubtotal, 34);
 });
 
 test('summarize_period_feed_and_cost: missing usage cost stays unavailable instead of looking complete', async () => {
@@ -708,6 +755,55 @@ test('summarize_period_feed_and_cost: does not combine mixed recorded currencies
   assert.deepEqual(result.ponds[0].finance.feedCurrencyCodes, ['AUD', 'USD']);
   assert.equal(result.ponds[0].finance.currencyStatus, 'unspecified');
   assert.match(result.ponds[0].finance.currencyDescription, /not configured.*not combined/i);
+});
+
+test('unconfigured currencies cannot be combined across ponds, categories or feed comparisons', async () => {
+  const fixture = createTestFarmFixture();
+  const date = '2026-09-01';
+  const usageHistory = [
+    { date, pondId: 'pond-a', quantity: 1, totalCost: 5, currency: 'USD' },
+    { date, pondId: 'pond-b', quantity: 1, totalCost: 7, currency: 'AUD' },
+  ];
+  delete fixture.ponds['farm-1']['pond-restricted'];
+  fixture.feeds['farm-1'] = { feed: { usageHistory } };
+  fixture.additives['farm-1'] = { additive: { usageHistory } };
+  fixture.expenses['farm-1'] = {
+    first: { date, pondId: 'pond-a', amount: 5, currency: 'USD', category: 'energy' },
+    second: { date, pondId: 'pond-b', amount: 7, currency: 'AUD', category: 'energy' },
+  };
+  const dates = { startDate: date, endDate: date };
+  const context = { db: buildMockDb(fixture), companyId: 'farm-1', company: { timeZone: 'UTC' }, allowed: () => true };
+  const result = await summarizePeriodFeedAndCost(dates, context);
+  assert.equal(result.finance.consumedAdditiveCost, null);
+  assert.equal(result.finance.recordedConsumedAdditiveCost, null);
+  assert.equal(result.finance.consumedAdditiveCostCompleteness, 'partial');
+  assert.equal(result.finance.partialRecordedExpensesByCategory, null);
+  fixture.expenses['farm-1'].second.pondId = 'pond-a';
+  const mixed = await summarizePeriodFeedAndCost({ ...dates, pondId: 'pond-a' }, context);
+  assert.equal(mixed.ponds[0].finance.partialRecordedExpensesByCategory, null);
+  const compare = () => comparePondCycles({ ...dates, pondId: 'pond-a', comparePondId: 'pond-b' }, context);
+  assert.equal((await compare()).finance.feedCostDiff, null);
+  usageHistory[1].currency = 'USD';
+  assert.equal((await compare()).finance.feedCostDiff, 2);
+  usageHistory[1].currency = '';
+  assert.equal((await compare()).finance.feedCostDiff, null);
+});
+
+test('a currency conflict in additives alone prevents a complete cost claim', async () => {
+  const fixture = createTestFarmFixture();
+  delete fixture.ponds['farm-1']['pond-restricted'];
+  const date = '2026-09-01';
+  const usageHistory = ['pond-a', 'pond-b'].map(pondId => ({ date, pondId, quantity: 1, totalCost: 6, currency: 'USD' }));
+  fixture.feeds['farm-1'] = { feed: { usageHistory } };
+  fixture.additives['farm-1'] = { additive: { usageHistory: [usageHistory[0], { ...usageHistory[1], currency: 'AUD' }] } };
+  fixture.expenses['farm-1'] = {};
+  const result = await summarizePeriodFeedAndCost({ startDate: date, endDate: date }, {
+    db: buildMockDb(fixture), companyId: 'farm-1', company: { timeZone: 'UTC' }, allowed: () => true,
+  });
+  assert.equal(result.finance.consumedFeedCost, 12);
+  assert.equal(result.finance.completeness, 'partial');
+  assert.equal(result.farmTotal.available, false);
+  assert.equal(result.finance.consumedAdditiveCost, null);
 });
 
 test('summarize_period_feed_and_cost: paginates ponds and marks the hard read cap partial', async () => {
@@ -932,8 +1028,33 @@ test('compare_pond_cycles: cycle comparison on same pond aligns at specified asO
   assert.equal(result.finance.feedCostDiff, null);
 });
 
+test('current-cycle comparison respects stored harvest totals without backdating them', async () => {
+  const fixture = createTestFarmFixture();
+  const pond = fixture.ponds['farm-1']['pond-a'];
+  pond.cycleEndedAt = '2026-10-07';
+  fixture.ponds['farm-1']['pond-b'].cycleEndedAt = pond.cycleEndedAt;
+  const context = { db: buildMockDb(fixture), companyId: 'farm-1', company: { timeZone: 'UTC' }, allowed: p => p === 'viewFarm' };
+  const compare = (options = {}) => comparePondCycles({ pondId: 'pond-a', comparePondId: 'pond-b', ...options }, context);
+  const before = await compare();
+  pond.totalHarvestedPopulation = 30000;
+  pond.totalHarvestedBiomass = 300;
+  const after = await compare();
+  assert.equal(after.primary.metrics.currentPopulation, before.primary.metrics.currentPopulation - 30000);
+  assert.notEqual(after.primary.metrics.fcr, before.primary.metrics.fcr);
+  const dates = { startDate: '2026-09-01', endDate: '2026-09-02' };
+  assert.equal((await compare(dates)).status, 'insufficient_data', 'An undated aggregate cannot establish a past balance');
+  pond.harvestRecords = [{ date: '2026-09-04', biomass: 300, size: 100 }];
+  const early = await compare(dates);
+  assert.equal(early.status, 'ok');
+  assert.ok(early.primary.metrics.currentPopulation > 70000);
+});
+
 test('compare_pond_cycles: asOfDoc cutoff filters out samplings and mortality after the cutoff DOC', async () => {
-  const db = buildMockDb(createTestFarmFixture());
+  const fixture = createTestFarmFixture();
+  fixture.ponds['farm-1']['pond-a'].mortalityRecords.push({
+    date: '2026-09-02', pondCycleId: 'cycle-101', observationType: 'estimated_total', count: 7,
+  });
+  const db = buildMockDb(fixture);
   const context = {
     db,
     company: { timeZone: 'UTC' },
@@ -957,6 +1078,8 @@ test('compare_pond_cycles: asOfDoc cutoff filters out samplings and mortality af
 
   assert.equal(result.status, 'ok');
   assert.equal(result.primary.metrics.doc, 2);
+  assert.equal(result.primary.coverage.mortalityRecordsCount, 1);
+  assert.equal(result.primary.metrics.totalMortality, 7);
   assert.equal(result.primary.metrics.latestMbw, 3.8); // Sep 5 (4.6g) filtered out!
   assert.equal(result.primary.coverage.samplingsCount, 2); // only Sep 1 and Sep 2 included!
 });
@@ -1616,14 +1739,19 @@ test('non-finance JSON serialization leakage assertion: zero secret financial fi
 });
 
 test('pure CommonJS runtime smoke test: orsonDecisionTools loads cleanly without TypeScript compiler or repo-root requires', () => {
-  const resolvedPath = require.resolve('./orsonDecisionTools');
-  delete require.cache[resolvedPath];
-  const reloaded = require('./orsonDecisionTools');
-  assert.ok(reloaded.summarizePeriodFeedAndCost);
-  assert.ok(reloaded.comparePondCycles);
-  assert.ok(reloaded.evaluateInventoryReplenishment);
-  assert.ok(reloaded.evaluateHarvestScenario);
-  assert.equal(reloaded.decisionToolSchemas.length, 4);
+  const { execFileSync } = require('node:child_process');
+  execFileSync(process.execPath, ['-e', `
+    const assert = require('node:assert/strict');
+    const tools = require('./shared/orsonDecisionTools');
+    for (const name of ['summarizePeriodFeedAndCost', 'comparePondCycles', 'evaluateInventoryReplenishment', 'evaluateHarvestScenario']) {
+      assert.equal(typeof tools[name], 'function');
+    }
+    assert.equal(tools.decisionToolSchemas.length, 4);
+    for (const file of Object.keys(require.cache)) {
+      assert.ok(file.startsWith(process.cwd() + require('node:path').sep), file);
+      assert.doesNotMatch(file, /[.]tsx?$/);
+    }
+  `], { cwd: require('node:path').resolve(__dirname, '..'), env: { ...process.env, NODE_OPTIONS: '' } });
 });
 
 test('calendar and DOC-range comparisons use only matching-period feed valuations', async () => {
@@ -1716,10 +1844,21 @@ test('revoked membership and finance permissions cannot reuse an existing reader
     const fixture = createTestFarmFixture();
     fixture.companies['farm-1'].teamMembers.push('manager');
     fixture.users.manager = { role: 'manager', companyId: 'farm-1' };
-    const reader = createOrsonAppDataReader({ db: buildMockDb(fixture), company: { ...fixture.companies['farm-1'] }, user: { ...fixture.users.manager }, uid: 'manager', companyId: 'farm-1' });
+    const db = buildMockDb(fixture);
+    const company = { ...fixture.companies['farm-1'] };
+    const user = { ...fixture.users.manager };
+    const cache = new Map([
+      ['companies:farm-1', Promise.resolve({ exists: true, data: () => company })],
+      ['users:manager', Promise.resolve({ exists: true, data: () => user })],
+    ]);
+    const readers = [undefined, cache].map(requestCache =>
+      createOrsonAppDataReader({ db, company, user, uid: 'manager', companyId: 'farm-1', cache: requestCache })
+    );
     if (revoke === 'membership') fixture.companies['farm-1'].teamMembers = ['owner-1'];
     else fixture.users.manager.permissionOverrides = { viewFinance: false };
-    await assert.rejects(reader.execute('summarize_period_feed_and_cost', { pondId: 'pond-a' }), /Not permitted/);
+    for (const reader of readers) {
+      await assert.rejects(reader.execute('summarize_period_feed_and_cost', { pondId: 'pond-a' }), /Not permitted/);
+    }
   }
 });
 

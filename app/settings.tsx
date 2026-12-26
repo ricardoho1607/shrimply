@@ -259,18 +259,17 @@ export default function Settings() {
   };
 
   const handleManualRestore = () => {
-    Alert.alert('Restore Data', 'This will replace your current local data with data from the cloud. Only use this if you are recovering data or fixing a sync issue.', [
+    Alert.alert('Restore Data', 'Reload ponds, cycles and harvest records from the cloud? Pending edits will be kept.', [
       { text: t.actions?.cancel || 'Cancel', style: 'cancel' },
       {
         text: 'Restore',
-        style: 'destructive',
         onPress: async () => {
           try {
             await manualRestore();
-            Alert.alert(t.messages?.success || 'Success', 'Data restored successfully.');
+            Alert.alert(t.messages?.success || 'Success', 'Ponds, cycles and harvest records refreshed.');
           } catch (error: any) {
             console.error('Restore failed:', error);
-            Alert.alert('Restore Failed', 'Failed to restore data. Please try again.');
+            Alert.alert('Restore Failed', 'Could not refresh all farm records. Check your connection and try again.');
           }
         }
       }
@@ -389,23 +388,25 @@ export default function Settings() {
                 showArrow={false}
               />
             )}
-            <SettingItem
-              icon="cloud-download-outline"
-              title={t.sidebar?.restoreFromCloud || t.settings?.restoreFromCloud || 'Restore from Cloud'}
-              subtitle={'Advanced recovery option. This can overwrite local data.'}
-              onPress={handleManualRestore}
-              disabled={isRestoring}
-              rightComponent={isRestoring ? <ActivityIndicator size="small" color="#315f57" /> : null}
-            />
             {!isBuyer && Boolean(user?.uid && company?.id) && (
-              <SettingItem
-                icon="cloud-upload-outline"
-                title={t.nav.dataSync}
-                onPress={handleCloudSync}
-                showArrow={false}
-                disabled={!syncStatus.isOnline || syncStatus.isSyncing || isRestoring}
-                rightComponent={syncStatus.isSyncing ? <ActivityIndicator size="small" color="#315f57" /> : null}
-              />
+              <>
+                <SettingItem
+                  icon="cloud-download-outline"
+                  title={t.sidebar?.restoreFromCloud || t.settings?.restoreFromCloud || 'Restore from Cloud'}
+                  subtitle="Refresh ponds, cycles and harvest records."
+                  onPress={handleManualRestore}
+                  disabled={!syncStatus.isOnline || syncStatus.isSyncing || isRestoring}
+                  rightComponent={isRestoring ? <ActivityIndicator size="small" color="#315f57" /> : null}
+                />
+                <SettingItem
+                  icon="cloud-upload-outline"
+                  title={t.nav.dataSync}
+                  onPress={handleCloudSync}
+                  showArrow={false}
+                  disabled={!syncStatus.isOnline || syncStatus.isSyncing || isRestoring}
+                  rightComponent={syncStatus.isSyncing ? <ActivityIndicator size="small" color="#315f57" /> : null}
+                />
+              </>
             )}
             {company && typeof company.primaryLocation === 'string' && (
               <View style={styles.migrationCard}>

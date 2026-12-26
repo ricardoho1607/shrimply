@@ -77,7 +77,10 @@ const persistMutationLocalFiles = async (mutation: OfflineMutation): Promise<Off
   return { ...mutation, data: data as Record<string, unknown> };
 };
 
-const uploadMutationLocalFiles = async (mutation: OfflineMutation): Promise<Record<string, unknown>> => {
+const uploadMutationLocalFiles = async (
+  mutation: OfflineMutation,
+  uploadedFiles: Map<string, string>,
+): Promise<Record<string, unknown>> => {
   if (!mutation.uploadLocalFiles || !mutation.data) return mutation.data ?? {};
   let fileIndex = 0;
   return await mapNestedValues(mutation.data, async (value) => {
@@ -96,7 +99,9 @@ const uploadMutationLocalFiles = async (mutation: OfflineMutation): Promise<Reco
       contentType: labReportId ? 'application/pdf' : (blob.type?.startsWith('image/') ? blob.type : 'image/jpeg'),
       customMetadata: { companyId: mutation.companyId, ...(labReportId ? { labReportId } : { assetId: assetId! }) },
     });
-    return getDownloadURL(storageRef);
+    const url = await getDownloadURL(storageRef);
+    if (assetId) uploadedFiles.set(value, url);
+    return url;
   }) as Record<string, unknown>;
 };
 
@@ -114,10 +119,9 @@ const serializeWrite = (
   const previous = chains.get(key) ?? Promise.resolve();
   const next = previous.catch(() => undefined).then(operation);
   chains.set(key, next);
-  void next.finally(() => {
+  return next.finally(() => {
     if (chains.get(key) === next) chains.delete(key);
   });
-  return next;
 };
 
 export const isWorkspaceOnline = async (): Promise<boolean> => {
@@ -237,7 +241,8 @@ const writeMutationQueue = async (
     return;
   }
   const queue = createOfflineMutationQueue(userId, companyId, mutations);
-  await writeProtectedItem(userId, key, JSON.stringify(queue));
+  if (queue.mutations.length !== mutations.length) throw new Error('Invalid offline change.');
+  await writeProtectedItem(userId, key, JSON.stringify(queue), { required: true });
 };
 
 export const listOfflineMutations = async (
@@ -264,10 +269,13 @@ export const enqueueOfflineMutation = async (mutation: OfflineMutation): Promise
   });
 };
 
-const removeOfflineMutation = async (mutation: OfflineMutation): Promise<void> => {
+const removeOfflineMutation = async (mutation: OfflineMutation, uploadedFiles: ReadonlyMap<string, string>): Promise<void> => {
   const key = getOfflineMutationQueueKey(mutation.userId, mutation.companyId);
   await serializeWrite(queueWriteChains, key, async () => {
     const existing = await readMutationQueue(mutation.userId, mutation.companyId);
+    if (!existing.some(entry => entry.id === mutation.id)) throw new Error('Pending change is unavailable.');
+    // Keep readers from overlaying staged paths between the cache update and acknowledgment.
+    if (uploadedFiles.size) await updateCachedAssetFiles(mutation, uploadedFiles);
     await writeMutationQueue(
       mutation.userId,
       mutation.companyId,
@@ -276,7 +284,27 @@ const removeOfflineMutation = async (mutation: OfflineMutation): Promise<void> =
   });
 };
 
-const applyRemoteMutation = async (mutation: OfflineMutation): Promise<void> => {
+type AssetUploadListener = (mutation: OfflineMutation, urls: ReadonlyMap<string, string>) => void;
+const assetUploadListeners = new Set<AssetUploadListener>();
+
+export const subscribeToAssetUploads = (listener: AssetUploadListener) => {
+  assetUploadListeners.add(listener);
+  return () => assetUploadListeners.delete(listener);
+};
+
+const updateCachedAssetFiles = async (mutation: OfflineMutation, urls: ReadonlyMap<string, string>) => {
+  const { userId, companyId } = mutation;
+  const key = getOfflineCollectionKey(userId, companyId, 'assets');
+  await serializeWrite(cacheWriteChains, key, async () => {
+    const raw = await readProtectedItem(userId, key);
+    if (!raw) return;
+    // Replace only staged paths. A newer edit may have already changed other fields.
+    const updated = JSON.parse(raw, (_, value) => typeof value === 'string' ? urls.get(value) ?? value : value);
+    await writeProtectedItem(userId, key, JSON.stringify(updated), { required: true });
+  });
+};
+
+const applyRemoteMutation = async (mutation: OfflineMutation, uploadedFiles: Map<string, string>): Promise<void> => {
   if (mutation.kind === 'callable') throw new Error('Unsupported offline command');
   if (mutation.dailyFeed) { await applyDailyFeedMutation(mutation); return; }
   if (mutation.kind === 'inventory') {
@@ -460,7 +488,7 @@ const applyRemoteMutation = async (mutation: OfflineMutation): Promise<void> => 
       return restored;
     }, {});
   }
-  const uploadedData = await uploadMutationLocalFiles(mutation);
+  const uploadedData = await uploadMutationLocalFiles(mutation, uploadedFiles);
   const data = restoreFirestoreValues(uploadedData) as Record<string, unknown>;
   mutation.serverTimestampFields?.forEach((field) => {
     data[field] = serverTimestamp();
@@ -495,7 +523,6 @@ const applyRemoteMutation = async (mutation: OfflineMutation): Promise<void> => 
     const callable = httpsCallable(getFunctions(app), mutation.functionCall.name);
     await callable(mutation.functionCall.payload);
   }
-  await cleanupMutationLocalFiles(mutation);
 };
 
 export const flushOfflineMutations = async (
@@ -516,8 +543,13 @@ export const flushOfflineMutations = async (
       for (const mutation of mutations) {
         if (auth.currentUser?.uid !== userId) return applied;
         try {
-          await applyRemoteMutation(mutation);
-          await removeOfflineMutation(mutation);
+          const uploadedFiles = new Map<string, string>();
+          await applyRemoteMutation(mutation, uploadedFiles);
+          await removeOfflineMutation(mutation, uploadedFiles);
+          if (uploadedFiles.size) {
+            for (const listener of assetUploadListeners) listener(mutation, uploadedFiles);
+          }
+          await cleanupMutationLocalFiles(mutation);
           applied += 1;
         } catch (error) {
           firstError ??= error;

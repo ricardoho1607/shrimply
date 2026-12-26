@@ -236,3 +236,18 @@ test('sampling reports distinguish the consultant from the farm technician', () 
   assert.doesNotMatch(generateSamplingReportHTML(consultant, assets, 'en'), /No confirmed lab analysis/);
   assert.match(generateSamplingReportHTML(consultant, assets, 'id'), /Konsultan:<\/strong> Name/);
 });
+
+test('cash flow closing row distinguishes a deficit from an equal positive balance in print', () => {
+  const { generateCashFlowHTML } = load(root + '/web/src/lib/generated/mobileCashFlowReport.ts');
+  for (const [paymentForExpenses, expected] of [[30, '($ 10.00)'], [10, '$ 10.00'], [20, '$ 0.00']]) {
+    const html = generateCashFlowHTML({
+      period: 'Test', startDate: '2026-10-01', endDate: '2026-10-29', companyName: 'Test',
+      openingBalance: 20, currencyCode: 'USD', currencySymbol: '$',
+      operatingActivities: { cashFromSales: 0, cashFromCustomers: 0, paymentToSuppliers: 0, paymentForExpenses, otherOperatingCash: 0 },
+      investingActivities: { purchaseOfAssets: 0, saleOfAssets: 0, purchaseOfInvestments: 0, saleOfInvestments: 0 },
+      financingActivities: { loansReceived: 0, loanRepayments: 0, capitalContributed: 0, dividendsPaid: 0, ownerWithdrawals: 0 },
+    }, assets, 'en');
+    const amount = html.match(/Cash at End of Period<\/span>\s*<div>\s*<span class="amount [^"]+">([^<]+)</);
+    assert.equal(amount?.[1].trim(), expected);
+  }
+});

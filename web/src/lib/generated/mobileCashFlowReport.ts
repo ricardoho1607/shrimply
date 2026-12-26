@@ -663,7 +663,7 @@ export const generateCashFlowHTML = (
         <div class="line-item closing ${closingBalance < 0 ? 'negative' : ''}">
           <span>Cash at End of Period</span>
           <div>
-            <span class="amount ${closingBalance >= 0 ? 'positive' : 'negative'}">${money(Math.abs(closingBalance))}</span>
+            <span class="amount ${closingBalance >= 0 ? 'positive' : 'negative'}">${closingBalance >= 0 ? money(closingBalance) : `(${money(Math.abs(closingBalance))})`}</span>
             <span class="currency">${escapeHtml(currencyCode)}</span>
           </div>
         </div>

@@ -955,7 +955,7 @@ companySetup: {
     revenue: '收入',
     profitLoss: '损益',
     today: '今天',
-    thisWeek: '本周',
+    thisWeek: '最近7天',
     thisMonth: '本月',
     allTime: '全部时间',
     all: '全部',
@@ -1214,7 +1214,7 @@ companySetup: {
     
     // Period Options
     today: '今天',
-    thisWeek: '本周',
+    thisWeek: '最近7天',
     thisMonth: '本月',
     thisYear: '今年',
     custom: '自定义',

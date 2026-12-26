@@ -102,6 +102,8 @@ test('a focused timeline keeps requested readings and provenance in one pond rea
   assert.equal(reader.paths.length, 1);
   const full = await reader.execute('read_pond_timeline', range);
   assert.ok(full.lineSeries);
+  assert.equal(full.coverage.recordedDays, 2);
+  assert.equal(full.timeline.length, 7);
   assert.ok(JSON.stringify(result).length < JSON.stringify(full).length / 2);
   await assert.rejects(reader.execute('read_pond_timeline', { ...range, fields: ['private'] }), /Invalid timeline fields/);
 });
@@ -207,8 +209,8 @@ test('pond timeline selects latest feed correction and zero correction after pos
     pondName: 'Pond Corrections',
     samplings: [
       // Day 1: unequal corrections (20kg at 08:00, 35kg at 16:00)
-      { id: 'z-old', date: '2026-09-01', updatedAt: '2026-09-01T16:00:00Z', feedData: { totalDailyFeed: 20, measuredAt: '2026-09-01T08:00:00Z' } },
-      { id: 'a-new', date: '2026-09-01', updatedAt: '2026-09-01T08:00:00Z', feedData: { totalDailyFeed: 35, measuredAt: '2026-09-01T16:00:00Z' } },
+      { id: 'z-old', date: '2026-09-01', updatedAt: '2026-09-01T16:00:00Z', feedData: { totalDailyFeed: 20, feedingResponse: 'weak', measuredAt: '2026-09-01T08:00:00Z' } },
+      { id: 'a-new', date: '2026-09-01', updatedAt: '2026-09-01T08:00:00Z', feedData: { totalDailyFeed: 35, feedingResponse: 'strong', measuredAt: '2026-09-01T16:00:00Z' } },
       // Day 2: positive (50kg at 08:00), then zero correction (0kg at 12:00)
       { id: 'z-positive', date: '2026-09-02', updatedAt: '2026-09-02T14:00:00Z', feedData: { totalDailyFeed: 50, measuredAt: '2026-09-02T08:00:00Z' } },
       { id: 'a-zero', date: '2026-09-02', updatedAt: '2026-09-02T07:00:00Z', feedData: { totalDailyFeed: 0, isExplicitZero: true, measuredAt: '2026-09-02T12:00:00Z' } },
@@ -220,6 +222,7 @@ test('pond timeline selects latest feed correction and zero correction after pos
   const d2 = result.timeline.find(d => d.date === '2026-09-02');
 
   assert.equal(d1?.feedKg, 35, 'later correction of 35kg must win over 20kg without summing to 55kg');
+  assert.equal(d1.feedingResponse, 'strong', 'use the response from the selected feed correction');
   assert.equal(d2?.feedKg, 0, 'zero correction after positive must be selected as 0kg');
 });
 
@@ -229,7 +232,7 @@ test('pond timeline assigns exact measurement timestamps to farm-local dates', a
     samplings: [{
       id: 'boundary-feed',
       date: '2026-08-31',
-      feedData: { totalDailyFeed: 12, measuredAt: '2026-08-31T17:30:00Z' },
+      feedData: { totalDailyFeed: 12, measuredAt: '2026-08-31T17:30:00Z', feedingResponse: 'weak' },
     }],
   }, false, 'Asia/Jakarta');
 
@@ -238,6 +241,9 @@ test('pond timeline assigns exact measurement timestamps to farm-local dates', a
   assert.equal(farmDay?.feedKg, 12);
   assert.equal(farmDay?.feedMeasuredAt, '2026-08-31T17:30:00Z');
   assert.equal(farmDay?.feedPrecision, 'timestamp');
+  assert.equal(farmDay.feedingResponse, 'weak');
+  assert.equal(result.timeline.find(day => day.date === '2026-08-31').feedingResponse, null);
+  assert.equal(result.coverage.recordedDays, 1);
 });
 
 test('observation values: false and zero survive, basis and sessions retained, missing stays unknown', async () => {
@@ -333,6 +339,25 @@ test('observation values: false and zero survive, basis and sessions retained, m
   assert.equal(appRecords.data[0].waterExchangePercent, 0);
   assert.equal(appRecords.data[0].waterDepthCmMorning, 110);
   assert.equal(appRecords.data[2].surfaceScum ?? null, null);
+});
+
+test('feed and size records cannot replace the source of the last water reading', async () => {
+  const reader = fixture('owner', { samplings: [
+    { id: 'water', measuredAt: '2026-09-05T06:00:00Z', doMorning: 5 },
+    { id: 'feed', measuredAt: '2026-09-05T08:00:00Z', feedData: { totalDailyFeed: 0 } },
+    { id: 'size', measuredAt: '2026-09-05T10:00:00Z', mbw: 10 },
+    { id: 'response', date: '2026-09-06', feedData: { feedingResponse: 'strong' } },
+    { id: 'event', date: '2026-09-07', surfaceScum: false },
+  ] });
+  const range = { pondId: 'pond-1', days: 7, endDate: '2026-09-07' };
+  const full = await reader.execute('read_pond_timeline', range);
+  assert.equal(full.timeline[4].waterQualitySourceId, 'water');
+  assert.equal(full.timeline[4].waterQualityMeasuredAt, '2026-09-05T06:00:00Z');
+  assert.equal(full.timeline[5].feedingResponse, 'strong');
+  assert.equal(full.coverage.recordedDays, 3);
+  const focused = await reader.execute('read_pond_timeline', { ...range, fields: ['doMorningMgL'] });
+  assert.equal(focused.timeline[4].waterQualitySourceId, 'water');
+  assert.equal(focused.coverage.recordedDays, 1);
 });
 
 test('observation freshness: later corrections on same day overwrite earlier values without dropping unaffected sessions', async () => {
@@ -516,7 +541,7 @@ test('decision input baseline fixtures: data isolation, no synthetic values, and
       },
       {
         id: 'samp-old',
-        date: '2026-08-22',
+        date: '2026-08-27',
         pondCycleId: 'cycle-q2',
         mbw: 18.0,
         feed: 120,
@@ -555,6 +580,7 @@ test('decision input baseline fixtures: data isolation, no synthetic values, and
   assert.equal(timeline.status, 'ok');
 
   assert.equal(timeline.timeline.some(day => day.mbwG === 18.0), false, 'previous cycle mbw must not leak into current cycle');
+  assert.equal(timeline.timeline.find(day => day.date === '2026-08-27').feedKg, null, 'exclude old-cycle feed inside the date window');
 
   const day30 = timeline.timeline.find(d => d.date === '2026-08-30');
   assert.ok(day30, 'day 2026-08-30 exists');
@@ -687,7 +713,7 @@ test('request-local read_app_records and read_pond_timeline dedup queries, suppo
   assert.equal(time1.pond.id, 'pond-1');
   assert.equal(time1.pond.name, 'Pond 1');
   assert.equal(time1.coverage.requestedDays, 14);
-  assert.equal(time1.coverage.recordedDays, 14);
+  assert.equal(time1.coverage.recordedDays, 0, 'empty calendar rows are not observations');
   assert.equal(time1.coverage.missingDatesAreUnknown, true);
   assert.ok(Array.isArray(time1.timeline));
   assert.equal(time1.timeline.length, 14);
