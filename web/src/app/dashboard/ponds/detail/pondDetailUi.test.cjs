@@ -51,7 +51,8 @@ test('sampling history includes ADG and the record trigger has no container', ()
   assert.match(component, />ADG<\/th>/);
   assert.match(component, /const samplingAdg =/);
   assert.match(stylesheet, /\.pond-detail-record-trigger\s*\{[^}]*border:\s*0;/s);
-  assert.match(stylesheet, /\.pond-detail-record-trigger\s*\{[^}]*border-radius:\s*0;/s);
+  assert.match(stylesheet, /\.pond-detail-record-trigger\s*\{[^}]*border-radius:\s*8px;/s);
+  assert.match(stylesheet, /\.pond-detail-record-trigger\s*\{[^}]*background:\s*transparent;/s);
   assert.match(stylesheet, /\.pond-detail-record-trigger:hover,[\s\S]*?background:\s*transparent;/);
 });
 

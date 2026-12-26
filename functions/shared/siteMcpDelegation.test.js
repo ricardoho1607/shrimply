@@ -2,11 +2,8 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const crypto = require('crypto');
 const {
-  DEFAULT_CHALLENGE_TTL_SECONDS,
   MAX_CHALLENGE_TTL_SECONDS,
-  MAX_CLOCK_SKEW_MS,
   FIXED_SITE_PROJECT_ID,
   DEFAULT_SITE_AUDIENCE,
   REQUIRED_SCOPE,
@@ -17,8 +14,6 @@ const {
   hashPairCode,
   generatePairCode,
   computeBodyHash,
-  canonicalizeQuery,
-  canonicalizePath,
   buildCanonicalRequest,
   computeHmacSignature,
   timingSafeEqualHex,
@@ -32,8 +27,6 @@ const {
   getLinkForUid,
   hasCallerSuppliedUid,
   hasForbiddenPairCompleteInputs,
-  isSiteDelegationRequest,
-  extractDelegationHeaders,
   verifySiteDelegatedRequest,
   isValidSitePrincipal,
 } = require('./siteMcpDelegation');

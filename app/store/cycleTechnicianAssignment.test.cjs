@@ -32,10 +32,10 @@ function getStoreModule() {
 
 const { usePondStore, normalizeCycleTechnicianId } = getStoreModule();
 
-function setupStoreWithSync() {
+function setupStoreWithSync(syncOverride) {
+  const syncBatches = [];
   const syncCycles = [];
   const syncPonds = [];
-  const syncPhysicalPonds = [];
 
   const initialPhysical = {
     id: 'physical-pond-1',
@@ -46,27 +46,35 @@ function setupStoreWithSync() {
 
   usePondStore.getState().clearData();
   usePondStore.setState({
+    currentCompanyId: 'farm-1',
+    farmCacheUserId: 'owner-1',
     ponds: [],
     physicalPonds: [initialPhysical],
     cycles: [],
     harvestRecords: [],
     firebaseSync: {
-      syncCycle: (action, cycle) => {
-        syncCycles.push({ action, cycle: { ...cycle } });
-      },
-      syncPond: (action, pond) => {
-        syncPonds.push({ action, pond: { ...pond } });
-      },
-      syncPhysicalPond: (action, pond) => {
-        syncPhysicalPonds.push({ action, pond: { ...pond } });
+      syncLifecycleChanges: async (changes) => {
+        const captured = changes.map((change) => ({
+          ...change,
+          data: { ...change.data },
+        }));
+        syncBatches.push(captured);
+        for (const change of captured) {
+          if (change.type === 'cycle') {
+            syncCycles.push({ action: change.action, cycle: change.data });
+          } else if (change.type === 'pond') {
+            syncPonds.push({ action: change.action, pond: change.data });
+          }
+        }
+        return syncOverride ? syncOverride(captured) : { success: true, status: 'pending' };
       },
     },
   });
 
   return {
+    syncBatches,
     syncCycles,
     syncPonds,
-    syncPhysicalPonds,
     initialPhysical,
   };
 }
@@ -93,16 +101,18 @@ test('normalizeCycleTechnicianId handles assigned, blank, omitted, and cleared v
   assert.equal(normalizeCycleTechnicianId(), undefined);
 });
 
-test('addPond: assigned technician creates implicit cycle with normalized assignment and captured sync payload', () => {
-  const { syncCycles, syncPonds } = setupStoreWithSync();
+test('addPond: assigned technician creates implicit cycle with normalized assignment and captured sync payload', async () => {
+  const { syncBatches, syncCycles, syncPonds } = setupStoreWithSync();
 
-  const success = usePondStore.getState().addPond(samplePond, { assignedTechnicianId: 'tech-alpha' });
+  const success = await usePondStore.getState().addPond(samplePond, { assignedTechnicianId: 'tech-alpha' });
   assert.equal(success, true);
 
   const cycles = usePondStore.getState().cycles;
   assert.equal(cycles.length, 1);
   assert.equal(cycles[0].assignedTechnicianId, 'tech-alpha');
 
+  assert.equal(syncBatches.length, 1);
+  assert.deepEqual(syncBatches[0].map((change) => change.type), ['cycle', 'physicalPond', 'pond']);
   assert.equal(syncCycles.length, 1);
   assert.equal(syncCycles[0].action, 'create');
   assert.equal(syncCycles[0].cycle.assignedTechnicianId, 'tech-alpha');
@@ -114,10 +124,10 @@ test('addPond: assigned technician creates implicit cycle with normalized assign
   assert.equal('assignedTechnicianId' in syncPonds[0].pond, false);
 });
 
-test('addPond: assigned technician with whitespace trims cleanly', () => {
+test('addPond: assigned technician with whitespace trims cleanly', async () => {
   const { syncCycles } = setupStoreWithSync();
 
-  const success = usePondStore.getState().addPond(samplePond, { assignedTechnicianId: '  tech-spaced  ' });
+  const success = await usePondStore.getState().addPond(samplePond, { assignedTechnicianId: '  tech-spaced  ' });
   assert.equal(success, true);
 
   const cycle = usePondStore.getState().cycles[0];
@@ -125,10 +135,10 @@ test('addPond: assigned technician with whitespace trims cleanly', () => {
   assert.equal(syncCycles[0].cycle.assignedTechnicianId, 'tech-spaced');
 });
 
-test('addPond: blank technician normalizes to null on implicit cycle', () => {
+test('addPond: blank technician normalizes to null on implicit cycle', async () => {
   const { syncCycles } = setupStoreWithSync();
 
-  const success = usePondStore.getState().addPond(samplePond, { assignedTechnicianId: '   ' });
+  const success = await usePondStore.getState().addPond(samplePond, { assignedTechnicianId: '   ' });
   assert.equal(success, true);
 
   const cycle = usePondStore.getState().cycles[0];
@@ -140,10 +150,10 @@ test('addPond: blank technician normalizes to null on implicit cycle', () => {
   assert.equal('assignedTechnicianId' in storedPond, false);
 });
 
-test('addPond: omitted technician leaves assignedTechnicianId unassigned on implicit cycle', () => {
+test('addPond: omitted technician leaves assignedTechnicianId unassigned on implicit cycle', async () => {
   const { syncCycles } = setupStoreWithSync();
 
-  const success = usePondStore.getState().addPond(samplePond);
+  const success = await usePondStore.getState().addPond(samplePond);
   assert.equal(success, true);
 
   const cycle = usePondStore.getState().cycles[0];
@@ -155,10 +165,10 @@ test('addPond: omitted technician leaves assignedTechnicianId unassigned on impl
   assert.equal('assignedTechnicianId' in storedPond, false);
 });
 
-test('addPond: cleared technician (null) sets assignedTechnicianId to null on implicit cycle', () => {
+test('addPond: cleared technician (null) sets assignedTechnicianId to null on implicit cycle', async () => {
   const { syncCycles } = setupStoreWithSync();
 
-  const success = usePondStore.getState().addPond(samplePond, { assignedTechnicianId: null });
+  const success = await usePondStore.getState().addPond(samplePond, { assignedTechnicianId: null });
   assert.equal(success, true);
 
   const cycle = usePondStore.getState().cycles[0];
@@ -170,8 +180,33 @@ test('addPond: cleared technician (null) sets assignedTechnicianId to null on im
   assert.equal('assignedTechnicianId' in storedPond, false);
 });
 
-test('addPond: never modifies existing cycle assignment and never emits cycle sync', () => {
-  const { syncCycles, syncPonds } = setupStoreWithSync();
+test('addPond: a supplied cycle can set, clear or inherit the technician without changing the input', async () => {
+  for (const [assignment, expected] of [
+    [{ assignedTechnicianId: ' tech-cycle ' }, 'tech-cycle'],
+    [{ assignedTechnicianId: null }, null],
+    [{}, 'tech-fallback'],
+  ]) {
+    const { syncCycles } = setupStoreWithSync();
+    const cycle = Object.freeze({ id: 'cycle-1', cycleName: 'Cycle 1', status: 'stocking', ...assignment });
+    const success = await usePondStore.getState().addPond(samplePond, { cycle, assignedTechnicianId: ' tech-fallback ' });
+    assert.equal(success, true);
+    assert.equal(usePondStore.getState().cycles[0].assignedTechnicianId, expected);
+    assert.equal(syncCycles[0].cycle.assignedTechnicianId, expected);
+    assert.equal(usePondStore.getState().ponds[0].cycleId, cycle.id);
+  }
+});
+
+test('addPond: a rejected save leaves the technician, cycle and pond unassigned', async () => {
+  const { initialPhysical, syncCycles } = setupStoreWithSync(() => ({ success: false, status: 'rejected', error: 'Queue full' }));
+  await assert.rejects(usePondStore.getState().addPond(samplePond, { assignedTechnicianId: 'tech-1' }), /Queue full/);
+  assert.equal(syncCycles[0].cycle.assignedTechnicianId, 'tech-1');
+  assert.deepEqual(usePondStore.getState().cycles, []);
+  assert.deepEqual(usePondStore.getState().ponds, []);
+  assert.deepEqual(usePondStore.getState().physicalPonds, [initialPhysical]);
+});
+
+test('addPond: never modifies existing cycle assignment and never emits cycle sync', async () => {
+  const { syncBatches, syncCycles, syncPonds } = setupStoreWithSync();
 
   const existingCycle = {
     id: 'cycle-existing-1',
@@ -181,7 +216,7 @@ test('addPond: never modifies existing cycle assignment and never emits cycle sy
   };
   usePondStore.setState({ cycles: [existingCycle] });
 
-  const success = usePondStore.getState().addPond(samplePond, { assignedTechnicianId: 'tech-should-not-override' });
+  const success = await usePondStore.getState().addPond(samplePond, { assignedTechnicianId: 'tech-should-not-override' });
   assert.equal(success, true);
 
   const cycles = usePondStore.getState().cycles;
@@ -189,7 +224,9 @@ test('addPond: never modifies existing cycle assignment and never emits cycle sy
   assert.equal(cycles[0].id, 'cycle-existing-1');
   assert.equal(cycles[0].assignedTechnicianId, 'tech-original-permanent');
 
-  // No syncCycle calls emitted when attaching to existing cycle
+  // No cycle change emitted in durable lifecycle batch when attaching to existing cycle
+  assert.equal(syncBatches.length, 1);
+  assert.deepEqual(syncBatches[0].map((change) => change.type), ['physicalPond', 'pond']);
   assert.equal(syncCycles.length, 0);
 
   // Added pond links to existing cycle but has no technician on itself
@@ -200,8 +237,8 @@ test('addPond: never modifies existing cycle assignment and never emits cycle sy
   assert.equal('assignedTechnicianId' in syncPonds[0].pond, false);
 });
 
-test('addPond: preserves existing cycle assignment when existing cycle has null technician', () => {
-  const { syncCycles } = setupStoreWithSync();
+test('addPond: preserves existing cycle assignment when existing cycle has null technician', async () => {
+  const { syncBatches, syncCycles } = setupStoreWithSync();
 
   const existingCycle = {
     id: 'cycle-existing-unassigned',
@@ -211,34 +248,38 @@ test('addPond: preserves existing cycle assignment when existing cycle has null 
   };
   usePondStore.setState({ cycles: [existingCycle] });
 
-  const success = usePondStore.getState().addPond(samplePond, { assignedTechnicianId: 'tech-override-attempt' });
+  const success = await usePondStore.getState().addPond(samplePond, { assignedTechnicianId: 'tech-override-attempt' });
   assert.equal(success, true);
 
   const cycles = usePondStore.getState().cycles;
   assert.equal(cycles.length, 1);
   assert.equal(cycles[0].assignedTechnicianId, null);
+  assert.equal(syncBatches.length, 1);
+  assert.deepEqual(syncBatches[0].map((change) => change.type), ['physicalPond', 'pond']);
   assert.equal(syncCycles.length, 0);
 });
 
 
-test('addFarmCycle: assigned technician normalizes and captures sync payload', () => {
-  const { syncCycles } = setupStoreWithSync();
+test('addFarmCycle: assigned technician normalizes and captures sync payload', async () => {
+  const { syncBatches, syncCycles } = setupStoreWithSync();
 
-  const cycle = usePondStore.getState().addFarmCycle({
+  const cycle = await usePondStore.getState().addFarmCycle({
     cycleName: 'Cycle Production A',
     assignedTechnicianId: 'tech-farm-lead',
   });
 
   assert.equal(cycle.assignedTechnicianId, 'tech-farm-lead');
+  assert.equal(syncBatches.length, 1);
+  assert.deepEqual(syncBatches[0].map((change) => change.type), ['cycle']);
   assert.equal(syncCycles.length, 1);
   assert.equal(syncCycles[0].action, 'create');
   assert.equal(syncCycles[0].cycle.assignedTechnicianId, 'tech-farm-lead');
 });
 
-test('addFarmCycle: assigned technician with whitespace normalizes cleanly', () => {
+test('addFarmCycle: assigned technician with whitespace normalizes cleanly', async () => {
   const { syncCycles } = setupStoreWithSync();
 
-  const cycle = usePondStore.getState().addFarmCycle({
+  const cycle = await usePondStore.getState().addFarmCycle({
     cycleName: 'Cycle Production B',
     assignedTechnicianId: '   tech-farm-lead-spaced   ',
   });
@@ -247,10 +288,10 @@ test('addFarmCycle: assigned technician with whitespace normalizes cleanly', () 
   assert.equal(syncCycles[0].cycle.assignedTechnicianId, 'tech-farm-lead-spaced');
 });
 
-test('addFarmCycle: blank technician normalizes to null and captures sync payload', () => {
+test('addFarmCycle: blank technician normalizes to null and captures sync payload', async () => {
   const { syncCycles } = setupStoreWithSync();
 
-  const cycle = usePondStore.getState().addFarmCycle({
+  const cycle = await usePondStore.getState().addFarmCycle({
     cycleName: 'Cycle Production C',
     assignedTechnicianId: '   ',
   });
@@ -260,10 +301,10 @@ test('addFarmCycle: blank technician normalizes to null and captures sync payloa
   assert.equal(syncCycles[0].cycle.assignedTechnicianId, null);
 });
 
-test('addFarmCycle: omitted technician leaves assignedTechnicianId undefined', () => {
+test('addFarmCycle: omitted technician leaves assignedTechnicianId undefined', async () => {
   const { syncCycles } = setupStoreWithSync();
 
-  const cycle = usePondStore.getState().addFarmCycle({
+  const cycle = await usePondStore.getState().addFarmCycle({
     cycleName: 'Cycle Production D',
   });
 
@@ -272,10 +313,10 @@ test('addFarmCycle: omitted technician leaves assignedTechnicianId undefined', (
   assert.equal(syncCycles[0].cycle.assignedTechnicianId, undefined);
 });
 
-test('addFarmCycle: cleared technician (null) captures null sync payload', () => {
+test('addFarmCycle: cleared technician (null) captures null sync payload', async () => {
   const { syncCycles } = setupStoreWithSync();
 
-  const cycle = usePondStore.getState().addFarmCycle({
+  const cycle = await usePondStore.getState().addFarmCycle({
     cycleName: 'Cycle Production E',
     assignedTechnicianId: null,
   });

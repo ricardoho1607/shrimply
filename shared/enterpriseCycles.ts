@@ -219,15 +219,10 @@ export const summarizeEnterpriseCycle = (
 ): EnterpriseCycleSummary => {
   const cyclePonds = getEnterpriseCyclePonds(cycle.id, ponds);
   const plannedPonds = getEnterpriseCyclePlannedPonds(cycle, physicalPonds, ponds);
-  const startedPhysicalPondIds = new Set(cyclePonds.flatMap((pond) => {
-    if (pond.previousCyclePondId) return [pond.previousCyclePondId];
-    const physicalPond = physicalPonds.find((candidate) => candidate.activePondId === pond.id);
-    return physicalPond ? [physicalPond.id] : [];
-  }));
   const activeCount = cyclePonds.filter((pond) => pond.cycleStatus !== 'ended').length;
   const endedCount = cyclePonds.length - activeCount;
   const plannedCount = Math.max(plannedPonds.length, cyclePonds.length);
-  const startedCount = Math.max(startedPhysicalPondIds.size, cyclePonds.length);
+  const startedCount = cyclePonds.length;
   const stockingDates = cyclePonds
     .map((pond) => pond.cycleStartedAt || pond.docStart || '')
     .filter(Boolean)

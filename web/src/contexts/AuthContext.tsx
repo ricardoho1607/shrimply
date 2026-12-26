@@ -34,7 +34,6 @@ import {
   AuthContext,
   useAuth,
   type AuthCompany as Company,
-  type AuthContextType,
   type AuthUser as User,
   type CompanyDeletionRequest,
   type CompanySearchResult,

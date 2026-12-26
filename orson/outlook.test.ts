@@ -46,17 +46,22 @@ export const runOutlookSelfTest = () => {
         },
       ],
     },
-    { now: new Date('2026-01-16T00:00:00Z') },
+    { now: new Date('2026-01-15T18:00:00Z'), timeZone: 'UTC' },
   );
 
-  const report = analyzePondRisks(calculatePondMetrics(pond), new Date('2026-01-16T00:00:00Z'));
-  const outlook = build72HourOutlook(report, new Date('2026-01-16T00:00:00Z'));
+  const report = analyzePondRisks(calculatePondMetrics(pond), new Date('2026-01-15T18:00:00Z'));
+  const outlook = build72HourOutlook(report, new Date('2026-01-15T18:00:00Z'));
+  const lowDoFinding = report.findings.find((finding) => finding.id === 'low_do');
 
   assert(outlook.pondName === 'Outlook Pond', 'keeps pond identity');
   assert(outlook.direction === 'deteriorating', 'detects deteriorating outlook');
   assert(outlook.level === 'warning', 'uses warning level');
   assert(outlook.confidence > 0.8, 'calculates confidence from top findings');
-  assert(outlook.topReason.includes('DO'), 'uses top finding as reason');
+  assert(lowDoFinding?.status === 'current', 'keeps same-day low DO finding current');
+  assert(
+    outlook.topReason === lowDoFinding?.summary && /dissolved oxygen|\bDO\b/i.test(outlook.topReason),
+    'uses top finding as reason',
+  );
   assert(outlook.nextAction.length > 0, 'provides next action');
   assert(outlook.supportingFindings.includes('low_do'), 'includes supporting finding ids');
 
@@ -103,12 +108,12 @@ export const runStableOutlookSelfTest = () => {
           },
         ],
       },
-      { now: new Date('2026-01-16T00:00:00Z') },
+      { now: new Date('2026-01-15T18:00:00Z'), timeZone: 'UTC' },
     )),
-    new Date('2026-01-16T00:00:00Z'),
+    new Date('2026-01-15T18:00:00Z'),
   );
 
-  const outlook = build72HourOutlook(report, new Date('2026-01-16T00:00:00Z'));
+  const outlook = build72HourOutlook(report, new Date('2026-01-15T18:00:00Z'));
   assert(outlook.direction === 'stable' || outlook.direction === 'watch', 'stable pond should not deteriorate');
   assert(outlook.level === 'info' || outlook.level === 'watch', 'stable pond should stay below warning');
 

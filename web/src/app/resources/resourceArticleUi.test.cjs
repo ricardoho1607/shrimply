@@ -23,10 +23,25 @@ test('wide resource tables stay inside a labelled horizontal scroller', () => {
 });
 
 test('resource page supports inline markdown links in tables and content', () => {
-  assert.match(articlePage, /const renderInlineLinks =/);
+  assert.match(articlePage, /import \{ renderInlineLinks \} from "@\/components\/renderInlineLinks"/);
   assert.match(articlePage, /\{renderInlineLinks\(cell\)\}/);
   assert.match(articlePage, /\{renderInlineLinks\(paragraph\)\}/);
   assert.match(articlePage, /\{renderInlineLinks\(item\)\}/);
+});
+
+test('article links keep surrounding text and open external sites in a separate tab', () => {
+  const ts = require('typescript');
+  const { renderToStaticMarkup } = require('react-dom/server');
+  const source = fs.readFileSync(path.join(__dirname, '../../components/renderInlineLinks.tsx'), 'utf8');
+  const { outputText } = ts.transpileModule(source, {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true },
+  });
+  const links = {};
+  new Function('exports', 'require', outputText)(links, require);
+  const html = renderToStaticMarkup(links.renderInlineLinks('See [one](/resources) or [two](https://example.org) now.'));
+  assert.equal(html.replace(/<[^>]*>/g, ''), 'See one or two now.');
+  assert.match(html, /<a [^>]*href="\/resources"[^>]*>one<\/a>/);
+  assert.match(html, /<a href="https:\/\/example\.org" target="_blank" rel="noopener noreferrer"[^>]*>two<\/a>/);
 });
 
 test('Vannamei water-quality guide uses contextual ranges and a dedicated image', () => {

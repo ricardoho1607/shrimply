@@ -1,6 +1,7 @@
 'use strict';
 
 const { createHash } = require('node:crypto');
+const { onlyOverwatchPondFieldsChanged } = require('./shared/pondChanges');
 const { isDeepStrictEqual } = require('node:util');
 const { onDocumentWritten } = require('firebase-functions/v2/firestore');
 const admin = require('./firebaseAdmin');
@@ -171,17 +172,6 @@ async function syncPondInbox(db, { companyId, pondId }, now = new Date()) {
     }
   });
 }
-
-const OVERWATCH_ONLY_POND_FIELDS = new Set(['latestPlanktonOverwatch', 'updatedAt']);
-const onlyOverwatchPondFieldsChanged = (before, after) => {
-  if (!before || !after) return false;
-  const keys = new Set([...Object.keys(before), ...Object.keys(after)]);
-  for (const key of keys) {
-    if (OVERWATCH_ONLY_POND_FIELDS.has(key)) continue;
-    if (!isDeepStrictEqual(before[key], after[key])) return false;
-  }
-  return true;
-};
 
 const handlePondInboxChange = event => {
   const before = event.data?.before?.data(), after = event.data?.after?.data();

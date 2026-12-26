@@ -671,7 +671,6 @@ test('request-local read_app_records and read_pond_timeline dedup queries, suppo
     companyId: 'company-1',
   });
 
-  // Call 1: read_app_records
   const res1 = await reader.execute('read_app_records', { dataset: 'ponds', documentId: 'pond-1' });
   assert.equal(res1.status, 'ok');
   assert.equal(res1.dataset, 'ponds');
@@ -763,12 +762,10 @@ test('reader cache isolation: separate reader instances do not share caches', as
     companyId: 'company-1',
   });
 
-  // Call on readerA: reads from db
   const resA1 = await readerA.execute('read_app_records', { dataset: 'ponds', documentId: 'pond-1' });
   assert.equal(resA1.status, 'ok');
   assert.equal(docGets, 1);
 
-  // Repeat on readerA: hits readerA cache
   const resA2 = await readerA.execute('read_app_records', { dataset: 'ponds', documentId: 'pond-1' });
   assert.equal(resA2.status, 'ok');
   assert.equal(docGets, 1);
@@ -822,7 +819,6 @@ test('concurrent deduplication: identical concurrent calls execute once', async 
     companyId: 'company-1',
   });
 
-  // Launch 3 concurrent identical calls for read_app_records
   const [p1, p2, p3] = await Promise.all([
     reader.execute('read_app_records', { dataset: 'ponds', documentId: 'pond-conc' }),
     reader.execute('read_app_records', { dataset: 'ponds', documentId: 'pond-conc' }),
@@ -834,7 +830,6 @@ test('concurrent deduplication: identical concurrent calls execute once', async 
   assert.equal(p3.status, 'ok');
   assert.equal(docGets, 1, 'Concurrent identical read_app_records must share the single in-flight promise');
 
-  // Launch 3 concurrent identical calls for read_pond_timeline
   const [t1, t2, t3] = await Promise.all([
     reader.execute('read_pond_timeline', { pondId: 'pond-conc', days: 14 }),
     reader.execute('read_pond_timeline', { pondId: 'pond-conc', days: 14 }),
@@ -883,12 +878,10 @@ test('retry after failure: transient failure is evicted and subsequent identical
   );
   assert.equal(attempts, 1);
 
-  // Subsequent call retries and succeeds
   const res = await reader.execute('read_app_records', { dataset: 'ponds', documentId: 'pond-retry' });
   assert.equal(res.status, 'ok');
   assert.equal(attempts, 2);
 
-  // Subsequent call hits cache
   const cached = await reader.execute('read_app_records', { dataset: 'ponds', documentId: 'pond-retry' });
   assert.equal(cached.status, 'ok');
   assert.equal(attempts, 2);
@@ -913,24 +906,6 @@ test('canonical cache keys distinguish result-affecting parameters: dataset, doc
                 }),
               };
             },
-          }),
-          where: () => ({
-            orderBy: () => ({
-              limit: () => ({
-                get: async () => {
-                  docGets++;
-                  return { docs: [{ id: 'p1', data: () => ({ pondName: 'P1' }) }] };
-                },
-              }),
-              startAfter: (cursor) => ({
-                limit: () => ({
-                  get: async () => {
-                    docGets++;
-                    return { docs: [{ id: 'p2', data: () => ({ pondName: 'P2' }) }] };
-                  },
-                }),
-              }),
-            }),
           }),
           orderBy: () => ({
             limit: () => ({
@@ -961,26 +936,22 @@ test('canonical cache keys distinguish result-affecting parameters: dataset, doc
     companyId: 'company-1',
   });
 
-  // Document reads with different documentId
   await reader.execute('read_app_records', { dataset: 'ponds', documentId: 'p1' });
   assert.equal(docGets, 1);
   await reader.execute('read_app_records', { dataset: 'ponds', documentId: 'p2' });
   assert.equal(docGets, 2, 'Different documentId must not share cache');
 
-  // Same document, different field
   await reader.execute('read_app_records', { dataset: 'ponds', documentId: 'p1', field: 'samplings' });
   assert.equal(docGets, 3, 'Different field must not share cache');
   await reader.execute('read_app_records', { dataset: 'ponds', documentId: 'p1', field: 'otherField' });
   assert.equal(docGets, 4, 'Different field must not share cache');
 
-  // Same document & field, with offset
   await reader.execute('read_app_records', { dataset: 'ponds', documentId: 'p1', field: 'samplings', offset: 0 });
   assert.equal(docGets, 4, 'offset: 0 matches offset 0 in cache key');
 
   await reader.execute('read_app_records', { dataset: 'ponds', documentId: 'p1', field: 'samplings', offset: 1 });
   assert.equal(docGets, 5, 'Different offset must not share cache');
 
-  // List query with cursor (after)
   await reader.execute('read_app_records', { dataset: 'ponds' });
   assert.equal(docGets, 6);
   await reader.execute('read_app_records', { dataset: 'ponds' });
@@ -991,7 +962,6 @@ test('canonical cache keys distinguish result-affecting parameters: dataset, doc
   await reader.execute('read_app_records', { dataset: 'ponds', after: 'p1' });
   assert.equal(docGets, 7, 'Duplicate list query with cursor hits cache');
 
-  // Timeline with different days and endDate
   const t1 = await reader.execute('read_pond_timeline', { pondId: 'p1', days: 14, endDate: '2026-09-10' });
   assert.equal(t1.coverage.requestedDays, 14);
   assert.equal(t1.coverage.endDate, '2026-09-10');
@@ -1056,7 +1026,6 @@ test('pending failure after refresh replacement: older rejected promise does not
   assert.equal(result2.data.pondName, 'Pond Fresh');
   assert.equal(callCount, 2);
 
-  // 3. Now trigger the rejection of Call 1
   slowReject();
   await assert.rejects(promise1, /slow_call_failure/);
 
@@ -1098,27 +1067,8 @@ test('decision tools bypass readerCache and execute freshly', async () => {
     ],
   };
 
-  const paths = [];
-  const makeRef = path => ({
-    collection: name => makeRef(`${path}/${name}`), doc: id => makeRef(`${path}/${id}`),
-    where: (field, op, value) => { paths.push({ field, op, value }); return makeRef(path); },
-    orderBy: () => makeRef(path), startAfter: cursor => { paths.push({ cursor }); return makeRef(path); },
-    limit: () => makeRef(path + '/list'),
-    get: async () => {
-      paths.push(path);
-      const doc = id => ({ id, exists: true, data: () => path === 'companies/company' ? { ownerId: 'owner', teamMembers: ['member'], timeZone: 'UTC' }
-        : path.startsWith('users/') ? { role: 'technician', companyId: 'company' } : farmData });
-      return path.endsWith('/list') ? { docs: [doc('record-0')] } : doc('record');
-    },
-  });
-
-  const reader = createOrsonAppDataReader({
-    db: { collection: name => makeRef(name) },
-    company: { ownerId: 'owner', teamMembers: ['member'], timeZone: 'UTC' },
-    user: { role: 'technician', companyId: 'company' },
-    uid: 'member',
-    companyId: 'company',
-  });
+  const reader = fixture('technician', farmData);
+  const { paths } = reader;
 
   const res1 = await reader.execute('summarize_period_feed_and_cost', {
     pondId: 'pond-1',

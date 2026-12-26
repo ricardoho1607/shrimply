@@ -17,6 +17,8 @@ function screenHarness(platform) {
   const context = { company: { id: 'farm', timeZone: 'Asia/Jakarta' }, now: new Date('2026-09-09T21:19:00Z') };
   const react = {
     createElement: (type, props, ...children) => ({ type, props: { ...props, children } }),
+    memo: component => component,
+    useId: () => 'test-id',
     useState(initial) {
       const i = cursor++;
       if (!(i in states)) states[i] = typeof initial === 'function' ? initial() : initial;
@@ -30,8 +32,15 @@ function screenHarness(platform) {
     },
   };
   const cache = new Map();
+  function resolveModulePath(file) {
+    if (path.extname(file) && fs.existsSync(file)) return file;
+    for (const candidate of [`${file}.ts`, `${file}.tsx`, path.join(file, 'index.ts'), path.join(file, 'index.tsx')]) {
+      if (fs.existsSync(candidate)) return candidate;
+    }
+    return path.extname(file) ? file : `${file}.ts`;
+  }
   function load(file) {
-    if (!path.extname(file)) file += '.ts';
+    file = resolveModulePath(file);
     if (cache.has(file)) return cache.get(file).exports;
     const module = { exports: {} }; cache.set(file, module);
     const requireLocal = name => {
@@ -39,8 +48,9 @@ function screenHarness(platform) {
       if (name === '@/lib/userError') return require('../shared/userError.ts');
       if (name.endsWith('/alerts/appAlert')) return { AppAlert: { alert() {} } };
       if (name === 'react') return react;
-      if (name === 'react-native') return { StyleSheet: { create: x => x }, View: 'View', Text: 'Text' };
-      if (name === 'react-native-safe-area-context') return { useSafeAreaInsets: () => ({ top: 0 }) };
+      if (name === 'react-native') return { StyleSheet: { create: x => x }, View: 'View', Text: 'Text', ScrollView: 'ScrollView', TouchableOpacity: 'TouchableOpacity', StatusBar: 'StatusBar', ActivityIndicator: 'ActivityIndicator' };
+      if (name === 'react-native-svg') return { __esModule: true, default: 'Svg', Defs: 'Defs', LinearGradient: 'LinearGradient', Rect: 'Rect', Stop: 'Stop' };
+      if (name === 'react-native-safe-area-context') return { SafeAreaView: 'SafeAreaView', useSafeAreaInsets: () => ({ top: 0, bottom: 0 }) };
       if (name === 'expo-router') return { Stack: {}, useRouter: () => ({}) };
       if (name.includes('AuthContext')) return { useAuth: () => ({ company: context.company, user: { role: 'owner' } }) };
       if (name.includes('LanguageContext')) return { useLanguage: () => ({ currentLanguage: 'en', t: { nav: {}, actions: {} } }) };
@@ -56,8 +66,8 @@ function screenHarness(platform) {
       if (name.startsWith('.')) return load(path.resolve(path.dirname(file), name));
       return require(name);
     };
-    const js = ts.transpileModule(fs.readFileSync(file, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.React, esModuleInterop: true } }).outputText;
-    new Function('module', 'exports', 'require', js)(module, module.exports, requireLocal);
+    const js = ts.transpileModule(fs.readFileSync(file, 'utf8'), { fileName: file, compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.React, esModuleInterop: true } }).outputText;
+    new Function('module', 'exports', 'require', 'React', js)(module, module.exports, requireLocal, react);
     return module.exports;
   }
   const screen = load(root + (platform === 'web' ? '/web/src/app/dashboard/reports/daily-operations/page.tsx' : '/app/daily-operations-report.tsx')).default;

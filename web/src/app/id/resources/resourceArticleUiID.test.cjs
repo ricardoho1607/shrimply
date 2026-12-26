@@ -42,7 +42,7 @@ test('Indonesian wide resource tables stay inside a labelled horizontal scroller
 });
 
 test('Indonesian resource page supports inline markdown links in tables and content', () => {
-  assert.match(articlePageID, /const renderInlineLinks =/);
+  assert.match(articlePageID, /import \{ renderInlineLinks \} from "@\/components\/renderInlineLinks"/);
   assert.match(articlePageID, /\{renderInlineLinks\(cell\)\}/);
   assert.match(articlePageID, /\{renderInlineLinks\(paragraph\)\}/);
   assert.match(articlePageID, /\{renderInlineLinks\(item\)\}/);

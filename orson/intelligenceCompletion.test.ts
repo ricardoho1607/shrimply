@@ -1,13 +1,14 @@
 import parityFixtures from './fixtures/riskParity.json';
 import { buildOrsonAnalysis } from './pipeline';
 
-const NOW = new Date('2026-08-20T00:00:00Z');
+const NOW = new Date('2026-08-19T18:00:00Z');
+const TIME_ZONE = 'UTC';
 
 const assert = (condition: unknown, message: string) => {
   if (!condition) throw new Error(message);
 };
 
-const risk = (pond: Record<string, any>) => buildOrsonAnalysis([pond], 'Compare growth and current risk', NOW);
+const risk = (pond: Record<string, any>) => buildOrsonAnalysis([pond], 'Compare growth and current risk', NOW, undefined, undefined, TIME_ZONE);
 
 const finding = (pond: Record<string, any>, id: string) => {
   return risk(pond).reports[0]?.findings.find((item) => item.id === id) ?? null;
@@ -51,18 +52,26 @@ export const runIntelligenceCompletionSelfTest = () => {
   }
 
   const phCases = [
+    [6.99, 'critical'],
     [7, 'warning'],
     [7.4, 'warning'],
-    [7.41, null],
-    [8.59, null],
+    [7.41, 'warning'],
+    [7.49, 'warning'],
+    [7.5, null],
+    [8.5, null],
+    [8.51, 'warning'],
+    [8.59, 'warning'],
     [8.6, 'warning'],
     [9, 'warning'],
-    [6.99, 'critical'],
     [9.01, 'critical'],
   ] as const;
   phCases.forEach(([ph, severity]) => {
     const result = finding(basePond({ phMorning: ph }), 'unsafe_ph');
-    assert(result?.severity === severity || (result === null && severity === null), `pH ${ph}: expected ${severity}`);
+    assert(
+      (result === null && severity === null)
+        || (result?.severity === severity && result?.status === 'current'),
+      `pH ${ph}: expected ${severity}`,
+    );
   });
 
   assert(finding(basePond({ doMorning: 4.99, temperature: 30.01 }), 'low_do_high_temperature') !== null, 'DO/temperature crosses rule');
@@ -139,14 +148,23 @@ export const runIntelligenceCompletionSelfTest = () => {
     'prompt contains exact non-zero mortality rate',
   );
 
-  const comparison = buildOrsonAnalysis(
-    [parityFixtures[0].pond, parityFixtures.find((fixture) => fixture.id === 'population-scaled-mortality')!.pond],
-    'Compare all ponds',
-    NOW,
+  const comparisonPonds = [parityFixtures[0].pond, parityFixtures.find((fixture) => fixture.id === 'population-scaled-mortality')!.pond];
+  const comparison = buildOrsonAnalysis(comparisonPonds, 'Compare all ponds', NOW, undefined, undefined, TIME_ZONE).promptPackage.context;
+  assert(comparison.includes('ORSON FARM OVERVIEW:'), 'comparison prompt contains a farm overview');
+  const overview = JSON.parse(comparison.split('ORSON FARM OVERVIEW:\n')[1]);
+  assert(overview.ponds.length === 2, 'comparison overview includes both ponds');
+  assert(overview.risk_counts.critical === 1 && overview.risk_counts.warning === 1, 'comparison overview counts current pond risks');
+  ['adg_g_per_day', 'growth_confidence', 'lowest_recorded_oxygen_mg_l', 'mortality', 'risk_level']
+    .forEach((key) => assert(overview.ponds.every((pond: Record<string, unknown>) => key in pond), `comparison overview contains ${key}`));
+
+  const focused = buildOrsonAnalysis(
+    comparisonPonds, `Compare growth in ${comparisonPonds[0].pondName}`, NOW, undefined, undefined, TIME_ZONE,
   ).promptPackage.context;
-  assert(comparison.includes('ORSON COMPARATIVE MATRIX:'), 'comparison prompt contains a comparison matrix');
+  assert(focused.includes('ORSON COMPARATIVE MATRIX:'), 'focused comparison contains a comparison matrix');
+  const matrix = JSON.parse(focused.split('ORSON COMPARATIVE MATRIX:\n')[1].split('\n\n')[0]);
+  assert(matrix.length === 1 && matrix[0].pond === comparisonPonds[0].pondName, 'matrix includes only the requested pond');
   ['adg_g_per_day', 'smoothed_adg_g_per_day', 'growth_confidence', 'fcr', 'mortality_pct']
-    .forEach((key) => assert(comparison.includes(`\"${key}\"`), `comparison prompt contains ${key}`));
+    .forEach((key) => assert(key in matrix[0], `comparison matrix contains ${key}`));
 
   return true;
 };

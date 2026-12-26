@@ -230,6 +230,17 @@ const normalizeSamplingNumbers = <T extends Partial<Sampling>>(sampling: T): T =
   ...(sampling.mortality !== undefined ? { mortality: toFiniteNumber(sampling.mortality) } : {}),
   ...(sampling.feed !== undefined ? { feed: toFiniteNumber(sampling.feed) } : {}),
 });
+export const normalizeCycleTechnicianId = (
+  technicianId?: string | null,
+): string | null | undefined => {
+  if (technicianId === undefined) return undefined;
+  if (typeof technicianId !== 'string') return null;
+  return technicianId.trim() || null;
+};
+interface AddPondOptions {
+  cycle?: FarmCycle;
+  assignedTechnicianId?: string | null;
+}
 export const buildDefaultFarmCycle = (existingCycles: FarmCycle[] = [], timeZone?: string): FarmCycle => {
   const now = Date.now();
   const today = getFarmDateKey(new Date(now), timeZone);
@@ -300,7 +311,7 @@ interface PondStore {
   addPhysicalPond: (pond: PhysicalPond, options?: { sync?: boolean }) => Promise<void>;
   updatePhysicalPond: (pondId: string, updates: Partial<PhysicalPond>) => Promise<void>;
   deletePhysicalPond: (pondId: string) => Promise<void>;
-  addPond: (pond: Pond, options?: { cycle?: FarmCycle }) => Promise<boolean>; updatePond: (pondId: string, updates: Partial<Pond>) => Promise<void>; deletePond: (pondId: string) => Promise<void>; endPondCycle: (pondId: string, endedAt: string, reason: PondCycleEndReason, endedBy?: string) => Promise<void>; addSampling: (pondId: string, sampling: Sampling) => Promise<DurableOutcome>; updateSampling: (pondId: string, samplingId: string, updates: Partial<Sampling>) => void; deleteSampling: (pondId: string, samplingId: string) => void; addMortalityRecord: (pondId: string, record: MortalityRecord) => Promise<DurableOutcome>; updateMortalityRecord: (pondId: string, recordId: string, updates: Partial<MortalityRecord>) => void; deleteMortalityRecord: (pondId: string, recordId: string) => void;
+  addPond: (pond: Pond, options?: AddPondOptions) => Promise<boolean>; updatePond: (pondId: string, updates: Partial<Pond>) => Promise<void>; deletePond: (pondId: string) => Promise<void>; endPondCycle: (pondId: string, endedAt: string, reason: PondCycleEndReason, endedBy?: string) => Promise<void>; addSampling: (pondId: string, sampling: Sampling) => Promise<DurableOutcome>; updateSampling: (pondId: string, samplingId: string, updates: Partial<Sampling>) => void; deleteSampling: (pondId: string, samplingId: string) => void; addMortalityRecord: (pondId: string, record: MortalityRecord) => Promise<DurableOutcome>; updateMortalityRecord: (pondId: string, recordId: string, updates: Partial<MortalityRecord>) => void; deleteMortalityRecord: (pondId: string, recordId: string) => void;
   saveHarvestOperation: (operation: HarvestOperation<HarvestRecord>) => Promise<DurableOutcome>;
   addHarvestRecord: (record: HarvestRecord, operationId?: string) => Promise<DurableOutcome>; updateHarvestRecord: (harvestId: string, record: HarvestRecord, operationId?: string) => Promise<DurableOutcome>; removeHarvestRecord: (harvestId: string, operationId?: string) => Promise<DurableOutcome>; processHarvestImpact: (record: HarvestRecord) => void; reverseHarvestImpact: (record: HarvestRecord) => void;
   
@@ -343,9 +354,11 @@ export const usePondStore = create<PondStore>()(
       
       addFarmCycle: async (cycle) => {
         const state = get();
+        const normalizedTechnicianId = normalizeCycleTechnicianId(cycle?.assignedTechnicianId);
         const newCycle: FarmCycle = {
           ...buildDefaultFarmCycle(state.cycles, state.currentTimeZone),
           ...cycle,
+          ...(normalizedTechnicianId !== undefined ? { assignedTechnicianId: normalizedTechnicianId } : {}),
         };
         await persistLifecycleChanges(state, get, [{ type: 'cycle', action: 'create', data: newCycle }]);
         set((state) => ({ cycles: [...state.cycles.filter(cycle => cycle.id !== newCycle.id), newCycle] }));
@@ -510,14 +523,16 @@ export const usePondStore = create<PondStore>()(
 
         let cycle = pond.cycleId ? state.cycles.find((item) => item.id === pond.cycleId) : getActiveFarmCycle(state.cycles);
         const needsCycle = !cycle;
-        cycle ||= options?.cycle;
         if (!cycle) {
-          cycle = {
+          cycle = options?.cycle ?? {
             ...buildDefaultFarmCycle(state.cycles, state.currentTimeZone),
             stockingStartDate: pond.docStart,
             plannedStartDate: pond.docStart,
           };
-
+          const assignedTechnicianId = normalizeCycleTechnicianId(
+            cycle.assignedTechnicianId === undefined ? options?.assignedTechnicianId : cycle.assignedTechnicianId,
+          );
+          if (assignedTechnicianId !== undefined) cycle = { ...cycle, assignedTechnicianId };
         }
         if (Array.isArray(cycle.plannedPondIds) && !cycle.plannedPondIds.includes(physicalPond.id)) {
           return false;

@@ -171,11 +171,9 @@ const ORSON_TRANSLATION_CODES: Partial<Record<OrsonRiskId, EnterpriseWarningTran
   low_do: 'low_do',
   unsafe_ph: 'unsafe_ph',
   ph_instability: 'ph_swing',
-  mortality_spike: 'mortality',
 };
 
 const getOrsonEnterpriseWarningCode = (finding: OrsonRiskFinding): EnterpriseWarning['code'] => {
-  if (finding.id === 'mortality_spike') return 'mortality';
   if (finding.id === 'ph_instability') return 'ph_swing';
   return finding.id === 'cross_parameter_risk'
     ? `cross_parameter_risk:${finding.title}`

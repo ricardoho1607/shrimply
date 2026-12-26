@@ -13,8 +13,6 @@ const path = require('node:path');
 const os = require('node:os');
 
 const {
-  META_FAST_THRESHOLD,
-  JEV_FAST_THRESHOLD,
   buildRouterInput,
   parseMetaRouterOutput,
   parseJevChoiceOutput,
@@ -31,7 +29,6 @@ const {
 
 const {
   buildSchedule,
-  prepareWorkloads,
   hashSourceFiles,
   REQUIRED_SOURCE_REL_PATHS,
   redactSecrets,

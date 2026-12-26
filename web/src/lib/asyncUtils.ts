@@ -1,14 +1,10 @@
-import { getUserErrorMessage } from './userError';
+export { getUserErrorMessage as getErrorMessage } from './userError';
 
 export class AppTimeoutError extends Error {
   constructor(message = 'The request took too long. Please try again.') {
     super(message);
     this.name = 'AppTimeoutError';
   }
-}
-
-export function getErrorMessage(error: unknown, fallback = 'Something went wrong. Please try again.') {
-  return getUserErrorMessage(error, fallback);
 }
 
 export function withTimeout<T>(promise: Promise<T>, timeoutMs = 12000, message?: string): Promise<T> {

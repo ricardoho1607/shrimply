@@ -17,7 +17,6 @@ const {
 } = require('./orsonDecisionTools');
 const { createOrsonAppDataReader } = require('./orsonAppData');
 
-// Helper to construct mock Firestore database
 const buildMockDb = (data = {}) => {
   const store = {
     companies: data.companies || {},
@@ -405,7 +404,6 @@ test('summarize_period_feed_and_cost: calculates single pond feed totals and cov
   assert.equal(result.scope.pondId, 'pond-a');
   assert.equal(result.period.daysInPeriod, 5);
 
-  // Feed metrics
   // On 2026-09-01: 40kg, 2026-09-02: 0kg (explicit zero), 2026-09-05: 45kg -> total 85kg
   assert.equal(result.feed.totalFeedKg, 85);
   assert.equal(result.feed.daysWithFeedRecorded, 3);
@@ -946,17 +944,14 @@ test('compare_pond_cycles: compares two ponds with biological metrics and deltas
   assert.equal(result.status, 'ok');
   assert.equal(result.comparisonType, 'pond_to_pond');
 
-  // Primary (Pond A)
   assert.equal(result.primary.pondId, 'pond-a');
   assert.equal(result.primary.metrics.latestMbw, 4.6);
   assert.ok(result.primary.metrics.currentBiomassKg > 0);
   assert.ok(result.primary.metrics.survivalRatePercent > 0);
 
-  // Secondary (Pond B)
   assert.equal(result.secondary.pondId, 'pond-b');
   assert.equal(result.secondary.metrics.latestMbw, 5.5);
 
-  // Deltas
   // MBW diff: 5.5 - 4.6 = 0.9g
   assert.equal(result.deltas.mbwDiffG, 0.9);
   assert.ok(result.deltas.feedConsumedDiffKg !== null);
@@ -1153,12 +1148,10 @@ test('createOrsonAppDataReader integrates decision tools and routes execution', 
     companyId: 'farm-1',
   });
 
-  // Tools should include read_app_records, read_pond_timeline, summarize_period_feed_and_cost, compare_pond_cycles
   const toolNames = techReader.tools.map((t) => t.name);
   assert.ok(toolNames.includes('summarize_period_feed_and_cost'));
   assert.ok(toolNames.includes('compare_pond_cycles'));
 
-  // Execution via unified reader
   const feedSummary = await techReader.execute('summarize_period_feed_and_cost', {
     pondId: 'pond-a',
     startDate: '2026-09-01',
@@ -1477,12 +1470,10 @@ test('evaluate_harvest_scenario: owner evaluates harvest scenario with price lad
   assert.equal(result.guardrails.noFarmWrites, true);
   assert.equal(result.guardrails.noHarvestDraftCreated, true);
 
-  // Today scenario
   assert.ok(result.today.projectedBiomassKg > 0);
   assert.ok(result.today.revenue > 0);
   assert.ok(result.today.operatingProfit !== null);
 
-  // Target scenarios
   assert.ok(result.targets.length > 0);
   const target = result.targets[0];
   assert.ok(target.daysFromNow > 0);
@@ -1491,7 +1482,6 @@ test('evaluate_harvest_scenario: owner evaluates harvest scenario with price lad
   assert.ok(target.operatingProfit !== null);
   assert.ok(target.futureFeedKg > 0);
 
-  // Decision
   assert.ok(['keep_growing', 'harvest_now'].includes(result.decision));
   assert.ok(result.decisionReason.length > 0);
 });
@@ -1603,7 +1593,6 @@ test('evaluate_harvest_scenario: missing critical biological data or missing pri
 
 test('evaluate_harvest_scenario: missing feed unit cost returns review_data and never defaults to 1.5', async () => {
   const fixture = createTestFarmFixture();
-  // Clear feed costs and feed inventory
   fixture.feeds['farm-1'] = {};
   delete fixture.ponds['farm-1']['pond-a'].feedCost;
   fixture.expenses['farm-1'] = {};
@@ -1699,7 +1688,6 @@ test('evaluate_harvest_scenario: strictly read-only and executes zero Firestore 
   assert.equal(result.guardrails.noHarvestDraftCreated, true);
   assert.equal(result.guardrails.advisoryOnly, true);
 
-  // Assert pond data is untouched
   const finalPondJSON = JSON.stringify(fixture.ponds['farm-1']['pond-a']);
   assert.equal(finalPondJSON, initialPondJSON, 'Pond document state in fixture must remain unchanged');
 });
@@ -1808,7 +1796,6 @@ test('exact harvest horizon uses seven tapered-growth days and truthful cap assu
 
 test('assigned technician stock access is retained without a company demand recommendation', async () => {
   const fixture = createTestFarmFixture();
-  fixture.companies['farm-1'].businessSize = 'enterprise';
   const reader = createOrsonAppDataReader({ db: buildMockDb(fixture), company: fixture.companies['farm-1'], user: fixture.users['tech-1'], uid: 'tech-1', companyId: 'farm-1' });
   const result = await reader.execute('evaluate_inventory_replenishment', { itemId: 'feed-starter', requiredQuantity: 120, unit: 'kg' });
   assert.equal(result.items[0].stockStatus.availableStock, 100);
@@ -1947,7 +1934,6 @@ test('flat price is applied equally to today and exact-day projections, includin
 
 test('changed technician block assignments invalidate a cached authorized pond scope', async () => {
   const fixture = createTestFarmFixture();
-  fixture.companies['farm-1'].businessSize = 'enterprise';
   const reader = createOrsonAppDataReader({ db: buildMockDb(fixture), company: fixture.companies['farm-1'], user: fixture.users['tech-1'], uid: 'tech-1', companyId: 'farm-1' });
   await reader.execute('evaluate_inventory_replenishment', { itemId: 'feed-starter' });
   fixture.blocks['farm-1']['blk-1'].assignedTechnicianId = 'replacement-tech';

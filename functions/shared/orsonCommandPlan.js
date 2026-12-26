@@ -404,9 +404,6 @@ async function planCommands({
         ...(previous?.pondCycleId ? { pondCycleId: previous.pondCycleId } : {}),
         ...(previous?.cycleName ? { cycleName: previous.cycleName } : {}),
       };
-      if (previous?.id) {
-        next.id = previous.id;
-      }
       if (c.type === "record_feeding") {
         const oldAllocations = normalizeFeedAllocations(previous?.feedData);
         const ids = [
@@ -670,8 +667,6 @@ async function planCommands({
           fail("Duplicate purchase records found; cannot safely void.");
         const index = matchingIndices[0];
         const purchase = stock.stockInHistory[index];
-        if (!purchase || typeof purchase !== "object")
-          fail("The purchase record is invalid.");
         if (purchase.voided)
           fail("This purchase is already voided.");
         if (purchase.source === "treatmentMixProduction")
@@ -739,7 +734,6 @@ async function planCommands({
         if (remainingStock > 0 && remainingCost <= 0.005)
           fail("Remaining inventory valuation cannot support remaining stock without usage reconciliation.");
 
-        const expectedCollection = c.itemType === "feed" ? "feeds" : "additives";
         const expense = buildInventoryExpense({
           ...purchase,
           itemId: stockId,
@@ -755,7 +749,7 @@ async function planCommands({
           fail("The linked expense is already voided.");
         if (
           ledger.sourceKind !== "inventory" ||
-          ledger.sourceCollection !== expectedCollection ||
+          ledger.sourceCollection !== collection ||
           ledger.sourceId !== stockId ||
           ledger.sourceLineId !== purchase.id ||
           ledger.sourceStockIndex !== index
@@ -801,7 +795,7 @@ async function planCommands({
 
         if (sourceEntry.sourceKind !== undefined && sourceEntry.sourceKind !== "inventory")
           fail("Inventory finance entry sourceKind is inconsistent.");
-        if (sourceEntry.sourceCollection !== undefined && sourceEntry.sourceCollection !== expectedCollection)
+        if (sourceEntry.sourceCollection !== undefined && sourceEntry.sourceCollection !== collection)
           fail("Inventory finance entry sourceCollection is inconsistent.");
         if (sourceEntry.sourceId !== undefined && sourceEntry.sourceId !== stockId)
           fail("Inventory finance entry sourceId is inconsistent.");

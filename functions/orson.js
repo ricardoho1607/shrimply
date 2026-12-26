@@ -1,4 +1,5 @@
 const { isDeepStrictEqual } = require('node:util');
+const { onlyOverwatchPondFieldsChanged } = require('./shared/pondChanges');
 const { isExplicitFarmAction, isExplicitFarmCorrection } = require('./shared/orsonDomain/orsonAgentContract');
 const { randomUUID: orsonRequestId } = require('node:crypto');
 const { createAgentTools, farmActionToolReply, AGENT_INSTRUCTION, DELETE_AGENT_INSTRUCTION, EDIT_AGENT_INSTRUCTION, INVENTORY_CATEGORY_INSTRUCTION } = require('./orsonAgentTools');
@@ -877,7 +878,6 @@ async function generateOrsonResponseHandler(request, callableResponse) {
       await callableResponse.sendChunk({ type: 'status_step', requestId: activityRequestId, sequence: ++activitySequence, step, state });
     }
   };
-
 
   // Keep the data-only path for already-installed clients. It does not invoke the
   // model and therefore does not consume server AI quota.
@@ -3570,17 +3570,6 @@ const getPlanktonOverwatchOperationalHash = (pond = {}) => hashString(stableStri
     count: record.count ?? null,
   })),
 }));
-
-const OVERWATCH_ONLY_POND_FIELDS = new Set(["latestPlanktonOverwatch", "updatedAt"]);
-const onlyOverwatchPondFieldsChanged = (before, after) => {
-  if (!before || !after) return false;
-  const keys = new Set([...Object.keys(before), ...Object.keys(after)]);
-  for (const key of keys) {
-    if (OVERWATCH_ONLY_POND_FIELDS.has(key)) continue;
-    if (!isDeepStrictEqual(before[key], after[key])) return false;
-  }
-  return true;
-};
 
 const stripOverwatchMetadata = (snapshot) => {
   if (!snapshot || typeof snapshot !== "object") return null;

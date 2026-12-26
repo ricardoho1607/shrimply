@@ -143,7 +143,8 @@ test('a signup referral survives a retry and a signed-in visit only offers a che
   const saved = new Map();
   const calls = [];
   const open = () => loadModule('web/src/lib/referralInvite.ts', {
-    './firebase': { auth, app: {} },
+    './firebaseApp': { app: {} },
+    './firebaseAuth': { auth },
     'firebase/functions': {
       getFunctions() {},
       httpsCallable: () => async data => {

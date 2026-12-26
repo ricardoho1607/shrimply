@@ -6,7 +6,6 @@ const {
   extractionSchema,
   normalizeScumObservation,
   normalizeDepthToCm,
-  resolveSessionDepth,
   normalizeNitrite,
   isAdviceInstructionOrHypothetical,
   normalizeObservationValues,

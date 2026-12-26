@@ -898,8 +898,7 @@ export const analyzePondRisks = (metrics: OrsonPondMetrics, generatedAt = new Da
   };
 };
 
-export const compareWholeFarmRiskReports = (a: OrsonRiskReport, b: OrsonRiskReport): number =>
-  comparePondRiskReports(a, b);
+export const compareWholeFarmRiskReports: (a: OrsonRiskReport, b: OrsonRiskReport) => number = comparePondRiskReports;
 
 export const analyzePondsRisks = (metrics: OrsonPondMetrics[], generatedAt = new Date()): OrsonRiskReport[] => {
   const reports = metrics.map((pondMetrics) => analyzePondRisks(pondMetrics, generatedAt));

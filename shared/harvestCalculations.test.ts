@@ -320,8 +320,6 @@ export const runHarvestCalculationsSelfTest = () => {
   if (!Number.isFinite(taperedMbw) || taperedMbw <= 8 || taperedMbw >= 12.2) {
     throw new Error(`growth taper must grow more slowly than a straight line: ${taperedMbw}`);
   }
-
-  runFeedRateBiomassSelfTest();
 };
 
 export const runFeedRateBiomassSelfTest = () => {

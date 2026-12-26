@@ -3,16 +3,11 @@ const assert = require('node:assert/strict');
 
 const {
   sortPendingChanges,
-  applyPendingHarvestChanges,
-  applyPendingPondChanges,
   replayPendingFarmState,
 } = require('./offlineWorkspace.ts');
 const { getPendingSyncKey } = require('./farmCache.ts');
 const {
-  applyHarvestImpactToPond,
-  reverseHarvestImpactOnPond,
   getHarvestDateSampling,
-  calculateHarvestRemoval,
 } = require('./harvestCalculations.ts');
 
 test('queue durability: getPendingSyncKey is identity-scoped by user and company', () => {

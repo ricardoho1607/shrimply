@@ -46,5 +46,3 @@ export const runPredictionSnapshotSelfTest = () => {
 test('prediction snapshot self test', () => {
   runPredictionSnapshotSelfTest();
 });
-
-runPredictionSnapshotSelfTest();

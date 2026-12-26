@@ -5,11 +5,9 @@ require('../scripts/register-typescript.cjs');
 const {
   validateFeedKg,
   parseFeedKg,
-  extractDailyFeedFromRecord,
   selectDailyFeedEntries,
   extractMeasurementProvenanceDateKey,
   evaluateMeasurementFreshness,
-  compareMeasurementFreshness,
   rankMeasurementsByFreshness,
   DEFAULT_ORSON_EVIDENCE_POLICY,
   createEvidencePolicy,
@@ -17,10 +15,7 @@ const {
   isFindingHistorical,
   highestRiskSeverity,
   highestCurrentRiskSeverity,
-  compareRiskSeverities,
-  compareRiskFindings,
   rankRiskFindings,
-  comparePondRiskReports,
   rankPondsByRisk,
   validateNitriteMgL,
   parseNitriteMgL,
@@ -802,4 +797,3 @@ test('water exchange percent validation preserves zero and limits to 0-100%', ()
   assert.equal(validateWaterExchangePercent(null).status, 'missing');
   assert.equal(parseWaterExchangePercent(null), null);
 });
-

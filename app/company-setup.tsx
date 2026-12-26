@@ -160,71 +160,67 @@ export default function CompanySetupScreen() {
   }, [formData, locationCoordinates]);
 
   async function saveCompanyData(locationData: LocationCoordinates | string) {
-    try {
-      const timeZone = typeof locationData === 'object'
-        ? await googlePlacesService.getTimeZone(locationData.latitude, locationData.longitude)
-          .catch(() => resolveFarmTimeZone(company?.timeZone, getSystemTimeZone()))
-        : resolveFarmTimeZone(company?.timeZone, getSystemTimeZone());
-      // Clean location data to remove undefined fields
-      let cleanedLocationData: LocationCoordinates | string;
-      let country = '';  // ADD THIS LINE
-      
-      if (typeof locationData === 'object' && locationData !== null) {
-        cleanedLocationData = {
-          address: locationData.address,
-          latitude: locationData.latitude,
-          longitude: locationData.longitude,
-          city: locationData.city,
-          state: locationData.state,
-          country: locationData.country,
-          ...(locationData.placeId ? { placeId: locationData.placeId } : {}),
-        };
-        country = locationData.country;  // ADD THIS LINE
-      } else {
-        cleanedLocationData = locationData;
-      }
+    const timeZone = typeof locationData === 'object'
+      ? await googlePlacesService.getTimeZone(locationData.latitude, locationData.longitude)
+        .catch(() => resolveFarmTimeZone(company?.timeZone, getSystemTimeZone()))
+      : resolveFarmTimeZone(company?.timeZone, getSystemTimeZone());
+    // Clean location data to remove undefined fields
+    let cleanedLocationData: LocationCoordinates | string;
+    let country = '';
 
-      if (isEditMode && company) {
-        // Update existing company
-        const companyUpdate = {
-          companyName: formData.companyName,
-          primaryLocation: cleanedLocationData,
-          country: country || company.country || '',  
-          farmType: formData.farmType,
-          businessSize: formData.businessSize,
-          description: formData.description,
-          contactPhone: formData.contactPhone,
-          isPublicProfile: formData.isPublicProfile,
-          timeZone,
-        };
-        await updateDoc(doc(db, 'companies', company.id), companyUpdate);
-        await syncPublicCompanyProfile(company.id, companyUpdate);
-        Alert.alert('Success!', 'Company information updated successfully!');
-        router.back();
-        return;
-      }
+    if (typeof locationData === 'object' && locationData !== null) {
+      cleanedLocationData = {
+        address: locationData.address,
+        latitude: locationData.latitude,
+        longitude: locationData.longitude,
+        city: locationData.city,
+        state: locationData.state,
+        country: locationData.country,
+        ...(locationData.placeId ? { placeId: locationData.placeId } : {}),
+      };
+      country = locationData.country;
+    } else {
+      cleanedLocationData = locationData;
+    }
 
-      // Normal setup flow
-      await completeCompanySetup({
+    if (isEditMode && company) {
+      // Update existing company
+      const companyUpdate = {
         companyName: formData.companyName,
         primaryLocation: cleanedLocationData,
-        country: country, 
+        country: country || company.country || '',
         farmType: formData.farmType,
-        businessSize: formData.businessSize as 'small' | 'medium' | 'large' | 'enterprise',
+        businessSize: formData.businessSize,
         description: formData.description,
         contactPhone: formData.contactPhone,
         isPublicProfile: formData.isPublicProfile,
         timeZone,
-      });
-
-      Alert.alert(
-        'Success!',
-        'Your company has been set up successfully. You can now start managing your ponds!',
-        [{ text: 'Get Started', onPress: () => router.push('/companydetails') }]
-      );
-    } catch (error: any) {
-      throw error;
+      };
+      await updateDoc(doc(db, 'companies', company.id), companyUpdate);
+      await syncPublicCompanyProfile(company.id, companyUpdate);
+      Alert.alert('Success!', 'Company information updated successfully!');
+      router.back();
+      return;
     }
+
+    // Normal setup flow
+    await completeCompanySetup({
+      companyName: formData.companyName,
+      primaryLocation: cleanedLocationData,
+      country: country,
+      farmType: formData.farmType,
+      businessSize: formData.businessSize as 'small' | 'medium' | 'large' | 'enterprise',
+      description: formData.description,
+      contactPhone: formData.contactPhone,
+      isPublicProfile: formData.isPublicProfile,
+      timeZone,
+    });
+
+    Alert.alert(
+      'Success!',
+      'Your company has been set up successfully. You can now start managing your ponds!',
+      [{ text: 'Get Started', onPress: () => router.push('/companydetails') }]
+    );
   }
 
   const handleSetupComplete = useCallback(async () => {

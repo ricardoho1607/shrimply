@@ -111,14 +111,15 @@ export const runRiskEngineSelfTest = () => {
         },
       ],
     },
-    { now: new Date('2026-01-15T18:00:00Z') },
+    { now: new Date('2026-01-15T18:00:00Z'), timeZone: 'UTC' },
   );
   const metricsCompat = calculatePondMetrics(pondCompatible);
   const reportCompat = analyzePondRisks(metricsCompat, new Date('2026-01-15T18:00:00Z'));
   const compoundCompatFinding = reportCompat.findings.find((f) => f.id === 'low_do_high_temperature');
   assert(compoundCompatFinding !== undefined, 'finds compatible compound risk');
   assert(compoundCompatFinding?.severity === 'critical', 'compatible low DO + high temp is critical');
-  assert(compoundCompatFinding?.title === 'Low DO combined with high temperature', 'compatible title is active');
+  assert(compoundCompatFinding?.status === 'current' && compoundCompatFinding?.isHistorical === false, 'compatible compound finding is current');
+  assert(compoundCompatFinding?.title === 'Low oxygen and warm water', 'compatible title is active');
 
   // 3b: Differing dates (DO < 4 on 2026-01-10, temp > 32 on 2026-01-15: differing dates > 1 day)
   const pondDiffering = normalizePondData(
@@ -143,7 +144,7 @@ export const runRiskEngineSelfTest = () => {
         },
       ],
     },
-    { now: new Date('2026-01-15T18:00:00Z') },
+    { now: new Date('2026-01-15T18:00:00Z'), timeZone: 'UTC' },
   );
   const metricsDiffering = calculatePondMetrics(pondDiffering);
   const reportDiffering = analyzePondRisks(metricsDiffering, new Date('2026-01-15T18:00:00Z'));
@@ -253,13 +254,15 @@ export const runRiskEngineSelfTest = () => {
   assert(order3.map((r) => r.pondId).join(',') === 'p-crit,p-warn,p-watch', 'order 3 ranked critical first, then warning, then watch');
 
   // Multi-pond metrics analyzePondsRisks sorting order independence
-  const multiReports1 = analyzePondsRisks([metricsCompat, metrics]);
-  const multiReports2 = analyzePondsRisks([metrics, metricsCompat]);
+  const rankingTime = new Date('2026-01-15T18:00:00Z');
+  const multiReports1 = analyzePondsRisks([metricsCompat, metrics], rankingTime);
+  const multiReports2 = analyzePondsRisks([metrics, metricsCompat], rankingTime);
   assert(
     multiReports1.map((r) => r.pondId).join(',') === multiReports2.map((r) => r.pondId).join(','),
     'analyzePondsRisks produces identical ordering regardless of input order',
   );
   assert(multiReports1[0].pondId === 'pond-compat', 'critical pond-compat ranks before warning pond-risk');
+  assert(multiReports1[0].overallSeverity === 'critical' && multiReports1[1].overallSeverity === 'warning', 'ranked reports preserve current critical and warning severities');
 
   return report;
 };

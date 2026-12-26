@@ -4,7 +4,7 @@ import { useCurrentTime } from '../hooks/useCurrentTime';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Platform, ScrollView, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View, Dimensions, ActivityIndicator } from 'react-native';
+import { Platform, ScrollView, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View, ActivityIndicator } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
@@ -15,8 +15,6 @@ import AppDatePicker from '../components/forms/AppDatePicker';
 import { hasFarmPermission } from '../../shared/permissions';
 import { farmSurfaceColors } from '../../constants/Colors';
 import FarmPageHeader, { farmPageStyles } from '../components/FarmPageHeader';
-
-const { width } = Dimensions.get('window');
 
 interface PriceList {
   size20: string;

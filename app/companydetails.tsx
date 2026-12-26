@@ -5,7 +5,7 @@ import { useCurrentTime } from './hooks/useCurrentTime';
 // app/companydetails.tsx - Android Optimized with Safe Area
 // app/companydetails.tsx - Android Optimized with Safe Area
 import React, { useState, useCallback, useMemo, useRef } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, ScrollView, Modal, ActivityIndicator, RefreshControl, StatusBar, Platform, Dimensions } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet, ScrollView, Modal, ActivityIndicator, RefreshControl, StatusBar, Platform } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useFocusEffect, useRouter } from 'expo-router';
@@ -14,8 +14,6 @@ import { useLanguage } from '../context/LanguageContext';
 import { hasFarmPermission } from '../shared/permissions';
 import { farmSurfaceColors } from '../constants/Colors';
 import FarmPageHeader, { FarmHeaderButton, farmPageStyles } from './components/FarmPageHeader';
-
-const { width } = Dimensions.get('window');
 
 interface TeamMember {
   id: string;

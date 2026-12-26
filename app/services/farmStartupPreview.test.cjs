@@ -77,18 +77,28 @@ function authHarness() {
   const attached = [], reads = [], invalidations = [], skips = [];
   const activeBootstrap = deferred(), preview = deferred(), full = deferred();
   const set = key => value => { state = { ...state, [key]: value }; };
+  const clearAllAccountStores = () => { state = { ...state, data: [], fullFarm: null, fullUser: null }; };
   const run = vm.runInNewContext(code, {
     auth, db: {}, authGenerationRef: { current: 0 }, previousCompanyRef: { current: null },
-    Platform: { OS: 'android' }, console: { error() {} }, Date,
+    Platform: { OS: 'android' }, console: { error() {}, warn() {} }, Date,
     onAuthStateChanged(_auth, listener) { onAuth = listener; return () => {}; },
     doc(_db, ...parts) { return parts.join('/'); },
-    onSnapshot(ref, onNext, onError) { attached.push({ ref, onNext, onError }); return () => {}; },
+    onSnapshot(ref, optionsOrOnNext, onNextOrOnError, maybeOnError) {
+      const hasOptions = typeof optionsOrOnNext !== 'function';
+      const options = hasOptions ? optionsOrOnNext : undefined;
+      const onNext = hasOptions ? onNextOrOnError : optionsOrOnNext;
+      const onError = hasOptions ? maybeOnError : onNextOrOnError;
+      attached.push({ ref, options, onNext, onError });
+      return () => {};
+    },
     setupCompanyListener(user, isCurrent) { if (isCurrent()) set('activeFarm')(user.companyId); return () => {}; },
     usePondStore: { getState: () => ({
       ponds: state.data, currentCompanyId: state.fullFarm, farmCacheUserId: state.fullUser, farmCacheStatus: state.data.length ? 'ready' : 'miss',
       clearData: () => set('data')([]),
     }) },
     enableFarmCacheForUser() {},
+    clearPendingTokenRefresh() {},
+    maybeScheduleClaimsTokenRefresh() {},
     loadActiveAuthBootstrap: () => activeBootstrap.promise,
     loadCompanyAuthBootstrap: async () => null,
     loadFarmStartupPreview(uid, farm) { reads.push(['preview', uid, farm]); return preview.promise; },
@@ -104,7 +114,7 @@ function authHarness() {
     removeAuthBootstrap(uid, farm) { invalidations.push(['bootstrap', uid, farm]); },
     persistAuthBootstrap: async () => {},
     setDoc: async () => {},
-    clearPondData: () => { state = { ...state, data: [], fullFarm: null, fullUser: null }; },
+    clearAllAccountStores,
     setFarmStartupPreview: set('preview'), setUser: set('user'), setCompany: set('company'), setInitializing: set('initializing'),
     setEmailVerified: set('verified'), setCachedFarmAvailable: set('cached'), setCompanyResolved: set('resolved'),
     canPreviewFarmStartup,

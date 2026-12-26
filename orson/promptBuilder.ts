@@ -1022,10 +1022,12 @@ const detectRequestedDates = (question: string, referenceDate?: string, history:
   return dates;
 };
 
+const ADVICE_OR_ANALYSIS_PATTERN = /\b(?:why|should|safe|recommend|cause|dose|increase|reduce|better|worse|trend|forecast|calculate|explain|mengapa|kenapa|harus|sebaiknya|boleh|aman|sarankan)\b/i;
+
 const isSimpleRecordLookup = (question: string): boolean => (
-  (/\b(?:what (?:was|were|is|are)|show|list|give me|tell me|how much .*(?:recorded|logged)|berapa|tampilkan)\b/i.test(question)
+  (/\b(?:what (?:was|were|is|are)|show|list|give me|tell me|state\s+(?:the|recorded|synced|all|morning|evening|daily)|how much .*(?:recorded|logged)|berapa|tampilkan)\b/i.test(question)
     || /^\s*(?:what|how)\s+about\s+(?:the\s+)?(?:(?:morning|evening)\s+)?(?:ph|(?:dissolved\s+)?oxygen|salinity|temperature|temp|transparency|water\s+clarity|(?:average\s+)?shrimp\s+weight|mbw|abw|feed)(?:\s+readings?)?(?:\s+(?:on\s+\d{4}-\d{2}-\d{2}|today|yesterday))?[?.!\s]*$/i.test(question))
-  && !/\b(?:why|should|safe|recommend|cause|dose|increase|reduce|better|worse|trend|forecast|compare|calculate|explain|mengapa|kenapa|harus|sebaiknya|boleh|aman|sarankan)\b/i.test(question)
+  && !ADVICE_OR_ANALYSIS_PATTERN.test(question) && !/\bcompare\b/i.test(question)
   && !/\b(?:target|planned|minimum|maximum|mean|median|lowest|highest|between|from|through|until|hingga|sampai|rata-rata|besok|tomorrow)\b|\baverage\b(?!\s+(?:shrimp\s+)?weight\b)/i.test(question)
   && !SHARED_MONTH_RANGE_PATTERN.test(question)
 );
@@ -1240,11 +1242,17 @@ export const buildOrsonQuestionFocus = (
     && inferredRoute !== 'inventory_product'
     ? 'farm_analysis'
     : inferredRoute;
+  const suppressAdvice = NO_ADVICE_PATTERN.test(question);
+  const isExplicitDatedRecordLookup = requestedDates.length > 0
+    && requestedFields.length > 0
+    && !POND_DIAGNOSTIC_PATTERNS.some((pattern) => pattern.test(question))
+    && (metricSwitch || (focusedPayload && !ADVICE_OR_ANALYSIS_PATTERN.test(question)
+      && (suppressAdvice || isComparison || pondSwitch)));
   const analysisMode: OrsonAnalysisMode = route !== 'farm_analysis'
     ? 'standard'
     : isMortalityDiagnosticQuestion(question)
       ? 'mortality_diagnostic'
-      : isPondDiagnosticQuestion(question) ? 'pond_diagnostic' : 'standard';
+      : isPondDiagnosticQuestion(question) && !isExplicitDatedRecordLookup ? 'pond_diagnostic' : 'standard';
 
   return {
     analysisMode,
@@ -1257,7 +1265,7 @@ export const buildOrsonQuestionFocus = (
     requestedDates,
     requestedFields,
     requestedRecordCount,
-    suppressAdvice: NO_ADVICE_PATTERN.test(question),
+    suppressAdvice,
     suppressTreatmentAdvice: requestConstraints.suppressTreatmentAdvice,
     suppressPondAnalysis: requestConstraints.suppressPondAnalysis,
     isPondSpecific: focusedPayload !== null,

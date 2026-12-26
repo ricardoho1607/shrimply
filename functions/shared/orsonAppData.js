@@ -4,7 +4,7 @@ const { Buffer } = require('node:buffer');
 const { hasUserPermission } = require('./permissions');
 const { selectDailyFeedEntries } = require('./orsonDomain/orsonEvidence');
 const { hasWaterQualityData } = require('./readOnlyFarmApi');
-const { normalizeFarmDateKey } = require('./orsonDomain/farmDate');
+const { normalizeFarmDateKey: dateKey } = require('./orsonDomain/farmDate');
 const { hasValidExpenseAllocations } = require('./orsonDomain/financeExpenseAllocation');
 const {
   decisionToolSchemas,
@@ -13,26 +13,19 @@ const {
   inventoryReplenishmentTool,
   harvestScenarioTool,
   executeDecisionTool,
+  validId, validDateKey, finite, round: roundValue, farmToday, shiftDate, belongsToCurrentCycle,
 } = require('./orsonDecisionTools');
 const DATASETS = Object.freeze({
   ponds: 'viewFarm', physicalPonds: 'viewFarm', blocks: 'viewFarm', cycles: 'viewFarm',
   feeds: 'viewFarm', additives: 'viewFarm', harvestRecords: 'viewFarm', labReports: 'viewFarm',
   expenses: 'viewFinance', revenues: 'viewFinance', assets: 'viewAssets',
 });
-const validId = value => typeof value === 'string' && value.length > 0 && value.length <= 160 && !value.includes('/') && !['.', '..'].includes(value);
 const privateField = /password|secret|token|credential|api.?key|email|phone|address|latitude|longitude|download.?url|file.?url|attachment|ownerId|createdBy|updatedBy|userId|bank|accountNumber/i;
 const financeField = /cost|price|profit|revenue|expense|payment|salary|wage|financial|billing|invoice|purchase|depreciation/i;
-const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
-const DAY_MS = 24 * 60 * 60 * 1000;
 const MAX_ARRAY_PAGE_BYTES = 24000;
 const MAX_ARRAY_PAGE_ITEMS = 30;
 const MAX_SCOPED_BLOCKS = 100;
 const MAX_SCOPED_PONDS = 1000;
-const validDateKey = value => {
-  if (typeof value !== 'string' || !ISO_DATE.test(value)) return false;
-  const parsed = new Date(`${value}T00:00:00.000Z`);
-  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
-};
 const cleanRecord = (value, canViewFinance) => {
   if (value === null || value === undefined) return value ?? null;
   if (typeof value?.toDate === 'function') return value.toDate().toISOString();
@@ -117,17 +110,7 @@ const timelineTool = {
   },
 };
 
-const finite = value => {
-  if (value === null || value === undefined || (typeof value === 'string' && !value.trim())) return null;
-  const parsed = typeof value === 'number' ? value : Number(String(value ?? '').replace(/,/g, ''));
-  return Number.isFinite(parsed) ? parsed : null;
-};
-const round = (value, decimals = 3) => {
-  const number = finite(value);
-  if (number === null) return null;
-  const factor = 10 ** decimals;
-  return Math.round((number + Number.EPSILON) * factor) / factor;
-};
+const round = (value, decimals = 3) => roundValue(value, decimals);
 const parseTimestampMs = val => {
   if (val === null || val === undefined) return null;
   if (val instanceof Date) return Number.isFinite(val.getTime()) ? val.getTime() : null;
@@ -152,22 +135,6 @@ const parseTimestampMs = val => {
     return Number.isFinite(parsed) ? parsed : null;
   }
   return null;
-};
-const dateKey = (value, timeZone) => normalizeFarmDateKey(value, timeZone);
-const farmToday = timeZone => {
-  try {
-    const parts = new Intl.DateTimeFormat('en', { timeZone: timeZone || 'UTC', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date());
-    const part = type => parts.find(item => item.type === type)?.value;
-    const result = `${part('year')}-${part('month')}-${part('day')}`;
-    return ISO_DATE.test(result) ? result : new Date().toISOString().slice(0, 10);
-  } catch (_) { return new Date().toISOString().slice(0, 10); }
-};
-const shiftDate = (value, days) => new Date(Date.parse(`${value}T00:00:00.000Z`) + days * DAY_MS).toISOString().slice(0, 10);
-const belongsToCurrentCycle = (record, pond) => {
-  const current = [pond.pondCycleId, pond.cycleId].filter(value => typeof value === 'string' && value);
-  if (!current.length) return true;
-  const recorded = [record?.pondCycleId, record?.cycleId].filter(value => typeof value === 'string' && value);
-  return !recorded.length || recorded.some(value => current.includes(value));
 };
 const buildPondTimeline = (pondId, pond, args, timeZone) => {
   const endDate = args.endDate || farmToday(timeZone);
@@ -240,7 +207,6 @@ const buildPondTimeline = (pondId, pond, args, timeZone) => {
 
   const sortedSamplings = (Array.isArray(pond.samplings) ? pond.samplings : [])
     .filter(record => belongsToCurrentCycle(record, pond))
-    .slice()
     .sort((a, b) => {
       const da = dateKey(a?.measuredAt ?? a?.observedAt ?? a?.date, timeZone) || '';
       const db = dateKey(b?.measuredAt ?? b?.observedAt ?? b?.date, timeZone) || '';
@@ -384,8 +350,6 @@ const buildPondTimeline = (pondId, pond, args, timeZone) => {
       dedicatedMortalityCount,
       hasAuthoritativeFeed,
       hasExplicitZeroFeed,
-      authoritativeFeedTotals,
-      samplingFeedTotals,
       actualDailyFeedKg,
       samplingFeedEstimateKg,
       ...publicDay

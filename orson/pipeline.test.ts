@@ -38,7 +38,7 @@ export const runPipelineSelfTest = () => {
         },
       ],
     },
-  ], 'Analyze my feed risk', new Date('2026-01-16T00:00:00Z'));
+  ], 'Analyze my feed risk', new Date('2026-01-15T18:00:00Z'), undefined, undefined, 'UTC');
 
   assert(analysis.normalizedPonds.length === 1, 'normalizes ponds');
   assert(analysis.metrics.length === 1, 'calculates metrics');
@@ -80,7 +80,7 @@ export const runPipelineSelfTest = () => {
   assert(focusedPayload[0].pond === 'A1', 'includes the focused pond');
   assert(focusedPayload.every((item: { pond: string }) => item.pond !== 'B2'), 'excludes unselected ponds from focused prompts');
 
-  const exactHistory = buildOrsonAnalysis([
+  const historyPonds = [
     {
       id: 'sim-e1',
       pondName: 'SIM-E1',
@@ -108,10 +108,12 @@ export const runPipelineSelfTest = () => {
         { id: 'other', date: '2026-08-29', doMorning: 3.1, doEvening: 3.8, ammonia: 0.8, feedData: { totalDailyFeed: 99, feedingResponse: 'weak' } },
       ],
     },
-  ], 'For SIM-E1 only, compare the synced water quality and feed response on 2026-08-27 and 2026-08-29. State the recorded DO, ammonia and feed response. Do not include other ponds or give treatment advice.', new Date('2026-08-30T00:00:00Z'));
+  ];
+  const exactHistory = buildOrsonAnalysis(historyPonds, 'For SIM-E1 only, compare the synced water quality and feed response on 2026-08-27 and 2026-08-29. State the recorded DO, ammonia and feed response. Do not include other ponds or give treatment advice.', new Date('2026-08-30T00:00:00Z'));
   const exactContext = exactHistory.promptPackage.context;
   const exactRecords = JSON.parse(exactContext.split('ORSON EXACT RECORDS:\n')[1]);
 
+  assert(exactHistory.promptPackage.questionFocus.analysisMode === 'standard', 'keeps an explicit dated multi-field comparison out of diagnostic mode');
   assert(exactHistory.promptPackage.questionFocus.focusedPondName === 'SIM-E1', 'keeps an exact-date comparison on the single named pond');
   assert(exactHistory.promptPackage.questionFocus.requestedDates?.join(',') === '2026-08-27,2026-08-29', 'extracts exact requested dates');
   assert(exactHistory.promptPackage.questionFocus.suppressAdvice === true, 'detects the no-advice instruction');
@@ -160,6 +162,16 @@ export const runPipelineSelfTest = () => {
   assert(simB1.sludge_load === 'moderate', 'keeps the exact sludge observation');
   assert(simB1.surface_scum === false, 'keeps an explicit no-scum observation');
   assert(simB1.shrimp_behaviour === 'abnormal', 'keeps the exact shrimp behaviour');
+
+  for (const request of ['Should I reduce feed?', 'Calculate the trend. No advice.']) {
+    const comparison = buildOrsonAnalysis(
+      historyPonds,
+      `Compare DO, ammonia, and feed in SIM-E1 on 2026-08-27 and 2026-08-29. ${request}`,
+      new Date('2026-08-30T00:00:00Z'), undefined, undefined, 'UTC',
+    ).promptPackage;
+    assert(comparison.questionFocus.analysisMode === 'pond_diagnostic', `keeps analysis for ${request}`);
+    assert(comparison.context.includes('ORSON RISK PAYLOAD:'), `retains risk payload for ${request}`);
+  }
 
   const decimalFeedHistory = buildOrsonAnalysis([
     {
@@ -258,10 +270,16 @@ export const runPipelineSelfTest = () => {
       samplings: [{ id: `s-${index}`, date: '2026-01-15', mbw: 2, mortality: index, feed: 18 }],
     })),
     'Summarize my farm risk',
-    new Date('2026-01-16T00:00:00Z'),
+    new Date('2026-01-15T18:00:00Z'),
+    undefined,
+    undefined,
+    'UTC',
   );
-  assert(largeFarm.promptPackage.context.includes('"active_pond_count": 100'), 'preserves the full large-farm pond count');
-  assert(largeFarm.promptPackage.context.includes('"included_pond_count": 5'), 'bounds large-farm AI context to five highest-risk ponds');
+  const largeFarmScope = JSON.parse(largeFarm.promptPackage.context.split('ORSON FARM SCOPE:\n')[1].split('\n\nORSON QUESTION FOCUS:')[0]);
+  const largeFarmOverview = JSON.parse(largeFarm.promptPackage.context.split('ORSON FARM OVERVIEW:\n')[1]);
+  assert(largeFarmScope.active_pond_count === 100, 'preserves the full large-farm pond count');
+  assert(largeFarmScope.included_pond_count === 10 && largeFarmScope.omitted_pond_count === 90, 'bounds large-farm AI context to ten highest-risk pond summaries');
+  assert(largeFarmOverview.ponds.length === 10, 'includes ten pond summaries in the large-farm overview');
 
   return analysis;
 };

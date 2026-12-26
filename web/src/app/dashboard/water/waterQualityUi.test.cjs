@@ -20,11 +20,12 @@ test('water quality uses the compact authenticated layout', () => {
   assert.match(pageSource, /className="dashboard-page water-quality-page"/);
   assert.match(pageSource, /className="water-view-tabs animate-fade-up"/);
   assert.match(pageSource, /className="water-pond-grid"/);
-  assert.match(pageSource, /className={`glass-card water-pond-card/);
+  assert.match(pageSource, /className={`glass-card ponds-overview-card water-pond-card/);
 });
 test('water quality controls expose hover and responsive states', () => {
   assert.match(globalStyles, /\.water-view-tabs button:hover/);
-  assert.match(globalStyles, /\.water-history-button:hover/);
+  assert.match(globalStyles, /\.water-text-action:hover,\s*\.water-quick-log:hover/);
+  assert.match(pageSource, /className="water-text-action"/);
   assert.match(globalStyles, /@media \(max-width: 640px\)[\s\S]*\.water-metric-grid/);
 });
 
@@ -48,8 +49,8 @@ test('water quality modals use compact options and the authenticated primary act
   assert.match(globalStyles, /\.water-save-log-button:disabled\s*\{[\s\S]*background:\s*var\(--bg-mid\)/);
 });
 
-test('water quality shows Plankton Overwatch and keeps pond-condition evidence optional', () => {
-  assert.match(pageSource, /<PlanktonOverwatchCard snapshot=\{pond\.latestPlanktonOverwatch\} compact \/>/);
+test('water quality omits duplicate Plankton Overwatch card and keeps pond-condition evidence optional', () => {
+  assert.doesNotMatch(pageSource, /<PlanktonOverwatchCard\b/);
   assert.match(pageSource, /copy\('Optional Pond Conditions'\)/);
   assert.match(pageSource, /weatherEvent: null as Sampling\['weatherEvent'\]/);
   assert.match(pageSource, /surfaceScum: null as boolean \| null/);

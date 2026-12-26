@@ -42,7 +42,7 @@ test('Thai wide resource tables stay inside a labelled horizontal scroller', () 
 });
 
 test('Thai resource page supports inline markdown links in tables and content', () => {
-  assert.match(articlePageTH, /const renderInlineLinks =/);
+  assert.match(articlePageTH, /import \{ renderInlineLinks \} from "@\/components\/renderInlineLinks"/);
   assert.match(articlePageTH, /\{renderInlineLinks\(cell\)\}/);
   assert.match(articlePageTH, /\{renderInlineLinks\(paragraph\)\}/);
   assert.match(articlePageTH, /\{renderInlineLinks\(item\)\}/);

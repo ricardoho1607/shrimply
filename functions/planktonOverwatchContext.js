@@ -224,7 +224,6 @@ const evaluatePondPlanktonOverwatch = (options) => {
 const shouldNotifyPlanktonOverwatch = (previous, current) => {
   if (!current || !["watch", "high", "critical"].includes(current.state)) return false;
   const previousRank = STATE_RANK[previous?.state] || 0;
-  const currentRank = STATE_RANK[current.state] || 0;
   const changedSignature = previous?.riskSignature !== current.riskSignature;
   if (current.state === "watch") return previousRank < STATE_RANK.watch;
   if (current.state === "high") return previousRank < STATE_RANK.high || changedSignature;

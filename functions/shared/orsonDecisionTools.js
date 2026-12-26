@@ -13,21 +13,12 @@ const { evaluateReplenishmentScenario } = require('./orsonInventoryPolicy');
 const {
   evaluateHarvestDecisionForPond,
   isPondActiveOnDate,
+  isInventoryPurchaseExpense,
 } = require('./orsonDomain/harvestProfitability');
 const { allocateExpenseAcrossCyclePonds } = require('./orsonDomain/financeCycleAllocation');
 const { hasValidExpenseAllocations, requiresProductionAllocation } = require('./orsonDomain/financeExpenseAllocation');
 const { isCycleOperatingExpense } = require('./orsonDomain/reportingIntegrity');
 const { isInventoryTransfer, isRecordedInventoryReturn, monetaryValue } = require('./orsonDomain/financeIntegrity');
-
-/**
- * Canonically identifies inventory stock-in purchases to avoid double-counting.
- */
-const isInventoryPurchaseExpense = (expense) =>
-  Boolean(
-    expense?.reference?.startsWith('INVENTORY-') ||
-    expense?.linkedInventory?.trim() ||
-    String(expense?.category || '').toLowerCase().includes('feed purchase')
-  );
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -542,9 +533,6 @@ const decisionToolSchemas = [
   harvestScenarioTool,
 ];
 
-/**
- * Summarize period feed and costs across one or all accessible ponds.
- */
 const summarizePeriodFeedAndCost = async (args = {}, context = {}) => {
   const { db, company, companyId, allowed, enterpriseScoped, scopedData, timeZone } = context;
   if (!allowed || !allowed('viewFarm')) throw new Error('Not permitted');
@@ -554,16 +542,9 @@ const summarizePeriodFeedAndCost = async (args = {}, context = {}) => {
   const capturedAsOfDate = args.endDate ? normalizePeriodDate(args.endDate) : farmToday(tz);
   if (args.endDate && !validDateKey(capturedAsOfDate)) throw new Error('Invalid end date');
 
-  let startDate = args.startDate ? normalizePeriodDate(args.startDate) : null;
-  let endDate = args.endDate ? normalizePeriodDate(args.endDate) : null;
+  const endDate = capturedAsOfDate;
+  const startDate = args.startDate ? normalizePeriodDate(args.startDate) : shiftDate(endDate, -29);
   if (args.startDate && !validDateKey(startDate)) throw new Error('Invalid start date');
-  if (args.endDate && !validDateKey(endDate)) throw new Error('Invalid end date');
-  if (startDate) {
-    endDate = endDate || capturedAsOfDate;
-  } else {
-    endDate = endDate || capturedAsOfDate;
-    startDate = shiftDate(endDate, -29);
-  }
 
   const startMs = Date.parse(`${startDate}T00:00:00.000Z`);
   const endMs = Date.parse(`${endDate}T00:00:00.000Z`);
@@ -600,23 +581,19 @@ const summarizePeriodFeedAndCost = async (args = {}, context = {}) => {
       // existing pond outside the caller's scope remains an authorization failure.
       const requestedSnap = await pondsRef.doc(requestedPondId).get();
       if (!requestedSnap.exists) {
-      if (enterpriseScoped) throw new Error('Not permitted');
+        if (enterpriseScoped) throw new Error('Not permitted');
         return { status: 'not_found', message: `Pond ${requestedPondId} not found.`, writesPerformed: 0 };
       }
       const rawData = requestedSnap.data() || {};
       const scoped = scopedData ? await scopedData('ponds', rawData) : rawData;
       if (!scoped) throw new Error('Not permitted');
       requestedPond = { id: requestedSnap.id, ...scoped };
-      allocationPonds.push(requestedPond);
       if (!allCompanyPonds.some((pond) => pond.id === requestedSnap.id)) {
         allCompanyPonds.push({ id: requestedSnap.id, ...rawData });
       }
       // The bounded pond page may not include this pond, so shared-cost allocation
       // is necessarily incomplete even though the direct pond read succeeded.
       pondsTruncated = true;
-    }
-    if (!requestedPond) {
-      return { status: 'not_found', message: `Pond ${requestedPondId} not found.`, writesPerformed: 0 };
     }
     targetPonds.push(requestedPond);
   } else {
@@ -703,7 +680,6 @@ const summarizePeriodFeedAndCost = async (args = {}, context = {}) => {
     };
   }
 
-  // Aggregate daily feed entries per pond using canonical selectDailyFeedEntries
   let totalFeedKg = 0;
   const pondFeedSummaries = [];
   const pondFeedSummariesById = new Map();
@@ -885,7 +861,6 @@ const summarizePeriodFeedAndCost = async (args = {}, context = {}) => {
   const pondExpenseAllocations = new Map(targetPonds.map((pond) => [pond.id, {
     amount: 0,
     entryCount: 0,
-    explicitZeroCount: 0,
     entryIds: new Set(),
     explicitZeroEntryIds: new Set(),
     byCategory: {},
@@ -990,7 +965,6 @@ const summarizePeriodFeedAndCost = async (args = {}, context = {}) => {
       }
       if (amount === 0 && expenseId && !allocation.explicitZeroEntryIds.has(expenseId)) {
         allocation.explicitZeroEntryIds.add(expenseId);
-        allocation.explicitZeroCount = allocation.explicitZeroEntryIds.size;
       }
       if (rowCurrency) allocation.currencyCodes.add(rowCurrency);
       else if (expenseId) allocation.uncodedEntryIds.add(expenseId);
@@ -1685,7 +1659,6 @@ const comparePondCycles = async (args = {}, context = {}) => {
     let filteredSamplings = samplings;
     let filteredMortality = mortalityRecords;
     let filteredHarvests = Array.isArray(harvestRecords) ? harvestRecords : [];
-    let cutoffDate = null;
 
     const cycleStartKey = normalizeFarmDateKey(cycleStart, tz);
     const cycleThrough = normalizeFarmDateKey(cycleSnapshot?.cycleEndedAt || (isHistorical ? cycleDoc?.endDate : pondData.cycleEndedAt), tz) || farmToday(tz);
@@ -1697,20 +1670,18 @@ const comparePondCycles = async (args = {}, context = {}) => {
     // Keep earlier observations/harvests for cumulative biology; the selected
     // period below independently bounds feed and financial comparisons.
     if (cycleStart) {
-      const cycleStartKey = normalizeFarmDateKey(cycleStart, tz);
       if (!cycleStartKey) return null;
-      cutoffDate = periodEnd;
       filteredSamplings = samplings.filter((s) => {
         const d = normalizeFarmDateKey(s.date, tz);
-        return Boolean(d && d >= cycleStartKey && d <= cutoffDate);
+        return Boolean(d && d >= cycleStartKey && d <= periodEnd);
       });
       filteredMortality = mortalityRecords.filter((m) => {
         const d = normalizeFarmDateKey(m.date, tz);
-        return Boolean(d && d >= cycleStartKey && d <= cutoffDate);
+        return Boolean(d && d >= cycleStartKey && d <= periodEnd);
       });
       filteredHarvests = filteredHarvests.filter((h) => {
         const d = normalizeFarmDateKey(h.date, tz);
-        return Boolean(d && d >= cycleStartKey && d <= cutoffDate);
+        return Boolean(d && d >= cycleStartKey && d <= periodEnd);
       });
     }
 
@@ -1762,7 +1733,7 @@ const comparePondCycles = async (args = {}, context = {}) => {
       mortalityRecords: filteredMortality,
     };
 
-    const calcOptions = { currentDateKey: cutoffDate || periodEnd };
+    const calcOptions = { currentDateKey: periodEnd };
     if (alignDoc !== null) calcOptions.currentDoc = alignDoc;
 
     const metrics = calculatePondMetricsWithHarvest(effectivePond, tz, calcOptions);
@@ -1776,7 +1747,6 @@ const comparePondCycles = async (args = {}, context = {}) => {
     const completeness = validMbwCount >= 3 && dailyFeed.length === expectedDays && filteredMortality.length > 0 ? 'complete' : validMbwCount >= 1 ? 'partial' : 'sparse';
 
     return {
-      effectivePond,
       period: { startDate: periodStart, endDate: periodEnd, timeZone: tz },
       cycleStatus: effectivePond.cycleStatus || 'unknown',
       metrics: {
@@ -1807,7 +1777,6 @@ const comparePondCycles = async (args = {}, context = {}) => {
         warnings: metrics.biomassEstimate?.warnings || [],
         completeness,
       },
-      feedCost: effectivePond.feedCost,
     };
   };
 
@@ -2143,9 +2112,7 @@ const evaluateHarvestScenario = async (args = {}, context = {}) => {
   const cycleId = args.cycleId ? String(args.cycleId).trim() : null;
   const targetMbwG = args.targetMbwG !== undefined ? finite(args.targetMbwG) : null;
   const targetSizeCountPerKg = args.targetSizeCountPerKg !== undefined ? finite(args.targetSizeCountPerKg) : null;
-  const requestedDays = Number.isInteger(args.daysToHarvest) && args.daysToHarvest > 0
-    ? Math.min(120, Math.max(1, args.daysToHarvest))
-    : null;
+  const requestedDays = args.daysToHarvest ?? null;
   const expectedPricePerKg = args.pricePerKg !== undefined ? finite(args.pricePerKg) : null;
   const customPriceLadder = Array.isArray(args.priceLadder)
     ? args.priceLadder
@@ -2300,7 +2267,6 @@ const evaluateHarvestScenario = async (args = {}, context = {}) => {
   const financeRetrievalComplete = !pondsTruncated && !feedsTruncated && !additivesTruncated &&
     !usageHistoryTruncated && !expensesTruncated && !expenseReadFailed;
 
-  // Resolve price ladder
   let resolvedPriceLadder = customPriceLadder || [];
   if (!resolvedPriceLadder.length && canViewFinance && company?.harvestMarketPrices && typeof company.harvestMarketPrices === 'object') {
     resolvedPriceLadder = Object.entries(company.harvestMarketPrices)
@@ -2309,7 +2275,6 @@ const evaluateHarvestScenario = async (args = {}, context = {}) => {
       .sort((a, b) => b.sizeCountPerKg - a.sizeCountPerKg);
   }
 
-  // Canonical evaluation
   const harvestEval = evaluateHarvestDecisionForPond({
     pond: scopedPond,
     options: {
@@ -2331,7 +2296,6 @@ const evaluateHarvestScenario = async (args = {}, context = {}) => {
     },
   });
 
-  // Decision formulation
   let decision = harvestEval.result.decision;
   let decisionReason = harvestEval.result.decisionReason;
   let bestScenario = harvestEval.result.bestScenario;
@@ -2364,7 +2328,6 @@ const evaluateHarvestScenario = async (args = {}, context = {}) => {
     bestScenario = harvestEval.result.today;
   }
 
-  // Map today scenario
   const todayScenario = {
     ...harvestEval.result.today,
     currentBiomass: harvestEval.result.today.projectedBiomassKg,
@@ -2379,13 +2342,11 @@ const evaluateHarvestScenario = async (args = {}, context = {}) => {
     delete todayScenario.incrementalProfitVsToday;
   }
 
-  // Map targets
   const targets = harvestEval.result.targets.map((t) => {
     const mapped = {
       ...t,
       projectedMbwG: t.targetMbwG,
       projectedBiomass: t.projectedBiomassKg,
-      projectedBiomassKg: t.projectedBiomassKg,
     };
     if (!canExposeFinance) {
       delete mapped.pricePerKg;
@@ -2398,11 +2359,9 @@ const evaluateHarvestScenario = async (args = {}, context = {}) => {
     return mapped;
   });
 
-  // Map best scenario
   const finalBestScenario = {
     ...bestScenario,
     projectedBiomass: bestScenario.projectedBiomassKg,
-    projectedBiomassKg: bestScenario.projectedBiomassKg,
   };
   if (!canExposeFinance) {
     delete finalBestScenario.pricePerKg;
@@ -2478,9 +2437,6 @@ const evaluateHarvestScenario = async (args = {}, context = {}) => {
   };
 };
 
-/**
- * Router for executing decision tools by name.
- */
 const executeDecisionTool = async (name, args = {}, context = {}) => {
   const schema = decisionToolSchemas.find(tool => tool.name === name);
   if (!schema) throw new Error(`Unknown decision tool: ${name}`);

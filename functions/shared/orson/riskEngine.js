@@ -833,8 +833,7 @@ const analyzePondRisks = (metrics, generatedAt = new Date()) => {
     };
 };
 exports.analyzePondRisks = analyzePondRisks;
-const compareWholeFarmRiskReports = (a, b) => (0, orsonEvidence_1.comparePondRiskReports)(a, b);
-exports.compareWholeFarmRiskReports = compareWholeFarmRiskReports;
+exports.compareWholeFarmRiskReports = orsonEvidence_1.comparePondRiskReports;
 const analyzePondsRisks = (metrics, generatedAt = new Date()) => {
     const reports = metrics.map((pondMetrics) => (0, exports.analyzePondRisks)(pondMetrics, generatedAt));
     return reports.sort(exports.compareWholeFarmRiskReports);

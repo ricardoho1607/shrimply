@@ -1,5 +1,5 @@
 "use strict";
-const { isDeepStrictEqual } = require("node:util");
+const { onlyOverwatchPondFieldsChanged } = require("./shared/pondChanges");
 const { onCall } = require("./shared/guardedCallable");
 const { HttpsError } = require("firebase-functions/v2/https");
 const { onDocumentWritten } = require("firebase-functions/v2/firestore");
@@ -117,16 +117,6 @@ exports.createConsultantInsights = (dependencies) =>
       });
     },
   );
-const OVERWATCH_ONLY_POND_FIELDS = new Set(["latestPlanktonOverwatch", "updatedAt"]);
-function onlyOverwatchPondFieldsChanged(before, after) {
-  if (!before || !after) return false;
-  const keys = new Set([...Object.keys(before), ...Object.keys(after)]);
-  for (const key of keys) {
-    if (OVERWATCH_ONLY_POND_FIELDS.has(key)) continue;
-    if (!isDeepStrictEqual(before[key], after[key])) return false;
-  }
-  return true;
-}
 
 const handleRefreshConsultantPond = (event) => {
   const before = event.data?.before?.data();

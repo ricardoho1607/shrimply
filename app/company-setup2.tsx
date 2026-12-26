@@ -187,102 +187,98 @@ export default function CompanySetupScreen() {
   }, [formData, locationCoordinates, t]);
 
   async function saveCompanyData(locationData: LocationCoordinates | string) {
-    try {
-      const timeZone = typeof locationData === 'object'
-        ? await googlePlacesService.getTimeZone(locationData.latitude, locationData.longitude)
-          .catch(() => resolveFarmTimeZone(company?.timeZone, getSystemTimeZone()))
-        : resolveFarmTimeZone(company?.timeZone, getSystemTimeZone());
-      // Clean location data to remove undefined fields
-      let cleanedLocationData: LocationCoordinates | string;
-      let country = '';  // ADD THIS LINE
-      
-      if (typeof locationData === 'object' && locationData !== null) {
-        cleanedLocationData = {
-          address: locationData.address,
-          latitude: locationData.latitude,
-          longitude: locationData.longitude,
-          city: locationData.city,
-          state: locationData.state,
-          country: locationData.country,
-          ...(locationData.placeId ? { placeId: locationData.placeId } : {}),
-        };
-        country = locationData.country;  // ADD THIS LINE
-      } else {
-        cleanedLocationData = locationData;
-      }
+    const timeZone = typeof locationData === 'object'
+      ? await googlePlacesService.getTimeZone(locationData.latitude, locationData.longitude)
+        .catch(() => resolveFarmTimeZone(company?.timeZone, getSystemTimeZone()))
+      : resolveFarmTimeZone(company?.timeZone, getSystemTimeZone());
+    // Clean location data to remove undefined fields
+    let cleanedLocationData: LocationCoordinates | string;
+    let country = '';
 
-      console.log('Saving company data:', {
+    if (typeof locationData === 'object' && locationData !== null) {
+      cleanedLocationData = {
+        address: locationData.address,
+        latitude: locationData.latitude,
+        longitude: locationData.longitude,
+        city: locationData.city,
+        state: locationData.state,
+        country: locationData.country,
+        ...(locationData.placeId ? { placeId: locationData.placeId } : {}),
+      };
+      country = locationData.country;
+    } else {
+      cleanedLocationData = locationData;
+    }
+
+    console.log('Saving company data:', {
+      companyName: formData.companyName,
+      primaryLocation: cleanedLocationData,
+      isEditMode,
+    });
+
+    if (isEditMode && company) {
+      // Update existing company
+      const companyUpdate = {
         companyName: formData.companyName,
         primaryLocation: cleanedLocationData,
-        isEditMode,
-      });
-
-      if (isEditMode && company) {
-        // Update existing company
-        const companyUpdate = {
-          companyName: formData.companyName,
-          primaryLocation: cleanedLocationData,
-          country: country || company.country || '',
-          farmType: formData.farmType,
-          businessSize: formData.businessSize,
-          description: formData.description,
-          contactPhone: formData.contactPhone,
-          isPublicProfile: formData.isPublicProfile,
-          timeZone,
-        };
-        await updateDoc(doc(db, 'companies', company.id), companyUpdate);
-        await syncPublicCompanyProfile(company.id, companyUpdate);
-        console.log('Company updated successfully');
-        Alert.alert(t.messages.success, t.companySetup.updateSuccess);
-        router.back();
-        return;
-      }
-
-      // Normal setup flow
-      const setupData = {
-        companyName: formData.companyName,
-        primaryLocation: cleanedLocationData,
-        country: country,
+        country: country || company.country || '',
         farmType: formData.farmType,
-        businessSize: formData.businessSize as 'small' | 'medium' | 'large' | 'enterprise',
+        businessSize: formData.businessSize,
         description: formData.description,
         contactPhone: formData.contactPhone,
         isPublicProfile: formData.isPublicProfile,
         timeZone,
       };
-
-      console.log('Calling completeCompanySetup with:', setupData);
-      
-      await completeCompanySetup(setupData);
-
-      console.log('Company setup completed successfully');
-
-      // Wait a moment for Firestore to sync
-      await new Promise(resolve => setTimeout(resolve, 1000));
-      
-      // Refresh user data to ensure company is loaded
-      if (refreshUserData) {
-        try {
-          await refreshUserData();
-        } catch (refreshError) {
-          console.log('Non-critical: Could not refresh user data:', refreshError);
-        }
-      }
-
-      Alert.alert(
-        t.messages.success,
-        t.companySetup.setupSuccess,
-        [{ 
-          text: t.companySetup.getStarted, 
-          onPress: () => {
-            // Navigate to home which will redirect properly
-            router.replace('/');
-          }
-        }]
-      );
-    } catch (error: any) {
-      throw error;
+      await updateDoc(doc(db, 'companies', company.id), companyUpdate);
+      await syncPublicCompanyProfile(company.id, companyUpdate);
+      console.log('Company updated successfully');
+      Alert.alert(t.messages.success, t.companySetup.updateSuccess);
+      router.back();
+      return;
     }
+
+    // Normal setup flow
+    const setupData = {
+      companyName: formData.companyName,
+      primaryLocation: cleanedLocationData,
+      country: country,
+      farmType: formData.farmType,
+      businessSize: formData.businessSize as 'small' | 'medium' | 'large' | 'enterprise',
+      description: formData.description,
+      contactPhone: formData.contactPhone,
+      isPublicProfile: formData.isPublicProfile,
+      timeZone,
+    };
+
+    console.log('Calling completeCompanySetup with:', setupData);
+
+    await completeCompanySetup(setupData);
+
+    console.log('Company setup completed successfully');
+
+    // Wait a moment for Firestore to sync
+    await new Promise(resolve => setTimeout(resolve, 1000));
+
+    // Refresh user data to ensure company is loaded
+    if (refreshUserData) {
+      try {
+        await refreshUserData();
+      } catch (refreshError) {
+        console.log('Non-critical: Could not refresh user data:', refreshError);
+      }
+    }
+
+    Alert.alert(
+      t.messages.success,
+      t.companySetup.setupSuccess,
+      [{
+        text: t.companySetup.getStarted,
+        onPress: () => {
+          // Navigate to home which will redirect properly
+          router.replace('/');
+        }
+      }]
+    );
   }
 
   const handleSetupComplete = useCallback(async () => {

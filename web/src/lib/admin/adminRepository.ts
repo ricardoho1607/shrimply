@@ -61,19 +61,13 @@ export interface AdminIntelligenceRepository {
 }
 
 class FirebaseAdminIntelligenceRepository implements AdminIntelligenceRepository {
-  private directoryCallableAvailable = process.env.NODE_ENV === 'production';
-
   async searchAccounts(queryInput: DirectoryQuery) {
-    if (!this.directoryCallableAvailable) return searchFirestoreAccounts(queryInput);
+    if (process.env.NODE_ENV !== 'production') return searchFirestoreAccounts(queryInput);
     try {
       const callable = httpsCallable<DirectoryQuery, AdminDirectoryResponse>(functions, 'searchAdminAccounts');
       return (await callable(queryInput)).data;
     } catch (error) {
-      if (process.env.NODE_ENV === 'production') {
-        throw new Error('Secure owner directory search is unavailable. Deploy the audited admin callable before using this console.', { cause: error });
-      }
-      this.directoryCallableAvailable = false;
-      return searchFirestoreAccounts(queryInput);
+      throw new Error('Secure owner directory search is unavailable. Deploy the audited admin callable before using this console.', { cause: error });
     }
   }
 
@@ -97,17 +91,9 @@ class FirebaseAdminIntelligenceRepository implements AdminIntelligenceRepository
     }
   }
 
-  async updateFarmBusinessSize(input: { userId: string; companyId: string; businessSize: FarmBusinessSize }) {
-    return updateFirestoreFarmBusinessSize(input);
-  }
-
-  async updateUserPermissions(input: { userId: string; permissionOverrides: FarmPermissionOverrides }) {
-    return updateFirestoreUserPermissions(input);
-  }
-
-  async updateUserRole(input: { userId: string; role: FarmStaffRole }) {
-    return updateFirestoreUserRole(input);
-  }
+  updateFarmBusinessSize = updateFirestoreFarmBusinessSize;
+  updateUserPermissions = updateFirestoreUserPermissions;
+  updateUserRole = updateFirestoreUserRole;
 
   async getOverviewMetrics(periodDays: 7 | 30 = 7) {
     try {
@@ -134,29 +120,12 @@ class FirebaseAdminIntelligenceRepository implements AdminIntelligenceRepository
     return deleteFirestoreUser(input);
   }
 
-  async getDetailedFarms(): Promise<DetailedFarm[]> {
-    return getFirestoreDetailedFarms();
-  }
-
-  async getSupportData(): Promise<SupportOverviewData> {
-    return getFirestoreSupportData();
-  }
-
-  async updateTesterStatus(requestId: string, status: string): Promise<boolean> {
-    return updateFirestoreTesterStatus(requestId, status);
-  }
-
-  async resolveDiseaseReport(reportId: string, resolutionNote?: string): Promise<boolean> {
-    return resolveFirestoreDiseaseReport(reportId, resolutionNote);
-  }
-
-  async getSecurityPosture(): Promise<SecurityPostureData> {
-    return getFirestoreSecurityPosture();
-  }
-
-  async getAuditLogs(filters?: AuditLogFilters): Promise<AdminAuditEvent[]> {
-    return getFirestoreAuditLogs(filters);
-  }
+  getDetailedFarms = getFirestoreDetailedFarms;
+  getSupportData = getFirestoreSupportData;
+  updateTesterStatus = updateFirestoreTesterStatus;
+  resolveDiseaseReport = resolveFirestoreDiseaseReport;
+  getSecurityPosture = getFirestoreSecurityPosture;
+  getAuditLogs = getFirestoreAuditLogs;
 
   invalidateCache() {
     clearFirestoreAdminCache();

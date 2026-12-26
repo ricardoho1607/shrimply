@@ -82,7 +82,6 @@ export const runMetricsSelfTest = () => {
   assert(metrics.feedAllocationTrend.direction === 'up', 'calculates recent feed allocation trend');
   assert(metrics.dataCompleteness.score > 0.8, 'calculates data completeness');
 
-  runMetricCoverageRegressionSelfTest();
 
   return metrics;
 };

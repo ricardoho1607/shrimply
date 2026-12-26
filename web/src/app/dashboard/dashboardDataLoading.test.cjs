@@ -23,7 +23,7 @@ function render(role, businessSize, canManage = false, farm = {}) {
   };
   const enterprise = function EnterpriseScreen() {};
   const modules = {
-    react: { useState, useMemo: fn => fn() },
+    react: { useState, useMemo: fn => fn(), memo: fn => fn },
     'react/jsx-runtime': { jsx, jsxs: jsx },
     'lucide-react': {}, 'next/link': function Link() {}, 'firebase/firestore': {},
     '@/lib/appDialogs': {}, '@/lib/firebase': { db: {} },

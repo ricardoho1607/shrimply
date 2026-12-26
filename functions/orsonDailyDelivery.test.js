@@ -3,7 +3,6 @@ const assert = require('node:assert/strict');
 const {
   resolveCompanyTimeZone,
   getCalendarDayKey,
-  getLocalCalendarHour,
   isCompanyDailyDue,
   getNotificationDocId,
   createNotificationIfAbsent,

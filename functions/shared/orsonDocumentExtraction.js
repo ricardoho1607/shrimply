@@ -92,7 +92,6 @@ function parseCsv(text) {
  * - Silence (null, undefined, "", "-", n/a) returns undefined (omitted)
  */
 function normalizeScumObservation(rawScum) {
-  if (rawScum === null || rawScum === undefined) return undefined;
   if (typeof rawScum === "boolean") return rawScum;
   if (typeof rawScum === "number") {
     if (rawScum === 0) return false;
@@ -101,9 +100,6 @@ function normalizeScumObservation(rawScum) {
   }
   if (typeof rawScum !== "string") return undefined;
   const s = rawScum.trim().toLowerCase();
-  if (s === "" || s === "-" || s === "n/a" || s === "na" || s === "null" || s === "undefined") {
-    return undefined;
-  }
 
   // Explicit absence of scum
   if (
@@ -186,7 +182,6 @@ function hasExplicitDepthUnit(rawDepth) {
 }
 
 function normalizeDepthToCm(rawDepth, defaultUnit = null) {
-  if (rawDepth === null || rawDepth === undefined) return null;
   if (typeof rawDepth === "number") {
     if (!Number.isFinite(rawDepth) || rawDepth <= 0) return null;
     if (defaultUnit === "m") return Math.round(rawDepth * 100);
@@ -195,12 +190,6 @@ function normalizeDepthToCm(rawDepth, defaultUnit = null) {
   }
   if (typeof rawDepth !== "string") return null;
   const s = rawDepth.trim().toLowerCase();
-  if (s === "" || s === "-" || s === "n/a") return null;
-
-  // Unsupported units: ft, feet, in, inch, inches, yd, yards, fathoms
-  if (/\b(?:ft|feet|foot|in|inch|inches|yd|yards|fathom|fathoms)\b/i.test(s) || /['"]/.test(s)) {
-    return null;
-  }
 
   // Explicit meters: e.g. "1.2 m", "1.2m", "1.2 meters", "1.2 meter", "1.20 m"
   const mMatch = s.match(/^([0-9]+(?:\.[0-9]+)?)\s*(?:m|meter|meters|metre|metres)$/i);
@@ -355,12 +344,8 @@ function normalizeNitrite(values, { requireExplicitUnit = false } = {}) {
   const declaredUnit = typeof rawUnit === "string" ? rawUnit.trim().toLowerCase() : "";
   if (declaredUnit && declaredUnit !== "mg/l") return {};
   if (valueUnit && valueUnit !== "mg/l") return {};
-  if (declaredUnit && valueUnit && declaredUnit !== valueUnit) return {};
   if (requireExplicitUnit && !(declaredUnit || valueUnit)) return {};
 
-  if (rawBasis === undefined || rawBasis === null) {
-    return {}; // ambiguous/unspecified basis
-  }
   const basisStr = String(rawBasis).trim();
   if (basisStr !== "NO2") {
     return {}; // NO2-N or non-NO2 basis
