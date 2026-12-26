@@ -738,3 +738,20 @@ test('5-day FR qualification avoids 5x recursive recalculation and keeps Intl/Da
   assert.ok(formatCalls <= 340, `expected bounded O(N) Intl.format calls (<= 340) for 180 ISO records, got ${formatCalls}`);
   assert.ok(dateParseCalls <= 220, `expected bounded O(N) Date.parse calls (<= 220) for 180 ISO records, got ${dateParseCalls}`);
 });
+
+test('negative baselineCumulativeFeed clamps to 0 even without baseline samplings', () => {
+  const pond = {
+    id: 'p-neg-base',
+    docStart: '2026-01-01',
+    initialStock: 50_000,
+    baselineCumulativeFeed: -50,
+    baselineMbw: 2.5,
+    samplings: [
+      { id: 'n1', date: '2026-01-10', feed: 12 },
+    ],
+  };
+  const opts = { now: new Date('2026-01-20T10:00:00Z'), currentDateKey: '2026-01-20' };
+  const result = calculatePondMetricsWithHarvest(pond, 'Asia/Jakarta', opts);
+  assert.equal(result.totalFeedConsumed, 12);
+  assert.equal(result.totalFeedConsumed, getPondTotalFeedConsumed(pond));
+});

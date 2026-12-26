@@ -1127,8 +1127,9 @@ const calculatePondMetricsWithHarvest = (pond, timeZone, options = {}) => {
         warnings,
     };
     // Single-pass total feed consumed (matches getPondTotalFeedConsumed(effectivePond))
-    let baselineFeed = (0, exports.toFiniteNumber)(pond.baselineCumulativeFeed);
-    if (baselineFeed <= 0) {
+    const pondLevelFeed = (0, exports.toFiniteNumber)(pond.baselineCumulativeFeed);
+    let baselineFeed = pondLevelFeed > 0 ? pondLevelFeed : 0;
+    if (pondLevelFeed <= 0) {
         for (let index = 0; index < indexedSamplings.length; index += 1) {
             const item = indexedSamplings[index];
             if (!item.isBase)
