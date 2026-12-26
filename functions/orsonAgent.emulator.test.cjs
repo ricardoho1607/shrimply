@@ -93,10 +93,11 @@ beforeEach(async () => {
 });
 test("period feed/cost decision tool reads Firestore evidence with finance and enterprise scope", async () => {
   await db.doc(`companies/${companyId}/ponds/p1`).update({
+    pondCycleId: "run-p1",
     samplings: [{
       id: "feed-day",
       date,
-      pondCycleId: "cycle-a",
+      pondCycleId: "run-p1",
       feedData: { totalDailyFeed: 12 },
     }],
   });
@@ -105,9 +106,17 @@ test("period feed/cost decision tool reads Firestore evidence with finance and e
       id: "feed-use",
       date,
       pondId: "p1",
-      pondCycleId: "cycle-a",
+      pondCycleId: "run-p1",
       quantity: 5,
       totalCost: 10,
+      currency: "AUD",
+    }, {
+      id: "previous-run-feed",
+      date,
+      pondId: "p1",
+      pondCycleId: "previous-run-p1",
+      quantity: 10,
+      totalCost: 100,
       currency: "AUD",
     }],
   });
@@ -116,7 +125,7 @@ test("period feed/cost decision tool reads Firestore evidence with finance and e
     amount: 20,
     category: "energy",
     pondId: "p1",
-    pondCycleId: "cycle-a",
+    pondCycleId: "run-p1",
     currency: "AUD",
   });
 
