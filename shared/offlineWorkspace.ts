@@ -240,6 +240,14 @@ export const parseOfflineMutationQueue = (
   }
 };
 
+const offlineSetItem = <T extends { id: string }>(
+  existing: T | undefined,
+  mutation: OfflineMutation,
+  id: string,
+): T => mutation.merge && existing
+  ? { ...existing, ...mutation.data, id }
+  : { ...mutation.data, id } as T;
+
 export const applyOfflineMutationToCollection = <T extends { id: string }>(
   collection: T[],
   mutation: OfflineMutation,
@@ -323,11 +331,56 @@ export const applyOfflineMutationToCollection = <T extends { id: string }>(
   if (!mutation.data) return collection;
 
   const existingIndex = collection.findIndex((item) => item.id === documentId);
-  const nextItem = mutation.merge && existingIndex >= 0
-    ? { ...collection[existingIndex], ...mutation.data, id: documentId } as T
-    : { ...mutation.data, id: documentId } as T;
+  const nextItem = offlineSetItem(collection[existingIndex], mutation, documentId);
   if (existingIndex < 0) return [...collection, nextItem];
   return collection.map((item, index) => index === existingIndex ? nextItem : item);
+};
+
+// Callers supply the matching mutations in queue order.
+export const applyOfflineMutationsToCollection = <T extends { id: string }>(
+  collection: T[],
+  mutations: OfflineMutation[],
+): T[] => {
+  const replayIndividually = () => mutations.reduce<T[]>(applyOfflineMutationToCollection, collection);
+  if (mutations.length < 2) return replayIndividually();
+
+  // Index only affected documents. Inventory can change several rows in one operation.
+  const positions = new Map<string, number>();
+  for (const mutation of mutations) {
+    const isDocumentEdit = mutation.kind === 'delete' || (mutation.kind === 'set' && mutation.data);
+    if (mutation.dailyFeed || !isDocumentEdit) return replayIndividually();
+    positions.set(mutation.path[mutation.path.length - 1], -1);
+  }
+  for (let i = 0; i < collection.length; i++) {
+    const item = collection[i];
+    if (!item) return replayIndividually();
+    const id = item.id;
+    const position = positions.get(id);
+    if (position === undefined) continue;
+    // A set updates the first duplicate, but a delete removes them all.
+    if (position !== -1) return replayIndividually();
+    positions.set(id, i);
+  }
+
+  // Leave deleted slots in place until the end so recreating a row appends it.
+  const result = collection.slice();
+  const deleted = new Set<number>();
+  for (const mutation of mutations) {
+    const id = mutation.path[mutation.path.length - 1];
+    const position = positions.get(id) ?? -1;
+    if (mutation.kind === 'delete') {
+      if (position !== -1) {
+        deleted.add(position);
+        positions.delete(id);
+      }
+    } else if (position === -1) {
+      positions.set(id, result.length);
+      result.push(offlineSetItem<T>(undefined, mutation, id));
+    } else {
+      result[position] = offlineSetItem(result[position], mutation, id);
+    }
+  }
+  return deleted.size ? result.filter((_, index) => !deleted.has(index)) : result;
 };
 
 export interface PendingFarmChange {
