@@ -1,5 +1,6 @@
 import type { EnterprisePond, FarmBlock } from './enterpriseBlocks';
 import type { EnterpriseCycleRecord } from './enterpriseCycles';
+import { createPondNameComparator } from './pondNameSort';
 
 // Start with ponds so a missing cycle or deleted block cannot hide a record.
 export function groupEnterprisePonds<P extends EnterprisePond, C extends EnterpriseCycleRecord>(
@@ -15,12 +16,13 @@ export function groupEnterprisePonds<P extends EnterprisePond, C extends Enterpr
     if (!group.has(id)) group.set(id, []);
     group.get(id)!.push(pond);
   }
+  const comparePondNames = createPondNameComparator();
   return [...blocks, null].flatMap(block =>
     Array.from(byBlock.get(block?.id ?? null)!, ([id, records]) => ({
       key: JSON.stringify([block?.id, id]),
       block,
       cycle: id ? byCycle.get(id) : undefined,
-      visiblePonds: records.sort((a, b) => a.pondName.localeCompare(b.pondName, undefined, { numeric: true })),
+      visiblePonds: records.sort(comparePondNames),
     })),
   );
 }

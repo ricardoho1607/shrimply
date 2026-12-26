@@ -1,5 +1,6 @@
 import { isCompanyProfileComplete, type CompanyProfileLike } from './onboarding';
 import type { AuthBootstrapSnapshot } from './farmCache';
+import { createPondNameComparator } from './pondNameSort';
 
 const VERSION = 1;
 const MAX_PONDS = 12;
@@ -31,7 +32,7 @@ export function createFarmStartupPreview(
     version: VERSION, userId, companyId, savedAt, activePondCount: active.length,
     ponds: active
       .filter(pond => typeof pond.pondName === 'string' && pond.pondName.trim())
-      .sort((a, b) => a.pondName.localeCompare(b.pondName, undefined, { numeric: true }))
+      .sort(createPondNameComparator())
       .slice(0, MAX_PONDS)
       .map(pond => ({
         id: pond.id,
