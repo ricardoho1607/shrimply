@@ -7,14 +7,14 @@ const ts = require('typescript');
 // Small hook runner: renders can be inspected before effects, as during a scope switch.
 function fixture(hookName, ...args) {
   let auth = { user: { uid: 'staff', companyId: 'a' }, company: { id: 'a' } };
-  let index = 0;
+  let index = 0, stateUpdates = 0;
   const slots = [], effects = [], listeners = [], pendingReads = [];
   const same = (a, b) => a && b && a.length === b.length && a.every((v, i) => Object.is(v, b[i]));
   const react = {
     useState(initial) {
       const i = index++;
       if (!slots[i]) slots[i] = { value: typeof initial === 'function' ? initial() : initial };
-      return [slots[i].value, value => { slots[i].value = typeof value === 'function' ? value(slots[i].value) : value; }];
+      return [slots[i].value, value => { stateUpdates++; slots[i].value = typeof value === 'function' ? value(slots[i].value) : value; }];
     },
     useRef(value) { const i = index++; return slots[i] ||= { current: value }; },
     useMemo(fn, deps) { const i = index++; if (!slots[i] || !same(slots[i].deps, deps)) slots[i] = { value: fn(), deps }; return slots[i].value; },
@@ -64,7 +64,7 @@ function fixture(hookName, ...args) {
   const render = () => { index = 0; return hooks[hookName](...args); };
   const flush = async () => { effects.splice(0).forEach(fn => fn()); await Promise.resolve(); return render(); };
   const snapshot = (ids) => ({ docs: ids.map(id => ({ id, data: () => ({ date: '2026-10-13' }) })), size: ids.length });
-  return { render, flush, listeners, pendingReads, snapshot,
+  return { render, flush, listeners, pendingReads, snapshot, get stateUpdates() { return stateUpdates; },
     setArgs(...next) { args.splice(0, args.length, ...next); },
     switchCompany(id, uid = 'staff') { auth = id ? { user: { uid, companyId: id }, company: { id } } : { user: null, company: { id: 'a' } }; },
     setCompanyDocument(id) { auth = { ...auth, company: id ? { id } : null }; },
@@ -225,6 +225,45 @@ test('notification pagination retains local edits, deduplicates updates and uses
   value.removeLocalItem('older');
   assert.equal(f.render().data.some(item => item.id === 'older'), false);
   f.render().clearLocalItems(); assert.equal(f.render().data.length, 0);
+});
+
+test('notification bulk read updates captured pages once and ignores late arrivals and stale sessions', async () => {
+  const f = fixture('useCompanyNotifications');
+  f.render(); await f.flush();
+  const ids = Array.from({ length: 1000 }, (_, i) => `n-${i}`);
+  f.listeners[0].next(f.snapshot(ids.slice(0, 50)));
+  for (let i = 50; i < ids.length; i += 50) {
+    const more = f.render().loadMore();
+    f.pendingReads.at(-1).resolve(f.snapshot(ids.slice(i, i + 50)));
+    await more;
+  }
+  const captured = f.render();
+  const targets = new Set(captured.data.map(item => item.id));
+  assert.equal(targets.size, ids.length);
+
+  // A live snapshot and another page arrive while the writes are pending.
+  f.listeners[0].next(f.snapshot(['new', ...ids.slice(0, 49)]));
+  const more = f.render().loadMore();
+  f.pendingReads.at(-1).resolve(f.snapshot(['late-page']));
+  await more;
+  const before = f.render().data;
+  const updates = f.stateUpdates;
+  captured.updateLocalItems(targets, { read: true });
+  assert.equal(f.stateUpdates - updates, 1);
+  const after = f.render().data;
+  assert.deepEqual(after.map(item => item.id), before.map(item => item.id));
+  assert.equal(after[0], before[0]);
+  assert.equal(after.at(-1), before.at(-1));
+  assert.ok(after.slice(1, -1).every(item => item.read === true));
+  f.listeners[0].next(f.snapshot(['new']));
+  assert.equal(f.render().data.filter(item => item.read).length, 950);
+
+  f.switchCompany('b'); f.render(); await f.flush();
+  f.listeners.at(-1).next(f.snapshot(['n-1']));
+  const other = f.render().data;
+  captured.updateLocalItems(targets, { read: true });
+  assert.equal(f.render().data, other);
+  f.unmount();
 });
 
 test('company queries wait for matching metadata before exposing records to role/block filters', async () => {

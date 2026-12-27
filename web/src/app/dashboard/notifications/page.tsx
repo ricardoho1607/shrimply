@@ -71,6 +71,7 @@ export default function NotificationsPage() {
     loadingMore,
     loadMore,
     updateLocalItem,
+    updateLocalItems,
     removeLocalItem,
     clearLocalItems,
   } = useCompanyNotifications<Notification>();
@@ -124,7 +125,7 @@ export default function NotificationsPage() {
         snapshot.docs.slice(index, index + 400).forEach(d => batch.update(d.ref, { read: true }));
         await batch.commit();
       }
-      notifications.forEach((notification) => updateLocalItem(notification.id, { read: true }));
+      updateLocalItems(new Set(notifications.map(notification => notification.id)), { read: true });
     } catch (error) {
       console.error("Error marking all as read:", error);
     }
