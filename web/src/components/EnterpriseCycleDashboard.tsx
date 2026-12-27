@@ -28,6 +28,7 @@ import { db } from '@/lib/firebase';
 import { useAuth } from '@/contexts/AuthContext';
 import { useFarmDateKey } from '@/hooks/useFarmDateKey';
 import { useFarmPermissions } from '@/hooks/useFarmPermissions';
+import { createPondNameComparator } from '../../../shared/pondNameSort';
 import { localizeAlert, readingLabel } from '../../../shared/enterpriseHealthCopy';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useDashboardCopy } from '@/hooks/useDashboardCopy';
@@ -183,29 +184,51 @@ export default function EnterpriseCycleDashboard({ ponds, timeZone }: Enterprise
         pondId: pond.activePondId || undefined,
       }));
 
-    activePonds.filter((pond) => !pond.blockId || !assignedBlockIds.has(pond.blockId)).forEach((pond) => {
-      const linkedPhysicalPond = physicalPonds.find((physicalPond) => (
-        physicalPond.activePondId === pond.id
-        || physicalPond.id === pond.physicalPondId
-        || physicalPond.id === pond.previousCyclePondId
-      ));
-      const existingOption = linkedPhysicalPond
-        ? options.find((option) => option.physicalPondId === linkedPhysicalPond.id)
-        : undefined;
+    const unassigned = activePonds.filter((pond) => !pond.blockId || !assignedBlockIds.has(pond.blockId));
+    const compareNames = createPondNameComparator();
+    if (!unassigned.length) return options.sort(compareNames);
 
+    // Reverse insertion keeps the first match for duplicate IDs, including assigned ponds.
+    const byActiveId = new Map<string, number>();
+    const byPhysicalId = new Map<string, number>();
+    for (let i = physicalPonds.length - 1; i >= 0; i--) {
+      const physical = physicalPonds[i];
+      byPhysicalId.set(physical.id, i);
+      if (physical.activePondId != null) byActiveId.set(physical.activePondId, i);
+    }
+    const optionByPhysicalId = new Map<string, UnassignedPondOption>();
+    for (const option of options) {
+      if (option.physicalPondId != null && !optionByPhysicalId.has(option.physicalPondId)) {
+        optionByPhysicalId.set(option.physicalPondId, option);
+      }
+    }
+
+    const physicalIndex = (id?: string | null) =>
+      id == null ? physicalPonds.length : byPhysicalId.get(id) ?? physicalPonds.length;
+    for (const pond of unassigned) {
+      // Crossed links resolve by physical pond order, regardless of which field matched.
+      const index = Math.min(
+        byActiveId.get(pond.id) ?? physicalPonds.length,
+        physicalIndex(pond.physicalPondId),
+        physicalIndex(pond.previousCyclePondId),
+      );
+      const physicalPondId = physicalPonds[index]?.id;
+      const existingOption = physicalPondId == null ? undefined : optionByPhysicalId.get(physicalPondId);
       if (existingOption) {
         existingOption.pondId = pond.id;
       } else {
-        options.push({
+        const option = {
           key: `pond:${pond.id}`,
           pondName: pond.pondName,
-          physicalPondId: linkedPhysicalPond?.id,
+          physicalPondId,
           pondId: pond.id,
-        });
+        };
+        options.push(option);
+        if (physicalPondId != null) optionByPhysicalId.set(physicalPondId, option);
       }
-    });
+    }
 
-    return options.sort((first, second) => first.pondName.localeCompare(second.pondName, undefined, { numeric: true }));
+    return options.sort(compareNames);
   }, [activePonds, assignedBlockIds, physicalPonds]);
   const farmDay = useFarmDateKey(timeZone);
   const operationalDay = useFarmDateKey(timeZone, FARM_OPERATIONAL_DAY_ROLLOVER_HOUR);
