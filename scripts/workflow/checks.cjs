@@ -28,7 +28,7 @@ function checkFingerprint(root, definition) {
   for (const name of ['scripts/run-tests.cjs', 'scripts/test-scheduler.cjs', 'scripts/test-scheduler.test.cjs', 'package.json', 'package-lock.json', '.nvmrc']) if (fs.existsSync(path.join(root, name))) names.push(name);
   return state.digest(JSON.stringify({
     version: state.VERSION, command: [process.execPath, ...definition.args], cwd: fs.realpathSync(root),
-    node: process.version, binary: state.digest(fs.readFileSync(process.execPath)),
+    node: process.version, binary: state.fileDigest(process.execPath),
     // Only our standard-library-only workflow tests are reusable. Other checks always run.
     environment: Object.entries(process.env).sort(([a], [b]) => a.localeCompare(b)),
     inputs: state.fileManifest(root, names),

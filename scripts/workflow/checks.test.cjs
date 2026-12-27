@@ -72,3 +72,16 @@ test('an empty workflow test inventory cannot fall back to implicit full-reposit
   fs.unlinkSync(path.join(f.root, 'scripts/workflow/example.test.cjs'));
   await assert.rejects(runCheck(f.root, 'workflow-tests'), /No workflow tests found/);
 });
+
+test('chunked fingerprints match whole files across empty, partial and repeated reads', t => {
+  const f = fixture(t);
+  const binary = require('node:buffer').Buffer.alloc(2 * 256 * 1024 + 7, 0xff);
+  binary[0] = 0;
+  binary[binary.length - 1] = 1;
+  const files = [['a.bin', binary], ['b.txt', 'short'], ['c.txt', '']];
+  for (const [name, contents] of files) f.put(name, contents);
+  const manifest = state.fileManifest(f.root, files.map(([name]) => name));
+  assert.deepEqual(manifest.map(([name, , hash]) => [name, hash]),
+    files.map(([name, contents]) => [name, state.digest(contents)]));
+  assert.equal(state.fileDigest(path.join(f.root, 'a.bin')), state.digest(binary));
+});
