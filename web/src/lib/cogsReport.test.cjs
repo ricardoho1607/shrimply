@@ -300,3 +300,36 @@ test('harvest and revenue matching uses O(N) reference reads instead of nested O
   // Nested scans perform ~240,000+ reads here; per-report Map indexing reads each reference at most once.
   assert.ok(referenceReads <= revenues.length, `expected <= ${revenues.length} reference reads, got ${referenceReads}`);
 });
+
+test('report sorts cycles then ponds with one lazy numeric collator per report', t => {
+  const ponds = [
+    ['Cycle 10', 'Pond 1'], ['Cycle 2', 'Pond 10'], ['Cycle 02', 'Pond 2'],
+    ['Cycle 2', 'Pond 02'], ['Å', 'Z'], ['Z', 'Å'], ['Z', 'Z'],
+  ].map(([cycleName, pondName], i) => ({ id: String(i), cycleName, pondName }));
+  const input = { ...base(), cycleScope: 'all', ponds };
+  const Original = Intl.Collator;
+  let locale;
+  const collator = t.mock.method(Intl, 'Collator', function (requested, options) {
+    return new Original(requested ?? locale, options);
+  });
+  buildCogsReport({ ...input, ponds: ponds.slice(0, 1) });
+  assert.equal(collator.mock.callCount(), 0);
+  for (locale of ['en', 'sv']) {
+    const expected = [...ponds].sort((a, b) =>
+      a.cycleName.localeCompare(b.cycleName, locale, { numeric: true }) ||
+      a.pondName.localeCompare(b.pondName, locale, { numeric: true }));
+    assert.deepEqual(buildCogsReport(input).details.pondRows.map(row => row.pondId), expected.map(p => p.id));
+  }
+  assert.equal(collator.mock.callCount(), 2);
+});
+
+test('report keeps numeric cycle and pond order when Collator is unavailable', t => {
+  t.mock.property(Intl, 'Collator', undefined);
+  const ponds = [
+    { id: 'a', cycleName: 'Cycle 10', pondName: 'Pond 1' },
+    { id: 'b', cycleName: 'Cycle 2', pondName: 'Pond 10' },
+    { id: 'c', cycleName: 'Cycle 2', pondName: 'Pond 2' },
+  ];
+  const report = buildCogsReport({ ...base(), cycleScope: 'all', ponds });
+  assert.deepEqual(report.details.pondRows.map(row => row.pondId), ['c', 'b', 'a']);
+});
