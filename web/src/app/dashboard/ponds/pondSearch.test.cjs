@@ -35,6 +35,33 @@ function setup() {
   } };
 }
 
+test('partial numbers show linked pond names with a 50 ms search delay', () => {
+  const { state } = setup();
+  state.ponds = [1, 12, 21, 2].map(n => ({ ...state.ponds[0], id: String(n), pondName: 'Pond ' + n }));
+  state.useDebouncedValue = (_, delay) => {
+    assert.equal(delay, 50);
+    return state.term;
+  };
+  const render = page(load, state);
+  function linksFor(term) {
+    state.term = term;
+    const links = {};
+    JSON.stringify(render(), (key, value) => {
+      if (key === 'props' && value.href && typeof value.children === 'string') links[value.children] = value.href;
+      return value;
+    });
+    return links;
+  }
+  for (state.view of ['grid', 'list']) {
+    assert.deepEqual(linksFor('1'), {
+      'Pond 1': '/dashboard/ponds/detail?id=1',
+      'Pond 12': '/dashboard/ponds/detail?id=12',
+      'Pond 21': '/dashboard/ponds/detail?id=21',
+    });
+    assert.deepEqual(linksFor('12'), { 'Pond 12': '/dashboard/ponds/detail?id=12' });
+  }
+});
+
 test('only visible ponds incur work, once across list, grid and repeat searches', () => {
   const { state, metrics, growth, show } = setup();
   show({ term: ' north ', view: 'list' });

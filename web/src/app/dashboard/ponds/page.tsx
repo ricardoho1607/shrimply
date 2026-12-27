@@ -201,7 +201,7 @@ export default function PondsPage() {
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
   const startRequestHandledRef = useRef(false);
   const [searchTerm, setSearchTerm] = useState('');
-  const debouncedSearchTerm = useDebouncedValue(searchTerm);
+  const debouncedSearchTerm = useDebouncedValue(searchTerm, 50);
   const [cycleNameDraft, setCycleNameDraft] = useState('');
 
   // Form State
@@ -1075,7 +1075,11 @@ export default function PondsPage() {
               <article key={`${item.kind}-${pond.id}`} className="glass-card ponds-overview-card">
                 <div className="ponds-card-header">
                   <div className="ponds-card-identity">
-                    <div className="dashboard-pond-name-badge" title={pond.pondName}>{pond.pondName}</div>
+                    {pondHref ? (
+                      <Link className="dashboard-pond-name-badge" href={pondHref} title={pond.pondName}>{pond.pondName}</Link>
+                    ) : (
+                      <div className="dashboard-pond-name-badge" title={pond.pondName}>{pond.pondName}</div>
+                    )}
                     <div>
                       <span className={`ponds-card-status is-${statusKey}`}>{statusLabel}</span>
                       <p>{cyclePond ? getPlSupplier(cyclePond) : t.startPondCycle.readyForNextCycle}</p>

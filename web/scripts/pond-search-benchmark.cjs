@@ -62,7 +62,7 @@ function page(load, state, metrics = calculations) {
       useCompanyBlocks: () => ({ data: state.blocks || empty }),
       useCompanyPhysicalPonds: () => ({ data: state.physical || empty }),
       useCompanyCycles: () => ({ data: state.cycles || empty }),
-      useDebouncedValue: () => state.term || '',
+      useDebouncedValue: state.useDebouncedValue ?? (() => state.term || ''),
     },
   };
   const render = load(name => modules[name] || {}, {});
