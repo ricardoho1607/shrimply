@@ -21,14 +21,31 @@ function safePath(root, name) {
   return absolute;
 }
 
+// Keep peak memory independent of the size of the runtime or source asset.
+const chunkSize = 256 * 1024;
+function fileDigest(file, buffer = Buffer.allocUnsafe(chunkSize)) {
+  const hash = crypto.createHash('sha256');
+  const fd = fs.openSync(file, 'r');
+  try {
+    let bytes;
+    while ((bytes = fs.readSync(fd, buffer, 0, buffer.length, null)) > 0) {
+      hash.update(buffer.subarray(0, bytes));
+    }
+    return hash.digest('hex');
+  } finally {
+    fs.closeSync(fd);
+  }
+}
+
 function fileManifest(root, names) {
+  const buffer = Buffer.allocUnsafe(chunkSize);
   return [...new Set(names)].sort().map(name => {
     if (privateFile(name)) throw Error(`Credential file is outside workflow scope: ${name}`);
     const file = safePath(root, name);
     if (!fs.existsSync(file)) return [name, null];
     const stat = fs.statSync(file);
     if (!stat.isFile()) throw Error(`Expected a file: ${name}`);
-    return [name, stat.mode & 0o777, digest(fs.readFileSync(file))];
+    return [name, stat.mode & 0o777, fileDigest(file, buffer)];
   });
 }
 
@@ -89,4 +106,4 @@ function writeState(root, name, value) {
   } finally { if (fs.existsSync(temporary)) fs.unlinkSync(temporary); }
 }
 
-module.exports = { VERSION, digest, git, gitFiles, privateFile, generated, safePath, fileManifest, sourceFingerprint, readState, writeState, locked };
+module.exports = { VERSION, digest, fileDigest, git, gitFiles, privateFile, generated, safePath, fileManifest, sourceFingerprint, readState, writeState, locked };

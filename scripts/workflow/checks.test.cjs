@@ -6,6 +6,23 @@ const { fixture } = require('./fixtures.cjs');
 const { runCheck, childEnvironment } = require('./checks.cjs');
 const state = require('./state.cjs');
 
+test('targeted checks bound workers and keep every requested file and failure', async t => {
+  const f = fixture(t);
+  f.put('scripts/register-typescript.cjs', '');
+  f.put('node_modules/typescript/index.js', '');
+  const tests = Array.from({ length: 10 }, (_, i) => `src/${i}.test.cjs`);
+  for (const file of tests) f.put(file, '');
+  const runner = async (root, args) => {
+    const workers = Math.min(3, Math.max(1, require('node:os').availableParallelism() - 1));
+    assert.deepEqual(args, ['--require', path.join(root, 'scripts/register-typescript.cjs'),
+      '--test', `--test-concurrency=${workers}`, ...tests]);
+    return { exitCode: 1, output: 'failed sample' };
+  };
+  const result = await runCheck(f.root, 'targeted', { tests, runner });
+  assert.equal(result.passed, false);
+  assert.equal(result.output, 'failed sample');
+});
+
 test('reuse only an unchanged successful eligible check; changes and deletions invalidate it', async t => {
   const f = fixture(t); let calls = 0;
   const runner = async () => { calls++; return { exitCode: 0 }; };
@@ -71,4 +88,17 @@ test('an empty workflow test inventory cannot fall back to implicit full-reposit
   const f = fixture(t);
   fs.unlinkSync(path.join(f.root, 'scripts/workflow/example.test.cjs'));
   await assert.rejects(runCheck(f.root, 'workflow-tests'), /No workflow tests found/);
+});
+
+test('chunked fingerprints match whole files across empty, partial and repeated reads', t => {
+  const f = fixture(t);
+  const binary = require('node:buffer').Buffer.alloc(2 * 256 * 1024 + 7, 0xff);
+  binary[0] = 0;
+  binary[binary.length - 1] = 1;
+  const files = [['a.bin', binary], ['b.txt', 'short'], ['c.txt', '']];
+  for (const [name, contents] of files) f.put(name, contents);
+  const manifest = state.fileManifest(f.root, files.map(([name]) => name));
+  assert.deepEqual(manifest.map(([name, , hash]) => [name, hash]),
+    files.map(([name, contents]) => [name, state.digest(contents)]));
+  assert.equal(state.fileDigest(path.join(f.root, 'a.bin')), state.digest(binary));
 });

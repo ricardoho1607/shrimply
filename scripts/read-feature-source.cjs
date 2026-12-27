@@ -1,6 +1,5 @@
 const fs = require('node:fs');
 const path = require('node:path');
-const ts = require('typescript');
 const root = path.resolve(__dirname, '..');
 const featureEntries = new Map([
   ['app/hooks/useFirebaseSync.ts', 'app/services/firebaseSync'],
@@ -16,6 +15,7 @@ function readFeatureSource(file) {
   const entry = path.resolve(file);
   const feature = featureEntries.get(path.relative(root, entry));
   if (!feature) return fs.readFileSync(entry, 'utf8');
+  const ts = require('typescript');
   const directory = path.join(root, feature);
   const seen = new Set();
   function readModule(current) {

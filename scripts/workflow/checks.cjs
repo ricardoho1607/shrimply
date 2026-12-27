@@ -2,6 +2,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
 const { performance } = require('node:perf_hooks');
+const { availableParallelism } = require('node:os');
 const state = require('./state.cjs');
 
 function definitions(root) {
@@ -28,7 +29,7 @@ function checkFingerprint(root, definition) {
   for (const name of ['scripts/run-tests.cjs', 'scripts/test-scheduler.cjs', 'scripts/test-scheduler.test.cjs', 'package.json', 'package-lock.json', '.nvmrc']) if (fs.existsSync(path.join(root, name))) names.push(name);
   return state.digest(JSON.stringify({
     version: state.VERSION, command: [process.execPath, ...definition.args], cwd: fs.realpathSync(root),
-    node: process.version, binary: state.digest(fs.readFileSync(process.execPath)),
+    node: process.version, binary: state.fileDigest(process.execPath),
     // Only our standard-library-only workflow tests are reusable. Other checks always run.
     environment: Object.entries(process.env).sort(([a], [b]) => a.localeCompare(b)),
     inputs: state.fileManifest(root, names),
@@ -52,7 +53,12 @@ function execute(root, args) {
 }
 
 async function runCheck(root, id, { fresh = false, tests = [], runner = execute } = {}) {
-  const definition = tests.length ? { args: ['--require', path.join(root, 'scripts/register-typescript.cjs'), '--test', ...tests], reusable: false } : definitions(root)[id];
+  // Reserve capacity for other work and keep Node's lower default on small hosts.
+  const workers = Math.min(3, Math.max(1, availableParallelism() - 1));
+  const definition = tests.length ? {
+    args: ['--require', path.join(root, 'scripts/register-typescript.cjs'), '--test', `--test-concurrency=${workers}`, ...tests],
+    reusable: false,
+  } : definitions(root)[id];
   if (!definition) throw Error(`Unknown check: ${id}`);
   if (id === 'workflow-tests' && definition.args.length === 1) throw Error('No workflow tests found; refusing implicit repository-wide test discovery');
   for (const name of tests) {
