@@ -104,3 +104,41 @@ test('missing weights and missing or zero-day intervals have no sampling ADG', (
   assert.equal(calculations.calculateSamplingAdg({ docStart: first.date, samplings: [first] }, first), null);
   assert.equal(calculations.calculateSamplingAdg({ samplings: [first] }, first), null);
 });
+
+test('average ADG matches individual intervals in saved order across farm dates and baseline fallbacks', () => {
+  const duplicate = { id: 'same', date: '2026-09-09T18:00:00Z', mbw: 10.2 };
+  const observations = [
+    { date: '2026-09-13', mbw: 9 },
+    duplicate,
+    { date: '2026-09-09T16:30:00Z', abw: '10' },
+    duplicate,
+    { ...duplicate, mbw: 11 },
+    { date: '2026-09-11', mbw: 40, isBaselineEstimate: true },
+    { date: 'invalid', mbw: 99 },
+    { date: '2026-09-12', feed: 5 },
+  ];
+  for (const source of [
+    { samplings: [] },
+    { samplings: observations },
+    { ...pond, samplings: observations },
+    { baselineDate: '2026-09-01', baselineMbw: 8, samplings: observations },
+    { samplings: [...observations, { date: '2026-09-01', mbw: 7, source: 'midcycle_onboarding' }] },
+  ]) {
+    for (const zone of ['Asia/Jakarta', 'UTC']) {
+      const rates = source.samplings.map(sample => calculations.calculateSamplingAdg(source, sample, zone))
+        .filter((rate): rate is number => rate !== null);
+      const expected = rates.length ? rates.reduce((sum, rate) => sum + rate, 0) / rates.length : 0;
+      assert.equal(calculations.calculateAverageSamplingAdg(source, zone), expected);
+    }
+  }
+});
+
+test('average ADG reads sampling dates a bounded number of times per record', () => {
+  let reads = 0;
+  const samplings = Array.from({ length: 80 }, (_, i) => {
+    const date = new Date(Date.UTC(2026, 7, i + 2)).toISOString();
+    return { get date() { reads++; return date; }, mbw: i + 1.5 };
+  });
+  assert.equal(calculations.calculateAverageSamplingAdg({ ...pond, samplings }, 'Asia/Jakarta'), 1);
+  assert.ok(reads <= 3 * samplings.length, `${reads} date reads for 80 weights`);
+});

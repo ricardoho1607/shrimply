@@ -27,7 +27,7 @@ test('mobile pond detail, sampling history and both exports use the shared inter
   const source = file => readFeatureSource(path.join(root, file));
   const mobileDetailSource = source('app/ponddetails.tsx');
   assert.match(mobileDetailSource, /const lastADG = harvestAdjustedMetrics\.adg/);
-  assert.match(mobileDetailSource, /calculateSamplingAdg\(pond, sampling, company\?\.timeZone\)/);
+  assert.match(mobileDetailSource, /const avgADG = calculateAverageSamplingAdg\(pond, company\?\.timeZone\)/);
   assert.match(source('web/src/app/dashboard/ponds/detail/PondDetailClient.tsx'), /const samplingAdg = calculateSamplingAdg\(pond, s, company\?\.timeZone\)/);
   for (const file of ['app/shrimp-reports.tsx', 'web/src/app/dashboard/reports/shrimp/page.tsx']) {
     assert.match(source(file), /adg: calculateSamplingAdg\(snapshot, sampling, company\?\.timeZone\)/);

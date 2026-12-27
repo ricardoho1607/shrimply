@@ -593,6 +593,16 @@ const calculateSamplingAdgFromTimeline = (
   // Use the previous distinct farm date, never another record on the same day.
   const earlier = (timeline ?? datedGrowthSamplings(pond, timeZone)).filter(item => item.date < currentDate).reverse();
   const previous = earlier.find(item => !isBaselineSampling(item.sampling)) || earlier.find(item => isBaselineSampling(item.sampling));
+  return growthIntervalAdg(pond, currentDate, currentWeight, previous, timeZone);
+};
+
+const growthIntervalAdg = (
+  pond: GrowthPond,
+  currentDate: string,
+  currentWeight: number,
+  previous: DatedGrowthSampling | undefined,
+  timeZone?: string,
+): number | null => {
   const baselineDate = normalizeFarmDateKey(pond.baselineDate, timeZone);
   const useBaseline = !previous && baselineDate && baselineDate < currentDate && toFiniteNumber(pond.baselineMbw) > 0;
   const previousDate = previous?.date || (useBaseline ? baselineDate : normalizeFarmDateKey(pond.docStart, timeZone));
@@ -609,6 +619,37 @@ export const calculateSamplingAdg = (
   sampling: SharedSampling,
   timeZone?: string,
 ): number | null => calculateSamplingAdgFromTimeline(pond, sampling, timeZone);
+
+/** Average measured intervals using one timeline, including every same-day observation. */
+export const calculateAverageSamplingAdg = (pond: GrowthPond, timeZone?: string): number => {
+  const timeline = datedGrowthSamplings(pond, timeZone);
+  const intervals: (number | null)[] = [];
+  let measured: DatedGrowthSampling | undefined;
+  let baseline: DatedGrowthSampling | undefined;
+  let earlier = 0;
+  for (const current of timeline) {
+    if (isBaselineSampling(current.sampling)) continue;
+    // Advance only through completed farm days. Measurements always outrank estimates.
+    while (timeline[earlier].date < current.date) {
+      const item = timeline[earlier++];
+      if (isBaselineSampling(item.sampling)) baseline = item;
+      else measured = item;
+    }
+    intervals[current.index] = growthIntervalAdg(
+      pond, current.date, getSamplingMbw(current.sampling), measured ?? baseline, timeZone,
+    );
+  }
+
+  // Sum in saved order so floating-point rounding matches the per-sampling calculation.
+  let sum = 0;
+  let count = 0;
+  for (const interval of intervals) {
+    if (interval == null) continue;
+    sum += interval;
+    count++;
+  }
+  return count ? sum / count : 0;
+};
 
 /** Current ADG is the latest measured interval, not an average or smoothed trend. */
 export const calculateAdg = (pond: GrowthPond, timeZone?: string): number => {

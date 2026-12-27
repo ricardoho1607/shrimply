@@ -14,7 +14,7 @@ import { usePondStore, type Pond, type Sampling, type MortalityRecord, getActive
 import { useFeedAdditiveStore } from './store/feedAdditiveStore';
 import { useLanguage } from './../context/LanguageContext';
 import { useAuth } from './../context/AuthContext';
-import { calculateSamplingAdg, calculatePondMortalityForDate, detectFeedBiomassMismatchInsight, getSamplingMbw, type MortalityObservationType } from '../shared/pondCalculations';
+import { calculateAverageSamplingAdg, calculatePondMortalityForDate, detectFeedBiomassMismatchInsight, getSamplingMbw, type MortalityObservationType } from '../shared/pondCalculations';
 import { FARM_OPERATIONAL_DAY_ROLLOVER_HOUR, getFarmDateKey } from '../shared/farmDate';
 import { getAssignedEnterpriseBlockIds } from '../shared/enterpriseBlocks';
 import { useEnterpriseBlocks } from './hooks/useEnterpriseBlocks';
@@ -709,13 +709,6 @@ export default function PondDetails() {
 
     const calculateSize = (mbw: number) => (1000 / mbw).toFixed(0);
 
-    const getADGData = () => {
-      const intervals = getPondSamplingData()
-        .map(sampling => calculateSamplingAdg(pond, sampling, company?.timeZone))
-        .filter((adg): adg is number => adg !== null);
-      return { average: intervals.length ? intervals.reduce((sum, adg) => sum + adg, 0) / intervals.length : 0 };
-    };
-
     const getTotalFeedData = () => getPondTotalFeedConsumed(pond);
 
     const latestSampling = getLatestSamplingData();
@@ -731,7 +724,7 @@ export default function PondDetails() {
     const estBiomass = harvestAdjustedMetrics.currentBiomass;
     const sr = harvestAdjustedMetrics.adjustedSR.toFixed(1);
     const size = harvestAdjustedMetrics.latestMbw > 0 ? calculateSize(harvestAdjustedMetrics.latestMbw) : '0';
-    const { average: avgADG } = getADGData();
+    const avgADG = calculateAverageSamplingAdg(pond, company?.timeZone);
     const lastADG = harvestAdjustedMetrics.adg;
 
     const totalFeed = harvestAdjustedMetrics.totalFeedConsumed || getTotalFeedData();
