@@ -13,7 +13,7 @@ test('targeted checks bound workers and keep every requested file and failure', 
   const tests = Array.from({ length: 10 }, (_, i) => `src/${i}.test.cjs`);
   for (const file of tests) f.put(file, '');
   const runner = async (root, args) => {
-    const workers = Math.min(4, Math.max(1, require('node:os').availableParallelism() - 1));
+    const workers = Math.min(3, Math.max(1, require('node:os').availableParallelism() - 1));
     assert.deepEqual(args, ['--require', path.join(root, 'scripts/register-typescript.cjs'),
       '--test', `--test-concurrency=${workers}`, ...tests]);
     return { exitCode: 1, output: 'failed sample' };

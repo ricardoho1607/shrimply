@@ -70,7 +70,7 @@ npm run workflow -- check --tests functions/webRevision.test.cjs web/src/hooks/w
 ```
 
 This returns a short success summary or the tail of a failing run. Targeted checks run
-fresh with up to four test workers, leaving a core free where possible. This is a limit
+fresh with up to three test workers, leaving a core free where possible. This is a limit
 per command. Separate checkouts do not share it. Large batches may take longer. Keep
 all mandatory release checks and review steps.
 
