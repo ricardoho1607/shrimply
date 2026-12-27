@@ -52,6 +52,28 @@ confirming the old worker stopped. Do not restart completed steps without a reas
 stage. Include only the goal, changed files, check results and unresolved issues in agent
 handoffs; omit full transcripts and routine passing logs.
 
+### Sharing a machine across audit agents
+
+When running a two-agent audit, split the file list once and assign each path to one
+owner. Keep a short checkpoint for each batch with the commit, reviewed paths, findings,
+checks and the next unreviewed path. Count a file as manually reviewed only once someone
+has read it. If usage runs out, keep the checkpoint and partial edits. Wait for capacity
+before retrying. Confirm the old worker stopped and compare the current diff with the
+checkpoint before continuing. Recheck any changed inputs.
+
+Run one heavy job at a time on the same machine. The other agent can read code or review
+results while the first runs a build, full suite or timed benchmark. Use one scoped check
+for related files. For example, from the root run
+
+```sh
+npm run workflow -- check --tests functions/webRevision.test.cjs web/src/hooks/webEfficientViews.test.cjs
+```
+
+This returns a short success summary or the tail of a failing run. Targeted checks run
+fresh with up to four test workers, leaving a core free where possible. This is a limit
+per command. Separate checkouts do not share it. Large batches may take longer. Keep
+all mandatory release checks and review steps.
+
 ## Test scheduling and measurements
 
 `npm test` keeps serial test groups by default: a local same-revision comparison measured

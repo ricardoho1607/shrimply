@@ -2,6 +2,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
 const { performance } = require('node:perf_hooks');
+const { availableParallelism } = require('node:os');
+const { options } = require('../test-scheduler.cjs');
 const state = require('./state.cjs');
 
 function definitions(root) {
@@ -52,7 +54,12 @@ function execute(root, args) {
 }
 
 async function runCheck(root, id, { fresh = false, tests = [], runner = execute } = {}) {
-  const definition = tests.length ? { args: ['--require', path.join(root, 'scripts/register-typescript.cjs'), '--test', ...tests], reusable: false } : definitions(root)[id];
+  // Keep Node's spare core on small hosts and apply the full suite's worker ceiling.
+  const { workers } = options([], availableParallelism() - 1);
+  const definition = tests.length ? {
+    args: ['--require', path.join(root, 'scripts/register-typescript.cjs'), '--test', `--test-concurrency=${workers}`, ...tests],
+    reusable: false,
+  } : definitions(root)[id];
   if (!definition) throw Error(`Unknown check: ${id}`);
   if (id === 'workflow-tests' && definition.args.length === 1) throw Error('No workflow tests found; refusing implicit repository-wide test discovery');
   for (const name of tests) {

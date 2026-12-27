@@ -6,6 +6,23 @@ const { fixture } = require('./fixtures.cjs');
 const { runCheck, childEnvironment } = require('./checks.cjs');
 const state = require('./state.cjs');
 
+test('targeted checks bound workers and keep every requested file and failure', async t => {
+  const f = fixture(t);
+  f.put('scripts/register-typescript.cjs', '');
+  f.put('node_modules/typescript/index.js', '');
+  const tests = Array.from({ length: 10 }, (_, i) => `src/${i}.test.cjs`);
+  for (const file of tests) f.put(file, '');
+  const runner = async (root, args) => {
+    const workers = Math.min(4, Math.max(1, require('node:os').availableParallelism() - 1));
+    assert.deepEqual(args, ['--require', path.join(root, 'scripts/register-typescript.cjs'),
+      '--test', `--test-concurrency=${workers}`, ...tests]);
+    return { exitCode: 1, output: 'failed sample' };
+  };
+  const result = await runCheck(f.root, 'targeted', { tests, runner });
+  assert.equal(result.passed, false);
+  assert.equal(result.output, 'failed sample');
+});
+
 test('reuse only an unchanged successful eligible check; changes and deletions invalidate it', async t => {
   const f = fixture(t); let calls = 0;
   const runner = async () => { calls++; return { exitCode: 0 }; };
