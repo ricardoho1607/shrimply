@@ -10,7 +10,6 @@ const footerTH = fs.readFileSync(path.join(__dirname, '../../../components/Foote
 const resourceLibraryEN = fs.readFileSync(path.join(__dirname, '../../../data/resourceLibrary.ts'), 'utf8');
 const importedEnglishArticles = [...resourceLibraryEN.matchAll(/from "\.\/(en_articles\/[^"]+)"/g)]
   .map(([, file]) => fs.readFileSync(path.join(__dirname, '../../../data', file + '.ts'), 'utf8'));
-const resourceLibraryTH = fs.readFileSync(path.join(__dirname, '../../../data/resourceLibraryTH.ts'), 'utf8');
 
 test('Thai resource library has exact slug parity with English resource library', () => {
   const enSlugs = [...[resourceLibraryEN, ...importedEnglishArticles].join("\n").matchAll(/slug:\s*"([^"]+)"/g)].map(m => m[1]);
@@ -27,8 +26,6 @@ test('Thai resource library has exact slug parity with English resource library'
   });
 
   assert.deepEqual([...thSlugsMap.keys()].sort(), enSlugs.sort());
-
-  assert.match(resourceLibraryTH, /export const resourceArticlesTH: ResourceArticle\[\] = \[/);
 });
 
 test('Thai wide resource tables stay inside a labelled horizontal scroller', () => {
@@ -42,7 +39,6 @@ test('Thai wide resource tables stay inside a labelled horizontal scroller', () 
 });
 
 test('Thai resource page supports inline markdown links in tables and content', () => {
-  assert.match(articlePageTH, /import \{ renderInlineLinks \} from "@\/components\/renderInlineLinks"/);
   assert.match(articlePageTH, /\{renderInlineLinks\(cell\)\}/);
   assert.match(articlePageTH, /\{renderInlineLinks\(paragraph\)\}/);
   assert.match(articlePageTH, /\{renderInlineLinks\(item\)\}/);

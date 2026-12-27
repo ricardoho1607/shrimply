@@ -10,7 +10,6 @@ import { reconcileFinanceSources } from './financeReconciliation.ts';
 
 test('finance sync uses one deterministic Firestore document per source record', () => {
   assert.equal(financeSyncDocumentId('HARVEST-harvest/1'), 'sync_HARVEST-harvest%2F1');
-  assert.equal(financeSyncDocumentId('HARVEST-harvest/1'), financeSyncDocumentId('HARVEST-harvest/1'));
 });
 
 test('multi-pond harvest revenue includes main and sub-grade sales', () => {

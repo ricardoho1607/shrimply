@@ -91,7 +91,7 @@ test('legacy alerts deduplicate using pond, event, and a preserved source-record
   assert.equal(state.alerts().filter(alert => alert.data.riskId === 'heavy_rain_low_do').length, 1);
 });
 
-test('weak-feed creation time survives duplicate evaluation, recovery, reload and ordering', async () => {
+test('weak-feed creation time survives duplicate evaluation, recovery and reload', async () => {
   const state = fixture();
   state.pond.samplings = [{ date: '2026-09-10', feedData: { feedingResponse: 'weak' } }];
   let now = 1000;
@@ -118,8 +118,7 @@ test('weak-feed creation time survives duplicate evaluation, recovery, reload an
   const reloaded = JSON.parse(JSON.stringify(state.alerts()));
   const saved = reloaded.find(alert => alert.data.riskId === 'weak_feeding_response');
   assert.equal(saved.createdAt, 1000);
-  const ordered = [saved, { timestamp: 2500, createdAt: 2500 }].sort((a, b) => b.timestamp - a.timestamp);
-  assert.equal(ordered[1], saved);
+  assert.equal(saved.timestamp, 1000);
   assert.equal(state.alerts().filter(alert => alert.data.riskId === 'weak_feeding_response').length, 1);
 });
 

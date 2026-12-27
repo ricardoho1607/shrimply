@@ -1,3 +1,4 @@
+import test from 'node:test';
 import { calculateOrsonHarvestProjection } from './harvestProjection';
 import { createDefaultOrsonCalibration } from './learning';
 
@@ -5,7 +6,7 @@ const assert = (condition: unknown, message: string) => {
   if (!condition) throw new Error(message);
 };
 
-export const runHarvestProjectionSelfTest = () => {
+test('harvest projection uses calibrated growth and farm calendar dates', () => {
   const projection = calculateOrsonHarvestProjection({
     pond: {
       id: 'pond-h1',
@@ -107,6 +108,4 @@ export const runHarvestProjectionSelfTest = () => {
     timeZone: 'Australia/Melbourne',
   });
   assert(farmCalendarProjection.currentDoc === 4, 'projection uses the farm calendar DOC after local midnight');
-
-  return projection;
-};
+});

@@ -19,7 +19,7 @@ test('enterprise scope continues to use blocks instead of cycles',()=>{
 test('owners and managers retain the company view including an owner with a technician profile',()=>{
   for(const scope of [{...options,role:'owner'},{...options,role:'manager'},{...options,companyOwnerId:'tech'}]) assert.deepEqual(filterPondRecordsForUser(ponds,scope),ponds);
 });
-test('SOP assignee resolves the farm cycle, not the independent pond cycle identifier',()=>{
+test('Technician assignment resolves the farm cycle, not the independent pond cycle identifier',()=>{
   assert.equal(getPondTechnicianId({...ponds[0],pondCycleId:'pond-cycle'},options),'tech');
   assert.equal(getPondTechnicianId(ponds[3],options),null);
 });

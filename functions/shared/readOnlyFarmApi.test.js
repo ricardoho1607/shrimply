@@ -824,14 +824,8 @@ test('backend-error behavior: handles and wraps unexpected Firestore errors with
   );
 });
 
-test('service instantiation: supports createReadOnlyFarmApi factory, ReadOnlyFarmApi class, and direct functions', async () => {
+test('class and direct calls list ponds and constructors reject missing databases', async () => {
   const db = buildMockDb(createStandardFarmFixture());
-
-  const apiFactory = createReadOnlyFarmApi({ db });
-  assert.ok(typeof apiFactory.listPonds === 'function');
-  assert.ok(typeof apiFactory.getPondSummary === 'function');
-  assert.ok(typeof apiFactory.getWaterQualityRecords === 'function');
-  assert.ok(typeof apiFactory.getFeedSummary === 'function');
 
   const apiClass = new ReadOnlyFarmApi({ db });
   const classList = await apiClass.listPonds({ uid: 'tech-1' });

@@ -148,7 +148,9 @@ test('Farm Health averages today’s water readings per pond and excludes missin
   });
   const values = ponds => {
     const { view } = render('owner', 'small', false, { ponds });
-    return descendants(view).filter(node => node.props.className === 'dashboard-health-item').map(item =>
+    const items = descendants(view).filter(node => node.props.className === 'dashboard-health-item');
+    assert.equal(descendants(items[2]).find(node => node.type === 'span').props.children, 'DO');
+    return items.map(item =>
       descendants(item).find(node => node.type === 'strong').props.children,
     );
   };

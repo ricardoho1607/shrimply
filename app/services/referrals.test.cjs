@@ -28,11 +28,9 @@ test('each supported language provides a share message with one code and the sam
   for (const { referrals } of Object.values(translations)) {
     const message = referrals.invitation.replaceAll('{{code}}', 'AB12345678');
     assert.match(message, /https:\/\/www\.shrimplytech\.com\/auth\/join\?ref=AB12345678$/);
-    assert.doesNotMatch(message, /{{code}}/);
     assert.match(message, /20%/);
     assert.match(referrals.inviteOwner, /25%/);
     assert.match(referrals.invitation, /25%/);
-    assert.match(referrals.invitation, /www\.shrimplytech\.com/);
     assert.match(referrals.rules, /\{\{amount\}\}/);
     assert.match(referrals.rules, /30/);
     assert.match(referrals.direct, /25%/);

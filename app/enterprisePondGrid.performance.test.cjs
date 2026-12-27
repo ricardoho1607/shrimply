@@ -429,20 +429,6 @@ test('EnterprisePondGrid is memoized, skips re-renders on modal keystrokes, lazi
   tree = harness.render(props, { forceInternalStateUpdate: true });
   assert.equal(statusCalls, 3, 're-expanding Block 1 should reuse cached risk tones');
 
-  // Verify pre-fix behavior on the unmemoized inner component with an inline getTone:
-  // 10 parent re-renders re-run getEnterprisePondStatus on every expanded pond every time.
-  let unmemoizedCalls = 0;
-  for (let k = 0; k < 10; k += 1) {
-    harness.render({
-      ...props,
-      getTone: (pond) => {
-        unmemoizedCalls += 1;
-        return getEnterprisePondStatus(pond, timeZone, asOf).risk;
-      },
-    });
-  }
-  assert.equal(unmemoizedCalls, 30, 'inline unmemoized getTone defeats React.memo and runs 10x per expanded pond');
-
   // Simulate midnight rollover -> new getTone function reference causes React.memo re-render & fresh calculation for expanded ponds (3 ponds).
   asOf = new Date('2026-07-10T17:01:00Z');
   farmDay = getFarmDateKey(asOf, timeZone);

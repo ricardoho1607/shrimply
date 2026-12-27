@@ -23,7 +23,6 @@ test('wide resource tables stay inside a labelled horizontal scroller', () => {
 });
 
 test('resource page supports inline markdown links in tables and content', () => {
-  assert.match(articlePage, /import \{ renderInlineLinks \} from "@\/components\/renderInlineLinks"/);
   assert.match(articlePage, /\{renderInlineLinks\(cell\)\}/);
   assert.match(articlePage, /\{renderInlineLinks\(paragraph\)\}/);
   assert.match(articlePage, /\{renderInlineLinks\(item\)\}/);

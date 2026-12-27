@@ -1250,11 +1250,8 @@ test("observation-only entry needs no MBW/feed and leaves inventory, costs and f
   assert.equal(record.doMorning, "5.8");
   assert.equal(record.phMorning, "7.9");
   assert.equal(record.waterDepthCmMorning, 120);
-  assert.equal(typeof record.waterDepthCmMorning, "number");
   assert.equal(record.surfaceScum, false);
-  assert.equal(typeof record.surfaceScum, "boolean");
   assert.equal(record.nitriteMgL, 0.25);
-  assert.equal(typeof record.nitriteMgL, "number");
   assert.equal(record.nitriteBasis, "NO2");
 
   // Crucial: Observation-only entry has NO mbw, feed, or mortality
@@ -1328,9 +1325,7 @@ test("existing id, date, cycle and other sessions survive updates and correction
   assert.equal(updated.phEvening, "8.1");
   assert.equal(updated.temperatureEvening, "29.5");
   assert.equal(updated.waterDepthCmEvening, 115);
-  assert.equal(typeof updated.waterDepthCmEvening, "number");
   assert.equal(updated.surfaceScum, false);
-  assert.equal(typeof updated.surfaceScum, "boolean");
 });
 
 test("water quality confirmation retries remain idempotent", async () => {

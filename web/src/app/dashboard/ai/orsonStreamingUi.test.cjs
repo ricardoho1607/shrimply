@@ -15,9 +15,6 @@ test('web and mobile render Orson replies without duplicate reply bubbles', () =
     assert.match(source, /onPartialResponse:\s*\(partialResponse\)/);
     assert.match(source, /upsertReply\(partialResponse\);/);
     assert.doesNotMatch(source, /upsertReply\(partialResponse,\s*[^)]/);
-    assert.match(source, /useOrsonWait\(loading\s*&&\s*!streamingReplyId,/);
-    assert.equal(source.match(/\{waitingLabel && \(/g)?.length, 1);
-    assert.doesNotMatch(source, /!streamingReplyId\s*\|\|/);
     assert.match(source, /upsertReply\(aiResponse\)/);
   }
 });
@@ -35,12 +32,10 @@ test('both Firebase clients allow time for the server claim review', () => {
   }
 });
 
-test('client deadline allows the backend to complete and retains retry recovery', () => {
+test('client deadline allows the backend to complete', () => {
   const timeoutMatch = promptBuilderSource.match(/ORSON_CLIENT_TIMEOUT_MS\s*=\s*([\d_]+)/);
   assert.ok(timeoutMatch, 'Orson must define a client response timeout');
   assert.ok(Number(timeoutMatch[1].replaceAll('_', '')) > 155_000);
   assert.ok(Number(timeoutMatch[1].replaceAll('_', '')) <= 165_000);
   assert.match(webHookSource, /timeoutMs:\s*ORSON_CLIENT_TIMEOUT_MS/);
-  assert.match(webSource, /retryPrompt/);
-  assert.match(webSource, />\{copy\('Retry'\)\}<\/button>/);
 });

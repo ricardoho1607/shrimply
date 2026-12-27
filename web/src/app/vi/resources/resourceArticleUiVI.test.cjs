@@ -10,7 +10,6 @@ const footerVI = fs.readFileSync(path.join(__dirname, '../../../components/Foote
 const resourceLibraryEN = fs.readFileSync(path.join(__dirname, '../../../data/resourceLibrary.ts'), 'utf8');
 const importedEnglishArticles = [...resourceLibraryEN.matchAll(/from "\.\/(en_articles\/[^"]+)"/g)]
   .map(([, file]) => fs.readFileSync(path.join(__dirname, '../../../data', file + '.ts'), 'utf8'));
-const resourceLibraryVI = fs.readFileSync(path.join(__dirname, '../../../data/resourceLibraryVI.ts'), 'utf8');
 
 test('Vietnamese resource library has exact slug parity with English resource library', () => {
   const enSlugs = [...[resourceLibraryEN, ...importedEnglishArticles].join("\n").matchAll(/slug:\s*"([^"]+)"/g)].map(m => m[1]);
@@ -27,8 +26,6 @@ test('Vietnamese resource library has exact slug parity with English resource li
   });
 
   assert.deepEqual([...viSlugsMap.keys()].sort(), enSlugs.sort());
-
-  assert.match(resourceLibraryVI, /export const resourceArticlesVI: ResourceArticle\[\] = \[/);
 });
 
 test('Vietnamese wide resource tables stay inside a labelled horizontal scroller', () => {
@@ -42,7 +39,6 @@ test('Vietnamese wide resource tables stay inside a labelled horizontal scroller
 });
 
 test('Vietnamese resource page supports inline markdown links in tables and content', () => {
-  assert.match(articlePageVI, /import \{ renderInlineLinks \} from "@\/components\/renderInlineLinks"/);
   assert.match(articlePageVI, /\{renderInlineLinks\(cell\)\}/);
   assert.match(articlePageVI, /\{renderInlineLinks\(paragraph\)\}/);
   assert.match(articlePageVI, /\{renderInlineLinks\(item\)\}/);

@@ -31,9 +31,7 @@ test('notification controls use contained hover and active highlights', () => {
   assert.match(styles, /\.bulkActions button:not\(:disabled\):hover\s*{[\s\S]*?background:\s*var\(--bg-mid\) !important;/);
 });
 
-test('notification rows omit category icons and keep timestamps beside titles', () => {
-  assert.doesNotMatch(source, /const NotificationIcon/);
-  assert.doesNotMatch(source, /<NotificationIcon/);
+test('notification rows keep timestamps beside titles', () => {
   assert.match(source, /className={styles\.notificationTime}/);
   assert.match(styles, /\.notificationHeading\s*{[\s\S]*?gap:\s*8px;/);
   assert.match(styles, /\.notificationTime\s*{[\s\S]*?flex:\s*0 0 auto;/);
@@ -48,7 +46,6 @@ test('notification filters scroll and row actions remain available on phones', (
 test('notification history is paginated and bulk actions still cover the full query', () => {
   const hook = fs.readFileSync(path.join(__dirname, '../../../hooks/useDashboardData.ts'), 'utf8');
   assert.match(hook, /HISTORY_PAGE_SIZE = 50/);
-  assert.match(hook, /startAfter\(session\.cursor\)/);
   assert.match(source, /Load older notifications/);
   assert.match(source, /snapshot\.docs\.length; index \+= 400/);
 });

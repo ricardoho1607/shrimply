@@ -27,7 +27,7 @@ jobs:
             web/package-lock.json
             functions/package-lock.json
       - name: Install locked dependencies
-        run: npm ci && npm --prefix web ci && npm --prefix functions ci
+        run: bash scripts/install-cloudflare.sh
       - name: Compare first and repeated builds without deploying
         run: node scripts/benchmark-cloudflare-build.cjs
         env:
