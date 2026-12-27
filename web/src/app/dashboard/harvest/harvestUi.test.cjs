@@ -114,3 +114,46 @@ test('changing the current pond date updates calculated size and keeps manual va
     assert.equal(formData.biomass,'100');assert.equal(formData.price,'10');
   }
 });
+
+test('harvest edits check all original ponds and refresh access across renders', () => {
+  const checks = source.slice(source.indexOf('  const requiresFullPondAccess'), source.indexOf('  const visibleHarvestRecords'));
+  const render = new Function('useMemo', 'useCallback', 'company', 'user', 'canEditHarvest', 'harvestRecords', 'accessiblePondIds',
+    ts.transpileModule(checks + 'return canModifyHarvestRecord;', {
+      compilerOptions: { target: ts.ScriptTarget.ES2020 },
+    }).outputText);
+  // Retain each hook result until its dependencies change.
+  function memoize() {
+    let previous;
+    let value;
+    return (create, deps) => {
+      if (!previous || deps.some((dep, i) => dep !== previous[i])) value = create();
+      previous = deps;
+      return value;
+    };
+  }
+  const memo = memoize();
+  const callback = memoize();
+  const record = (...ids) => ({ id: 'h', ponds: ids.map(pondId => ({ pondId })) });
+  const mixed = record('a', 'b');
+  const allowed = record('a');
+  const snapshot = [mixed, allowed];
+  const partial = new Set(['a']);
+  const check = (records = snapshot, scope = partial, role = 'technician', businessSize = 'enterprise', edit = true) =>
+    render(memo, (fn, deps) => callback(() => fn, deps), { businessSize }, { role }, edit, records, scope);
+
+  assert.equal(check()('h'), false);
+  assert.equal(check()('missing'), false);
+  assert.equal(check(snapshot, new Set(['a', 'b']))('h'), true);
+  assert.equal(check()('h'), false);
+  assert.equal(check([allowed, mixed])('h'), true);
+  assert.equal(check([])('h'), false);
+  assert.equal(check(snapshot, partial, 'owner')('h'), true);
+  assert.equal(check()('h'), false);
+  assert.equal(check(snapshot, partial, 'technician', 'small')('h'), true);
+  assert.equal(check()('h'), false);
+
+  const unreadable = { [Symbol.iterator]() { throw new Error('unexpected index build'); } };
+  assert.equal(check(unreadable, partial, 'owner')('h'), true);
+  assert.equal(check(unreadable, partial, 'technician', 'enterprise', false)('h'), false);
+  assert.equal(check()('h'), false);
+});
