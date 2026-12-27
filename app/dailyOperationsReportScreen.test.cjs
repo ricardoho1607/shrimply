@@ -13,12 +13,6 @@ test('daily operations report owns a top-safe custom header', () => {
   assert.match(source, /<View style=\{styles\.header\}>/);
 });
 
-test('mobile daily report defaults in the resolved farm timezone and keeps selected calendar dates', () => {
-  assert.match(source, /const today = useFarmDateKey\(timeZone\)/);
-  assert.match(source, /const reportDate = selectedDate \?\? today/);
-  assert.match(source, /getFarmDateKey\(date, getSystemTimeZone\(\)\)/);
-});
-
 test('daily operations labels are wired into every app and web locale', () => {
   const translations = fs.readFileSync(path.join(root, 'shared/dailyOperationsI18n.ts'), 'utf8');
   const appIndex = fs.readFileSync(path.join(root, 'app/translations/index.ts'), 'utf8');

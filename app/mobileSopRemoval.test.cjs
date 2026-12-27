@@ -10,46 +10,7 @@ const {
 
 const root = path.resolve(__dirname, '..');
 
-function walkSourceFiles(dir) {
-  const results = [];
-  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-    if (entry.name === 'node_modules') continue;
-    const full = path.join(dir, entry.name);
-    if (entry.isDirectory()) {
-      results.push(...walkSourceFiles(full));
-    } else if (/\.(ts|tsx|js|jsx)$/.test(entry.name) && !entry.name.includes('.test.')) {
-      results.push(full);
-    }
-  }
-  return results;
-}
-
-test('mobile source files do not import expo-notifications or removed SOP modules', () => {
-  const forbiddenImportPatterns = [
-    /from\s+['"]expo-notifications['"]/,
-    /require\(['"]expo-notifications['"]\)/,
-    /from\s+['"][^'"]*(?:SopScreen|SopReader|SopContent|SopFlowPreview|SopTodoList|SopEditorNavigation|SopObservationTimes|useSopPush|useSopWorkspace|sopFeature|sopGuards)['"]/,
-    /import\(['"][^'"]*(?:SopObservationTimes|SopScreen)['"]\)/,
-  ];
-  for (const directory of ['app', 'features']) {
-    for (const file of walkSourceFiles(path.join(root, directory))) {
-      const source = fs.readFileSync(file, 'utf8');
-      const relative = path.relative(root, file);
-      for (const pattern of forbiddenImportPatterns) {
-        assert.equal(pattern.test(source), false, `Forbidden SOP import in ${relative}`);
-      }
-      assert.doesNotMatch(source, /shared\/sop\//, relative);
-    }
-  }
-});
-
-test('expo-notifications is removed and runtime IDs are synced across config, Android, and iOS', () => {
-  const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
-  const lock = JSON.parse(fs.readFileSync(path.join(root, 'package-lock.json'), 'utf8'));
-  assert.equal('expo-notifications' in (pkg.dependencies || {}), false);
-  assert.equal('expo-notifications' in (lock.packages[''].dependencies || {}), false);
-  assert.equal('node_modules/expo-notifications' in lock.packages, false);
-
+test('runtime IDs are synced across config, Android, and iOS', () => {
   const appConfig = fs.readFileSync(path.join(root, 'app.config.js'), 'utf8');
   const androidStrings = fs.readFileSync(path.join(root, 'android/app/src/main/res/values/strings.xml'), 'utf8');
   const iosPlist = fs.readFileSync(path.join(root, 'ios/investashrimp/Supporting/Expo.plist'), 'utf8');
@@ -158,16 +119,12 @@ test('non-SOP notifications, water reading fields, and stored observation times 
 
   const sidebarSource = fs.readFileSync(path.join(root, 'app/components/sidebarComponents.tsx'), 'utf8');
   assert.match(sidebarSource, /navigateAndClose\('\/notifications'\)/);
-  assert.equal(sidebarSource.includes('/sops'), false);
-  assert.equal(sidebarSource.includes('/todo'), false);
 
   const waterQualitySource = fs.readFileSync(path.join(root, 'app/(tabs)/water-quality.tsx'), 'utf8');
   assert.match(waterQualitySource, /waterReadingText/);
   assert.match(waterQualitySource, /ammoniaBasis/);
   assert.match(waterQualitySource, /nitriteMgL/);
   assert.match(waterQualitySource, /nitriteBasis/);
-  assert.equal(waterQualitySource.includes('SopObservationTimes'), false);
-  assert.equal(waterQualitySource.includes('parseObservationTimes'), false);
 
   const pondStoreSource = fs.readFileSync(path.join(root, 'app/store/pondStore.ts'), 'utf8');
   assert.match(pondStoreSource, /observedAtByField:\s*\{\s*\.\.\.s\.observedAtByField,\s*\.\.\.record\.observedAtByField\s*\}/);

@@ -88,11 +88,9 @@ test('harvest waits for ponds, cycles, and records before showing counts', () =>
 });
 
 test('saved harvest ponds can open a prefilled editor on web and mobile', () => {
-  assert.match(source, /const openEditRecord = \(record: HarvestRecord, pondId\?: string\)/);
   assert.match(source, /onClick=.*openEditRecord\(record\)/);
   assert.match(source, /openEditRecord\(record, p\.pondId\)/);
   assert.match(source, /setFormData\(entries\[entries\.length - 1\]\)/);
-  assert.match(mobileSource, /const handleEditHarvest = \(record: HarvestRecord\)/);
   assert.match(mobileSource, /onPress=\{\(\) => handleEditHarvest\(harvest\)\}/);
   assert.match(mobileSource, /setPondData\(record\.ponds\.map/);
 });

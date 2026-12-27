@@ -1,3 +1,4 @@
+import test from 'node:test';
 import {
   allocateCostsToPond,
   buildDailyFeedTotalsForPond,
@@ -24,7 +25,7 @@ const assert = (condition: unknown, message: string) => {
 const closeTo = (actual: number, expected: number, tolerance = 0.01): boolean =>
   Math.abs(actual - expected) <= tolerance;
 
-export const runHarvestProfitabilitySelfTest = () => {
+test('harvest decisions use saved prices, recorded costs and available growth data', () => {
   const storedPrices = normalizeHarvestMarketPriceInputs({ 100: 4.2, 50: '6.5', 40: 0, invalid: 99 });
   assert(storedPrices[100] === '4.2' && storedPrices[50] === '6.5' && storedPrices[40] === '', 'normalizes only supported positive saved market prices');
   assert(harvestMarketPriceInputsEqual(storedPrices, normalizeHarvestMarketPriceInputs({ 100: 4.2, 50: 6.5 })), 'compares normalized market-price drafts');
@@ -324,9 +325,7 @@ export const runHarvestProfitabilitySelfTest = () => {
     },
   });
   assert(missingMbwEvaluation.result.decision === 'review_data', 'recommends review_data when current MBW cannot be reliably established');
-
-  return profitableGrowth;
-};
+});
 
 {
   const pond = { id: 'partial', cycleId: 'c', cycleStartedAt: '2026-10-01', cycleStatus: 'active' };
@@ -363,7 +362,7 @@ export const runHarvestProfitabilitySelfTest = () => {
   assert(result.costsToDate.generalExpenses === null, 'partially priced operating expenses cannot become a complete cost');
 }
 
-export const runHarvestProfitabilityCostOptimizationSelfTest = () => {
+test('harvest costs preserve allocation and bound reads across ponds', () => {
   // 1. Parity across direct, shared, explicit pondAllocations, ended ponds, and exact includedRecordIds order
   const ponds: ProfitabilityPond[] = [
     { id: 'p1', pondCycleId: 'pc1', cycleId: 'c1', cycleStartedAt: '2026-07-01', cycleStatus: 'active' },
@@ -577,6 +576,4 @@ export const runHarvestProfitabilityCostOptimizationSelfTest = () => {
   assert(nonMatchingDateReads === 0, `expected 0 date reads for other-pond direct rows, saw ${nonMatchingDateReads}`);
   assert(matchingDateReads === 10, `expected 1 date read per matching row (10 total), saw ${matchingDateReads}`);
   assert(pondStartReads === 0 && pondEndReads === 0, 'skips shared pond indexing completely when no shared records exist');
-};
-
-runHarvestProfitabilityCostOptimizationSelfTest();
+});

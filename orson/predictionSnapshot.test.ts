@@ -6,7 +6,7 @@ const assert = (condition: unknown, message: string) => {
   if (!condition) throw new Error(message);
 };
 
-export const runPredictionSnapshotSelfTest = () => {
+test('prediction snapshots preserve farm scope and isolate later changes', () => {
   const pond = {
     id: 'pond-snapshot',
     pondName: 'Snapshot Pond',
@@ -41,8 +41,4 @@ export const runPredictionSnapshotSelfTest = () => {
   assert(snapshot.learningContext.baseAssumedAdgGPerDay === originalBase, 'learningContext is deeply isolated from post-dispatch mutation');
   (projection as any).risks.push({ id: 'mutated-risk' });
   assert(!snapshot.riskIds.includes('mutated-risk'), 'riskIds are isolated from post-dispatch mutation');
-};
-
-test('prediction snapshot self test', () => {
-  runPredictionSnapshotSelfTest();
 });

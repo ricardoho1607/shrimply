@@ -16,4 +16,5 @@ function fixture(t) {
   git('add', '.'); git('commit', '-m', 'fixture');
   return { root, git, put };
 }
-module.exports = { fixture };
+const gate = { passed: true, checks: { git: true, secrets: true, androidIdentity: true, androidIntegrity: true, changedCode: true } };
+module.exports = { fixture, gate };

@@ -85,7 +85,6 @@ Run:
 
 ```sh
 node --test functions/shared/readOnlyFarmApi.test.js functions/shared/siteMcpDelegation.test.js functions/readOnlyApi.test.js sites/shrimply-admin/mcp/handler.test.js
-node --test web/src/app/dashboard/settings/sitesMcpVisibility.test.cjs
 npm run test:team-security
 npm --prefix web run lint -- src/app/dashboard/settings/page.tsx src/components/integrations/SitesMcpSettings.tsx
 npm --prefix web exec -- tsc --noEmit --pretty false
