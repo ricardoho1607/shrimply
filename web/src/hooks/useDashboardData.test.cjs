@@ -227,6 +227,69 @@ test('notification pagination retains local edits, deduplicates updates and uses
   f.render().clearLocalItems(); assert.equal(f.render().data.length, 0);
 });
 
+// Run the page handler against the real hook without rendering the dashboard.
+function startMarkAll(f, unreadIds) {
+  const file = path.join(__dirname, '../app/dashboard/notifications/page.tsx');
+  const source = ts.createSourceFile(file, fs.readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true);
+  const page = source.statements.find(node => ts.isFunctionDeclaration(node) && node.name?.text === 'NotificationsPage');
+  const handler = page.body.statements.filter(ts.isVariableStatement)
+    .flatMap(node => node.declarationList.declarations).find(node => node.name.getText(source) === 'markAllAsRead');
+  const { data, ...hook } = f.render();
+  const commits = [], errors = [];
+  const bindings = {
+    ...hook, notifications: data, inbox: { save: async () => {} },
+    db: {}, collection: () => ({}), where: (...args) => args, query: (_, ...filters) => filters,
+    getDocs: async filters => {
+      assert.deepEqual(filters, [['companyId', '==', hook.companyId], ['read', '==', false]]);
+      return { docs: unreadIds.map(ref => ({ ref })) };
+    },
+    writeBatch() {
+      const ids = [];
+      return {
+        update(ref, patch) { assert.deepEqual(patch, { read: true }); ids.push(ref); },
+        commit: () => new Promise((resolve, reject) => commits.push({ ids, resolve, reject })),
+      };
+    },
+    console: { error: (_, error) => errors.push(error) },
+  };
+  const code = ts.transpileModule(`(${handler.initializer.getText(source)})`, {
+    compilerOptions: { target: ts.ScriptTarget.ES2022 },
+  }).outputText;
+  const run = new Function(...Object.keys(bindings), `return ${code}`)(...Object.values(bindings));
+  return { done: run(), commits, errors };
+}
+
+for (const failedBatch of [1, 2]) {
+  test(`notification bulk read leaves visible and cached rows alone if batch ${failedBatch} fails`, async () => {
+    const f = fixture('useCompanyNotifications');
+    f.render(); await f.flush();
+    const ids = Array.from({ length: 801 }, (_, i) => `n-${i}`);
+    const first = f.snapshot(ids.slice(0, 50));
+    f.listeners[0].next(first);
+    const more = f.render().loadMore();
+    f.pendingReads.at(-1).resolve(f.snapshot(['n-50']));
+    await more;
+    const before = f.render().data;
+    const { done, commits, errors } = startMarkAll(f, ids);
+    const failure = new Error('connection dropped');
+    for (let i = 0; i < failedBatch; i++) {
+      await new Promise(resolve => setImmediate(resolve));
+      assert.equal(commits.length, i + 1);
+      assert.deepEqual(commits[i].ids, ids.slice(i * 400, (i + 1) * 400));
+      assert.equal(f.render().data, before);
+      if (i + 1 === failedBatch) commits[i].reject(failure);
+      else commits[i].resolve();
+    }
+    await done;
+    assert.deepEqual(errors, [failure]);
+    assert.equal(commits.length, failedBatch);
+    assert.equal(f.render().data, before);
+    f.listeners[0].next(first);
+    assert.deepEqual(f.render().data, before);
+    f.unmount();
+  });
+}
+
 test('notification bulk read updates captured pages once and ignores late arrivals and stale sessions', async () => {
   const f = fixture('useCompanyNotifications');
   f.render(); await f.flush();
@@ -237,9 +300,10 @@ test('notification bulk read updates captured pages once and ignores late arriva
     f.pendingReads.at(-1).resolve(f.snapshot(ids.slice(i, i + 50)));
     await more;
   }
-  const captured = f.render();
-  const targets = new Set(captured.data.map(item => item.id));
-  assert.equal(targets.size, ids.length);
+  assert.equal(f.render().data.length, ids.length);
+  const { done, commits, errors } = startMarkAll(f, ids);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(commits.length, 1);
 
   // A live snapshot and another page arrive while the writes are pending.
   f.listeners[0].next(f.snapshot(['new', ...ids.slice(0, 49)]));
@@ -248,7 +312,15 @@ test('notification bulk read updates captured pages once and ignores late arriva
   await more;
   const before = f.render().data;
   const updates = f.stateUpdates;
-  captured.updateLocalItems(targets, { read: true });
+  for (let i = 0; i < 3; i++) {
+    assert.equal(commits.length, i + 1);
+    assert.deepEqual(commits[i].ids, ids.slice(i * 400, (i + 1) * 400));
+    assert.equal(f.stateUpdates, updates);
+    commits[i].resolve();
+    await new Promise(resolve => setImmediate(resolve));
+  }
+  await done;
+  assert.deepEqual(errors, []);
   assert.equal(f.stateUpdates - updates, 1);
   const after = f.render().data;
   assert.deepEqual(after.map(item => item.id), before.map(item => item.id));
@@ -258,10 +330,14 @@ test('notification bulk read updates captured pages once and ignores late arriva
   f.listeners[0].next(f.snapshot(['new']));
   assert.equal(f.render().data.filter(item => item.read).length, 950);
 
+  const stale = startMarkAll(f, ['n-50']);
+  await new Promise(resolve => setImmediate(resolve));
   f.switchCompany('b'); f.render(); await f.flush();
-  f.listeners.at(-1).next(f.snapshot(['n-1']));
+  f.listeners.at(-1).next(f.snapshot(['n-50']));
   const other = f.render().data;
-  captured.updateLocalItems(targets, { read: true });
+  stale.commits[0].resolve();
+  await stale.done;
+  assert.deepEqual(stale.errors, []);
   assert.equal(f.render().data, other);
   f.unmount();
 });
