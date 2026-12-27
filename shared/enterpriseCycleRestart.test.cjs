@@ -108,13 +108,35 @@ test('mobile rechecks reservations on every save and only continues an open plan
   await save({ ...input, cycle: plan });
   assert.deepEqual(writes, ['plan', 'c5']);
   writes.length = 0;
-  state.cycles = [{ ...plan, status: 'closed' }];
-  await assert.rejects(save({ ...input, cycle: plan }), /no longer open/);
+  state.cycles = [{ ...plan, plannedPondIds: ['c6'] }];
+  await assert.rejects(save({ ...input, cycle: plan }), /no longer available/);
+  state.cycles = [plan];
+  state.ponds = [...ponds, { id: 'finished', physicalPondId: 'c5', cycleId: plan.id, cycleStatus: 'ended' }];
+  await assert.rejects(save({ ...input, cycle: plan }), /no longer available/);
+  for (const status of ['closing', 'closed']) {
+    state.cycles = [{ ...plan, status }];
+    await assert.rejects(save({ ...input, cycle: plan }), /no longer open/);
+  }
   state.cycles = [];
   await assert.rejects(save({ ...input, cycle: plan }), /no longer open/);
   state.ponds = [...ponds, { id: 'other', physicalPondId: 'c5', cycleStatus: 'active' }];
-  await assert.rejects(save(input), /no longer available/);
+  const batch = { ...input, ponds: [{ ...input.ponds[0], pond: physicalPonds[5] }, ...input.ponds] };
+  await assert.rejects(save(batch), /no longer available/);
+  state.ponds = ponds;
+  state.physicalPonds = physicalPonds.map((pond) => pond.id === 'c5' ? { ...pond, blockId: 'D' } : pond);
+  await assert.rejects(save(batch), /no longer available/);
+  await assert.rejects(save({ ...input, ponds: [] }), /no longer available/);
   assert.deepEqual(writes, []);
+});
+
+test('new cycle reservations follow duplicate pond IDs across blocks just like the original lookup', () => {
+  const duplicate = { ...physicalPonds[4], blockId: 'D' };
+  const inventory = [...physicalPonds, duplicate];
+  const cycles = [{ ...oldCycle, id: 'other-plan', blockIds: ['D'], plannedPondIds: ['c5', 'c5'] }];
+  const expected = domain.getEnterpriseCycleAvailablePonds(block.id, inventory, cycles, ponds);
+  assert.deepEqual(expected.map((pond) => pond.id), ['c6', 'c7', 'c8']);
+  const index = availability.buildEnterpriseCycleAvailability([block], cycles, inventory, ponds);
+  assert.deepEqual(index.getAvailablePondsForBlock(block.id), expected);
 });
 
 test('mobile new cycle validation reads run history linearly before saving', async () => {
