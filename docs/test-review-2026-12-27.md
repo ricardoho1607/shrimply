@@ -2,36 +2,43 @@
 
 ## Test cleanup
 
-| Measure | Before | After |
-| --- | ---: | ---: |
-| Tests reported by `npm test` | 2,022 | 2,009 |
-| Full suite median, 10 runs | 41.04 s | 32.22 s |
-| Total time for 10 runs | 407.93 s | 316.27 s |
-| Failed runs | 0/10 | 0/10 |
-| GitHub build job median, 2 runs each | 126.5 s | 61 s |
+Removed 25 of 2,022 test cases and trimmed 44 more. Kept 1,953, including all 64 flagged good tests. All 1,997 remaining cases passed in every final run.
 
-The local median fell 21.5%. Node workers share compiled JavaScript for one run. They still run each file in its own process. Cloudflare and other release checks now run in separate files so one worker no longer handles all the slow Git fixtures. The default remains up to four workers with the app and web groups run in sequence.
+| Local measurement | Baseline | First pass | Final |
+| --- | ---: | ---: | ---: |
+| Tests reported by `npm test` | 2,022 | 2,009 | 1,997 |
+| Median of 10 full runs | 41.04 s | 32.22 s | 29.51 s |
+| Total time for 10 runs | 407.93 s | 316.27 s | 284.80 s |
+| Failed runs | 0/10 | 0/10 | 0/10 |
 
-Four lightweight agents reviewed 317 test files and one browser check by area. Of 2,022 baseline cases, 2,003 stay, six lose redundant assertions and 13 go. Five of the 13 were duplicate registrations. The other eight checked retired UI or imports, repeated real date-picker scenarios, tested Expo's parser directly or duplicated page export validation. Runtime compatibility, offline writes, authorization and data checks stay.
+The measured median fell 28.1% from baseline. That includes changes to the runner and differences in machine load between batches. The timings do not isolate the effect of deleting 25 cases.
 
-## What was removed
+Each test file still runs in its own process. Workers now share compiled JavaScript for one run. Cloudflare and other release checks run in separate files so the slow Git fixtures can use more than one worker. The default remains up to four workers, with the app and web groups run in sequence.
 
-| Area | Decision |
-| --- | --- |
-| Orson, finance and harvest | Drop the extra test wrapper and register five repeated cases once. The focused Orson command retains its four cases. The full suite also covers prediction snapshots. |
-| Mobile SOPs and Sites MCP | Remove one source scan and three checks for a retired page. Keep redirects, offline replay, native runtime alignment and backend access controls. |
-| Mobile and web daily reports | Drop two date implementation checks. The screen tests still exercise day changes, timezone changes and explicit dates. |
-| Dependencies and page exports | Remove one Expo-only case and one check for a helper export that the web build rejects. Keep the native project compatibility check. |
-| Six trimmed cases | Remove package and screen absence assertions, redundant handler type checks, UUID self-validation and a repeated finance ID comparison. |
+## What changed
+
+Four agents first reviewed 317 test files and one browser check. Four follow-up Astra reviews ran at medium effort, two at a time. The first pass removed 13 cases. The second removed another 12 and trimmed 38 more. Two emulator cases and three experiment cases also lost redundant checks. Those five are outside the counts for `npm test`.
+
+| Removed | Reason and surviving coverage |
+| ---: | --- |
+| 5 | Register Orson, finance and harvest cases once. The focused Orson command still runs its four cases. The full suite also covers prediction snapshots. |
+| 4 | Remove one mobile SOP source scan and three checks for a retired Sites MCP page. Keep redirects, offline replay, native runtime alignment and backend access controls. |
+| 2 | Drop date implementation checks. Mobile and web daily report tests still exercise day changes, time zones and explicit dates. |
+| 2 | Drop a test of Expo's parser and a page export check already enforced by the web build. Keep native project compatibility. |
+| 7 | Remove checks for retired report logos, PDF notices, finance copy and icons, old pond control labels and the custom cursor. They only searched source text. |
+| 4 | Remove duplicate plankton, sample date, sampling write and oxygen checks. Existing tests check both card locations, render pond dates and execute the save handler. The dashboard test now checks the rendered DO label alongside its measured value. |
+| 1 | Remove a water draft test that assigned its own values, pushed to an unrelated array and read the same values back. It never simulated a snapshot reaching the form. |
+
+The trims remove copied Orson display and selection logic, a harvest queue fixture never passed to the handler, redundant type checks, duplicate URL and concurrency assertions, and checks for exact import syntax. Tests still exercise confirmation, retry, save receipts, dose limits, permissions, data recovery and localized content. The removed fixtures gave no evidence about live snapshot updates or queued pond edits.
 
 ## GitHub timing
 
-The existing release workflow runs a subset of tests. Its main cost was installing three independent lockfiles in sequence. Both workflows now use concurrent `npm ci --prefer-offline` installs, still run npm audits and fail if any install fails.
+The 33 PRs in the review period had no recorded CI checks. The release job runs a subset of the suite. Across 76 successful releases the median install step took 83.5 seconds, versus 26.5 seconds for checks and the web build. The two workflows now install three independent lockfiles concurrently with `npm ci --prefer-offline`. Audits remain enabled and a failure in any install fails the step.
 
-- [Controlled comparison](https://github.com/ricardoho1607/shrimply/actions/runs/52043278942) on the same source gave job times of 111 and 142 seconds before, then 90 and 80 seconds with the new installer. Median install time fell from 88.5 to 36.5 seconds.
-- [Final test and installer changes](https://github.com/ricardoho1607/shrimply/actions/runs/52043587538) took 57 and 65 seconds, including installs of 23 and 19 seconds. These were separate runs. Runner and cache differences can affect timings.
+- The [same-source comparison](https://github.com/ricardoho1607/shrimply/actions/runs/52043278942) reduced median GitHub job time from **126.5 to 85 seconds** (32.8%). The two runs per method took 111 and 142 seconds with sequential installs, then 90 and 80 seconds with concurrent installs. Median install time fell from 88.5 to 36.5 seconds.
+- A [separate first-pass benchmark](https://github.com/ricardoho1607/shrimply/actions/runs/52043587538) took 57 and 65 seconds, including installs of 23 and 19 seconds. Runner and cache differences can affect timings. Both benchmarks predate the second test cleanup. The installer was unchanged in that pass.
 
-All six jobs used Ubuntu 24.04, the repository Node version, the existing cache setup, placeholder public settings and the real `npm run cloudflare:build`. Wall time runs from job start through cleanup. The temporary workflow had read-only repository access and no deploy step. It was removed after measurement. Production wall time after merge remains unknown.
+All six jobs used Ubuntu 24.04, the repository Node version, the existing cache setup, placeholder public settings and the real `npm run cloudflare:build`. Job time runs from start through cleanup. The temporary read-only workflow was removed after measurement. It did not deploy. Production release time after merge remains unknown.
 
 ## Failure history
 
@@ -47,7 +54,7 @@ All 79 Actions runs were release pushes. The 76 successful runs took a median 16
 
 ## Good tests
 
-The local review used available Shrimply agent activity, recorded failures and fixes. Some records overlap or have truncated output. The table identifies 64 retained cases in 26 files tied to reproduced defects, slow operations or regression checks. A failed fixture or a missing tool alone did not qualify. All 64 passed in every measured run.
+The local review searched 5,827 recorded tool outputs across 88 Shrimply agent sessions for failures and fixes. Some records overlap or have truncated output. The table identifies 64 retained cases in 26 files tied to reproduced defects, slow operations or regression checks. A failed fixture or a missing tool alone did not qualify. All 64 passed in every measured run.
 
 | File | Cases | What the tests protect | Related change |
 | --- | ---: | --- | --- |
@@ -80,17 +87,17 @@ The local review used available Shrimply agent activity, recorded failures and f
 
 ## Reproduction
 
-Run `npm test` ten times sequentially on Node 24.19.0. Compare the same machine, dependencies and worker count. The baseline was `9eb11fdd`. The test code was frozen at `f20abaac`. Time includes npm startup. No cases were skipped or retried within a run. Separate emulator, browser and experiment commands are outside this suite.
+Run `npm test` ten times sequentially with Node 24.19.0 on the same machine with the same dependencies and worker count. Compare `9eb11fdd` (baseline), `f20abaac` (first pass) and `7c5d2903` (final test code). Time includes npm startup. The reported test names and counts were checked across every run, including duplicate names. There were no skips, cancellations or retries. Separate emulator, browser and experiment commands are outside this suite.
 
-| Run | Before (s) | After (s) |
-| ---: | ---: | ---: |
-| 1 | 33.243 | 27.565 |
-| 2 | 33.597 | 29.773 |
-| 3 | 38.789 | 30.822 |
-| 4 | 42.676 | 31.854 |
-| 5 | 44.101 | 32.076 |
-| 6 | 40.744 | 32.359 |
-| 7 | 41.340 | 32.904 |
-| 8 | 49.409 | 32.895 |
-| 9 | 43.568 | 32.979 |
-| 10 | 40.463 | 33.045 |
+| Run | Baseline (s) | First pass (s) | Final (s) |
+| ---: | ---: | ---: | ---: |
+| 1 | 33.243 | 27.565 | 24.843 |
+| 2 | 33.597 | 29.773 | 24.796 |
+| 3 | 38.789 | 30.822 | 26.772 |
+| 4 | 42.676 | 31.854 | 28.247 |
+| 5 | 44.101 | 32.076 | 28.961 |
+| 6 | 40.744 | 32.359 | 30.099 |
+| 7 | 41.340 | 32.904 | 30.062 |
+| 8 | 49.409 | 32.895 | 30.070 |
+| 9 | 43.568 | 32.979 | 30.369 |
+| 10 | 40.463 | 33.045 | 30.582 |
