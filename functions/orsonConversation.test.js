@@ -45,6 +45,31 @@ test("product context preserves recorded label ingredients and recipes", () => {
   assert.equal(products[0].product_label.source_url, "https://example.com/bioplus-label.pdf");
 });
 
+test("product context reads usage only for selected products and keeps scoped date ties stable", () => {
+  const reads = new Set();
+  const docs = Array.from({ length: 22 }, (_, i) => ({
+    id: String(i),
+    feedName: `Feed #${String(i).padStart(2, "0")}`,
+    get usageHistory() {
+      reads.add(i);
+      return [
+        { date: "2026-09-13", pondId: "private", quantity: 9 },
+        ...[4, 2, 3, 1, 5, 6].map((quantity) => ({ date: "2026-09-12", pondId: "a", quantity })),
+      ];
+    },
+  }));
+  const select = (question) => __test.normalizeOrsonProductDocuments(docs, question, new Set(["a"]));
+  const named = select("How much Feed #21 remains?");
+  assert.deepEqual(named.map((product) => product.id), ["21"]);
+  assert.deepEqual(named[0].recent_usage.map((row) => row.quantity), [4, 2, 3, 1, 5]);
+  assert.deepEqual([...reads], [21]);
+
+  reads.clear();
+  const treatment = select("What dose of Feed #21?");
+  assert.deepEqual(treatment.map((product) => product.id), ["21", ...docs.slice(0, 19).map((doc) => doc.id)]);
+  assert.deepEqual([...reads], [21, ...Array.from({ length: 19 }, (_, i) => i)]);
+});
+
 test("product context rejects unsafe label links", () => {
   const products = __test.normalizeOrsonProductDocuments([{
     id: "unsafe",
