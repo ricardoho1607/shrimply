@@ -51,8 +51,9 @@ async function loadData(db, auth, now = Date.now()) {
     const identity = authUsers.get(user.id);
     return { id: user.id, name: user.name || user.displayName || identity?.displayName || 'Unnamed user', email: identity?.email ?? user.email ?? null, companyId: user.companyId ?? null, role: user.role ?? null, disabled: identity ? identity.disabled : null, lastSignInAt: iso(identity?.metadata.lastSignInTime), accessRevision: access.get(user.id)?.revision || 0, accessPending: !!access.get(user.id)?.pendingOperationId, accessProtected: identity ? protectedIdentity(identity) : true, createdAt: iso(user.createdAt || identity?.metadata.creationTime) };
   });
+  const profileIds = new Set(users.map(user => user.id));
   for (const identity of authUsers.values()) {
-    if (!users.some(user => user.id === identity.uid)) users.push({ id: identity.uid, name: identity.displayName || 'No profile', email: identity.email ?? null, companyId: null, role: null, disabled: identity.disabled, lastSignInAt: iso(identity.metadata.lastSignInTime), accessRevision: access.get(identity.uid)?.revision || 0, accessPending: !!access.get(identity.uid)?.pendingOperationId, accessProtected: protectedIdentity(identity), createdAt: iso(identity.metadata.creationTime) });
+    if (!profileIds.has(identity.uid)) users.push({ id: identity.uid, name: identity.displayName || 'No profile', email: identity.email ?? null, companyId: null, role: null, disabled: identity.disabled, lastSignInAt: iso(identity.metadata.lastSignInTime), accessRevision: access.get(identity.uid)?.revision || 0, accessPending: !!access.get(identity.uid)?.pendingOperationId, accessProtected: protectedIdentity(identity), createdAt: iso(identity.metadata.creationTime) });
   }
   const monthKey = new Date(now).toISOString().slice(0, 7);
   const companies = [];
