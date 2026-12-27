@@ -39,6 +39,17 @@ State is private and ignored under `.workflow-state/`. Output is bounded in memo
 and environment values are not saved. Corrupt/symlinked state is rejected. A stale write lock
 is not automatically removed: confirm its recorded PID has stopped before deleting the lock.
 
+## Repeat a mobile type check during local edits
+
+Run `npm run typecheck:local` from the root while editing mobile or shared code.
+It checks the root TypeScript project and stores compiler data in the ignored
+`.expo/agent-check.tsbuildinfo` inside this checkout. The first run builds the cache.
+Later runs check changes and affected imports. Use one writer per checkout.
+The web project has its own type check and cache.
+
+Keep final and release checks fresh. Use `npx tsc --noEmit --incremental false`
+for a clean root check. The local command does not change the defaults or release steps.
+
 ## Keep coding packets small
 
 Give the implementer a goal, relevant paths, acceptance criteria and exact checks. Keep
