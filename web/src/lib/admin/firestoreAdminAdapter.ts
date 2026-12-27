@@ -1,4 +1,4 @@
-import { isOwnerRole, isStaffRole, isActiveCycleStatus, isActivePondCycle, getCompanyPondCounts, countLinkedCompanyUsers } from '@/lib/admin/companyCounts';
+import { isOwnerRole, isStaffRole, isActiveCycleStatus, isActivePondCycle, getCompanyPondCounts } from '@/lib/admin/companyCounts';
 import {
   addDoc,
   arrayRemove,
@@ -718,6 +718,35 @@ const countDocsSince = async (collectionName: string, since: Date) => {
   }
 };
 
+const createTeamLookup = (usersById: Map<string, Record<string, unknown>>) => {
+  const teams = new Map<string, { ids: string[]; firstOwnerId?: string }>();
+  usersById.forEach((user, id) => {
+    if (typeof user.companyId !== 'string') return;
+    let team = teams.get(user.companyId);
+    if (!team) {
+      team = { ids: [] };
+      teams.set(user.companyId, team);
+    }
+    team.ids.push(id);
+    if (!team.firstOwnerId && isOwnerRole(asText(user.role))) team.firstOwnerId = id;
+  });
+
+  return (companyId: string, company: Record<string, unknown>) => {
+    const linked = teams.get(companyId);
+    const ownerId = typeof company.ownerId === 'string' && company.ownerId ? company.ownerId : linked?.firstOwnerId;
+    // Keep the owner first, then listed members, then linked users in snapshot order.
+    const teamUserIds = new Set<string>();
+    if (ownerId) teamUserIds.add(ownerId);
+    if (Array.isArray(company.teamMembers)) {
+      company.teamMembers.forEach((id) => {
+        if (typeof id === 'string' && id) teamUserIds.add(id);
+      });
+    }
+    linked?.ids.forEach((id) => teamUserIds.add(id));
+    return { ownerId, teamUserIds };
+  };
+};
+
 export const getFirestoreOverviewMetrics = async (periodDays: 7 | 30 = 7): Promise<PlatformOverviewMetrics> => {
   const since = startOfPeriod(periodDays);
   const [usersSnapshot, companiesSnapshot] = await Promise.all([
@@ -760,6 +789,7 @@ export const getFirestoreOverviewMetrics = async (periodDays: 7 | 30 = 7): Promi
     if (lastActive && lastActive >= since) activeUsers += 1;
   });
 
+  const getTeam = createTeamLookup(usersById);
   let totalPonds = 0;
   let totalActivePonds = 0;
   let totalInactivePonds = 0;
@@ -792,12 +822,8 @@ export const getFirestoreOverviewMetrics = async (periodDays: 7 | 30 = 7): Promi
     const activeCycleCount = Math.max(activeCycleDocs, activePondDocs);
     totalActiveCycles += activeCycleCount;
 
-    const teamMembersCount = countLinkedCompanyUsers(companyDoc.id, company, usersById);
-    let ownerId = typeof company.ownerId === 'string' && company.ownerId ? company.ownerId : undefined;
-    if (!ownerId) {
-      const matchedOwner = Array.from(usersById.entries()).find(([_, u]) => u.companyId === companyDoc.id && isOwnerRole(asText(u.role)));
-      if (matchedOwner) ownerId = matchedOwner[0];
-    }
+    const { ownerId, teamUserIds } = getTeam(companyDoc.id, company);
+    const teamMembersCount = teamUserIds.size;
     const owner = ownerId ? usersById.get(ownerId) : null;
 
     return {
@@ -1249,6 +1275,7 @@ export const getFirestoreDetailedFarms = async (): Promise<DetailedFarm[]> => {
     usersById.set(docSnap.id, { id: docSnap.id, ...docSnap.data() });
   });
 
+  const getTeam = createTeamLookup(usersById);
   const detailedFarms = await Promise.all(
     companiesSnapshot.docs.map(async (companyDoc) => {
       const company = companyDoc.data() || {};
@@ -1307,30 +1334,11 @@ export const getFirestoreDetailedFarms = async (): Promise<DetailedFarm[]> => {
         };
       });
 
-      // Find owner
-      let ownerId = typeof company.ownerId === 'string' && company.ownerId ? company.ownerId : undefined;
-      if (!ownerId) {
-        const matchedOwner = Array.from(usersById.entries()).find(
-          ([_, u]) => u.companyId === companyId && isOwnerRole(asText(u.role))
-        );
-        if (matchedOwner) ownerId = matchedOwner[0];
-      }
+      const { ownerId, teamUserIds } = getTeam(companyId, company);
       const owner = ownerId ? usersById.get(ownerId) : null;
       const ownerEmail = typeof owner?.email === 'string' ? owner.email : company.ownerEmail || '';
       const ownerName = typeof owner?.name === 'string' ? owner.name : typeof owner?.displayName === 'string' ? owner.displayName : '';
       const ownerPhone = typeof owner?.phone === 'string' ? owner.phone : undefined;
-
-      // Find team members
-      const teamUserIds = new Set<string>();
-      if (ownerId) teamUserIds.add(ownerId);
-      if (Array.isArray(company.teamMembers)) {
-        company.teamMembers.forEach((tId) => {
-          if (typeof tId === 'string' && tId) teamUserIds.add(tId);
-        });
-      }
-      usersById.forEach((u, uId) => {
-        if (u.companyId === companyId) teamUserIds.add(uId);
-      });
 
       const team: DetailedFarmMember[] = Array.from(teamUserIds).map((uId) => {
         const u = usersById.get(uId) || {};
