@@ -82,7 +82,9 @@ test('daylight saving does not turn a one-calendar-day sampling interval into 23
     ['2026-10-03T12:00:00+10:00', '2026-10-04T12:00:00+11:00'],
     ['2026-04-04T12:00:00+11:00', '2026-04-05T12:00:00+10:00'],
   ]) {
-    close(calculations.calculateAdg({ samplings: [{ date: previous, mbw: 10 }, { date: current, mbw: 10.3 }] }, 'Australia/Melbourne'), 0.3);
+    const source = { samplings: [{ date: previous, mbw: 10 }, { date: current, mbw: 10.3 }] };
+    close(calculations.calculateAdg(source, 'Australia/Melbourne'), 0.3);
+    close(calculations.calculateAverageSamplingAdg(source, 'Australia/Melbourne'), 0.3);
   }
 });
 
@@ -103,6 +105,36 @@ test('missing weights and missing or zero-day intervals have no sampling ADG', (
   const first = { date: '2026-09-10', mbw: 10 };
   assert.equal(calculations.calculateSamplingAdg({ docStart: first.date, samplings: [first] }, first), null);
   assert.equal(calculations.calculateSamplingAdg({ samplings: [first] }, first), null);
+});
+
+test('average ADG prefers recorded baselines first and measured weights thereafter', () => {
+  const source = {
+    docStart: '2026-08-01', initialWeight: 1, baselineDate: '2026-08-31', baselineMbw: 2,
+    samplings: [
+      { date: '2026-09-04', mbw: 7 },
+      { date: '2026-09-02', mbw: 6 },
+      { date: '2026-09-03', mbw: 90, isBaselineEstimate: true },
+      { date: '2026-09-02', mbw: 8 },
+      { date: '2026-09-01', mbw: 4, source: 'midcycle_onboarding' },
+    ],
+  };
+  // Both Sept 2 weights use 4 g. Sept 4 uses the last Sept 2 weight, even after a newer estimate.
+  assert.equal(calculations.calculateAverageSamplingAdg(source), (-0.5 + 2 + 4) / 3);
+  const first = [{ date: '2026-09-02', mbw: 6 }];
+  assert.equal(calculations.calculateAverageSamplingAdg({ ...source, samplings: first }), 2);
+  assert.equal(calculations.calculateAverageSamplingAdg({ ...source, samplings: first, baselineDate: '2026-09-02' }), 5 / 32);
+});
+
+test('average ADG groups by local midnight and uses the latest time even in reverse input order', () => {
+  const source = { samplings: [
+    { date: '2026-09-10T17:00:00Z', mbw: 12 },
+    { date: '2026-09-10T16:59:59Z', mbw: 13 },
+    { date: '2026-09-09T17:00:00Z', mbw: 11 },
+    { date: '2026-09-09T16:59:59Z', mbw: 10 },
+  ] };
+  // No stocking date, so all weights on the first local day have no interval.
+  assert.equal(calculations.calculateAverageSamplingAdg(source, 'Asia/Jakarta'), (-1 + 3 + 1) / 3);
+  assert.equal(calculations.calculateAverageSamplingAdg(source, 'UTC'), (1 + 2) / 2);
 });
 
 test('average ADG matches individual intervals in saved order across farm dates and baseline fallbacks', () => {
