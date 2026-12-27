@@ -10,7 +10,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        install: [before, after]
+        install: [after]
         sample: [1, 2]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -27,12 +27,7 @@ jobs:
             web/package-lock.json
             functions/package-lock.json
       - name: Install locked dependencies
-        run: |
-          if [[ '${{ matrix.install }}' == before ]]; then
-            npm ci && npm --prefix web ci && npm --prefix functions ci
-          else
-            bash scripts/install-cloudflare.sh
-          fi
+        run: bash scripts/install-cloudflare.sh
       - name: Restore the Next.js compiler cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
