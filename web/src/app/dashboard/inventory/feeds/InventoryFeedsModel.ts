@@ -100,9 +100,20 @@ export const FEED_CATEGORIES = ['Starter', 'Grower', 'Finisher', 'Other'];
 
 export const ADDITIVE_CATEGORIES = ['Water Conditioner', 'Probiotic', 'Mineral', 'Vitamin', 'Other'];
 
-export const formatQuantity = (value: number) => new Intl.NumberFormat(undefined, {
+export function indexPondNames(ponds: readonly { id: string; pondName: string }[]) {
+  const names = new Map<string, string>();
+  for (const pond of ponds) {
+    if (!names.has(pond.id)) names.set(pond.id, pond.pondName);
+  }
+  return names;
+}
+
+const quantityFormatter = new Intl.NumberFormat(undefined, {
   maximumFractionDigits: 2,
-}).format(Number.isFinite(value) ? value : 0);
+});
+
+export const formatQuantity = (value: number) =>
+  quantityFormatter.format(Number.isFinite(value) ? value : 0);
 
 export function formatUsageDisplay(quantity: number | string): string {
   const numeric = typeof quantity === 'number' ? quantity : Number(quantity);
