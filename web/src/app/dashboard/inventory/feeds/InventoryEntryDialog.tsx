@@ -14,7 +14,7 @@ import { canEditInventoryHistory, startInventoryHistoryEdit } from "../../../../
 import { useInventoryHistoryEdit } from "../../../../../../shared/useInventoryHistoryEdit";
 import { returnableQuantity, useSupplierReturn } from "../../../../../../shared/useSupplierReturn";
 import styles from "./InventoryFeeds.module.css";
-import { ADDITIVE_CATEGORIES, FEED_CATEGORIES, formatQuantity, formatUsageDisplay, isVoidSaved, UNITS } from './InventoryFeedsModel';
+import { ADDITIVE_CATEGORIES, FEED_CATEGORIES, formatQuantity, formatUsageDisplay, indexPondNames, isVoidSaved, UNITS } from './InventoryFeedsModel';
 
 import type { InventoryFeedsViewModel } from './useInventoryFeeds';
 type Props = Pick<InventoryFeedsViewModel,
@@ -74,6 +74,9 @@ function OpenInventoryEntryDialog({ closeInventoryModal, modalType, copy, itemTy
   const returns = historyItem?.supplierReturnHistory || [];
   const [returnSaved, setReturnSaved] = useState(false);
   const canStartHistoryEdit = canEditInventory && Boolean(company?.id);
+  const pondNames = modalType === 'history' && !returnDraft && !editDraft && historyItem?.usageHistory?.length
+    ? indexPondNames(ponds)
+    : undefined;
   const historyBusy = savePending || agent.busy || voidActionBusy || hasOpenVoidOperation;
   const purchaseEdit = editDraft?.kind === 'purchase';
   const editTitle = copy(purchaseEdit ? 'Edit purchase' : 'Edit usage');
@@ -364,7 +367,7 @@ function OpenInventoryEntryDialog({ closeInventoryModal, modalType, copy, itemTy
                     <div className={styles.overviewRow}>
                       <div className={styles.overviewIdentity}>
                         <strong>{formatDate(h.date)}</strong>
-                        <small>{copy('Applied to')}: {h.pondId ? (ponds.find(p => p.id === h.pondId)?.pondName || copy('Unknown Pond')) : copy('General Inventory Usage')}</small>
+                        <small>{copy('Applied to')}: {h.pondId ? (pondNames?.get(h.pondId) || copy('Unknown Pond')) : copy('General Inventory Usage')}</small>
                       </div>
                       <div className={styles.usageActions}>
                         <strong className={styles.historyQuantity}>{formatUsageDisplay(h.quantity)} {historyItem.unit}</strong>

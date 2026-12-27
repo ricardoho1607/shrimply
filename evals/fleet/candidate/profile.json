@@ -1,0 +1,17 @@
+{
+  "system": [
+    "guidance/system.md"
+  ],
+  "project": [
+    "../../AGENTS.md"
+  ],
+  "claude": [
+    "../../CLAUDE.md"
+  ],
+  "skills": [
+    "baseline/release.md",
+    "baseline/regression.md",
+    "../../.claude/skills/shrimply-worktree/SKILL.md"
+  ],
+  "contracts": "../../scripts/workflow/agent-inputs.json"
+}

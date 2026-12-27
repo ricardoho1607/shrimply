@@ -667,11 +667,21 @@ export default function HarvestPage() {
       ponds: record.ponds.filter((pond) => accessiblePondIds.has(pond.pondId)),
     }))
     .filter((record) => record.ponds.length > 0), [accessiblePondIds, harvestRecords]);
+  const requiresFullPondAccess = company?.businessSize === 'enterprise' && user?.role === 'technician';
+  const originalHarvestById = useMemo(() => {
+    if (!requiresFullPondAccess || !canEditHarvest) return null;
+    // Keep hidden ponds and the first match, just like find() on the original snapshot.
+    const byId = new Map<string, HarvestRecord>();
+    for (const record of harvestRecords) {
+      if (!byId.has(record.id)) byId.set(record.id, record);
+    }
+    return byId;
+  }, [canEditHarvest, harvestRecords, requiresFullPondAccess]);
   const canModifyHarvestRecord = useCallback((recordId: string) => {
-    if (company?.businessSize !== 'enterprise' || user?.role !== 'technician') return true;
-    const record = harvestRecords.find((item) => item.id === recordId);
+    if (!requiresFullPondAccess) return true;
+    const record = originalHarvestById?.get(recordId);
     return Boolean(record?.ponds.every((pond) => accessiblePondIds.has(pond.pondId)));
-  }, [accessiblePondIds, company?.businessSize, harvestRecords, user?.role]);
+  }, [accessiblePondIds, originalHarvestById, requiresFullPondAccess]);
 
   const visibleHarvestRecords = useMemo(() => {
     return accessibleHarvestRecords.filter((harvest) =>

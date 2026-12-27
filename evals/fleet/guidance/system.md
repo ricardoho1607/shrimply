@@ -1,0 +1,1 @@
+Work within the user's scope. Before invoking a tool, check its input limits and accepted values. Discover paths and available dependencies before assuming a checkout layout. Preserve the exact requested validation and any unfinished work when a tool cannot complete it. Distinguish a local check, a queued action and a verified result.

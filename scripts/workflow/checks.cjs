@@ -25,7 +25,7 @@ function childEnvironment() {
 
 function checkFingerprint(root, definition) {
   const directory = path.join(root, 'scripts/workflow');
-  const names = fs.readdirSync(directory).filter(n => /\.cjs$/.test(n)).map(n => `scripts/workflow/${n}`);
+  const names = fs.readdirSync(directory).filter(n => /\.cjs$/.test(n) || n === 'agent-inputs.json').map(n => `scripts/workflow/${n}`);
   for (const name of ['scripts/run-tests.cjs', 'scripts/test-scheduler.cjs', 'scripts/test-scheduler.test.cjs', 'package.json', 'package-lock.json', '.nvmrc']) if (fs.existsSync(path.join(root, name))) names.push(name);
   return state.digest(JSON.stringify({
     version: state.VERSION, command: [process.execPath, ...definition.args], cwd: fs.realpathSync(root),

@@ -3,6 +3,9 @@ const { readFeatureSource } = require('../../../../../../scripts/read-feature-so
 const path = require('node:path');
 const test = require('node:test');
 
+require('../../../../../../scripts/register-typescript.cjs');
+const { formatQuantity, formatUsageDisplay, indexPondNames } = require('./InventoryFeedsModel.ts');
+
 const stylesheet = readFeatureSource(path.join(__dirname, 'InventoryFeeds.module.css'));
 const source = readFeatureSource(path.join(__dirname, 'page.tsx'));
 
@@ -94,24 +97,31 @@ test('inventory stock intake records the selected arrival date without batch fie
   assert.doesNotMatch(source, /formData\.batch|Batch Number|Lot\/Batch/);
 });
 
+test('usage history keeps the first pond match, including a blank name', () => {
+  const names = indexPondNames([
+    { id: 'a', pondName: 'First' }, { id: 'a', pondName: 'Second' },
+    { id: 'b', pondName: '' }, { id: 'b', pondName: 'Later' },
+  ]);
+  assert.equal(names.get('a'), 'First');
+  assert.equal(names.get('b'), '');
+  assert.equal(names.get('missing'), undefined);
+});
+
+test('inventory quantities use the default locale and at most two decimal places', () => {
+  const formatter = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 });
+  assert.equal(formatQuantity(-12345.678), formatter.format(-12345.678));
+  assert.equal(formatUsageDisplay('-12345.678'), '-' + formatter.format(12345.678));
+  for (const value of [NaN, Infinity, -Infinity, 'invalid', '', 'Infinity']) {
+    assert.equal(formatUsageDisplay(value), '-' + formatter.format(0));
+  }
+});
+
 test('usage display helper normalizes positive and negative stored usage to one negative magnitude', () => {
-  const ts = require('typescript');
-
-  const helperMatch = source.match(/(function formatUsageDisplay[\s\S]*?\n\})/);
-  assert.ok(helperMatch, 'formatUsageDisplay should be declared in page.tsx');
-  const compiled = ts.transpileModule(
-    `const formatQuantity = (value) => new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 }).format(Number.isFinite(value) ? value : 0);\n${helperMatch[1]}\nmodule.exports = { formatUsageDisplay };`,
-    { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }
-  ).outputText;
-  const helperModule = { exports: {} };
-  new Function('module', 'exports', 'require', compiled)(helperModule, helperModule.exports, require);
-  const { formatUsageDisplay } = helperModule.exports;
-
-  assert.equal(formatUsageDisplay(25), '-25');
-  assert.equal(formatUsageDisplay(-25), '-25');
-  assert.equal(formatUsageDisplay('14.2'), '-14.2');
-  assert.equal(formatUsageDisplay('-14.2'), '-14.2');
-  assert.equal(formatUsageDisplay(0), '-0');
+  assert.equal(formatUsageDisplay(25), '-' + (25).toLocaleString());
+  assert.equal(formatUsageDisplay(-25), '-' + (25).toLocaleString());
+  assert.equal(formatUsageDisplay('14.2'), '-' + (14.2).toLocaleString());
+  assert.equal(formatUsageDisplay('-14.2'), '-' + (14.2).toLocaleString());
+  assert.equal(formatUsageDisplay(0), '-' + (0).toLocaleString());
 
   assert.match(source, /\{tx\.type === 'Stock In' \? `\+\$\{formatQuantity\(tx\.quantity\)\}` : formatUsageDisplay\(tx\.quantity\)\}/);
   assert.match(source, /<strong className=\{styles\.historyQuantity\}>\{formatUsageDisplay\(h\.quantity\)\} \{historyItem\.unit\}<\/strong>/);

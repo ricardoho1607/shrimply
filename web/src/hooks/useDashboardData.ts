@@ -367,12 +367,15 @@ export function useCompanyNotifications<T>() {
     }
   }, [companyId, hasMore, session]);
 
-  const updateLocalItem = useCallback((id: string, updates: Partial<T>) => {
-    if (!session.active) return;
-    const update = (item: T) => (item as { id: string }).id === id ? { ...item, ...updates } : item;
+  const updateLocalItems = useCallback((ids: ReadonlySet<string>, updates: Partial<T>) => {
+    if (!session.active || !ids.size) return;
+    const update = (item: T) => ids.has((item as { id: string }).id) ? { ...item, ...updates } : item;
     session.older = session.older.map(update);
     setState(previous => previous?.session === session ? { ...previous, data: previous.data.map(update) } : previous);
   }, [session]);
+  const updateLocalItem = useCallback((id: string, updates: Partial<T>) => {
+    updateLocalItems(new Set([id]), updates);
+  }, [updateLocalItems]);
   const removeLocalItem = useCallback((id: string) => {
     if (!session.active) return;
     const keep = (item: T) => (item as { id: string }).id !== id;
@@ -386,7 +389,7 @@ export function useCompanyNotifications<T>() {
     setState(previous => previous?.session === session ? { ...previous, data: [], hasMore: false } : previous);
   }, [session]);
 
-  return { ...current, companyId, loadMore, updateLocalItem, removeLocalItem, clearLocalItems };
+  return { ...current, companyId, loadMore, updateLocalItem, updateLocalItems, removeLocalItem, clearLocalItems };
 }
 
 export function useMarketplaceListings<T>() {

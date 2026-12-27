@@ -1,0 +1,6 @@
+{
+  "steps": "Explicit hybrid step IDs must be unique and match ^step[_-][A-Za-z0-9_-]+$. Dependencies must exactly name an earlier ID. For a simple linear plan the worker can assign omitted IDs.",
+  "risk": "The hybrid router accepts these canonical flags: auth, payment, security, migration, data_integrity, concurrency, complex_sync, major_api, major_architecture, destructive_data, production_only, catastrophic_loss, severe_loss, severe_coupled_migration, severe_rollback_risk, major_coupled_migration, repeated_tier_2_failure. Never drop a risk to make a request pass.",
+  "validate": "Hybrid workers accept workspace-relative node --test targets and existing npm scripts named test, lint, typecheck, check or build. For other scripts keep the check with the coordinator. Never replace a requested command with a different test.",
+  "heading": "Running summary labels each require a single line of 1 to 50 characters including spaces. Compose a shorter meaningful label before submission if necessary."
+}

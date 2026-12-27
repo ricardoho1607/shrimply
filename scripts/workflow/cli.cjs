@@ -22,18 +22,31 @@ function flags(args) {
   return result;
 }
 
+function inspectCheckout(root) {
+  const dependencyLinks = ['node_modules', 'functions/node_modules', 'web/node_modules']
+    .filter(name => fs.lstatSync(path.join(root, name), { throwIfNoEntry: false })?.isSymbolicLink());
+  const expoConfig = ['app.config.ts', 'app.config.js', 'app.json']
+    .find(name => fs.existsSync(path.join(root, name))) ?? null;
+  let typescript = false;
+  try { require.resolve(path.resolve(root, 'node_modules/typescript')); typescript = true; }
+  catch (error) { if (error.code !== 'MODULE_NOT_FOUND') throw error; }
+  const head = s.git(root, 'rev-parse', '--verify', 'HEAD');
+  return { head, expoConfig, typescript, dependencyLinks };
+}
+
 function doctor(root) {
   const node = process.versions.node.split('.').map(Number);
   if (node[0] < 22) throw Error('Use Node 22 or newer');
   const git = execFileSync('git', ['--version'], { cwd: root, encoding: 'utf8', env: childEnvironment() }).trim();
   let npm = null;
   try { npm = execFileSync('npm', ['--version'], { cwd: root, encoding: 'utf8', env: childEnvironment(), timeout: 10000 }).trim(); } catch {}
-  return { node: process.version, nodeExecutable: process.execPath, git, npm, readyForLocalChecks: true, readyForNpmCommands: !!npm, note: 'Local preflight only. Release CLIs and credentials must be checked before their authorized stages; no installation, login, network request, or credential read is performed.' };
+  return { node: process.version, nodeExecutable: process.execPath, git, npm, checkout: inspectCheckout(root), readyForLocalChecks: true, readyForNpmCommands: !!npm, note: 'Local preflight only. Release CLIs and credentials must be checked before their authorized stages; no installation, login, network request, or credential read is performed.' };
 }
 
 async function main(root = ROOT, argv = process.argv.slice(2)) {
   const f = flags(argv), [command, action, detail] = f.positional;
   if (command === 'doctor') return doctor(root);
+  if (command === 'agent-inputs') return require('./agent-inputs.json');
   if (command === 'check') {
     const result = await runCheck(root, f.tests ? 'targeted' : action, { fresh: f.fresh, tests: f.tests || [] });
     if (!result.passed) process.exitCode = 1;
@@ -53,7 +66,7 @@ async function main(root = ROOT, argv = process.argv.slice(2)) {
   if (command === 'status' || command === 'handoff') {
     return { ...doctor(root), release: release.status(root), guidance: 'Keep task packets to goal, relevant files, acceptance criteria and exact checks. Resume preserved work only after confirming its worker stopped. Keep required checkpoints and final checks; avoid overlapping test commands.' };
   }
-  if (!command || ['help', '-h'].includes(command)) return { usage: ['workflow doctor', 'workflow check workflow-tests [--fresh]', 'workflow check --tests path/to/file.test.cjs ...', 'workflow check all-tests|android-integrity|functions-syntax|orson-domain', 'workflow release start pushweb|pushall|shipall --base REF --files FILE ... [--replace]', 'workflow release status', 'workflow release record STAGE --evidence /absolute/metadata.json', 'workflow handoff'], safety: 'Local checks and evidence records only. No commits, pushes, deployments, OTA publication or global settings changes.' };
+  if (!command || ['help', '-h'].includes(command)) return { usage: ['workflow doctor', 'workflow agent-inputs', 'workflow check workflow-tests [--fresh]', 'workflow check --tests path/to/file.test.cjs ...', 'workflow check all-tests|android-integrity|functions-syntax|orson-domain', 'workflow release start pushweb|pushall|shipall --base REF --files FILE ... [--replace]', 'workflow release status', 'workflow release record STAGE --evidence /absolute/metadata.json', 'workflow handoff'], safety: 'Local checks and evidence records only. No commits, pushes, deployments, OTA publication or global settings changes.' };
   throw Error(`Unknown workflow command: ${command}`);
 }
 

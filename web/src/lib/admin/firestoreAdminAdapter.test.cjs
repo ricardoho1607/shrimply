@@ -17,7 +17,7 @@ const rejected = code => async () => {
 };
 const stalled = () => new Promise(() => {});
 
-async function read(method, { offline, pending, failCount, denyDocs, unsupported } = {}) {
+async function read(method, { offline, pending, failCount, denyDocs, unsupported, fixtures } = {}) {
   const reads = [],
     counts = [],
     deadlines = [];
@@ -43,6 +43,10 @@ async function read(method, { offline, pending, failCount, denyDocs, unsupported
         // A local addition and deletion differ from the server totals.
         return { size: path === feeds ? 4 : path === additives ? 0 : sizes.get(path) };
       }
+      if (fixtures?.[path]) {
+        const docs = Object.entries(fixtures[path]).map(([id, data]) => ({ id, data: () => data }));
+        return { docs, size: docs.length, forEach: fn => docs.forEach(fn) };
+      }
       const ids = path === 'companies' ? ['b', 'a'] : path.endsWith('/physicalPonds') ? ['pond'] : [];
       const docs = ids.map(id => ({ id, data: () => ({ companyName: id, pondName: id }) }));
       return { docs, size: docs.length, forEach: fn => docs.forEach(fn), metadata: { fromCache: !!offline } };
@@ -65,6 +69,7 @@ async function read(method, { offline, pending, failCount, denyDocs, unsupported
     },
   );
   const result = await adapter[method]();
+  if (fixtures) return result.companies ?? result;
   const rows = Array.from(result.companies ?? result, farm => [farm.id, farm.feedItemCount, farm.additiveItemCount]);
   if (result.triage)
     assert.deepEqual(
@@ -75,6 +80,56 @@ async function read(method, { offline, pending, failCount, denyDocs, unsupported
 }
 
 for (const method of ['getFirestoreDetailedFarms', 'getFirestoreOverviewMetrics']) {
+  test(method + ' respects explicit owners, first linked owners and unique team order', async () => {
+    const fixtures = {
+      companies: {
+        a: { ownerId: 'explicit', teamMembers: ['listed', 'explicit', '', null, 42, 'listed', 'missing'] },
+        b: { teamMembers: ['later', 'first'] },
+      },
+      users: {
+        staff: { companyId: 'b' },
+        other: { companyId: 'a', role: 'owner' },
+        first: { companyId: 'b', role: ' co-owner ', email: 'first@example.com' },
+        later: { companyId: 'b', role: 'owner' },
+        listed: { companyId: 'a' },
+        explicit: { email: 'explicit@example.com' },
+        unrelated: { companyId: 'c', role: 'owner' },
+      },
+    };
+    const farms = await read(method, { fixtures });
+    const a = farms.find(farm => farm.id === 'a');
+    const b = farms.find(farm => farm.id === 'b');
+    assert.deepEqual([a.ownerId, a.ownerEmail, a.teamMembersCount], ['explicit', 'explicit@example.com', 4]);
+    assert.deepEqual([b.ownerId, b.ownerEmail, b.teamMembersCount], ['first', 'first@example.com', 3]);
+    if (method === 'getFirestoreDetailedFarms') {
+      assert.deepEqual(Array.from(a.team, member => member.id), ['explicit', 'listed', 'missing', 'other']);
+      assert.deepEqual(Array.from(b.team, member => member.id), ['first', 'later', 'staff']);
+    }
+  });
+
+  test(method + ' keeps missing owners and deduplicates listed users separately for each farm', async () => {
+    const fixtures = {
+      companies: {
+        a: { ownerId: 'deleted', ownerEmail: 'saved@example.com', teamMembers: ['shared', 'deleted', 'shared'] },
+        b: { ownerId: '', teamMembers: ['shared'] },
+      },
+      users: {
+        linked: { companyId: 'a', role: 'owner', email: 'linked@example.com' },
+        shared: { id: 'stale', companyId: 'b', role: 'staff' },
+      },
+    };
+    const farms = await read(method, { fixtures });
+    const a = farms.find(farm => farm.id === 'a');
+    const b = farms.find(farm => farm.id === 'b');
+    assert.deepEqual([a.ownerId, a.ownerEmail, a.teamMembersCount], ['deleted', 'saved@example.com', 3]);
+    assert.deepEqual([b.ownerId, b.ownerEmail, b.teamMembersCount], [undefined, '', 1]);
+    if (method === 'getFirestoreDetailedFarms') {
+      assert.deepEqual(Array.from(a.team, member => member.id), ['deleted', 'shared', 'linked']);
+      assert.equal(a.team[0].role, 'owner');
+      assert.deepEqual(Array.from(b.team, member => member.id), ['shared']);
+    }
+  });
+
   test(method + ' uses server totals including zero without loading inventory', async () => {
     const result = await read(method);
     assert.deepEqual(result.rows, [

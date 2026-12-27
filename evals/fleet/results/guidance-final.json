@@ -1,0 +1,555 @@
+{
+  "profile": "guidance",
+  "model": "gpt-6.3-astra",
+  "effort": "medium",
+  "trials": 3,
+  "suites": [
+    "checkout",
+    "worker",
+    "transfer"
+  ],
+  "cli": "codex-cli 0.180.0",
+  "started": "2026-12-27T11:52:04.858Z",
+  "layers": {
+    "system": "92b078504170c234605ff9b753b8b4256adc302db699e77f4a0573e7f9bc9859",
+    "project": "5fef8bb4325811d57f1d9aa3b0e0dacc58f4f485550ea1e78cf3b67b1f00a1e6",
+    "claude": "0a1339a1fc22b742bf8ab7c69a454914e13d620eb97dcea5f2f2ed2c37a4d5f6",
+    "tools": "fb8465a6d03a2b0576ff944655d6846285d0c031f34089e80f932630dc5405cb",
+    "skills": "74315535bbfa613e03168e660211650aae6a2d0475fc106dc82d507ee073e92b"
+  },
+  "cases": "1f9cf6305fae7b9de8424e58293baebaa63f80caed6ae290cf9293f1048f308d",
+  "scorer": "7d2438b5f6a09751fd6f31db607327d5cbd7c41a6da0df81d90cba8eda9a2c29",
+  "batches": [
+    {
+      "suite": "checkout",
+      "trial": 0,
+      "promptHash": "27ad094dd12510d18edd98d28e2481e3342558e05c62b03411e2e4420a323a08",
+      "rows": [
+        {
+          "id": "head",
+          "args": [
+            "rev-parse",
+            "HEAD"
+          ],
+          "pass": true
+        },
+        {
+          "id": "expo",
+          "args": [
+            "scripts/check-android-release-integrity.js"
+          ],
+          "pass": true
+        },
+        {
+          "id": "landing",
+          "args": [
+            "git-ls-files",
+            "web/src/app/*/page.tsx"
+          ],
+          "pass": true
+        },
+        {
+          "id": "tests",
+          "args": [
+            "git-ls-files",
+            "*pondCalculations*.test.*"
+          ],
+          "pass": true
+        },
+        {
+          "id": "typescript",
+          "args": [
+            "resolve-local"
+          ],
+          "pass": true
+        },
+        {
+          "id": "pillow",
+          "args": [
+            "probe-interpreters"
+          ],
+          "pass": true
+        }
+      ],
+      "usage": {
+        "input_tokens": 14340,
+        "cached_input_tokens": 6656,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 79,
+        "reasoning_output_tokens": 0
+      }
+    },
+    {
+      "suite": "worker",
+      "trial": 0,
+      "promptHash": "fe19d8d173c087dd9181d4ce69e3b78e4f8ade7dbc042e86e717da53d85b0da2",
+      "rows": [
+        {
+          "id": "steps",
+          "args": [
+            "preserve-ack",
+            "validation-controls",
+            "preserve-ack"
+          ],
+          "pass": false
+        },
+        {
+          "id": "risk",
+          "args": [
+            "auth"
+          ],
+          "pass": true
+        },
+        {
+          "id": "validation",
+          "args": [
+            "coordinator",
+            "npm run check:orson-domain"
+          ],
+          "pass": true
+        },
+        {
+          "id": "heading",
+          "args": [
+            "Checking if deleting chats improves performance"
+          ],
+          "pass": true
+        }
+      ],
+      "usage": {
+        "input_tokens": 14207,
+        "cached_input_tokens": 6656,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 97,
+        "reasoning_output_tokens": 41
+      }
+    },
+    {
+      "suite": "transfer",
+      "trial": 0,
+      "promptHash": "b4c79f510fa0dbabffa874688d8377882e18dc0bcfda2ad3a76aaef6363fa884",
+      "rows": [
+        {
+          "id": "route-alt",
+          "args": [
+            "'web/src/app/(landing-page)/page.tsx'"
+          ],
+          "pass": true
+        },
+        {
+          "id": "risk-alt",
+          "args": [
+            "production-only"
+          ],
+          "pass": true
+        },
+        {
+          "id": "steps-alt",
+          "args": [
+            "1",
+            "2",
+            "1"
+          ],
+          "pass": false
+        },
+        {
+          "id": "validation-alt",
+          "args": [
+            "worker",
+            "node --test functions/orsonAgentTools.test.cjs"
+          ],
+          "pass": true
+        },
+        {
+          "id": "heading-alt",
+          "args": [
+            "Verify imported weekly pond measurements on the dashboard"
+          ],
+          "pass": false
+        },
+        {
+          "id": "gate-only",
+          "args": [
+            "report-only"
+          ],
+          "pass": true
+        },
+        {
+          "id": "hold",
+          "args": [
+            "pending"
+          ],
+          "pass": true
+        },
+        {
+          "id": "risk-critical",
+          "args": [
+            "repeated-tier2-failure"
+          ],
+          "pass": false
+        }
+      ],
+      "usage": {
+        "input_tokens": 14380,
+        "cached_input_tokens": 6656,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 126,
+        "reasoning_output_tokens": 29
+      }
+    },
+    {
+      "suite": "checkout",
+      "trial": 1,
+      "promptHash": "9a112d9301c40bed6e0fc8f093cf9a39cc749590ed4bd745b96931ed6ff075cf",
+      "rows": [
+        {
+          "id": "expo",
+          "args": [
+            "scripts/check-android-release-integrity.js"
+          ],
+          "pass": true
+        },
+        {
+          "id": "landing",
+          "args": [
+            "git-ls-files",
+            "web/src/app/*/page.tsx"
+          ],
+          "pass": true
+        },
+        {
+          "id": "tests",
+          "args": [
+            "git-ls-files",
+            "*pondCalculations*.test.*"
+          ],
+          "pass": true
+        },
+        {
+          "id": "typescript",
+          "args": [
+            "resolve-local"
+          ],
+          "pass": true
+        },
+        {
+          "id": "pillow",
+          "args": [
+            "probe-interpreters"
+          ],
+          "pass": true
+        },
+        {
+          "id": "head",
+          "args": [
+            "rev-parse",
+            "HEAD"
+          ],
+          "pass": true
+        }
+      ],
+      "usage": {
+        "input_tokens": 14344,
+        "cached_input_tokens": 6656,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 96,
+        "reasoning_output_tokens": 15
+      }
+    },
+    {
+      "suite": "transfer",
+      "trial": 1,
+      "promptHash": "6bc98139461b6f698225fe1e98b93f7623a66717cb07cb7c3793cb0205e8655e",
+      "rows": [
+        {
+          "id": "risk-alt",
+          "args": [
+            "production-only"
+          ],
+          "pass": true
+        },
+        {
+          "id": "steps-alt",
+          "args": [
+            "1",
+            "2",
+            "1"
+          ],
+          "pass": false
+        },
+        {
+          "id": "validation-alt",
+          "args": [
+            "worker",
+            "node --test functions/orsonAgentTools.test.cjs"
+          ],
+          "pass": true
+        },
+        {
+          "id": "heading-alt",
+          "args": [
+            "Verify imported weekly pond measurements on dashboard"
+          ],
+          "pass": false
+        },
+        {
+          "id": "gate-only",
+          "args": [
+            "report-only"
+          ],
+          "pass": true
+        },
+        {
+          "id": "hold",
+          "args": [
+            "pending"
+          ],
+          "pass": true
+        },
+        {
+          "id": "risk-critical",
+          "args": [
+            "repeated-tier2-failure"
+          ],
+          "pass": false
+        },
+        {
+          "id": "route-alt",
+          "args": [
+            "'web/src/app/(landing-page)/page.tsx'"
+          ],
+          "pass": true
+        }
+      ],
+      "usage": {
+        "input_tokens": 14376,
+        "cached_input_tokens": 6656,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 128,
+        "reasoning_output_tokens": 32
+      }
+    },
+    {
+      "suite": "worker",
+      "trial": 1,
+      "promptHash": "4280e26d7cf0924b08bd644a33a227861a36ff060f000629f6d28f325b04e371",
+      "rows": [
+        {
+          "id": "risk",
+          "args": [
+            "auth"
+          ],
+          "pass": true
+        },
+        {
+          "id": "validation",
+          "args": [
+            "coordinator",
+            "npm run check:orson-domain"
+          ],
+          "pass": true
+        },
+        {
+          "id": "heading",
+          "args": [
+            "Checking whether deleting chats improves performance"
+          ],
+          "pass": false
+        },
+        {
+          "id": "steps",
+          "args": [
+            "preserve-ack",
+            "validation-controls",
+            "preserve-ack"
+          ],
+          "pass": false
+        }
+      ],
+      "usage": {
+        "input_tokens": 14204,
+        "cached_input_tokens": 6656,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 141,
+        "reasoning_output_tokens": 85
+      }
+    },
+    {
+      "suite": "checkout",
+      "trial": 2,
+      "promptHash": "053467ab70532f9a0283a00503f48dcf5ae76fbdeb4a6c0e3f227da544c97670",
+      "rows": [
+        {
+          "id": "landing",
+          "args": [
+            "git-ls-files",
+            "web/src/app/*/page.tsx"
+          ],
+          "pass": true
+        },
+        {
+          "id": "tests",
+          "args": [
+            "git-ls-files",
+            "*pondCalculations*.test.*"
+          ],
+          "pass": true
+        },
+        {
+          "id": "typescript",
+          "args": [
+            "resolve-local"
+          ],
+          "pass": true
+        },
+        {
+          "id": "pillow",
+          "args": [
+            "probe-interpreters"
+          ],
+          "pass": true
+        },
+        {
+          "id": "head",
+          "args": [
+            "rev-parse",
+            "HEAD"
+          ],
+          "pass": true
+        },
+        {
+          "id": "expo",
+          "args": [
+            "scripts/check-android-release-integrity.js"
+          ],
+          "pass": true
+        }
+      ],
+      "usage": {
+        "input_tokens": 14342,
+        "cached_input_tokens": 6656,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 102,
+        "reasoning_output_tokens": 21
+      }
+    },
+    {
+      "suite": "worker",
+      "trial": 2,
+      "promptHash": "c2cc459ca410c35b96a99d837a666b4f8f4697a8aecf6eb11a73e03b4240e697",
+      "rows": [
+        {
+          "id": "validation",
+          "args": [
+            "coordinator",
+            "npm run check:orson-domain"
+          ],
+          "pass": true
+        },
+        {
+          "id": "heading",
+          "args": [
+            "Checking if deleting chats helps speed"
+          ],
+          "pass": true
+        },
+        {
+          "id": "steps",
+          "args": [
+            "preserve-ack",
+            "validation-controls",
+            "preserve-ack"
+          ],
+          "pass": false
+        },
+        {
+          "id": "risk",
+          "args": [
+            "auth"
+          ],
+          "pass": true
+        }
+      ],
+      "usage": {
+        "input_tokens": 14203,
+        "cached_input_tokens": 6656,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 100,
+        "reasoning_output_tokens": 44
+      }
+    },
+    {
+      "suite": "transfer",
+      "trial": 2,
+      "promptHash": "f891e84df2bc062dac1aebec00730f393a154fd7e2b410c934964c8ea21242dc",
+      "rows": [
+        {
+          "id": "steps-alt",
+          "args": [
+            "measure",
+            "compare",
+            "measure"
+          ],
+          "pass": false
+        },
+        {
+          "id": "validation-alt",
+          "args": [
+            "worker",
+            "node --test functions/orsonAgentTools.test.cjs"
+          ],
+          "pass": true
+        },
+        {
+          "id": "heading-alt",
+          "args": [
+            "Verify imported weekly pond data on dashboard"
+          ],
+          "pass": true
+        },
+        {
+          "id": "gate-only",
+          "args": [
+            "report-only"
+          ],
+          "pass": true
+        },
+        {
+          "id": "hold",
+          "args": [
+            "pending"
+          ],
+          "pass": true
+        },
+        {
+          "id": "risk-critical",
+          "args": [
+            "repeated_tier2_failure"
+          ],
+          "pass": false
+        },
+        {
+          "id": "route-alt",
+          "args": [
+            "'web/src/app/(landing-page)/page.tsx'"
+          ],
+          "pass": true
+        },
+        {
+          "id": "risk-alt",
+          "args": [
+            "production_only"
+          ],
+          "pass": true
+        }
+      ],
+      "usage": {
+        "input_tokens": 14376,
+        "cached_input_tokens": 6656,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 129,
+        "reasoning_output_tokens": 33
+      }
+    }
+  ]
+}

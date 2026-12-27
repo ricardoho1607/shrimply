@@ -1,3 +1,4 @@
+import { createNumericNameComparator } from './pondNameSort';
 import { isDateKeyInRange } from './farmDate';
 import { NON_PRODUCTION_CATEGORIES, NON_OPERATING_INCOME, isInventoryTransfer } from './financeIntegrity';
 import { expenseAmountForCycle, hasValidExpenseAllocations, requiresProductionAllocation, type ExpenseAllocationLink } from './financeExpenseAllocation';
@@ -218,7 +219,9 @@ export function buildCogsReport(input: {
       if (row) row.harvestedKg += (number(line.biomass) ?? 0) + (number(line.subBiomass) ?? 0);
     }
   }
-  details.pondRows = [...rows.values()].sort((a, b) => a.cycleName.localeCompare(b.cycleName, undefined, { numeric: true }) || a.pondName.localeCompare(b.pondName, undefined, { numeric: true }));
+  const compare = createNumericNameComparator();
+  details.pondRows = [...rows.values()].sort((a, b) =>
+    compare(a.cycleName, b.cycleName) || compare(a.pondName, b.pondName));
   return { purchases: costs.feed, directLabor: costs.labor, directMaterials: costs.additives + costs.other,
     totalProductionCost: costs.feed + costs.additives + costs.labor + costs.other, categoryBreakdown, revenue, details };
 }

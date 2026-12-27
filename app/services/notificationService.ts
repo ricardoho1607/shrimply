@@ -237,9 +237,16 @@ export class NotificationService {
         where('read', '==', false)
       );
       
-      const snapshot = await getDocs(q);
-      
-      // Check if there's a recent unread notification for this specific item
+      const idField = type === 'feed_low_stock' ? 'data.itemId' : 'data.assetId';
+      const snapshot = await getDocs(query(q, where(idField, '==', itemId))).catch((error) => {
+        // Keep the original lookup available if the nested field isn't indexed.
+        if (error?.code === 'failed-precondition' && /\bindex\b/i.test(error.message)) {
+          return getDocs(q);
+        }
+        throw error;
+      });
+
+      // The fallback can also return notifications for other items.
       const hasRecent = snapshot.docs.some(doc => {
         const data = doc.data();
         const timestamp = data.timestamp?.toDate();

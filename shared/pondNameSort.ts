@@ -10,10 +10,15 @@ function numericNameCompare() {
 }
 
 // Resolve the current locale once per operation, only if a comparison is needed.
-export function createPondNameComparator() {
+export function createNumericNameComparator() {
   let compare: ReturnType<typeof numericNameCompare> | undefined;
-  return (a: NamedPond, b: NamedPond) => {
+  return (a: string, b: string) => {
     compare ??= numericNameCompare();
-    return compare(a.pondName, b.pondName);
+    return compare(a, b);
   };
+}
+
+export function createPondNameComparator() {
+  const compare = createNumericNameComparator();
+  return (a: NamedPond, b: NamedPond) => compare(a.pondName, b.pondName);
 }

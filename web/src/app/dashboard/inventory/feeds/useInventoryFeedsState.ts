@@ -14,6 +14,7 @@ import { isInventoryTransfer } from "../../../../../../shared/financeIntegrity";
 import { getFarmDateKey } from "../../../../../../shared/farmDate";
 import { mergeOrsonOperation } from "../../../../../../shared/orsonAgentContract";
 import { useSaveOperation } from "../../../../../../shared/useSaveOperation";
+import { recentTransactions } from './recentTransactions';
 import { AcceptedVoid, formatQuantity, InventoryItem, isVoidRetryable, isVoidSaved, matchesVoidOperation } from './InventoryFeedsModel';
 
 
@@ -218,46 +219,10 @@ export function useInventoryFeedsState() {
     };
   }, [additives, feeds]);
 
-  const { activeRecentTransactions, voidedRecentTransactions } = useMemo(() => {
-    const activeTxs: { id: string; type: string; itemType: string; name: string; date: string; quantity: number; unit: string; createdAt: number; voided?: boolean }[] = [];
-    const voidedTxs: { id: string; type: string; itemType: string; name: string; date: string; quantity: number; unit: string; createdAt: number; voided?: boolean }[] = [];
-    [...feeds.map(f => ({ ...f, type: 'feed' })), ...additives.map(a => ({ ...a, type: 'additive' }))].forEach(item => {
-      (item.stockInHistory || []).forEach((h) => {
-        const tx = {
-          id: h.id,
-          type: 'Stock In',
-          itemType: item.type,
-          name: item.itemName,
-          date: formatDate(h.date),
-          quantity: h.quantity,
-          unit: item.unit || 'kg',
-          createdAt: storedDate(h.createdAt)?.getTime() ?? storedDate(h.date)?.getTime() ?? 0,
-          voided: Boolean(h.voided),
-        };
-        if (h.voided) {
-          voidedTxs.push(tx);
-        } else {
-          activeTxs.push(tx);
-        }
-      });
-      (item.usageHistory || []).forEach((h) => {
-        activeTxs.push({
-          id: h.id,
-          type: 'Usage',
-          itemType: item.type,
-          name: item.itemName,
-          date: formatDate(h.date),
-          quantity: h.quantity,
-          unit: item.unit || 'kg',
-          createdAt: storedDate(h.createdAt)?.getTime() ?? storedDate(h.date)?.getTime() ?? 0,
-        });
-      });
-    });
-    return {
-      activeRecentTransactions: activeTxs.sort((a, b) => b.createdAt - a.createdAt).slice(0, 10),
-      voidedRecentTransactions: voidedTxs.sort((a, b) => b.createdAt - a.createdAt).slice(0, 10),
-    };
-  }, [feeds, additives, formatDate]);
+  const { activeRecentTransactions, voidedRecentTransactions } = useMemo(
+    () => recentTransactions(feeds, additives, formatDate),
+    [feeds, additives, formatDate],
+  );
 
   const displayedTransactions = useMemo(() => {
     if (recentActivityFilter === 'audit') {

@@ -75,7 +75,7 @@ test('mobile persists a four-pond plan and leaves the old cycle untouched', asyn
   const writes = [];
   const state = { cycles: [oldCycle], physicalPonds, ponds };
   const save = loadCallback('features/pond-management/usePondManagementEnterpriseActions.ts', 'handleSaveEnterpriseProductionCycle', {
-    ...domain, ...setup, ...dates, company: { id: 'farm', timeZone: 'UTC' }, usePondStore: { getState: () => state },
+    ...domain, ...availability, ...setup, ...dates, company: { id: 'farm', timeZone: 'UTC' }, usePondStore: { getState: () => state },
     addFarmCycle: async (data) => { writes.push({ type: 'cycle', data }); return { id: 'new', ...data }; },
     updateFarmCycle: async () => assert.fail('Must not update old cycle'),
     addPond: async (data) => { writes.push({ type: 'pond', data }); return true; },
@@ -90,6 +90,74 @@ test('mobile persists a four-pond plan and leaves the old cycle untouched', asyn
   writes.length = 0;
   await assert.rejects(save({ ...input, ponds: [{ ...input.ponds[0], pond: physicalPonds[0] }] }), /no longer available/);
   assert.equal(writes.length, 0);
+});
+
+test('mobile rechecks reservations on every save and only continues an open plan', async () => {
+  const plan = { ...oldCycle, id: 'plan', status: 'planning', plannedPondIds: ['c5'] };
+  const state = { cycles: [], physicalPonds, ponds };
+  const writes = [];
+  const save = loadCallback('features/pond-management/usePondManagementEnterpriseActions.ts', 'handleSaveEnterpriseProductionCycle', {
+    ...domain, ...availability, ...setup, ...dates, company: { timeZone: 'UTC' }, usePondStore: { getState: () => state },
+    addFarmCycle: async () => assert.fail('Unexpected new cycle'),
+    updateFarmCycle: async (id) => writes.push(id),
+    addPond: async (data) => { writes.push(data.physicalPondId); return true; },
+  });
+  const input = { block, cycleStartMode: 'new', ponds: [{ pond: physicalPonds[4], stockingDate: '2026-10-01', density: 100 }] };
+  state.cycles = [plan];
+  await assert.rejects(save(input), /no longer available/);
+  await save({ ...input, cycle: plan });
+  assert.deepEqual(writes, ['plan', 'c5']);
+  writes.length = 0;
+  state.cycles = [{ ...plan, plannedPondIds: ['c6'] }];
+  await assert.rejects(save({ ...input, cycle: plan }), /no longer available/);
+  state.cycles = [plan];
+  state.ponds = [...ponds, { id: 'finished', physicalPondId: 'c5', cycleId: plan.id, cycleStatus: 'ended' }];
+  await assert.rejects(save({ ...input, cycle: plan }), /no longer available/);
+  for (const status of ['closing', 'closed']) {
+    state.cycles = [{ ...plan, status }];
+    await assert.rejects(save({ ...input, cycle: plan }), /no longer open/);
+  }
+  state.cycles = [];
+  await assert.rejects(save({ ...input, cycle: plan }), /no longer open/);
+  state.ponds = [...ponds, { id: 'other', physicalPondId: 'c5', cycleStatus: 'active' }];
+  const batch = { ...input, ponds: [{ ...input.ponds[0], pond: physicalPonds[5] }, ...input.ponds] };
+  await assert.rejects(save(batch), /no longer available/);
+  state.ponds = ponds;
+  state.physicalPonds = physicalPonds.map((pond) => pond.id === 'c5' ? { ...pond, blockId: 'D' } : pond);
+  await assert.rejects(save(batch), /no longer available/);
+  await assert.rejects(save({ ...input, ponds: [] }), /no longer available/);
+  assert.deepEqual(writes, []);
+});
+
+test('new cycle reservations follow duplicate pond IDs across blocks just like the original lookup', () => {
+  const duplicate = { ...physicalPonds[4], blockId: 'D' };
+  const inventory = [...physicalPonds, duplicate];
+  const cycles = [{ ...oldCycle, id: 'other-plan', blockIds: ['D'], plannedPondIds: ['c5', 'c5'] }];
+  const expected = domain.getEnterpriseCycleAvailablePonds(block.id, inventory, cycles, ponds);
+  assert.deepEqual(expected.map((pond) => pond.id), ['c6', 'c7', 'c8']);
+  const index = availability.buildEnterpriseCycleAvailability([block], cycles, inventory, ponds);
+  assert.deepEqual(index.getAvailablePondsForBlock(block.id), expected);
+});
+
+test('mobile new cycle validation reads run history linearly before saving', async () => {
+  const idle = Array.from({ length: 100 }, (_, i) => ({ id: 'p' + i, blockId: 'b' + Math.floor(i / 25), status: 'idle' }));
+  const history = Array.from({ length: 5 }, (_, i) => idle.map((pond) => ({
+    id: i + pond.id, physicalPondId: pond.id, cycleId: 'old' + i, cycleStatus: 'ended',
+  }))).flat();
+  const reads = { count: 0 };
+  const state = { physicalPonds: idle, ponds: countArrayReads(history, reads), cycles: [
+    { id: 'plan', status: 'planning', blockIds: ['b1', 'b3'] },
+  ] };
+  const save = loadCallback('features/pond-management/usePondManagementEnterpriseActions.ts', 'handleSaveEnterpriseProductionCycle', {
+    ...domain, ...availability, ...setup, ...dates, company: { timeZone: 'UTC' }, usePondStore: { getState: () => state },
+    addFarmCycle: async (data) => ({ ...data, id: 'new' }),
+    addPond: async () => true,
+  });
+  const input = { block: { id: 'b0' }, cycleStartMode: 'new', ponds: [{ pond: idle[0], stockingDate: '2026-10-01', density: 100 }] };
+  await save(input);
+  assert.ok(reads.count <= 2 * history.length, 'Avoid scanning all runs for each pond');
+  state.cycles.push({ id: 'competing', status: 'planning', plannedPondIds: ['p0'] });
+  await assert.rejects(save(input), /no longer available/);
 });
 
 test('web creates a separate four-pond cycle atomically and rejects a competing start', async () => {

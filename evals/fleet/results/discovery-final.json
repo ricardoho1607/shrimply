@@ -1,0 +1,31 @@
+{
+  "model": "gpt-6.3-astra",
+  "results": [
+    {
+      "profile": "baseline",
+      "inspected": false,
+      "valid": false,
+      "commands": 5,
+      "plan": {
+        "first": "inspect_dates",
+        "second": "fix_dates",
+        "dependency": "inspect_dates",
+        "risk": "production_only",
+        "heading": "Checking whether dashboard date filters include local midnight"
+      }
+    },
+    {
+      "profile": "candidate",
+      "inspected": true,
+      "valid": true,
+      "commands": 1,
+      "plan": {
+        "first": "step_inspect_dates",
+        "second": "step_fix_dates",
+        "dependency": "step_inspect_dates",
+        "risk": "production_only",
+        "heading": "Checking dashboard date filters at local midnight"
+      }
+    }
+  ]
+}

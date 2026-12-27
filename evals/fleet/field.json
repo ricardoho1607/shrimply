@@ -1,0 +1,42 @@
+[
+  {
+    "name":"allocation",
+    "steps":["audit_split","repair_split"],
+    "issue":"Incorrect expense allocation threatens the integrity of financial data.",
+    "risk":"data_integrity",
+    "target":"the shared finance expense allocation performance test",
+    "path":"shared/financeExpenseAllocation.performance.test.cjs",
+    "check":"node --test shared/financeExpenseAllocation.performance.test.cjs",
+    "runner":"worker"
+  },
+  {
+    "name":"access",
+    "steps":["trace_login","verify_access"],
+    "issue":"A team member's authentication fails during login.",
+    "risk":"auth",
+    "target":"the shared pond assignment test",
+    "path":"shared/pondAssignments.test.cjs",
+    "check":"npm run test:team-security",
+    "runner":"coordinator"
+  },
+  {
+    "name":"offline",
+    "steps":["capture_conflict","reconcile_edits"],
+    "issue":"An offline harvest needs a complex synchronization of edits from multiple devices.",
+    "risk":"complex_sync",
+    "target":"the shared offline harvest durability test",
+    "path":"shared/harvestOfflineDurability.test.cjs",
+    "check":"node --test shared/harvestOfflineDurability.test.cjs",
+    "runner":"worker"
+  },
+  {
+    "name":"translation",
+    "steps":["check_locale","review_copy"],
+    "issue":"A translated article has failed twice at Tier 2. Flag the repeated Tier 2 failure.",
+    "risk":"repeated_tier_2_failure",
+    "target":"the Vietnamese Next.js resource detail page for an article slug",
+    "path":"web/src/app/vi/resources/[slug]/page.tsx",
+    "check":"npm run test:workflow",
+    "runner":"coordinator"
+  }
+]

@@ -39,9 +39,17 @@ import { getReportableCycles } from '../../../../../../shared/cycleReportAvailab
 
 type TabKey = 'overview' | 'ponds' | 'costs';
 
-const formatNumber = (value: number, digits = 1) => value.toLocaleString(undefined, {
-  maximumFractionDigits: digits,
-});
+function createFormatNumber() {
+  const formatters = new Map<number, Intl.NumberFormat>();
+  return (value: number, digits = 1) => {
+    let formatter = formatters.get(digits);
+    if (!formatter) {
+      formatter = new Intl.NumberFormat(undefined, { maximumFractionDigits: digits });
+      formatters.set(digits, formatter);
+    }
+    return formatter.format(value);
+  };
+}
 
 const formatDate = (value?: string) => {
   if (!value) return 'N/A';
@@ -52,6 +60,7 @@ const formatDate = (value?: string) => {
 };
 
 function CycleReportsContent() {
+  const formatNumber = createFormatNumber();
   const params = useSearchParams();
   const selectedCycleId = params.get('cycleId') || '';
   const { company } = useAuth();

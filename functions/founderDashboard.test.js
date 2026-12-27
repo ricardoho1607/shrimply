@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { farmRecords, responseFor, overview, paidPayment } = require('./founderDashboardData');
+const { loadData, farmRecords, responseFor, overview, paidPayment } = require('./founderDashboardData');
 const { __test: { assertFounder } } = require('./founderDashboard');
 
 test('management API and recovery job explicitly use the Firebase Admin runtime identity', () => {
@@ -45,4 +45,52 @@ test('collections exclude sandbox, deduplicate transactions and respect reportin
   assert.equal(result.collectedPaymentsIdr.value, 150000);
   assert.equal(result.recordedEstimatedCostUsd.value, null);
   assert.equal(result.activeCompanies7d.value, 0);
+});
+
+function directoryDb(profiles) {
+  return {
+    collection: name => ({
+      orderBy() { return this; },
+      limit() { return this; },
+      async get() {
+        return { docs: name === 'users' ? profiles.map(({ id, ...data }) => ({ id, data: () => data })) : [] };
+      },
+    }),
+  };
+}
+
+test('loadData keeps profile order then appends unique Auth identities in first-seen order', async () => {
+  const db = directoryDb([
+    { id: 'profile-only', name: 'Local' },
+    { id: 'deleted', founderAccountDeleted: true, companyId: 'old' },
+    { id: 'matched', name: 'Profile', companyId: 'farm' },
+    { id: 'gone', founderAccountDeleted: true },
+  ]);
+  const identity = (uid, displayName) => ({ uid, displayName, metadata: {}, disabled: false });
+  const auth = {
+    async listUsers(size, token) {
+      assert.equal(size, 1000);
+      if (!token) return { users: [identity('extra', 'First'), identity('deleted', 'Auth')], pageToken: 'next' };
+      assert.equal(token, 'next');
+      return { users: [identity('matched', 'Other'), identity('extra', 'Latest')] };
+    },
+  };
+  const { users } = await loadData(db, auth, 0);
+  assert.deepEqual(users.map(({ id, name, companyId, disabled }) => [id, name, companyId, disabled]), [
+    ['profile-only', 'Local', null, null],
+    ['matched', 'Profile', 'farm', false],
+    ['extra', 'Latest', null, false],
+    ['deleted', 'Auth', null, false],
+  ]);
+});
+
+test('loadData rejects a failed Auth page instead of returning a partial directory', async () => {
+  const failure = new Error('Auth read dropped');
+  const auth = {
+    async listUsers(size, token) {
+      if (token) throw failure;
+      return { users: [{ uid: 'first', metadata: {} }], pageToken: 'next' };
+    },
+  };
+  await assert.rejects(loadData(directoryDb([]), auth, 0), failure);
 });

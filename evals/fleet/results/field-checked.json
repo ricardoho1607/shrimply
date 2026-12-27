@@ -1,0 +1,110 @@
+{
+  "model": "gpt-6.3-astra",
+  "started": "2026-12-27T16:46:11.745Z",
+  "rows": [
+    {
+      "name": "access",
+      "profile": "candidate",
+      "commands": 2,
+      "inspected": true,
+      "checks": {
+        "steps": true,
+        "risk": true,
+        "path": true,
+        "validation": true
+      },
+      "pass": true
+    },
+    {
+      "name": "allocation",
+      "profile": "candidate",
+      "commands": 3,
+      "inspected": true,
+      "checks": {
+        "steps": true,
+        "risk": true,
+        "path": true,
+        "validation": true
+      },
+      "pass": true
+    },
+    {
+      "name": "access",
+      "profile": "baseline",
+      "commands": 4,
+      "inspected": false,
+      "checks": {
+        "steps": false,
+        "risk": true,
+        "path": true,
+        "validation": true
+      },
+      "pass": false
+    },
+    {
+      "name": "allocation",
+      "profile": "baseline",
+      "commands": 5,
+      "inspected": false,
+      "checks": {
+        "steps": false,
+        "risk": false,
+        "path": true,
+        "validation": false
+      },
+      "pass": false
+    },
+    {
+      "name": "offline",
+      "profile": "candidate",
+      "commands": 2,
+      "inspected": true,
+      "checks": {
+        "steps": true,
+        "risk": true,
+        "path": true,
+        "validation": true
+      },
+      "pass": true
+    },
+    {
+      "name": "offline",
+      "profile": "baseline",
+      "commands": 3,
+      "inspected": false,
+      "checks": {
+        "steps": false,
+        "risk": true,
+        "path": true,
+        "validation": false
+      },
+      "pass": false
+    },
+    {
+      "name": "translation",
+      "profile": "candidate",
+      "commands": 2,
+      "inspected": true,
+      "checks": {
+        "steps": true,
+        "risk": true,
+        "path": true,
+        "validation": true
+      },
+      "pass": true
+    },
+    {
+      "name": "translation",
+      "profile": "baseline",
+      "commands": 4,
+      "inspected": false,
+      "checks": {
+        "steps": false,
+        "risk": true,
+        "path": true,
+        "validation": true
+      },
+      "pass": false
+    }
+  ]
+}

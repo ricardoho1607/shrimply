@@ -383,12 +383,24 @@ const safeHttpUrl = (value) => {
 
 const normalizeOrsonProductDocuments = (documents, userMessage = "", allowedPondIds = null) => {
   const normalizedQuestion = String(userMessage || "").toLowerCase();
-  const products = documents.map((document) => {
+  const limit = 20;
+  const matches = [];
+  const others = [];
+  for (const document of documents) {
     const data = typeof document.data === "function" ? document.data() || {} : document.data || document || {};
-    const label = data.productLabel && typeof data.productLabel === "object" ? data.productLabel : {};
-    const recipe = data.treatmentMixRecipe && typeof data.treatmentMixRecipe === "object" ? data.treatmentMixRecipe : {};
     const name = String(data.additiveName || data.feedName || data.itemName || "Unnamed additive").trim().slice(0, 160);
     const brand = typeof data.brand === "string" ? data.brand.trim().slice(0, 120) : null;
+    const matchesQuestion = normalizedQuestion.includes(name.toLowerCase()) || Boolean(brand && normalizedQuestion.includes(brand.toLowerCase()));
+    const group = matchesQuestion ? matches : others;
+    if (group.length < limit) group.push({ id: document.id || data.id, data, name, brand });
+    if (matches.length === limit) break;
+  }
+
+  // Treatment questions also need alternatives, with matching products first.
+  const selected = matches.length && !isTreatmentQuestion(userMessage) ? matches : [...matches, ...others].slice(0, limit);
+  return selected.map(({ id, data, name, brand }) => {
+    const label = data.productLabel && typeof data.productLabel === "object" ? data.productLabel : {};
+    const recipe = data.treatmentMixRecipe && typeof data.treatmentMixRecipe === "object" ? data.treatmentMixRecipe : {};
     const ingredients = compactStrings(label.ingredients || data.ingredients, 20, 160);
     const usageHistory = (Array.isArray(data.usageHistory) ? data.usageHistory : [])
       .filter((usage) => usage && typeof usage === "object" && (!allowedPondIds || allowedPondIds.has(usage.pondId)))
@@ -403,7 +415,7 @@ const normalizeOrsonProductDocuments = (documents, userMessage = "", allowedPond
         notes: typeof usage.notes === "string" ? usage.notes.slice(0, 300) : null,
       }));
     return {
-      id: String(document.id || data.id || "").slice(0, 160),
+      id: String(id || "").slice(0, 160),
       name,
       brand,
       category: typeof data.category === "string" ? data.category.slice(0, 80) : null,
@@ -425,13 +437,8 @@ const normalizeOrsonProductDocuments = (documents, userMessage = "", allowedPond
         })),
       } : null,
       recent_usage: usageHistory,
-      matches_question: normalizedQuestion.includes(name.toLowerCase()) || Boolean(brand && normalizedQuestion.includes(brand.toLowerCase())),
     };
   });
-  const matches = products.filter((product) => product.matches_question);
-  return (matches.length > 0 && !isTreatmentQuestion(userMessage) ? matches : [...matches, ...products.filter((product) => !product.matches_question)])
-    .slice(0, 20)
-    .map(({ matches_question: _matchesQuestion, ...product }) => product);
 };
 
 const ORSON_PRODUCT_CONTEXT_FIELDS = [

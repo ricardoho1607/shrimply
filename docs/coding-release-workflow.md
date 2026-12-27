@@ -201,3 +201,18 @@ blocks rather than guessing. This limitation must not be used to skip required F
 
 The helper does not verify cloud credentials or execute remote stages. This keeps existing
 deployment verification in the authorized coordinator and avoids a second deployment engine.
+
+## Troubleshoot agent tools
+
+`npm run workflow -- doctor` reports the commit, discovered Expo config, local TypeScript
+availability and linked dependency folders under `checkout`. It does not run the project
+configuration. Basic command readiness alone does not establish that TypeScript is installed.
+
+`npm run workflow -- agent-inputs` prints the limits for progress labels, worker steps,
+risk flags and validation commands. It does not start a worker. Keep the requested check
+with the coordinator if the worker cannot run it. See the [fleet eval](../evals/fleet/README.md)
+for reproducible examples and a local comparison of instruction changes.
+
+If a release file list differs, the error shows a bounded sample of unexpected and missing
+paths. Preserve unrelated work and inspect dependency links before preparing a clean scope.
+Never widen the list just to silence the error.

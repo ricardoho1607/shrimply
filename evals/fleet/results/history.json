@@ -1,0 +1,157 @@
+{
+  "codexBefore": "2026-12-27T08:34:22+00:00",
+  "codex": {
+    "threads": 208,
+    "failedCommands": 696,
+    "failedTools": 153,
+    "commands": {
+      "glob": {
+        "events": 57,
+        "records": 37
+      },
+      "route": {
+        "events": 2,
+        "records": 2
+      },
+      "curl": {
+        "events": 4,
+        "records": 3
+      },
+      "expo": {
+        "events": 14,
+        "records": 14
+      },
+      "python": {
+        "events": 27,
+        "records": 23
+      },
+      "pillow": {
+        "events": 7,
+        "records": 7
+      },
+      "sharp": {
+        "events": 11,
+        "records": 11
+      },
+      "video": {
+        "events": 6,
+        "records": 4
+      },
+      "scope": {
+        "events": 17,
+        "records": 15
+      },
+      "stale": {
+        "events": 13,
+        "records": 13
+      }
+    },
+    "tools": {
+      "heading": {
+        "events": 37,
+        "records": 13
+      },
+      "risk": {
+        "events": 10,
+        "records": 10
+      },
+      "selector": {
+        "events": 19,
+        "records": 6
+      },
+      "reset": {
+        "events": 13,
+        "records": 6
+      }
+    }
+  },
+  "hybrid": {
+    "records": 193,
+    "fleet": {
+      "steps": {
+        "events": 38,
+        "records": 38
+      },
+      "command": {
+        "events": 34,
+        "records": 34
+      },
+      "script": {
+        "events": 22,
+        "records": 22
+      }
+    },
+    "projectBranches": {
+      "steps": {
+        "events": 27,
+        "records": 27
+      },
+      "command": {
+        "events": 1,
+        "records": 1
+      },
+      "script": {
+        "events": 1,
+        "records": 1
+      }
+    }
+  },
+  "antigravity": {
+    "conversations": 173,
+    "steps": 26157,
+    "allErrors": 172,
+    "projectErrors": 132,
+    "projectConversations": 85,
+    "matches": {
+      "artifact": {
+        "events": 52,
+        "records": 48
+      },
+      "missing": {
+        "events": 52,
+        "records": 44
+      },
+      "directory": {
+        "events": 21,
+        "records": 20
+      },
+      "gitFile": {
+        "events": 0,
+        "records": 0
+      },
+      "pondTest": {
+        "events": 0,
+        "records": 0
+      }
+    }
+  },
+  "antigravity-cli": {
+    "conversations": 130,
+    "steps": 17009,
+    "allErrors": 622,
+    "projectErrors": 164,
+    "projectConversations": 39,
+    "matches": {
+      "artifact": {
+        "events": 0,
+        "records": 0
+      },
+      "missing": {
+        "events": 146,
+        "records": 31
+      },
+      "directory": {
+        "events": 0,
+        "records": 0
+      },
+      "gitFile": {
+        "events": 8,
+        "records": 8
+      },
+      "pondTest": {
+        "events": 7,
+        "records": 6
+      }
+    }
+  }
+}

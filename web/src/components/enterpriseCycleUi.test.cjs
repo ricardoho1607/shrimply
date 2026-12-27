@@ -51,3 +51,41 @@ test('pond rows retain missing links and split shared cycles by block', () => {
     ['a', '1', ['A2', 'A10']], ['a', undefined, ['A3']], ['b', '1', ['B1']], [undefined, undefined, ['C1']],
   ]);
 });
+
+test('unassigned options keep the earliest physical match and update the first option only', () => {
+  const { loadCallback } = require('../../../scripts/test-module.cjs');
+  const { createPondNameComparator } = require('../../../shared/pondNameSort.ts');
+  const physicalPonds = [
+    { id: 'assigned', blockId: 'known', pondName: 'Hidden' },
+    { id: 'a', pondName: 'Pond 10', activePondId: 'old' },
+    { id: 'a', pondName: 'Pond 11', activePondId: 'current' },
+    { id: 'b', pondName: 'Pond 2', activePondId: 'current', blockId: 'deleted' },
+    { id: 'c', pondName: 'Pond 3', activePondId: 'later' },
+  ];
+  const activePonds = [
+    { id: 'current', physicalPondId: 'b', previousCyclePondId: 'c' },
+    { id: 'later', physicalPondId: 'b', previousCyclePondId: 'c' },
+    { id: 'first', pondName: 'Pond 1', physicalPondId: 'c', previousCyclePondId: 'assigned' },
+    { id: 'last', pondName: 'Replacement', physicalPondId: 'assigned' },
+    { id: 'missing', pondName: 'Pond 4', physicalPondId: 'gone' },
+    { id: 'loose', pondName: 'Pond 5' },
+    { id: 'excluded', blockId: 'known', physicalPondId: 'a' },
+  ];
+  const options = loadCallback('web/src/components/EnterpriseCycleDashboard.tsx', 'unassignedPondOptions', {
+    physicalPonds, activePonds, assignedBlockIds: new Set(['known']), createPondNameComparator,
+  });
+  assert.deepEqual(Array.from(options(), o => [o.key, o.pondName, o.physicalPondId, o.pondId]), [
+    ['pond:first', 'Pond 1', 'assigned', 'last'],
+    ['physical:b', 'Pond 2', 'b', 'later'],
+    ['physical:c', 'Pond 3', 'c', 'later'],
+    ['pond:missing', 'Pond 4', undefined, 'missing'],
+    ['pond:loose', 'Pond 5', undefined, 'loose'],
+    ['physical:a', 'Pond 10', 'a', 'current'],
+    ['physical:a', 'Pond 11', 'a', 'current'],
+  ]);
+
+  activePonds.splice(0, activePonds.length - 1);
+  assert.deepEqual(Array.from(options(), o => o.pondName), ['Pond 2', 'Pond 3', 'Pond 10', 'Pond 11']);
+  physicalPonds.forEach(pond => { pond.blockId = 'known'; });
+  assert.equal(options().length, 0);
+});
