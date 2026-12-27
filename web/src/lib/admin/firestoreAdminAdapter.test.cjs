@@ -107,6 +107,29 @@ for (const method of ['getFirestoreDetailedFarms', 'getFirestoreOverviewMetrics'
     }
   });
 
+  test(method + ' keeps missing owners and deduplicates listed users separately for each farm', async () => {
+    const fixtures = {
+      companies: {
+        a: { ownerId: 'deleted', ownerEmail: 'saved@example.com', teamMembers: ['shared', 'deleted', 'shared'] },
+        b: { ownerId: '', teamMembers: ['shared'] },
+      },
+      users: {
+        linked: { companyId: 'a', role: 'owner', email: 'linked@example.com' },
+        shared: { id: 'stale', companyId: 'b', role: 'staff' },
+      },
+    };
+    const farms = await read(method, { fixtures });
+    const a = farms.find(farm => farm.id === 'a');
+    const b = farms.find(farm => farm.id === 'b');
+    assert.deepEqual([a.ownerId, a.ownerEmail, a.teamMembersCount], ['deleted', 'saved@example.com', 3]);
+    assert.deepEqual([b.ownerId, b.ownerEmail, b.teamMembersCount], [undefined, '', 1]);
+    if (method === 'getFirestoreDetailedFarms') {
+      assert.deepEqual(Array.from(a.team, member => member.id), ['deleted', 'shared', 'linked']);
+      assert.equal(a.team[0].role, 'owner');
+      assert.deepEqual(Array.from(b.team, member => member.id), ['shared']);
+    }
+  });
+
   test(method + ' uses server totals including zero without loading inventory', async () => {
     const result = await read(method);
     assert.deepEqual(result.rows, [

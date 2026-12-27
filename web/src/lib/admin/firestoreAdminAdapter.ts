@@ -1272,7 +1272,7 @@ export const getFirestoreDetailedFarms = async (): Promise<DetailedFarm[]> => {
   const countInventory = createInventoryCounter(usersSnapshot.metadata?.fromCache || companiesSnapshot.metadata?.fromCache);
   const usersById = new Map<string, Record<string, unknown>>();
   usersSnapshot.forEach((docSnap) => {
-    usersById.set(docSnap.id, { id: docSnap.id, ...docSnap.data() });
+    usersById.set(docSnap.id, docSnap.data());
   });
 
   const getTeam = createTeamLookup(usersById);
