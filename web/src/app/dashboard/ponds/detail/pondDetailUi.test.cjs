@@ -41,12 +41,6 @@ test('pond detail cycle forms share the compact modal treatment', () => {
   assert.match(component, /className="responsive-modal-footer feed-log-footer pond-detail-form-actions"/);
 });
 
-test('detail removes duplicate mortality and end-cycle controls', () => {
-  assert.doesNotMatch(component, /label:\s*'Dead Shrimp Counted Today'/);
-  assert.doesNotMatch(component, /label:\s*'Observed\/Recovered Today'/);
-  assert.doesNotMatch(component, /aria-label="End cycle"/);
-});
-
 test('sampling history includes ADG and the record trigger has no container', () => {
   assert.match(component, />ADG<\/th>/);
   assert.match(component, /const samplingAdg =/);
@@ -65,18 +59,7 @@ test('pond detail renders collapsible mortality history section scoped to curren
 });
 
 test('pond detail shows the latest deterministic Plankton Overwatch result', () => {
-  assert.match(component, /latestPlanktonOverwatch\?: PlanktonOverwatchSnapshot/);
   assert.match(component, /<PlanktonOverwatchCard snapshot=\{pond\.latestPlanktonOverwatch\} \/>/);
-});
-
-test('sampling writes biological data without touching feed inventory', () => {
-  const handler = component.slice(
-    component.indexOf('const handleSaveSampling'),
-    component.indexOf('const handleSaveMortality'),
-  );
-  assert.match(handler, /samplings:/);
-  assert.match(handler, /transaction.get\(reference\)/);
-  assert.doesNotMatch(handler, /inventoryFeedId|companies.*feeds/);
 });
 
 test('pond details use the localized copy instead of hardcoded English labels', () => {

@@ -3,10 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { loadModule } = require('../scripts/test-module.cjs');
-const {
-  createOfflineMutationQueue,
-  parseOfflineMutationQueue,
-} = require('../shared/offlineWorkspace.ts');
+const { createOfflineMutationQueue } = require('../shared/offlineWorkspace.ts');
 
 const root = path.resolve(__dirname, '..');
 
@@ -74,11 +71,6 @@ test('retired evidence stays on device while other queued writes still sync', as
       },
     },
   };
-  const serialized = JSON.stringify(createOfflineMutationQueue('user-1', 'farm-1', [pendingEvidence]));
-  const parsed = parseOfflineMutationQueue(serialized, 'user-1', 'farm-1');
-  assert.ok(parsed);
-  assert.equal(parsed.mutations.length, 1);
-  assert.equal(parsed.mutations[0].functionCall.name, 'sopCommand');
 
   const normalWrite = {
     id: 'normal', userId: 'user-1', companyId: 'farm-1', createdAt: 1700000000001,

@@ -309,7 +309,6 @@ test("sampling dates combine same-day ponds across batches, newest month first",
 test("consultants can dismiss the drawer without a duplicate workspace entry", () => {
   const menu = read("app/components/sidebarComponents.tsx");
   const drawer = read("app/components/MobileSidebarLayout.tsx");
-  assert.doesNotMatch(menu, /drawerClose|close-outline/);
   assert.equal(
     menu.match(
       /!consultant && <(?:DrawerMenuItem|MenuButton) icon="consultants"/g,

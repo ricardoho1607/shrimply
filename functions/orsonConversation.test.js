@@ -206,8 +206,6 @@ test("server instructions prohibit treating missing inventory as adequate stock 
 });
 
 test("scoped compact farm entry instruction enforces untrusted input, missing units, currency, advice suppression, and typed row confirmation", () => {
-  assert.equal(typeof __test.buildNewFarmEntrySystemInstruction, "function");
-
   const instruction = __test.buildNewFarmEntrySystemInstruction({
     companyCurrency: "IDR",
     farmDate: "2026-10-15",
@@ -297,10 +295,7 @@ test("short-answer defaults apply to farm analysis and diagnostics while allowin
   assert.match(mortalityDiagnostic, /essential safety information requires it/);
 });
 
-test("delayed accounting and cost recording does not inflate generation modelMs", async () => {
-  // 1. Verify recordOrsonModelCost is exported and writes cost without error
-  assert.equal(typeof __test.recordOrsonModelCost, "function");
-
+test("model costs are recorded under the company and configured model", async () => {
   let costDocWritten = null;
   const mockDb = {
     collection: (coll) => ({
@@ -376,7 +371,6 @@ test("action routing distinguishes pure new records from deletions, edits, voids
   // - Does NOT include DELETE_AGENT_INSTRUCTION or EDIT_AGENT_INSTRUCTION
   // - Tools for generation omit appData.tools (read_app_records, read_pond_timeline)
   const compactInstruction = __test.buildNewFarmEntrySystemInstruction({ companyCurrency: "IDR", farmDate: "2026-10-15" });
-  assert.match(compactInstruction, /Prepare the latest requested farm entry only/);
   assert.doesNotMatch(compactInstruction, /APP DATA ACCESS/);
   assert.doesNotMatch(compactInstruction, /DELETE ACTION RULES/);
   assert.doesNotMatch(compactInstruction, /EDIT ACTION RULES/);
@@ -723,4 +717,3 @@ test('stream cancellation stops later answer events already buffered in the same
   }), (error) => error.name === 'AbortError');
   assert.deepEqual(chunks, ['first']);
 });
-

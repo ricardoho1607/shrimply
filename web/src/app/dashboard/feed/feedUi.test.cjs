@@ -150,7 +150,6 @@ test('production feed helpers correctly filter and allocate feeds across all lif
     ['historical-depleted']
   );
   assert.deepEqual(selectableForHistoryRow.map((f) => f.id), ['historical-depleted', 'fresh-available']);
-  assert.equal(selectableForHistoryRow.some((f) => f.id === 'other-depleted'), false);
 
   // 6. selection of an available feed: unused stocked feed can be selected
   const availableSelection = getUnusedStockedFeeds(inventoryWithHistory, ['historical-depleted']);

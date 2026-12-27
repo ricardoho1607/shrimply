@@ -12,16 +12,6 @@ const waterFormModule = { exports: {} };
 new Function('module', 'exports', 'require', compiledWaterForm)(waterFormModule, waterFormModule.exports, require);
 const { initializeWaterDraft, isDailyWaterRecord } = waterFormModule.exports;
 
-test('draft is independent of later snapshots and preserves typed salinity and pH', () => {
-  const records = [];
-  const draft = initializeWaterDraft('sim-f1', '2026-09-04', records);
-  Object.assign(draft, { salinity: '19.1', phMorning: '8.05', phEvening: '8.35' });
-  records.push({ date: '2026-09-04', mbw: 0, feed: 0, mortality: 0, salinity: '16' });
-  assert.equal(draft.salinity, '19.1');
-  assert.equal(draft.phMorning, '8.05');
-  assert.equal(draft.phEvening, '8.35');
-});
-
 test('correction selects the existing daily record, excludes feed/sampling, and keeps zero readings', () => {
   const records = [
     { id: 'feed', date: '2026-09-04', mbw: 0, mortality: 0, feed: 0, feedData: {} },

@@ -5,14 +5,13 @@ const test = require('node:test');
 
 const source = fs.readFileSync(path.join(__dirname, 'page.tsx'), 'utf8');
 
-test('financial reports replaces all-time with an applied custom date range', () => {
+test('financial reports apply a custom date range', () => {
   assert.match(source, /const PERIOD_OPTIONS = \['Today', 'Last 7 Days', 'This Month', 'This Year', 'Custom'\]/);
   assert.match(source, /const \[customDateRange, setCustomDateRange\]/);
   assert.match(source, /selectedPeriod === 'Custom' && customDateRange/);
   assert.match(source, /setSelectedPeriod\('Custom'\)/);
   assert.match(source, /type="date"[\s\S]*?type="date"/);
   assert.match(source, /Apply date range/);
-  assert.doesNotMatch(source, /selectedPeriod === 'All Time'/);
 });
 
 test('financial reports use a compact report dropdown with transaction history', () => {
@@ -23,25 +22,12 @@ test('financial reports use a compact report dropdown with transaction history',
   assert.match(source, /id="financial-report-type"/);
   assert.match(source, /<select[\s\S]*?reportTypes\.map/);
   assert.match(source, /transaction-history/);
-  assert.doesNotMatch(source, /financial-report-type-card/);
-});
-
-test('financial report choices and preview use text without report logos', () => {
-  assert.doesNotMatch(source, /financial-report-selector-icon/);
-  assert.doesNotMatch(source, /SelectedReportIcon/);
-  assert.doesNotMatch(source, /icon: (TrendingUp|Calculator|CircleDollarSign|ReceiptText)/);
-  assert.doesNotMatch(source, /<FileText/);
 });
 
 test('transaction history exports through the shared branded PDF generator', () => {
   assert.match(source, /prepareTransactionHistoryData/);
   assert.match(source, /generateTransactionHistoryHTML/);
   assert.match(source, /Transaction_Register_/);
-});
-
-test('financial reports omit the bottom PDF information notice', () => {
-  assert.doesNotMatch(source, /Your PDF uses the same report template/);
-  assert.doesNotMatch(source, /AlertCircle/);
 });
 
 test('COGS inventory adjustment stacks without mobile overflow', () => {

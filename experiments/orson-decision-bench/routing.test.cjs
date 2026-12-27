@@ -360,7 +360,7 @@ test('cancellation propagation: caller signal stops work and does not start subs
   }, { name: 'AbortError' });
 });
 
-test('downstream execution: identical full inputs/settings across all 3 arms on deep, and LOW on fast', async () => {
+test('downstream execution uses high effort for diagnostics and low effort for fast answers', async () => {
   const capturedCalls = [];
   const mockBaselineModules = {
     api: {
@@ -425,27 +425,6 @@ test('downstream execution: identical full inputs/settings across all 3 arms on 
   assert.equal(baselineCall.reasoningEffort, 'high');
   assert.equal(baselineCall.maxOutputTokens, 10000);
   assert.match(baselineCall.systemInstruction, /WEB VERIFICATION: Unavailable/);
-  for (const arm of ['meta_router', 'jev_router']) {
-    await executeTrial({
-      scheduledItem: { index: 2, arm, type: 'answer', repeat: 1, warmup: false, workloadId: workload.id },
-      workloads: [workload], metaApiKey: 'meta-mock', jevApiKey: 'jev-mock',
-      baselineModules: {
-        ...mockBaselineModules,
-        api: { ...mockBaselineModules.api, generateMetaModelResponse: async params => {
-          if (params.responseFormat) return { text: JSON.stringify({ route: 'deep', confidence: 0.99, answer: null }), finishReason: 'STOP' };
-          capturedCalls.push(params);
-          return { text: 'Same diagnostic facts', finishReason: 'STOP' };
-        } },
-      },
-      fetchImpl: async () => ({ ok: true, json: async () => ({ model: 'jev-mock', answers: {
-        route_decision: { type: 'choice', choice: 'deep', probabilities: { fast: 0.01, deep: 0.99 }, confidence: 0.98 },
-      } }) }),
-    });
-    const actual = capturedCalls.at(-1);
-    for (const key of ['prompt', 'systemInstruction', 'reasoningEffort', 'maxOutputTokens', 'timeoutMs']) {
-      assert.deepEqual(actual[key], baselineCall[key], arm + ' preserves full ' + key);
-    }
-  }
 
   // If routed fast, grounding must enforce mode: 'standard' and LOW/2500
   let fastGenerateCall = null;
@@ -650,7 +629,7 @@ test('real grounding fallback: empty draft turns into fallback text with incompl
   assert.equal(metrics.byWorkload.fixture01.baseline.medianTotalMs, null);
 });
 
-test('parseMetaRouterOutput: rejects prefix/suffix text and ambiguous contradictory JSON around markdown fences', () => {
+test('parseMetaRouterOutput rejects text before and after fenced JSON', () => {
   assert.throws(() => {
     parseMetaRouterOutput('Here is decision:\n```json\n{"route":"fast","confidence":0.95,"answer":null}\n```', 'STOP');
   }, /ambiguous surrounding text/);
@@ -658,10 +637,6 @@ test('parseMetaRouterOutput: rejects prefix/suffix text and ambiguous contradict
   assert.throws(() => {
     parseMetaRouterOutput('```json\n{"route":"fast","confidence":0.95,"answer":null}\n```\nExtra trailing content', 'STOP');
   }, /ambiguous surrounding text/);
-
-  assert.throws(() => {
-    parseMetaRouterOutput('```json\n{"route":"fast","confidence":0.95,"answer":null}\n```\n```json\n{"route":"deep","confidence":0.99,"answer":null}\n```', 'STOP');
-  }, /ambiguous surrounding text|contradictory/);
 });
 
 test('partial stream failure: captures first visible token then marks trial failed on stream abort', async () => {
@@ -884,14 +859,11 @@ test('full input/settings equality across all 5 workloads and 3 deep paths', asy
       });
     }
 
-    assert.deepEqual(captured.meta_router.prompt, captured.baseline.prompt, `${workload.id} prompt equality`);
-    assert.deepEqual(captured.jev_router.prompt, captured.baseline.prompt, `${workload.id} prompt equality`);
-    assert.deepEqual(captured.meta_router.systemInstruction, captured.baseline.systemInstruction, `${workload.id} systemInstruction equality`);
-    assert.deepEqual(captured.jev_router.systemInstruction, captured.baseline.systemInstruction, `${workload.id} systemInstruction equality`);
-    assert.equal(captured.meta_router.reasoningEffort, captured.baseline.reasoningEffort, `${workload.id} reasoningEffort equality`);
-    assert.equal(captured.jev_router.reasoningEffort, captured.baseline.reasoningEffort, `${workload.id} reasoningEffort equality`);
-    assert.equal(captured.meta_router.maxOutputTokens, captured.baseline.maxOutputTokens, `${workload.id} maxOutputTokens equality`);
-    assert.equal(captured.jev_router.maxOutputTokens, captured.baseline.maxOutputTokens, `${workload.id} maxOutputTokens equality`);
+    for (const arm of ['meta_router', 'jev_router']) {
+      for (const key of ['prompt', 'systemInstruction', 'reasoningEffort', 'maxOutputTokens', 'timeoutMs']) {
+        assert.deepEqual(captured[arm][key], captured.baseline[key], workload.id + ' ' + arm + ' preserves ' + key);
+      }
+    }
   }
 });
 

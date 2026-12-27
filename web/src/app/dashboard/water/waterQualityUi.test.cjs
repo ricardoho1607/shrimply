@@ -52,8 +52,8 @@ test('water quality modals use compact options and the authenticated primary act
 test('water quality omits duplicate Plankton Overwatch card and keeps pond-condition evidence optional', () => {
   assert.doesNotMatch(pageSource, /<PlanktonOverwatchCard\b/);
   assert.match(pageSource, /copy\('Optional Pond Conditions'\)/);
-  assert.match(pageSource, /weatherEvent: null as Sampling\['weatherEvent'\]/);
-  assert.match(pageSource, /surfaceScum: null as boolean \| null/);
+  assert.match(pageSource, /weatherEvent: null\b/);
+  assert.match(pageSource, /surfaceScum: null\b/);
   assert.match(pageSource, /shrimpBehaviour: formData\.shrimpBehaviour/);
   assert.match(pageSource, /prev\.surfaceScum === value \? null : value/);
 });

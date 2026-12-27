@@ -9,7 +9,7 @@ test('enterprise mobile owners can switch between enterprise and normal dashboar
   const home = readSource('app/(tabs)/index.tsx');
   const enterpriseDashboard = readSource('app/components/enterprise/EnterpriseCycleDashboard.tsx');
 
-  assert.match(home, /useState<'enterprise' \| 'normal'>\('enterprise'\)/);
+  assert.match(home, /useState(?:<[^>]+>)?\('enterprise'\)/);
   assert.match(home, /dashboardMode === 'enterprise'/);
   assert.match(home, /setDashboardMode\(mode\)/);
   assert.match(home, /dashboardModeSwitch=\{dashboardModeSwitch\}/);

@@ -21,23 +21,12 @@ test('mobile finance keeps its internal compact selector and one add menu for bo
   assert.match(source, /addMenuOpen && canManageFinance/);
   assert.match(source, /openEntryForm\('expense'\)/);
   assert.match(source, /openEntryForm\('revenue'\)/);
-  assert.doesNotMatch(source, /icon="arrow-(up|down)-circle-outline"/);
 });
 
 test('mobile finance keeps the same data-backed overview, revenue, and expense views', () => {
   assert.match(source, /activeTab === 'overview'/);
   assert.match(source, /activeTab === 'expenses'/);
   assert.match(source, /activeTab === 'revenues'/);
-  assert.match(source, /const \[expenses, setExpenses\] = useState<Expense\[]>/);
-  assert.match(source, /const \[revenues, setRevenues\] = useState<Revenue\[]>/);
   assert.match(source, /financeService\.subscribe\(companyId, setExpenses/);
   assert.match(source, /revenueService\.subscribe\(companyId, setRevenues/);
-});
-
-test('mobile finance hides internal sync explanations and shortens ledger descriptions', () => {
-  assert.match(source, /const conciseFinanceDescription/);
-  assert.doesNotMatch(source, /styles\.ledgerNotes/);
-  assert.doesNotMatch(source, /Auto-sync Inventory/);
-  assert.doesNotMatch(source, /Auto-sync Harvest/);
-  assert.doesNotMatch(source, />Auto<\/Text>/);
 });

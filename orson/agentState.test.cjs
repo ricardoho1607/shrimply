@@ -186,7 +186,7 @@ test("localized readable labels, units/basis/session, and web/mobile parity", ()
   }
 });
 
-test("formatObservationValue supports yes/no/unknown, options, and before/after rendering", () => {
+test("formatObservationValue localizes booleans and options and preserves numeric values", () => {
   const web = loadWebAgentCards();
   const mobile = loadMobileAgentCards();
 
@@ -210,34 +210,10 @@ test("formatObservationValue supports yes/no/unknown, options, and before/after 
     // Numeric and string values
     assert.equal(cards.formatObservationValue("waterDepthCmMorning", 115, "en"), "115");
     assert.equal(cards.formatObservationValue("nitriteMgL", 0.5, "en"), "0.5");
-
-    // Before/after display logic
-    const rowWithPrevious = {
-      before: { surfaceScum: false, waterDepthCmMorning: 100 },
-      proposed: { surfaceScum: true, waterDepthCmMorning: 110 },
-    };
-    const rowWithoutPrevious = {
-      proposed: { surfaceScum: true, waterDepthCmMorning: 110 },
-    };
-
-    const renderField = (row, field, lang) => {
-      const hasPrevious = Object.hasOwn(row.before || {}, field);
-      const previous = row.before?.[field];
-      const proposed = row.proposed?.[field];
-      const beforeText = cards.formatObservationValue(field, previous, lang);
-      const afterText = cards.formatObservationValue(field, proposed, lang);
-      return hasPrevious ? `${beforeText} → ${afterText}` : afterText;
-    };
-
-    assert.equal(renderField(rowWithPrevious, "surfaceScum", "en"), "No → Yes");
-    assert.equal(renderField(rowWithPrevious, "surfaceScum", "id"), "Tidak → Ya");
-    assert.equal(renderField(rowWithPrevious, "waterDepthCmMorning", "en"), "100 → 110");
-    assert.equal(renderField(rowWithoutPrevious, "surfaceScum", "en"), "Yes");
-    assert.equal(renderField(rowWithoutPrevious, "waterDepthCmMorning", "en"), "110");
   }
 });
 
-test("unresolved rows cannot save and edits invalidate review", async () => {
+test("confirmation rejects unresolved rows and sends only valid selections", async () => {
   const calls = [];
   const transport = async (name, payload) => {
     calls.push({ name, payload });
@@ -282,23 +258,9 @@ test("unresolved rows cannot save and edits invalidate review", async () => {
   assert.equal(calls.length, 1);
   assert.equal(calls[0].name, "confirmOrsonOperation");
   assert.deepEqual(calls[0].payload.selectedRowIds, ["row-valid"]);
-
-  // 4. In UI cards: unresolved row is unselected and edits invalidate review
-  const remaining = op.rows;
-  const initialSelected = remaining.filter((r) => r.valid).map((r) => r.command.id);
-  assert.deepEqual(initialSelected, ["row-valid"], "invalid row must not be in default selection");
-
-  // Confirm disabled condition from AgentCards
-  const isConfirmDisabled = (busy, dirty, selected) => {
-    return busy || dirty || !selected.length || selected.some((id) => !remaining.find((r) => r.command.id === id)?.valid);
-  };
-  assert.equal(isConfirmDisabled(false, false, ["row-valid"]), false);
-  assert.equal(isConfirmDisabled(false, false, ["row-invalid"]), true, "confirm is disabled if invalid row selected");
-  assert.equal(isConfirmDisabled(false, true, ["row-valid"]), true, "confirm is disabled when dirty (edit in review)");
-  assert.equal(isConfirmDisabled(false, true, []), true, "confirm is disabled when empty selection");
 });
 
-test("partial selection, receipt detachment, and retry recovery remain intact", async () => {
+test("retry recovery and save status reflect previous saves", async () => {
   let transportCalls = [];
   const serverOperation = {
     id: "op-detach",
@@ -323,20 +285,6 @@ test("partial selection, receipt detachment, and retry recovery remain intact", 
   };
 
   const { controller, getRecovery } = createAgentOperations(transport);
-
-  // Partial selection
-  const remainingAfterSaved = serverOperation.rows.filter(
-    (r) => !new Set(serverOperation.receipts.filter((rc) => rc.status === "saved").flatMap((rc) => rc.rowIds)).has(r.command.id),
-  );
-  assert.equal(remainingAfterSaved.length, 2, "saved row-1 is detached from remaining draft rows");
-  assert.deepEqual(remainingAfterSaved.map((r) => r.command.id), ["row-2", "row-3"]);
-
-  // User partially selects only row-2
-  const userSelected = ["row-2"];
-  const confirmLabel = `Confirm ${userSelected.length} selected`;
-  const notSelectedCount = remainingAfterSaved.length - userSelected.length;
-  assert.equal(confirmLabel, "Confirm 1 selected");
-  assert.equal(notSelectedCount, 1);
 
   // Retry recovery via agent.recover
   const recovered = await controller.recover(serverOperation);

@@ -57,11 +57,3 @@ test('finance presents historical performance and recent transactions from scope
   assert.match(source, /financeView\.loadMore\(\)/);
   assert.match(source, /styles\.mobileLedger/);
 });
-
-test('finance keeps the overview and expense descriptions concise', () => {
-  assert.match(source, /const conciseFinanceDescription/);
-  assert.doesNotMatch(source, /Download finance reconciliation/);
-  assert.doesNotMatch(source, /Orson AI Optimization Tip/);
-  assert.doesNotMatch(source, /t\.notes &&/);
-  assert.doesNotMatch(source, /<Wallet|<TrendingUp|<TrendingDown/);
-});

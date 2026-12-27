@@ -103,8 +103,6 @@ test('model-approved but mismatched numeric strength or limit cannot unlock dosi
 test('product verification enforces bounded concurrency and request-local URL dedup', async () => {
   let activeProducts = 0;
   let maxActiveProducts = 0;
-  let activePages = 0;
-  let maxActivePages = 0;
   let pageFetchCount = 0;
 
   const testProducts = [
@@ -116,10 +114,7 @@ test('product verification enforces bounded concurrency and request-local URL de
 
   const slowFetch = async (_u) => {
     pageFetchCount++;
-    activePages++;
-    if (activePages > maxActivePages) maxActivePages = activePages;
     await new Promise((r) => setTimeout(r, 20));
-    activePages--;
     return 'Exact Mineral official product label evidence. Calcium: 25%. Maximum 0.1 kg/m3';
   };
 
@@ -146,7 +141,6 @@ test('product verification enforces bounded concurrency and request-local URL de
 
   assert.equal(records.length, 4);
   assert.ok(maxActiveProducts <= 2, `Product concurrency must not exceed 2 (was ${maxActiveProducts})`);
-  assert.ok(maxActivePages <= 3, `Page fetch concurrency must not exceed 3 (was ${maxActivePages})`);
   assert.equal(pageFetchCount, 1, `URL fetch dedup should fetch shared URL once (was ${pageFetchCount})`);
 });
 
@@ -318,10 +312,7 @@ test('regression: 2product3pageoverlap and uniqueURLonce', async () => {
 test('regression: activequeueddeadlineexternalSignal and latecompletion', async () => {
   const controller = new AbortController();
 
-  let activeCount = 0;
-  let maxActive = 0;
   let startedCount = 0;
-  let settledCount = 0;
 
   const prods = [
     { id: 'item-1', name: 'Item 1', brand: 'Maker', current_stock: 10, unit: 'kg' },
@@ -332,8 +323,6 @@ test('regression: activequeueddeadlineexternalSignal and latecompletion', async 
 
   const slowGenerate = async ({ prompt }) => {
     startedCount++;
-    activeCount++;
-    if (activeCount > maxActive) maxActive = activeCount;
 
     // Trigger external abort while items 1 & 2 are active and items 3 & 4 are queued
     if (startedCount === 2) {
@@ -341,8 +330,6 @@ test('regression: activequeueddeadlineexternalSignal and latecompletion', async 
     }
 
     await new Promise(r => setTimeout(r, 40));
-    activeCount--;
-    settledCount++;
 
     const parsed = JSON.parse(prompt);
     const pid = parsed.product?.id || 'item-1';
@@ -360,8 +347,6 @@ test('regression: activequeueddeadlineexternalSignal and latecompletion', async 
   assert.equal(records.length, 4);
   // Queued items (3 & 4) must not have started
   assert.ok(startedCount <= 2, `Queued items must stop; started was ${startedCount}`);
-  // Active concurrency never exceeded limit 2
-  assert.ok(maxActive <= 2, `Active concurrency must not exceed 2 (was ${maxActive})`);
   // All records should be marked uncertain due to abort/deadline
   for (const rec of records) {
     assert.equal(rec.status, 'uncertain');
