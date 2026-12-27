@@ -59,7 +59,7 @@ export const article: ResourceArticle = {
       heading: "Kenapa udang mati saat moulting?",
       body: [
         "Kadar kalium atau magnesium yang rendah dan kurangnya oksigen terlarut (dissolved oxygen, DO) bisa membuat udang lebih rentan mati saat cangkang barunya masih lunak.",
-        "Kekurangan mineral perlu diperiksa terutama di tambak bersalinitas rendah. Udang lain juga bisa menyerang udang yang baru ganti kulit.",
+        "Kekurangan mineral perlu diperiksa terutama di tambak bersalinitas rendah. Udang lain juga bisa menyerang udang yang baru ganti kulit, yang memicu [kanibalisme udang vaname](/id/resources/udang-vaname-kanibal) di kolam.",
         "Maksimalkan aerasi saat moulting massal pada malam hari. Ukur DO sebelum subuh, saat nilainya sering paling rendah, lalu ukur ulang bila aerasi ditambah. Bandingkan hasilnya dengan [panduan kualitas air tambak](/id/resources/vannamei-water-quality-parameters).",
       ],
     },

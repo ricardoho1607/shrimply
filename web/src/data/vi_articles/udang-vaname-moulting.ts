@@ -59,7 +59,7 @@ export const article: ResourceArticle = {
       heading: "Vì sao tôm chết khi lột xác?",
       body: [
         "Hàm lượng kali hoặc magiê thấp và thiếu oxy hòa tan (dissolved oxygen, DO) có thể làm tăng nguy cơ tôm chết khi vỏ mới còn mềm.",
-        "Đặc biệt lưu ý kiểm tra thiếu khoáng ở ao có độ mặn thấp. Tôm vừa lột cũng có thể bị những con khác tấn công.",
+        "Đặc biệt lưu ý kiểm tra thiếu khoáng ở ao có độ mặn thấp. Tôm vừa lột cũng có thể bị những con khác tấn công, làm tăng nguy cơ [tôm thẻ chân trắng ăn thịt nhau](/vi/resources/udang-vaname-kanibal) trong ao.",
         "Tăng cường sục khí vào ban đêm khi tôm lột đồng loạt. Đo DO trước bình minh, khi DO thường thấp nhất, rồi đo lại sau khi tăng sục khí. Đối chiếu kết quả với [hướng dẫn chất lượng nước ao nuôi](/vi/resources/vannamei-water-quality-parameters).",
       ],
     },

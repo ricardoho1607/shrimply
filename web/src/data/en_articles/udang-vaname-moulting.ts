@@ -57,7 +57,7 @@ export const article: ResourceArticle = {
       heading: "Why do shrimp die during molting?",
       body: [
         "Low potassium or magnesium and low dissolved oxygen (DO) can make shrimp more likely to die while their new shells are still soft.",
-        "Check for mineral shortfalls in low-salinity ponds in particular. Other shrimp may also attack a freshly molted shrimp.",
+        "Check for mineral shortfalls in low-salinity ponds in particular. Other shrimp may also attack a freshly molted shrimp, which can trigger [vannamei shrimp cannibalism](/resources/udang-vaname-kanibal) in the pond.",
         "Maximize aeration at night during mass molting. Measure DO before dawn, when it is often lowest, and recheck after increasing aeration. Compare readings with the [pond water quality guide](/resources/vannamei-water-quality-parameters).",
       ],
     },
