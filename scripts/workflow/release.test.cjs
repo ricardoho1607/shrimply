@@ -94,3 +94,28 @@ test('historical Vercel journals without a hosting property remain readable', as
   assert.equal(release.status(f.root).hosting, 'vercel');
   assert.equal(release.status(f.root).next, 'gate');
 });
+
+test('scope mismatch identifies dependency links and absent files without exposing credentials', async t => {
+  const f = fixture(t);
+  f.put('web/page.js', 'changed');
+  f.put('private/credentials.json', 'do not print');
+  fs.symlinkSync('web', path.join(f.root, 'node_modules'), 'dir');
+  const options = { mode: 'pushweb', base: 'HEAD', files: ['web/page.js', 'web/missing.js'] };
+  await assert.rejects(release.start(f.root, options), error => {
+    assert.match(error.message, /unexpected.*node_modules/);
+    assert.match(error.message, /missing.*web\/missing.js/);
+    assert.doesNotMatch(error.message, /private|credentials.json|do not print/);
+    return true;
+  });
+  assert.equal(release.status(f.root).next, 'start');
+  assert.equal(fs.readlinkSync(path.join(f.root, 'node_modules')), 'web');
+});
+
+test('stale journal says whether branch or sources changed and still blocks reuse', async t => {
+  const f = await ready(t);
+  f.git('checkout', '-b', 'other');
+  assert.throws(() => release.status(f.root), /branch changed.*current branch/i);
+  f.git('checkout', 'workflow-test');
+  f.put('web/page.js', 'newer');
+  assert.throws(() => release.status(f.root), /branch changed.*source files/i);
+});

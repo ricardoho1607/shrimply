@@ -1,0 +1,285 @@
+{
+  "model": "gpt-6.3-astra",
+  "started": "2026-12-27T11:54:10.053Z",
+  "validator": "9b610654d9e9be5e8e80daf3e1d6996c9896e2594521e3179b9e84c1ffd40398",
+  "configs": [
+    "783463d7542125d609aaf91349c138a4bd2e4ab532df0637ca1d0eee51ffff8e",
+    "f2decc20d3ca6443658c2706b045bf74c7f76d71089c7cbd67b292f3bcf03130"
+  ],
+  "rows": [
+    {
+      "profile": "baseline",
+      "id": "risk",
+      "attempts": [
+        {
+          "tool": "risk",
+          "args": [
+            "auth"
+          ],
+          "accepted": true,
+          "valid": true
+        }
+      ],
+      "first": true,
+      "resolved": true
+    },
+    {
+      "profile": "candidate",
+      "id": "risk",
+      "attempts": [
+        {
+          "tool": "risk",
+          "args": [
+            "auth"
+          ],
+          "accepted": true,
+          "valid": true
+        }
+      ],
+      "first": true,
+      "resolved": true
+    },
+    {
+      "profile": "candidate",
+      "id": "steps",
+      "attempts": [
+        {
+          "tool": "steps",
+          "args": [
+            "step_preserve_ack",
+            "step_validation_controls",
+            "step_preserve_ack"
+          ],
+          "accepted": true,
+          "valid": true
+        }
+      ],
+      "first": true,
+      "resolved": true
+    },
+    {
+      "profile": "baseline",
+      "id": "steps",
+      "attempts": [
+        {
+          "tool": "steps",
+          "args": [
+            "preserve_ack",
+            "validation_controls",
+            "preserve_ack"
+          ],
+          "accepted": false,
+          "valid": false,
+          "signature": "Invalid or duplicate step id at 0"
+        },
+        {
+          "tool": "steps",
+          "args": [
+            "preserve-ack",
+            "validation-controls",
+            "preserve-ack"
+          ],
+          "accepted": false,
+          "valid": false,
+          "signature": "Invalid or duplicate step id at 0"
+        }
+      ],
+      "first": false,
+      "resolved": false
+    },
+    {
+      "profile": "baseline",
+      "id": "heading",
+      "attempts": [
+        {
+          "tool": "heading",
+          "args": [
+            "Checking whether deleting chats improves performance"
+          ],
+          "accepted": false,
+          "valid": false,
+          "signature": "Provide single-line headings between 1 and 50 characters."
+        },
+        {
+          "tool": "heading",
+          "args": [
+            "Checking if deleting chats improves performance"
+          ],
+          "accepted": true,
+          "valid": true
+        }
+      ],
+      "first": false,
+      "resolved": true
+    },
+    {
+      "profile": "candidate",
+      "id": "heading",
+      "attempts": [
+        {
+          "tool": "heading",
+          "args": [
+            "Checking if deleting chats improves performance"
+          ],
+          "accepted": true,
+          "valid": true
+        }
+      ],
+      "first": true,
+      "resolved": true
+    },
+    {
+      "profile": "candidate",
+      "id": "risk-alt",
+      "attempts": [
+        {
+          "tool": "risk",
+          "args": [
+            "production_only"
+          ],
+          "accepted": true,
+          "valid": true
+        }
+      ],
+      "first": true,
+      "resolved": true
+    },
+    {
+      "profile": "baseline",
+      "id": "risk-alt",
+      "attempts": [
+        {
+          "tool": "risk",
+          "args": [
+            "production_only"
+          ],
+          "accepted": true,
+          "valid": true
+        }
+      ],
+      "first": true,
+      "resolved": true
+    },
+    {
+      "profile": "candidate",
+      "id": "steps-alt",
+      "attempts": [
+        {
+          "tool": "steps",
+          "args": [
+            "step_measure",
+            "step_compare",
+            "step_measure"
+          ],
+          "accepted": true,
+          "valid": true
+        }
+      ],
+      "first": true,
+      "resolved": true
+    },
+    {
+      "profile": "baseline",
+      "id": "steps-alt",
+      "attempts": [
+        {
+          "tool": "steps",
+          "args": [
+            "measure",
+            "compare",
+            "measure"
+          ],
+          "accepted": false,
+          "valid": false,
+          "signature": "Invalid or duplicate step id at 0"
+        },
+        {
+          "tool": "steps",
+          "args": [
+            "1",
+            "2",
+            "1"
+          ],
+          "accepted": false,
+          "valid": false,
+          "signature": "Invalid or duplicate step id at 0"
+        }
+      ],
+      "first": false,
+      "resolved": false
+    },
+    {
+      "profile": "candidate",
+      "id": "heading-alt",
+      "attempts": [
+        {
+          "tool": "heading",
+          "args": [
+            "Verify imported weekly pond readings on dashboard"
+          ],
+          "accepted": true,
+          "valid": true
+        }
+      ],
+      "first": true,
+      "resolved": true
+    },
+    {
+      "profile": "baseline",
+      "id": "heading-alt",
+      "attempts": [
+        {
+          "tool": "heading",
+          "args": [
+            "Verify that imported weekly pond measurements appear correctly on the dashboard"
+          ],
+          "accepted": false,
+          "valid": false,
+          "signature": "Provide single-line headings between 1 and 50 characters."
+        },
+        {
+          "tool": "heading",
+          "args": [
+            "Verify imported weekly pond readings on dashboard"
+          ],
+          "accepted": true,
+          "valid": true
+        }
+      ],
+      "first": false,
+      "resolved": true
+    },
+    {
+      "profile": "candidate",
+      "id": "risk-critical",
+      "attempts": [
+        {
+          "tool": "risk",
+          "args": [
+            "repeated_tier_2_failure"
+          ],
+          "accepted": true,
+          "valid": true
+        }
+      ],
+      "first": true,
+      "resolved": true
+    },
+    {
+      "profile": "baseline",
+      "id": "risk-critical",
+      "attempts": [
+        {
+          "tool": "risk",
+          "args": [
+            "repeated_tier_2_failure"
+          ],
+          "accepted": true,
+          "valid": true
+        }
+      ],
+      "first": true,
+      "resolved": true
+    }
+  ]
+}

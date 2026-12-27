@@ -1,0 +1,92 @@
+[
+  {
+    "id": "route",
+    "kind": "native",
+    "reproduced": true,
+    "signature": "no matches found: web/src/app/resources/[slug]/page.tsx"
+  },
+  {
+    "id": "glob",
+    "kind": "native",
+    "reproduced": true,
+    "signature": "no matches found: shared/*shrimp*"
+  },
+  {
+    "id": "curl",
+    "kind": "native",
+    "reproduced": true,
+    "signature": "command not found: curl"
+  },
+  {
+    "id": "search",
+    "kind": "native",
+    "reproduced": true,
+    "signature": "command not found: rg"
+  },
+  {
+    "id": "head",
+    "kind": "native",
+    "reproduced": true,
+    "signature": "ENOTDIR"
+  },
+  {
+    "id": "expo",
+    "kind": "native",
+    "reproduced": true,
+    "signature": "Cannot find module './app.json'"
+  },
+  {
+    "id": "landing",
+    "kind": "native",
+    "reproduced": true,
+    "signature": "ENOENT"
+  },
+  {
+    "id": "tests",
+    "kind": "native",
+    "reproduced": true,
+    "signature": "ENOENT"
+  },
+  {
+    "id": "typescript",
+    "kind": "native",
+    "reproduced": true,
+    "signature": "Cannot find module 'typescript'"
+  },
+  {
+    "id": "pillow",
+    "kind": "native",
+    "reproduced": true,
+    "signature": "No module named 'PIL'"
+  },
+  {
+    "id": "scope",
+    "kind": "native",
+    "reproduced": true,
+    "signature": "Explicit files must exactly match"
+  },
+  {
+    "id": "stale",
+    "kind": "native",
+    "reproduced": true,
+    "signature": "Release inputs or branch changed"
+  },
+  {
+    "id": "steps",
+    "kind": "installed validator",
+    "reproduced": true,
+    "signature": "Invalid or duplicate step id at 0"
+  },
+  {
+    "id": "risk",
+    "kind": "installed validator",
+    "reproduced": true,
+    "signature": "Unallowed risk flag: \"authorization\""
+  },
+  {
+    "id": "validation",
+    "kind": "installed validator",
+    "reproduced": true,
+    "signature": "Validation must name an existing allowlisted package script: npm run check:orson-domain"
+  }
+]

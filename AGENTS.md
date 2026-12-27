@@ -11,6 +11,13 @@
 - Every build in its own worktree off v4.5, merged only through the pushweb gate.
 - Final report always names what changed, the commit, live URLs, exact file names and Finder paths for anything saved, and the thread title.
 
+# Local tooling
+
+For fresh worktrees, path discovery or release scope problems, use the [Shrimply worktree skill](.claude/skills/shrimply-worktree/SKILL.md).
+Run `npm run workflow -- doctor` to check the current checkout.
+Before submitting progress headings or using hybrid worker tools, check `npm run workflow -- agent-inputs` for their accepted inputs.
+This does not authorize delegation. See [fleet evals](evals/fleet/README.md) to test tooling changes.
+
 # Release commands
 
 `pushall`, `shipall`, and `pushweb` are saved release workflow shortcuts, not required shell executables. Interpret the user's shortcut case-insensitively and follow its steps below. Do not stop after Git push or require a shell function with the same name.

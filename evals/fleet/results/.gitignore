@@ -1,0 +1,9 @@
+*.json
+!baseline-final.json
+!candidate-final.json
+!guidance-final.json
+!tools-final.json
+!discovery-final.json
+!live-final.json
+!history.json
+!replay.json

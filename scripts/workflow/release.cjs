@@ -54,7 +54,11 @@ function validateCurrent(root, record) {
     evidenceFor(stage, record.evidence[stage], record, record.commit || record.startCommit);
   }
   if (Object.keys(record.evidence).some(stage => !stages(record.mode, record.hosting, record.webHandoff).includes(stage))) throw Error('Malformed release stage');
-  if (branch(root) !== record.branch || s.sourceFingerprint(root) !== record.sourceFingerprint) throw Error('Release inputs or branch changed. Start a new release record; do not reuse old evidence.');
+  const branchChanged = branch(root) !== record.branch;
+  if (branchChanged || s.sourceFingerprint(root) !== record.sourceFingerprint) {
+    const reason = branchChanged ? 'current branch differs from the journal' : 'source files differ from the journal';
+    throw Error(`Release inputs or branch changed: ${reason}. Start a new release record; do not reuse old evidence.`);
+  }
   const head = sha(root, 'HEAD');
   const expected = record.commit || record.startCommit;
   if (head !== expected && record.commit) throw Error('Release commit changed; start a new record');
@@ -63,6 +67,17 @@ function validateCurrent(root, record) {
   }
   if (record.commit && pendingFiles(root).length) throw Error('Release has uncommitted source changes');
   return head;
+}
+
+function scopeDifference(actual, scope) {
+  function difference(left, right) {
+    const known = new Set(right);
+    const extra = left.filter(name => !known.has(name));
+    const sample = extra.slice(0, 5).map(name => s.privateFile(name) ? '[redacted]' : JSON.stringify(name.slice(0, 180)));
+    if (extra.length > 5) sample.push(`and ${extra.length - 5} more`);
+    return sample.join(', ') || 'none';
+  }
+  return `unexpected: ${difference(actual, scope)}; missing: ${difference(scope, actual)}`;
 }
 
 async function start(root, { mode, base, files, replace = false }) {
@@ -76,7 +91,7 @@ async function start(root, { mode, base, files, replace = false }) {
     s.git(root, 'merge-base', '--is-ancestor', baseCommit, startCommit);
     const scope = [...new Set(files)].sort();
     const actual = [...new Set([...changed(root, baseCommit, startCommit), ...pendingFiles(root)])].sort();
-    if (!equal(actual, scope)) throw Error('Explicit files must exactly match committed changes since base plus pending source changes');
+    if (!equal(actual, scope)) throw Error(`Explicit files must exactly match committed changes since base plus pending source changes (${scopeDifference(actual, scope)}). Isolate unrelated changes before retrying.`);
     s.fileManifest(root, scope);
     const targets = firebaseTargets(root, scope);
     if (mode === 'pushweb' && targets.length) throw Error('PUSHWEB cannot release Firebase changes; choose the authorized release scope');
