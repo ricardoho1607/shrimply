@@ -105,6 +105,23 @@ checks macOS zsh, system Python and a minimal PATH. Different hosts may lack the
 The recovery tests report skips for unavailable local runtimes. A missing validator or an error
 that no longer occurs is marked unreproduced by the replay, never counted as success.
 
+## Four fresh planning tasks
+
+The [follow-up run](results/field-checked.json) used four new tasks after the guidance
+and tool changes were frozen. Each task ran once per profile. A complete plan needed
+a real tracked file path, two valid ordered step IDs, a matching risk flag and the
+correct owner for the exact validation command. The original setup got 9 of 16 fields
+right and produced no complete plan. The revised setup got 16 of 16 and produced four
+complete plans. Both found every file. The largest gain came from fixing the step IDs.
+
+Run `node field.cjs field-2` from this directory for eight read-only Codex sessions,
+with at most four running together. Edit [field.json](field.json) for another task.
+The exercise uses real tracked filenames with empty source stubs in temporary Git
+repositories. It checks the expected worker inputs against the installed validators
+before starting. The agent has to discover the project rules and helper locally.
+The exercise does not start workers, run the proposed commands or change the app.
+An incomplete run or any failed candidate plan causes a nonzero exit code.
+
 ## Where the cases came from
 
 The local snapshot covers 133 prior T3 threads across the two available providers, 208
