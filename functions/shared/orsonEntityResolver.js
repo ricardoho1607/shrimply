@@ -7,11 +7,16 @@ const normalize = (text) =>
     .toLowerCase()
     .replace(/\s+/g, " ");
 async function createAgentCatalog(auth) {
-  const read = async (collection) =>
-    (await auth.base.collection(collection).get()).docs.map((doc) => ({
+  const read = async (collection) => {
+    const ref = auth.base.collection(collection);
+    const query = collection === "ponds"
+      ? ref.select("pondName", "cycleStatus", "blockId", "physicalPondId")
+      : ref;
+    return (await query.get()).docs.map((doc) => ({
       ...doc.data(),
       id: doc.id,
     }));
+  };
   const [ponds, feeds, additives, physicals] = await Promise.all([
     auth.allowed("viewFarm") ? read("ponds") : [],
     auth.allowed("manageFeedInventory") ? read("feeds") : [],
