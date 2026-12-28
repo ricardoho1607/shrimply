@@ -4,13 +4,31 @@ const fs = require('node:fs');
 const path = require('node:path');
 const ts = require('typescript');
 
-function fixture(failImage = false) {
+function fixture(failImage = false, blockBlob = false) {
+  const parsed = [], created = [], revoked = [];
+  const URL = {
+    createObjectURL(blob) {
+      created.push(blob);
+      return `blob:test-${created.length}`;
+    },
+    revokeObjectURL(url) { revoked.push(url); },
+  };
+  class Image {
+    set src(url) { blockBlob ? this.onerror() : this.onload(); }
+  }
+  const fetch = async url => ({ ok: true, blob: async () => url });
+  class FileReader {
+    readAsDataURL(url) {
+      this.result = 'data:image/png;base64,' + (url.includes('logo') ? 'YQ==' : 'Yg==');
+      this.onload();
+    }
+  }
   const canvases = [], images = [], sizes = [], saves = [];
   let removed = 0;
   const pages = [{ index: 0 }, { index: 1 }, { index: 2 }];
   const element = { style: {}, appendChild() {}, insertAdjacentHTML() {}, querySelectorAll: () => pages, remove() { removed++; } };
   const document = { createElement: () => element, body: { appendChild() {} } };
-  class DOMParser { parseFromString() { return { head: { querySelectorAll: () => [] }, body: { innerHTML: '<div class="pdf-page"></div>' } }; } }
+  class DOMParser { parseFromString(html) { parsed.push(html); return { head: { querySelectorAll: () => [] }, body: { innerHTML: '<div class="pdf-page"></div>' } }; } }
   const html2canvas = async (page, options) => {
     const canvas = { width: options.width * options.scale, height: options.height * options.scale,
       toDataURL(type) { assert.equal(type, 'image/png'); assert.ok(this.width > 0 && this.height > 0); return `data:image/png;base64,page${page.index}`; } };
@@ -18,19 +36,25 @@ function fixture(failImage = false) {
   };
   class jsPDF {
     addPage(dimensions, orientation) { sizes.push({ dimensions, orientation }); }
-    addImage(...args) { if (failImage) throw Error('PDF image failed'); images.push(args); }
+    addImage(...args) {
+      if (failImage) {
+        assert.deepEqual(revoked, [], 'images must stay available until rendering finishes');
+        throw Error('PDF image failed');
+      }
+      images.push(args);
+    }
     save(name) { saves.push(name); }
   }
   const mod = { exports: {} };
   const code = ts.transpileModule(fs.readFileSync(path.join(__dirname, 'mobilePdfExport.ts'), 'utf8'), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
   }).outputText;
-  new Function('exports', 'require', 'document', 'DOMParser', code)(mod.exports, name => {
-    if (name === 'html2canvas') return { default: html2canvas };
+  new Function('exports', 'require', 'document', 'DOMParser', 'URL', 'Image', 'fetch', 'FileReader', code)(mod.exports, name => {
+    if (name === 'html2canvas') return { __esModule: true, default: html2canvas };
     if (name === 'jspdf') return { jsPDF };
     throw Error(`Unexpected PDF dependency ${name}`);
-  }, document, DOMParser);
-  return { exportPdf: mod.exports.downloadMobilePdf, canvases, images, sizes, saves, removed: () => removed };
+  }, document, DOMParser, URL, Image, fetch, FileReader);
+  return { parsed, created, revoked, load: mod.exports.loadMobilePdfBrandAssets, exportPdf: mod.exports.downloadMobilePdf, canvases, images, sizes, saves, removed: () => removed };
 }
 
 test('multi-page PDF exports keep PNG content and page dimensions while releasing every raster canvas', async () => {
@@ -63,4 +87,44 @@ test('projection PDFs retain A4 paper dimensions', async () => {
   await f.exportPdf({ html: '<html></html>', filename: 'projection.pdf', orientation: 'portrait', paperFormat: 'a4' });
   assert.deepEqual(f.sizes[0], { dimensions: [595.28, 841.89], orientation: 'portrait' });
   assert.deepEqual(f.images[0].slice(1), ['PNG', 0, 0, 595.28, 841.89]);
+});
+
+const png = value => `<img src="data:image/png;base64,${value}">`;
+const report = {
+  html: (png('Yg==') + png('YQ==') + png('Yw==')).repeat(3),
+  filename: 'branded.pdf',
+  orientation: 'portrait',
+};
+
+test('concurrent exports each own two brand URLs and leave unrelated PNGs embedded', async () => {
+  const f = fixture();
+  await f.load('portrait');
+  await Promise.all([f.exportPdf(report), f.exportPdf(report)]);
+  assert.equal(f.created.length, 4);
+  const urls = f.parsed.flatMap(html => {
+    const matches = html.match(/blob:test-\d+/g);
+    assert.equal(matches.length, 6);
+    assert.equal(html.split(png('Yw==')).length, 4);
+    assert.equal(new Set(matches).size, 2);
+    return [...new Set(matches)];
+  });
+  assert.equal(new Set(urls).size, 4);
+  assert.deepEqual(f.revoked.sort(), urls.sort());
+});
+
+test('failed PDF rendering releases both temporary brand URLs', async () => {
+  const f = fixture(true);
+  await f.load('portrait');
+  await assert.rejects(f.exportPdf(report), /PDF image failed/);
+  assert.deepEqual(f.revoked, ['blob:test-1', 'blob:test-2']);
+});
+
+test('blocked blob images and single-use assets retain their original sources', async () => {
+  const f = fixture(false, true);
+  await f.load('portrait');
+  await f.exportPdf({ ...report, html: png('YQ==') });
+  assert.equal(f.created.length, 0);
+  await f.exportPdf(report);
+  assert.deepEqual(f.parsed, [png('YQ=='), report.html]);
+  assert.deepEqual(f.revoked, ['blob:test-1', 'blob:test-2']);
 });
