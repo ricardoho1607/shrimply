@@ -22,7 +22,9 @@ const preparePage = async (pdf: import('jspdf').jsPDF, canvas: HTMLCanvasElement
     const pixels = canvas.getContext('2d')?.getImageData(0, 0, width, height);
     if (!pixels) return null;
     const { data } = pixels;
-    const rgb = new Uint8Array(width * height * 3);
+    // getImageData returns a private copy. Pack RGB into its front, always
+    // behind the read position. The original canvas stays intact for PNG.
+    const rgb = new Uint8Array(data.buffer, data.byteOffset, width * height * 3);
     for (let i = 0, j = 0; i < data.length; i += 4) {
       if (data[i + 3] !== 255) return null;
       rgb[j++] = data[i];
@@ -30,7 +32,13 @@ const preparePage = async (pdf: import('jspdf').jsPDF, canvas: HTMLCanvasElement
       rgb[j++] = data[i + 2];
     }
 
-    const stream = new Blob([rgb]).stream().pipeThrough(new CompressionStream('deflate'));
+    // Enqueue the view directly so a Blob does not copy the page again.
+    const stream = new ReadableStream<BufferSource>({
+      start(controller) {
+        controller.enqueue(rgb);
+        controller.close();
+      },
+    }).pipeThrough(new CompressionStream('deflate'));
     const bytes = new Uint8Array(await new Response(stream).arrayBuffer());
     const chunks: string[] = [];
     for (let i = 0; i < bytes.length; i += 8192) {
