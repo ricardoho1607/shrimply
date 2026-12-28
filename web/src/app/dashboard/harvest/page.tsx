@@ -221,6 +221,16 @@ export default function HarvestPage() {
     () => new Set(accessiblePonds.map((pond) => pond.id)),
     [accessiblePonds],
   );
+  const harvestPondsById = useMemo(() => {
+    // Keep snapshot order so the first pond matching both cycle checks wins.
+    const byId = new Map<string, Pond[]>();
+    for (const pond of ponds) {
+      const matches = byId.get(pond.id);
+      if (matches) matches.push(pond);
+      else byId.set(pond.id, [pond]);
+    }
+    return byId;
+  }, [ponds]);
   const formPonds = useMemo(() => editingRecord
     ? editingRecord.ponds
         .map((harvestPond) => accessiblePonds.find((pond) => pond.id === harvestPond.pondId))
@@ -891,8 +901,8 @@ export default function HarvestPage() {
                           {getHarvestTypeLabel(p)}
                         </span>
                         <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-muted)' }}>
-                          DOC {getHarvestDoc(ponds.find(pond => pond.id === p.pondId
-                            && (!(p.cycleId || record.cycleId) || pond.cycleId === (p.cycleId || record.cycleId))
+                          DOC {getHarvestDoc(harvestPondsById.get(p.pondId)?.find(pond =>
+                            (!(p.cycleId || record.cycleId) || pond.cycleId === (p.cycleId || record.cycleId))
                             && (!p.pondCycleId || pond.pondCycleId === p.pondCycleId)), record.date, company?.timeZone) ?? '-'}
                         </span>
                       </div>
