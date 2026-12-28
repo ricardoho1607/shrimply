@@ -1,3 +1,4 @@
+import { useFarmListState } from '../components/FarmListState';
 import FarmCompactFilter from '../components/FarmCompactFilter';
 import FarmFormActions from '../components/FarmFormActions';
 import FarmModalBackdrop from '../components/FarmModalBackdrop';
@@ -148,7 +149,9 @@ export default function AssetInventoryScreen() {
   const {
     assets,
     loading,
-    setCurrentCompanyId,
+    currentCompanyId,
+    error,
+    retryAssets,
     initializeForCompany,
     cleanup,
     addAsset,
@@ -165,7 +168,9 @@ export default function AssetInventoryScreen() {
     useShallow((state) => ({
       assets: state.assets,
       loading: state.loading,
-      setCurrentCompanyId: state.setCurrentCompanyId,
+      currentCompanyId: state.currentCompanyId,
+      error: state.error,
+      retryAssets: state.retryAssets,
       initializeForCompany: state.initializeForCompany,
       cleanup: state.cleanup,
       addAsset: state.addAsset,
@@ -206,12 +211,11 @@ export default function AssetInventoryScreen() {
 
   useEffect(() => {
     if (!company?.id) return;
-    setCurrentCompanyId(company.id);
-    void initializeForCompany(company.id);
+    void initializeForCompany(company.id).catch(() => { /* Store exposes the error and retry action. */ });
     return () => {
       cleanup();
     };
-  }, [company?.id, setCurrentCompanyId, initializeForCompany, cleanup]);
+  }, [company?.id, initializeForCompany, cleanup]);
 
   useEffect(() => {
     if (modalType === 'qr-scan' && modalVisible) {
@@ -734,23 +738,14 @@ export default function AssetInventoryScreen() {
     </View>
   );
 
-  if (loading) {
-    return (
-      <View style={styles.outerContainer}>
-        <StatusBar barStyle="dark-content" />
-        <SafeAreaView style={styles.topSafeArea} edges={['top', 'left', 'right']}>
-          <FarmPageHeader
-            title={t.asset?.title || 'Asset Management'}
-            onBack={() => router.back()}
-            backLabel={t.actions.back}
-          />
-        </SafeAreaView>
-        <View style={styles.loadingContainer}>
-          <Text style={styles.loadingText}>{t.asset?.loadingAssets || 'Loading assets...'}</Text>
-        </View>
-      </View>
-    );
-  }
+  const sameFarm = !!company?.id && currentCompanyId === company.id;
+  const list = useFarmListState(activeTab === 'dashboard' ? 'dashboard' : 'assets', sameFarm && assets.length > 0, {
+    ready: sameFarm && !loading && !error && !!retryAssets,
+    failed: sameFarm && !!error,
+    retry: retryAssets ?? (() => {
+      if (company?.id) void initializeForCompany(company.id).catch(() => {});
+    }),
+  });
 
   return (
     <View style={styles.outerContainer}>
@@ -808,7 +803,8 @@ export default function AssetInventoryScreen() {
           </View>
         )}
 
-        {activeTab === 'dashboard' ? (
+        {list.notice}
+        {list.blocked ? list.placeholder : activeTab === 'dashboard' ? (
           <FlatList<DashboardListItem>
             data={dashboardItems}
             keyExtractor={assetKeyExtractor}

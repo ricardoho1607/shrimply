@@ -1,3 +1,4 @@
+import { useFarmListState } from '../components/FarmListState';
 import FarmActionMenu from '../components/FarmActionMenu';
 import FarmCompactFilter from '../components/FarmCompactFilter';
 import FarmFormActions from '../components/FarmFormActions';
@@ -199,8 +200,10 @@ function FeedAdditivesScreenContent() {
   const {
     feeds,
     additives,
-    loading,
-    setCurrentCompanyId,
+    feedLoad,
+    additiveLoad,
+    currentCompanyId,
+    retryInventory,
     initializeForCompany,
     getMetrics,
     getRecentTransactions,
@@ -220,8 +223,10 @@ function FeedAdditivesScreenContent() {
     useShallow((state) => ({
       feeds: state.feeds,
       additives: state.additives,
-      loading: state.loading,
-      setCurrentCompanyId: state.setCurrentCompanyId,
+      feedLoad: state.feedLoad,
+      additiveLoad: state.additiveLoad,
+      currentCompanyId: state.currentCompanyId,
+      retryInventory: state.retryInventory,
       initializeForCompany: state.initializeForCompany,
       getMetrics: state.getMetrics,
       getRecentTransactions: state.getRecentTransactions,
@@ -293,9 +298,8 @@ function FeedAdditivesScreenContent() {
 
   useEffect(() => {
     if (!company?.id) return;
-    setCurrentCompanyId(company.id, company.timeZone);
     return initializeForCompany(company.id, company.timeZone);
-  }, [company?.id, company?.timeZone, setCurrentCompanyId, initializeForCompany]);
+  }, [company?.id, company?.timeZone, initializeForCompany]);
 
   const getCategoryLabel = useCallback((category: string): string => {
     const map: Record<string, string> = { 'Starter': t.inventory.starter, 'Grower': t.inventory.grower, 'Finisher': t.inventory.finisher, 'Water Conditioner': t.inventory.waterConditioner, 'Probiotic': t.inventory.probiotic, 'Mineral': t.inventory.mineral, 'Vitamin': t.inventory.vitamin, 'Other': t.inventory.other };
@@ -856,15 +860,16 @@ function FeedAdditivesScreenContent() {
     );
   };
 
-  if (loading) {
-    return (
-      <SafeAreaView style={styles.container}>
-        <View style={styles.center}>
-          <Text style={styles.loadingText}>{t.inventory.loadingInventory}</Text>
-        </View>
-      </SafeAreaView>
-    );
-  }
+  const sameFarm = !!company?.id && currentCompanyId === company.id;
+  const feedKnown = feeds.length > 0 || feedLoad === 'ready';
+  const additiveKnown = additives.length > 0 || additiveLoad === 'ready';
+  const loads = activeTab === 'feed' ? [feedLoad] : activeTab === 'additive' ? [additiveLoad] : [feedLoad, additiveLoad];
+  const rowCount = activeTab === 'feed' ? feeds.length : activeTab === 'additive' ? additives.length : feeds.length + additives.length;
+  const list = useFarmListState(activeTab === 'dashboard' ? 'dashboard' : 'stock', sameFarm && rowCount > 0, {
+    ready: sameFarm && loads.every(load => load === 'ready'),
+    failed: sameFarm && loads.includes('failed'),
+    retry: retryInventory,
+  });
 
   const renderFormInput = (label: string, placeholder: string, value: string, onChange: (v: string) => void, options?: { keyboardType?: any; multiline?: boolean; required?: boolean }) => (
     <View style={styles.input}>
@@ -999,9 +1004,10 @@ function FeedAdditivesScreenContent() {
           </View>
         )}
 
+        {activeTab !== 'mix' && list.notice}
         {activeTab === 'mix' ? (
           <TreatmentMixesScreen embedded />
-        ) : activeTab === 'dashboard' ? (
+        ) : list.blocked ? list.placeholder : activeTab === 'dashboard' ? (
           <FlatList
             data={displayedRecentTransactions}
             keyExtractor={itemKeyExtractor}
@@ -1012,10 +1018,10 @@ function FeedAdditivesScreenContent() {
               <>
                 <View style={styles.metricsGrid}>
                   {[
-                    { label: t.inventory.feedStock, value: `${formatNumber(Math.round(metrics.totalFeedStock))} kg` },
-                    { label: t.inventory.additiveValue, value: formatCurrency(Math.round(metrics.totalAdditiveValue)) },
-                    { label: t.inventory.feedCost, value: formatCurrency(Math.round(metrics.totalFeedCost)) },
-                    { label: t.inventory.feedStockValue, value: formatCurrency(Math.round(metrics.feedStockValue)) },
+                    { label: t.inventory.feedStock, value: feedKnown ? `${formatNumber(Math.round(metrics.totalFeedStock))} kg` : '…' },
+                    { label: t.inventory.additiveValue, value: additiveKnown ? formatCurrency(Math.round(metrics.totalAdditiveValue)) : '…' },
+                    { label: t.inventory.feedCost, value: feedKnown ? formatCurrency(Math.round(metrics.totalFeedCost)) : '…' },
+                    { label: t.inventory.feedStockValue, value: feedKnown ? formatCurrency(Math.round(metrics.feedStockValue)) : '…' },
                   ].map((m, i) => (
                     <View key={i} style={styles.metricCard}>
                       <Text style={styles.metricLabel}>{m.label}</Text>

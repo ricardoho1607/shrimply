@@ -94,6 +94,7 @@ interface AssetStore {
   assets: Asset[];
   currentCompanyId: string | null;
   loading: boolean;
+  retryAssets?: () => void;
   error: string | null;
   unsubscribe: (() => void) | null;
   
@@ -351,34 +352,36 @@ export const useAssetStore = create<AssetStore>((set, get) => ({
     set({
       ...(switchingCompany ? { assets: [], currentCompanyId: companyId } : {}),
       loading: true,
+      retryAssets: undefined,
       error: null,
     });
 
-    if (userId) {
-      const cachedAssets = await loadOfflineCollectionWithMutations<Record<string, unknown> & { id: string }>(
-        userId,
-        companyId,
-        'assets',
-        ['assets'],
-      );
-      if (initializationVersion !== assetInitializationVersion) return () => undefined;
-      if (cachedAssets.length > 0) {
-        set({
-          assets: cachedAssets.map((asset) => firestoreToAsset(asset.id, asset)),
-          currentCompanyId: companyId,
-          loading: false,
-        });
-      }
-    }
-
-    if (initializationVersion !== assetInitializationVersion) return () => undefined;
-
     try {
+      if (userId) {
+        const cachedAssets = await loadOfflineCollectionWithMutations<Record<string, unknown> & { id: string }>(
+          userId,
+          companyId,
+          'assets',
+          ['assets'],
+        );
+        if (initializationVersion !== assetInitializationVersion) return () => undefined;
+        if (cachedAssets.length > 0) {
+          set({
+            assets: cachedAssets.map((asset) => firestoreToAsset(asset.id, asset)),
+            currentCompanyId: companyId,
+            loading: false,
+          });
+        }
+      }
+
+      if (initializationVersion !== assetInitializationVersion) return () => undefined;
+
       const assetsRef = collection(db, 'assets');
       const q = query(assetsRef, where('companyId', '==', companyId));
 
       // Set up real-time listener
-      const unsubscribeFn = onSnapshot(
+      let version = 0;
+      const watchAssets = () => onSnapshot(
         q,
         { includeMetadataChanges: true },
         (querySnapshot) => {
@@ -386,7 +389,8 @@ export const useAssetStore = create<AssetStore>((set, get) => ({
           querySnapshot.forEach((doc) => {
             remoteAssets.push(firestoreToAsset(doc.id, doc.data()));
           });
-          if (querySnapshot.metadata.fromCache && remoteAssets.length === 0 && get().assets.length > 0) return;
+          if ((querySnapshot.metadata.fromCache || querySnapshot.metadata.hasPendingWrites) && remoteAssets.length === 0) return;
+          const current = ++version;
           void (async () => {
             const assets = userId
               ? (await overlayOfflineMutations(
@@ -396,20 +400,25 @@ export const useAssetStore = create<AssetStore>((set, get) => ({
                 ['assets'],
               )).map((asset) => firestoreToAsset(asset.id, asset as unknown as Record<string, unknown>))
               : remoteAssets;
-            if (initializationVersion !== assetInitializationVersion) return;
-            set({ assets, currentCompanyId: companyId, loading: false });
+            if (initializationVersion !== assetInitializationVersion || current !== version) return;
+            set({ assets, currentCompanyId: companyId, loading: false, error: null });
             if (userId) await persistAssetCache(companyId, assets);
             console.log(`📦 Loaded ${assets.length} assets in real-time`);
           })().catch((error) => {
+            if (initializationVersion !== assetInitializationVersion || current !== version) return;
+            set({ error: 'Failed to load assets', loading: false });
             console.error('Failed to apply pending asset changes:', error);
           });
         },
         (error) => {
+          if (initializationVersion !== assetInitializationVersion) return;
+          version++;
           console.error('❌ Error in real-time listener:', error);
           set({ error: 'Failed to sync assets', loading: false });
         }
       );
 
+      let unsubscribeFn = watchAssets();
       if (initializationVersion !== assetInitializationVersion) {
         unsubscribeFn();
         return () => undefined;
@@ -427,7 +436,14 @@ export const useAssetStore = create<AssetStore>((set, get) => ({
           }),
         }));
       });
-      set({ unsubscribe: () => { stopUploads(); unsubscribeFn(); } });
+      const retryAssets = () => {
+        if (initializationVersion !== assetInitializationVersion) return;
+        version++;
+        unsubscribeFn();
+        set({ loading: true, error: null });
+        unsubscribeFn = watchAssets();
+      };
+      set({ retryAssets, unsubscribe: () => { stopUploads(); unsubscribeFn(); } });
       return makeRelease(companyId, userId);
     } catch (error) {
       if (initializationVersion === assetInitializationVersion) {
@@ -435,6 +451,7 @@ export const useAssetStore = create<AssetStore>((set, get) => ({
         activeAssetCompanyId = null;
         activeAssetUserId = undefined;
       }
+      if (initializationVersion !== assetInitializationVersion) return () => undefined;
       console.error('❌ Error initializing assets:', error);
       set({ error: 'Failed to load assets', loading: false });
       throw error;
@@ -819,6 +836,7 @@ export const useAssetStore = create<AssetStore>((set, get) => ({
       loading: false,
       error: null,
       unsubscribe: null,
+      retryAssets: undefined,
     });
   },
 }));

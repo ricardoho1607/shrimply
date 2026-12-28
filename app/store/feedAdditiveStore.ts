@@ -164,6 +164,9 @@ interface FeedAdditiveStore {
   feeds: Feed[];
   additives: Additive[];
   loading: boolean;
+  feedLoad: 'loading' | 'ready' | 'failed';
+  additiveLoad: 'loading' | 'ready' | 'failed';
+  retryInventory: () => void;
   currentCompanyId: string | null;
   currentTimeZone: string;
   initializeForCompany: (companyId: string, timeZone?: string) => () => void;
@@ -455,6 +458,9 @@ export const useFeedAdditiveStore = create<FeedAdditiveStore>((set, get) => ({
   feeds: [],
   additives: [],
   loading: false,
+  feedLoad: 'loading',
+  additiveLoad: 'loading',
+  retryInventory: () => {},
   currentCompanyId: null,
   currentTimeZone: resolveFarmTimeZone(),
 
@@ -472,6 +478,9 @@ export const useFeedAdditiveStore = create<FeedAdditiveStore>((set, get) => ({
       feeds: [],
       additives: [],
       loading: false,
+      feedLoad: 'loading',
+      additiveLoad: 'loading',
+      retryInventory: () => {},
       currentCompanyId: null,
       currentTimeZone: resolveFarmTimeZone(),
     });
@@ -521,6 +530,8 @@ export const useFeedAdditiveStore = create<FeedAdditiveStore>((set, get) => ({
       currentCompanyId: companyId,
       currentTimeZone: resolvedTimeZone,
       loading: true,
+      feedLoad: 'loading',
+      additiveLoad: 'loading',
     });
     let feedsLoaded = false;
     let additivesLoaded = false;
@@ -556,13 +567,13 @@ export const useFeedAdditiveStore = create<FeedAdditiveStore>((set, get) => ({
         set({
           ...(cachedFeeds.length > 0 && feedsSnapshotVersion === 0 ? { feeds: cachedFeeds } : {}),
           ...(cachedAdditives.length > 0 && additivesSnapshotVersion === 0 ? { additives: cachedAdditives } : {}),
-          loading: false,
+          ...(cachedFeeds.length || cachedAdditives.length ? { loading: false } : {}),
         });
-      });
+      }).catch(error => console.error('Unable to read inventory cache:', error));
     }
 
     const feedsRef = query(collection(db, 'companies', companyId, 'feeds'), where('companyId', '==', companyId));
-    listener.unsubscribeFeeds = onSnapshot(feedsRef, { includeMetadataChanges: true }, (snapshot) => {
+    const watchFeeds = () => onSnapshot(feedsRef, { includeMetadataChanges: true }, (snapshot) => {
       if (!listener.active) return;
       const remoteFeeds = snapshot.docs.map((d) => ({ id: d.id, ...(d.data() as any) })) as Feed[];
       if (snapshot.metadata.fromCache && remoteFeeds.length === 0) return;
@@ -572,23 +583,25 @@ export const useFeedAdditiveStore = create<FeedAdditiveStore>((set, get) => ({
           ? await overlayOfflineMutations(remoteFeeds, userId, companyId, ['companies', companyId, 'feeds'])
           : remoteFeeds;
         if (!listener.active || get().currentCompanyId !== companyId || snapshotVersion !== feedsSnapshotVersion) return;
-        set({ feeds });
+        set({ feeds, ...(!snapshot.metadata.fromCache && !snapshot.metadata.hasPendingWrites ? { feedLoad: 'ready' as const } : {}) });
         if (userId) await persistOfflineCollection(userId, companyId, 'inventory-feeds', feeds);
         feedsLoaded = true;
         if (feedsLoaded && additivesLoaded) set({ loading: false });
       })().catch((error) => {
         console.error('Failed to apply pending feed changes:', error);
-        if (listener.active && get().currentCompanyId === companyId && snapshotVersion === feedsSnapshotVersion) set({ feeds: remoteFeeds });
+        if (listener.active && get().currentCompanyId === companyId && snapshotVersion === feedsSnapshotVersion) set({ feeds: remoteFeeds, feedLoad: 'failed', loading: false });
       });
     }, (err) => {
       if (!listener.active) return;
+      feedsSnapshotVersion++;
+      set({ feedLoad: 'failed' });
       console.error('feeds snapshot error', err);
       feedsLoaded = true;
       if (feedsLoaded && additivesLoaded) set({ loading: false });
     });
 
     const additivesRef = query(collection(db, 'companies', companyId, 'additives'), where('companyId', '==', companyId));
-    listener.unsubscribeAdditives = onSnapshot(additivesRef, { includeMetadataChanges: true }, (snapshot) => {
+    const watchAdditives = () => onSnapshot(additivesRef, { includeMetadataChanges: true }, (snapshot) => {
       if (!listener.active) return;
       const remoteAdditives = snapshot.docs.map((d) => ({ id: d.id, ...(d.data() as any) })) as Additive[];
       if (snapshot.metadata.fromCache && remoteAdditives.length === 0) return;
@@ -598,20 +611,37 @@ export const useFeedAdditiveStore = create<FeedAdditiveStore>((set, get) => ({
           ? await overlayOfflineMutations(remoteAdditives, userId, companyId, ['companies', companyId, 'additives'])
           : remoteAdditives;
         if (!listener.active || get().currentCompanyId !== companyId || snapshotVersion !== additivesSnapshotVersion) return;
-        set({ additives });
+        set({ additives, ...(!snapshot.metadata.fromCache && !snapshot.metadata.hasPendingWrites ? { additiveLoad: 'ready' as const } : {}) });
         if (userId) await persistOfflineCollection(userId, companyId, 'inventory-additives', additives);
         additivesLoaded = true;
         if (feedsLoaded && additivesLoaded) set({ loading: false });
       })().catch((error) => {
         console.error('Failed to apply pending additive changes:', error);
-        if (listener.active && get().currentCompanyId === companyId && snapshotVersion === additivesSnapshotVersion) set({ additives: remoteAdditives });
+        if (listener.active && get().currentCompanyId === companyId && snapshotVersion === additivesSnapshotVersion) set({ additives: remoteAdditives, additiveLoad: 'failed', loading: false });
       });
     }, (err) => {
       if (!listener.active) return;
+      additivesSnapshotVersion++;
+      set({ additiveLoad: 'failed' });
       console.error('additives snapshot error', err);
       additivesLoaded = true;
       if (feedsLoaded && additivesLoaded) set({ loading: false });
     });
+
+    const retryInventory = () => {
+      if (!listener.active) return;
+      listener.unsubscribeFeeds();
+      listener.unsubscribeAdditives();
+      feedsSnapshotVersion++;
+      additivesSnapshotVersion++;
+      feedsLoaded = additivesLoaded = false;
+      set({ feedLoad: 'loading', additiveLoad: 'loading' });
+      listener.unsubscribeFeeds = watchFeeds();
+      listener.unsubscribeAdditives = watchAdditives();
+    };
+    set({ retryInventory });
+    listener.unsubscribeFeeds = watchFeeds();
+    listener.unsubscribeAdditives = watchAdditives();
 
     let released = false;
     return () => {

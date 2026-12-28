@@ -83,6 +83,13 @@ export function useSyncListeners(
 ) {
   const restoring = useRef<RestoreRequest | null>(null);
   const [isRestoring, setIsRestoring] = useState(false);
+  const [pondLoad, setPondLoad] = useState<'loading' | 'ready' | 'failed'>('loading');
+  const [attempt, setAttempt] = useState(0);
+  const retryPonds = useCallback(() => {
+    if (restoring.current) return;
+    setPondLoad('loading');
+    setAttempt(value => value + 1);
+  }, []);
   const [listenerOwner] = useState(createFirebaseSyncListenerOwner);
   const initialLoadComplete = useRef(false);
   const setupRealtimeListeners = useCallback((userId: string, companyId: string, restore?: RestoreRequest) => {
@@ -506,15 +513,21 @@ export function useSyncListeners(
               initialLoadComplete.current = true;
             }
 
+            if (!snapshot.metadata.fromCache && !snapshot.metadata.hasPendingWrites) setPondLoad('ready');
             setSyncStatus(prev => ({ ...prev, lastSync: new Date(), error: pendingChangesRef.current.length ? prev.error : undefined }));
           } catch (error) {
             restore?.reject(error);
+            if (!isActiveFarmIdentity() || version !== pondSnapshotVersion) return;
+            setPondLoad('failed');
             console.error('Error processing ponds snapshot:', error);
             setSyncStatus(prev => ({ ...prev, error: 'Error processing pond data' }));
           }
         },
         (error) => {
           restore?.reject(error);
+          if (!isActiveFarmIdentity()) return;
+          pondSnapshotVersion++;
+          setPondLoad('failed');
           console.error('Error listening to ponds:', error);
           setSyncStatus(prev => ({ ...prev, error: 'Unable to sync pond data' }));
         }
@@ -592,6 +605,7 @@ export function useSyncListeners(
       restore?.reject(error);
       active = false;
       newUnsubscribeCallbacks.splice(0).forEach((unsubscribe) => unsubscribe());
+      setPondLoad('failed');
       console.error('Error setting up Firebase listeners:', error);
       setSyncStatus(prev => ({ ...prev, error: 'Failed to connect to Firebase' }));
     }
@@ -621,7 +635,7 @@ export function useSyncListeners(
         if (__DEV__) console.log(`[FirebaseSync] cleanup company ${activeCompanyId}`);
       }
     };
-  }, [activeCompanyId, listenerOwner, pendingStorageReady, setupRealtimeListeners, user?.uid]);
+  }, [activeCompanyId, attempt, listenerOwner, pendingStorageReady, setupRealtimeListeners, user?.uid]);
 
   const manualRestore = useCallback(async () => {
     const companyId = activeCompanyId;
@@ -660,5 +674,5 @@ export function useSyncListeners(
     }
   }, [activeCompanyId, isOnlineRef, listenerOwner, pendingIdentityRef, pendingStorageKey, pendingStorageReady, setupRealtimeListeners, user?.uid]);
 
-  return { manualRestore, isRestoring };
+  return { manualRestore, isRestoring, pondLoad, retryPonds };
 }

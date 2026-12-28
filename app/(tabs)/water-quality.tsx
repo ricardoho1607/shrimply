@@ -1,3 +1,4 @@
+import { useFarmListState } from '../components/FarmListState';
 import { useShallow } from 'zustand/react/shallow';
 import { AppAlert as Alert } from '../../components/alerts/appAlert';
 import { filterPondRecordsForUser } from '../../shared/pondAssignments';
@@ -884,10 +885,22 @@ export default function WaterQualityScreen() {
     </View>
   ), [activeView, t.waterQuality.dailyLog, t.waterQuality.labReports]);
 
+  const list = useFarmListState('water', activePonds.length > 0);
+  if (list.blocked) {
+    return (
+      <View style={styles.container}>
+        <View style={styles.listHeader}>{waterQualityControls}</View>
+        {list.notice}
+        {list.placeholder}
+      </View>
+    );
+  }
+
   return (
     <>
       <StatusBar barStyle="dark-content" />
       <View style={styles.container}>
+        {list.notice}
         {activeView === 'daily' ? (
         enterpriseOwnerView ? (
           <EnterprisePondGrid

@@ -515,3 +515,21 @@ test('restore also finishes when the last server response contains no changes', 
   assert.ok(f.cacheFlushes.length > 0);
   close();
 });
+
+test('only confirmed pond results allow an empty dashboard, retry replaces failed listeners', async () => {
+  const { h, listeners, snapshot, close } = await restoreFixture();
+  const pond = listeners.find(l => l.name === 'ponds');
+  await listeners.find(l => l.name === 'cycles').next(snapshot(false));
+  await pond.next(snapshot(true));
+  assert.equal((await h.settle()).pondLoad, 'loading');
+  pond.error(new Error('lost access'));
+  assert.equal((await h.settle()).pondLoad, 'failed');
+  h.value.retryPonds();
+  await h.settle();
+  assert.equal(pond.active, false);
+  assert.equal(h.value.pondLoad, 'loading');
+  const current = listeners.find(l => l.active && l.name === 'ponds');
+  await current.next(snapshot(false));
+  assert.equal((await h.settle()).pondLoad, 'ready');
+  close();
+});

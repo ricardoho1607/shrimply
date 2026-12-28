@@ -1,3 +1,4 @@
+import { useFarmListState } from '../components/FarmListState';
 import { isFeedSupplementMix } from '../../shared/treatmentMix';
 import { useShallow } from 'zustand/react/shallow';
 import { AppAlert as Alert } from '../../components/alerts/appAlert';
@@ -331,10 +332,21 @@ export default function FeedManagementScreen() {
     [router],
   );
 
+  const list = useFarmListState('feed', activePonds.length > 0);
+  if (list.blocked) {
+    return (
+      <View style={styles.container}>
+        {list.notice}
+        {list.placeholder}
+      </View>
+    );
+  }
+
   return (
     <>
       <StatusBar barStyle="dark-content" />
       <View style={styles.container}>
+        {list.notice}
         {enterpriseOwnerView ? (
           <EnterprisePondGrid
             blocks={enterpriseBlocks.blocks}

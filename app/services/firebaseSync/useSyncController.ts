@@ -15,12 +15,12 @@ export function useFirebaseSyncController() {
   const syncPendingChangesRef = useRef<() => void>(() => undefined);
   const runtime = { user, company, activeCompanyId, activeUserId, setSyncStatus, isOnlineRef, syncPendingChangesRef };
   const queue = useSyncQueue(runtime);
-  const { manualRestore, isRestoring } = useSyncListeners(runtime, queue);
+  const { manualRestore, isRestoring, pondLoad, retryPonds } = useSyncListeners(runtime, queue);
   const commitChanges = useCallback((changes: PendingChange[]): Promise<CommitResult> => {
     if (!activeCompanyId || !user) return Promise.resolve({ processedIds: [], committedLegacyPonds: {} });
     return commitFarmChanges({ activeCompanyId, user, company }, changes);
   }, [activeCompanyId, user, company]);
   const syncPendingChanges = useSyncRetry(runtime, queue, commitChanges, syncStatus);
   const methods = useSyncMethods(queue, syncStatus, syncPendingChanges);
-  return useMemo(() => ({ ...methods, manualRestore, isRestoring }), [methods, manualRestore, isRestoring]);
+  return useMemo(() => ({ ...methods, manualRestore, isRestoring, pondLoad, retryPonds }), [methods, manualRestore, isRestoring, pondLoad, retryPonds]);
 }

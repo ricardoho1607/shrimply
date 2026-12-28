@@ -5,6 +5,7 @@ import {
 } from '../../../shared/offlineWorkspace';
 export interface SyncStatus {
   isOnline: boolean;
+  networkKnown?: boolean;
   isSyncing: boolean;
   lastSync?: Date;
   pendingChanges: number;

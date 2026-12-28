@@ -1,3 +1,4 @@
+import { useFarmListState } from '../../app/components/FarmListState';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { lazy, Suspense, useCallback, useRef } from 'react';
 import {
@@ -104,12 +105,16 @@ export default function PondManagementScreen() {
   const dataEntryModal = <PondDataEntryModal {...model} />;
   const dashboardModeSwitch = <PondDashboardModeSwitch {...model} />;
   const showEnterpriseDashboard = isEnterpriseFarm && canManageEnterpriseBlocks && dashboardMode === 'enterprise';
+  const hasRows = showEnterpriseDashboard
+    ? ponds.length > 0 || physicalPonds.length > 0
+    : cycleFilter === 'inactive' ? idlePhysicalPonds.length > 0 : visiblePonds.length > 0;
+  const list = useFarmListState('ponds', hasRows);
   const cycleMeta = currentCyclePonds.length > 0
     ? `${currentCyclePonds.length} ${t.farmCycle.ponds} · ${currentCycleStatus.toUpperCase()}`
     : t.farmCycle.noActiveCycle;
   const topBar = (
     <FarmTopBar>
-      {!showEnterpriseDashboard && (
+      {!showEnterpriseDashboard && !list.blocked && (
         <TouchableOpacity
           onPress={() => {
             if (!cycleManagerExpanded) pondList.current?.scrollToOffset({ offset: 0, animated: true });
@@ -133,10 +138,20 @@ export default function PondManagementScreen() {
       )}
     </FarmTopBar>
   );
+  if (list.blocked && (showEnterpriseDashboard || (!ponds.length && !physicalPonds.length))) {
+    return (
+      <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
+        {topBar}
+        {list.notice}
+        {list.placeholder}
+      </SafeAreaView>
+    );
+  }
   if (showEnterpriseDashboard) {
     return (
       <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
         {topBar}
+        {list.notice}
         <Suspense fallback={<ActivityIndicator />}>
           <EnterpriseDashboard
             ponds={ponds}
@@ -279,6 +294,7 @@ export default function PondManagementScreen() {
       <StatusBar barStyle="dark-content" />
       <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
         {topBar}
+        {list.notice}
         <FlatList
           ref={pondList}
           style={farmEdgeStyles.underHeaderScroll}
@@ -333,6 +349,7 @@ export default function PondManagementScreen() {
             </>
           )}
           ListEmptyComponent={
+            list.blocked ? list.placeholder ?? undefined :
             cycleFilter === 'inactive' && idlePhysicalPonds.length > 0 ? undefined :
               <View style={styles.emptyState}>
                 <Text style={styles.emptyTitle}>{t.home.noPondsYet}</Text>

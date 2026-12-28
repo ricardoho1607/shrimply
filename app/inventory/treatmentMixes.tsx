@@ -1,3 +1,4 @@
+import { useFarmListState } from '../components/FarmListState';
 import { FARM_HEADER_OVERLAP, farmEdgeStyles } from '../components/FarmEdgeGradient';
 import FarmModalBackdrop from '../components/FarmModalBackdrop';
 import FarmFormActions from '../components/FarmFormActions';
@@ -46,15 +47,19 @@ export default function TreatmentMixesScreen({ embedded = false }: { embedded?: 
   const [mixType, setMixType] = useState<'treatment' | 'feed'>('treatment');
   const {
     additives: rawAdditives,
-    setCurrentCompanyId,
+    feeds, feedLoad, additiveLoad, currentCompanyId, retryInventory,
     initializeForCompany,
     createTreatmentMix,
     makeTreatmentMixBatch,
-    useTreatmentMix,
+    useTreatmentMix: applyTreatmentMix,
   } = useFeedAdditiveStore(
     useShallow((state) => ({
       additives: state.additives,
-      setCurrentCompanyId: state.setCurrentCompanyId,
+      feeds: state.feeds,
+      feedLoad: state.feedLoad,
+      additiveLoad: state.additiveLoad,
+      currentCompanyId: state.currentCompanyId,
+      retryInventory: state.retryInventory,
       initializeForCompany: state.initializeForCompany,
       createTreatmentMix: state.createTreatmentMix,
       makeTreatmentMixBatch: state.makeTreatmentMixBatch,
@@ -75,9 +80,8 @@ export default function TreatmentMixesScreen({ embedded = false }: { embedded?: 
 
   useEffect(() => {
     if (!company?.id || embedded) return;
-    setCurrentCompanyId(company.id, company.timeZone);
     return initializeForCompany(company.id, company.timeZone);
-  }, [company?.id, company?.timeZone, embedded, setCurrentCompanyId, initializeForCompany]);
+  }, [company?.id, company?.timeZone, embedded, initializeForCompany]);
 
   const additives = useMemo(
     () => rawAdditives.filter((item) => item.inventoryKind !== 'treatmentMix' && !item.archived),
@@ -87,6 +91,14 @@ export default function TreatmentMixesScreen({ embedded = false }: { embedded?: 
     () => rawAdditives.filter((item) => item.inventoryKind === 'treatmentMix' && !item.archived),
     [rawAdditives],
   );
+  const sameFarm = !!company?.id && currentCompanyId === company.id;
+  const load = mixType === 'feed' ? feedLoad : additiveLoad;
+  const hasMixes = mixType === 'feed' ? feeds.some(item => item.inventoryKind === 'feedMix' && !item.archived) : mixes.length > 0;
+  const list = useFarmListState('stock', sameFarm && hasMixes, {
+    ready: sameFarm && load === 'ready',
+    failed: sameFarm && load === 'failed',
+    retry: retryInventory,
+  });
   const activePonds = useMemo(() => ponds.filter(isPondCycleActive), [ponds]);
   const selectedPond = activePonds.find((pond) => pond.id === pondId);
   const dose = useMemo(() => {
@@ -174,7 +186,7 @@ export default function TreatmentMixesScreen({ embedded = false }: { embedded?: 
     if (!save.acquire()) return;
     setSaving(true);
     try {
-      const result = await useTreatmentMix(
+      const result = await applyTreatmentMix(
         selectedMix.id,
         { id: selectedPond.id, name: selectedPond.pondName, areaM2: selectedPond.pondArea },
         parsedPpm,
@@ -228,7 +240,8 @@ export default function TreatmentMixesScreen({ embedded = false }: { embedded?: 
             { value: 'feed', label: feedMixCopy[currentLanguage].title },
           ]} />
         </View>
-        {mixType === 'feed' ? <FeedMixStock /> : mixes.length === 0 ? (
+        {list.notice}
+        {list.blocked ? list.placeholder : mixType === 'feed' ? <FeedMixStock /> : mixes.length === 0 ? (
           <View style={styles.empty}>
             <Text style={styles.emptyTitle}>{mixT.noMixes}</Text>
             <Text style={styles.emptyText}>{mixT.emptyDescription}</Text>

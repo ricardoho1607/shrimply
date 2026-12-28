@@ -158,7 +158,7 @@ export function useSyncRetry(runtime: SyncRuntime, queue: SyncQueue, commitChang
       const wasOnline = isOnlineRef.current;
       const isOnline = isUsableNetworkState(state);
       isOnlineRef.current = isOnline;
-      setSyncStatus(prev => ({ ...prev, isOnline }));
+      setSyncStatus(prev => ({ ...prev, isOnline, networkKnown: true }));
 
       if (!isOnline) {
         clearRetryTimer();
