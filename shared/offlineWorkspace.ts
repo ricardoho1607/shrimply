@@ -687,12 +687,66 @@ export const applyPendingHarvestChanges = <T extends { id: string }>(
   return Array.from(merged.values());
 };
 
+// Only replace entries in the replay's private array. The source ponds and records
+// may still be shared with the cache or with a pending pond create.
+const applyObservation = (pond: any, change: PendingFarmChange) => {
+  const sampling = change.type === 'sampling';
+  const field = sampling ? 'samplings' : 'mortalityRecords';
+  const id = sampling ? change.samplingId : change.recordId;
+  const records = [...(pond[field] || [])];
+  if (change.action === 'delete') {
+    return { ...pond, [field]: records.filter((record) => record.id !== id) };
+  }
+  const index = records.findIndex((record) => record.id === id);
+  if (index >= 0) records[index] = change.data;
+  else records.push(change.data);
+  return { ...pond, [field]: records };
+};
+
+const createObservationReplay = () => {
+  let positions: Map<string, number[]> | undefined;
+  let observationCount = 0;
+  return (ponds: any[], change: PendingFarmChange) => {
+    if (change.type !== 'sampling' && change.type !== 'mortality') {
+      // Other operations can add, remove or replace ponds.
+      positions = undefined;
+      observationCount = 0;
+      return false;
+    }
+    if (!change.pondId) return true;
+
+    // Building the index costs roughly a dozen scans on a large farm.
+    observationCount++;
+    if (observationCount <= 12) {
+      ponds.forEach((pond, index) => {
+        if (pond.id === change.pondId) ponds[index] = applyObservation(pond, change);
+      });
+      return true;
+    }
+    if (!positions) {
+      positions = new Map();
+      for (let i = 0; i < ponds.length; i++) {
+        const id = ponds[i].id;
+        const matches = positions.get(id);
+        if (matches) matches.push(i);
+        else positions.set(id, [i]);
+      }
+    }
+    for (const index of positions.get(change.pondId) || []) {
+      ponds[index] = applyObservation(ponds[index], change);
+    }
+    return true;
+  };
+};
+
 export const applyPendingPondChanges = (
   serverPonds: any[],
   changes: PendingFarmChange[],
 ): any[] => {
   let ponds = [...serverPonds];
+  const replayObservation = createObservationReplay();
   sortPendingChanges(changes.flatMap(expandHarvestOperationChange)).forEach((change) => {
+    if (replayObservation(ponds, change)) return;
     if (change.type === 'pond') {
       const pond = change.data;
       if (!pond?.id) return;
@@ -706,36 +760,6 @@ export const applyPendingPondChanges = (
           ponds.push(pond);
         }
       }
-      return;
-    }
-    if (change.type === 'sampling' && change.pondId) {
-      ponds = ponds.map((pond) => {
-        if (pond.id !== change.pondId) return pond;
-        let samplings = [...(pond.samplings || [])];
-        if (change.action === 'delete') {
-          samplings = samplings.filter((sampling) => sampling.id !== change.samplingId);
-        } else {
-          const index = samplings.findIndex((sampling) => sampling.id === change.samplingId);
-          if (index >= 0) samplings[index] = change.data;
-          else samplings.push(change.data);
-        }
-        return { ...pond, samplings };
-      });
-      return;
-    }
-    if (change.type === 'mortality' && change.pondId) {
-      ponds = ponds.map((pond) => {
-        if (pond.id !== change.pondId) return pond;
-        let records = [...(pond.mortalityRecords || [])];
-        if (change.action === 'delete') {
-          records = records.filter((record) => record.id !== change.recordId);
-        } else {
-          const index = records.findIndex((record) => record.id === change.recordId);
-          if (index >= 0) records[index] = change.data;
-          else records.push(change.data);
-        }
-        return { ...pond, mortalityRecords: records };
-      });
       return;
     }
     if (change.type === 'harvest') {
@@ -841,7 +865,9 @@ export const replayPendingFarmState = (
   let cycles = [...state.cycles];
   let harvestRecords = [...state.harvestRecords];
 
+  const replayObservation = createObservationReplay();
   sortPendingChanges(changes.flatMap(expandHarvestOperationChange)).forEach((change) => {
+    if (replayObservation(ponds, change)) return;
     if (change.type === 'pond') {
       const pond = change.data;
       if (!pond?.id) return;
@@ -876,36 +902,6 @@ export const replayPendingFarmState = (
         if (existingIndex >= 0) cycles[existingIndex] = { ...cycles[existingIndex], ...cycle };
         else cycles.push(cycle);
       }
-      return;
-    }
-    if (change.type === 'sampling' && change.pondId) {
-      ponds = ponds.map((pond) => {
-        if (pond.id !== change.pondId) return pond;
-        let samplings = [...(pond.samplings || [])];
-        if (change.action === 'delete') {
-          samplings = samplings.filter((sampling) => sampling.id !== change.samplingId);
-        } else {
-          const index = samplings.findIndex((sampling) => sampling.id === change.samplingId);
-          if (index >= 0) samplings[index] = change.data;
-          else samplings.push(change.data);
-        }
-        return { ...pond, samplings };
-      });
-      return;
-    }
-    if (change.type === 'mortality' && change.pondId) {
-      ponds = ponds.map((pond) => {
-        if (pond.id !== change.pondId) return pond;
-        let records = [...(pond.mortalityRecords || [])];
-        if (change.action === 'delete') {
-          records = records.filter((record) => record.id !== change.recordId);
-        } else {
-          const index = records.findIndex((record) => record.id === change.recordId);
-          if (index >= 0) records[index] = change.data;
-          else records.push(change.data);
-        }
-        return { ...pond, mortalityRecords: records };
-      });
       return;
     }
     if (change.type === 'harvest') {
