@@ -92,6 +92,41 @@ test('mobile persists a four-pond plan and leaves the old cycle untouched', asyn
   assert.equal(writes.length, 0);
 });
 
+test('stocking keeps duplicate physical rows in order and respects legacy run links', () => {
+  const cycle = { ...oldCycle, plannedPondIds: ['prev', 'dup', 'dup', 'name', 'pointer', 'active'] };
+  const rows = [
+    { id: 'dup', blockId: 'C', pondName: 'First' },
+    { id: 'name', blockId: 'C', pondName: 'Second' },
+    { id: 'prev', blockId: 'C' },
+    { id: 'pointer', blockId: 'C', activePondId: 'missing' },
+    { id: 'active', blockId: 'C', status: 'active' },
+    { id: 'dup', blockId: 'C', pondName: 'Third' },
+  ];
+  const runs = [
+    { id: '1', blockId: 'D', pondName: 'First' },
+    { id: '2', blockId: 'C', pondName: ' SECOND ' },
+    { id: '3', cycleId: cycle.id, cycleStatus: 'ended', previousCyclePondId: 'prev' },
+    { id: '4', cycleId: 'other', cycleStatus: 'ended', physicalPondId: 'dup' },
+  ];
+  assert.deepEqual(availability.getUnstartedPondsForStocking(cycle, rows, runs), [rows[0], rows[5]]);
+});
+
+test('mobile rechecks newly synced runs after a dropped cycle update', async () => {
+  const plan = { ...oldCycle, id: 'plan', plannedPondIds: ['c5'] };
+  const state = { cycles: [plan], physicalPonds, ponds };
+  let attempts = 0;
+  const save = loadCallback('features/pond-management/usePondManagementEnterpriseActions.ts', 'handleSaveEnterpriseProductionCycle', {
+    ...domain, ...availability, ...setup, usePondStore: { getState: () => state },
+    updateFarmCycle: async () => { attempts += 1; throw new Error('offline'); },
+    addPond: async () => assert.fail('No pond write after a failed update'),
+  });
+  const input = { cycle: plan, block, ponds: [{ pond: physicalPonds[4], stockingDate: '2026-10-01' }] };
+  await assert.rejects(save(input), /offline/);
+  state.ponds = [...ponds, { id: 'synced', cycleId: 'other', previousCyclePondId: 'c5', cycleStatus: 'active' }];
+  await assert.rejects(save(input), /no longer available/);
+  assert.equal(attempts, 1);
+});
+
 test('mobile rechecks reservations on every save and only continues an open plan', async () => {
   const plan = { ...oldCycle, id: 'plan', status: 'planning', plannedPondIds: ['c5'] };
   const state = { cycles: [], physicalPonds, ponds };
@@ -457,6 +492,7 @@ test('buildEnterpriseCycleAvailability matches enterpriseCycles reference 100% a
   // Verify per-cycle unstarted ponds match reference 100% including order and closed/non-open cycle fallback
   for (const cycle of [...testOpenCycles, closedEditingCycle, { id: 'c-not-in-open', cycleName: 'Late', status: 'closed', blockIds: ['B6'], plannedPondIds: ['p6-a'] }]) {
     const refUnstarted = domain.getEnterpriseCycleUnstartedPonds(cycle, testPhysicalPonds, testPonds);
+    assert.deepEqual(availability.getUnstartedPondsForStocking(cycle, testPhysicalPonds, testPonds), refUnstarted);
     assert.deepEqual(
       computed.getUnstartedPondsForCycle(cycle).map((p) => p.id),
       refUnstarted.map((p) => p.id),
