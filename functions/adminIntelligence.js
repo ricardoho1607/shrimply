@@ -42,6 +42,17 @@ const safeSnapshot = async (promise, label) => {
   }
 };
 
+const safeCompanyCount = async (companyRef, label) => {
+  if (!companyRef) return { size: 0, available: false };
+  try {
+    const snapshot = await companyRef.collection(label).count().get();
+    return { size: snapshot.data().count, available: true };
+  } catch (error) {
+    console.warn(`Admin intelligence skipped ${label}:`, error.message);
+    return { size: 0, available: false };
+  }
+};
+
 const locationParts = (company) => {
   const location = company?.primaryLocation;
   if (typeof location === "string") return { region: "Unavailable", country: "Unavailable", display: location };
@@ -389,10 +400,10 @@ const createAccountHandler = (admin) => onCall({ timeoutSeconds: 60, memory: "51
   const [ponds, harvests, feeds, additives, expenses, revenues, activity, payments, labReports, diseaseReports, adminEvents, securityEvents] = await Promise.all([
     companyRef ? safeSnapshot(companyRef.collection("ponds").get(), "ponds") : { docs: [], size: 0 },
     companyRef ? safeSnapshot(companyRef.collection("harvestRecords").get(), "harvestRecords") : { docs: [], size: 0 },
-    companyRef ? safeSnapshot(companyRef.collection("feeds").get(), "feeds") : { docs: [], size: 0 },
-    companyRef ? safeSnapshot(companyRef.collection("additives").get(), "additives") : { docs: [], size: 0 },
-    companyRef ? safeSnapshot(companyRef.collection("expenses").get(), "expenses") : { docs: [], size: 0 },
-    companyRef ? safeSnapshot(companyRef.collection("revenues").get(), "revenues") : { docs: [], size: 0 },
+    safeCompanyCount(companyRef, "feeds"),
+    safeCompanyCount(companyRef, "additives"),
+    safeCompanyCount(companyRef, "expenses"),
+    safeCompanyCount(companyRef, "revenues"),
     companyRef ? safeSnapshot(companyRef.collection("userActivitySessions").where("userId", "==", userId).limit(100).get(), "userActivitySessions") : { docs: [], size: 0 },
     companyRef ? safeSnapshot(companyRef.collection("billingPayments").limit(50).get(), "billingPayments") : { docs: [], size: 0 },
     companyRef ? safeSnapshot(companyRef.collection("labReports").limit(50).get(), "labReports") : { docs: [], size: 0 },
