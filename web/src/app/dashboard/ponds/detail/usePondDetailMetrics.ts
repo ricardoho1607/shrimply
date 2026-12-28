@@ -7,6 +7,7 @@ import {
   getSamplingMbw,
   isBaselineSampling
 } from "../../../../../../shared/pondCalculations";
+import type { Sampling } from './PondDetailModel';
 import type { usePondDetailState } from './usePondDetailState';
 type Context = Pick<ReturnType<typeof usePondDetailState>,
   'pond'
@@ -14,6 +15,33 @@ type Context = Pick<ReturnType<typeof usePondDetailState>,
   | 'operationalToday'
   | 'today'
   | 'copy'>;
+const newestFirst = (a: Sampling, b: Sampling) =>
+  new Date(b.date || '').getTime() - new Date(a.date || '').getTime();
+
+function createSamplingLookup(pond: Context['pond']) {
+  // Build once per render, only when a mortality record lacks its own weight.
+  let samples: Sampling[] | undefined;
+  let hasInvalidDate = false;
+  return (dateStr?: string) => {
+    if (!pond || !dateStr) return 0;
+    if (!samples) {
+      samples = (pond.samplings || []).filter((s) => !isBaselineSampling(s) && getSamplingMbw(s) > 0);
+      hasInvalidDate = samples.some((s) => Number.isNaN(new Date(s.date || '').getTime()));
+      if (!hasInvalidDate) samples.sort(newestFirst);
+    }
+
+    // An invalid date makes the comparator return NaN, so filtering must precede sorting.
+    const eligible = (s: Sampling) => (s.date || '') <= dateStr;
+    const sample = hasInvalidDate
+      ? samples.filter(eligible).sort(newestFirst)[0]
+      : samples.find(eligible);
+    if (sample) return getSamplingMbw(sample);
+    const baseline = (pond.samplings || []).find(isBaselineSampling);
+    if (baseline && getSamplingMbw(baseline) > 0) return getSamplingMbw(baseline);
+    return Number(pond.initialWeight || 0.5);
+  };
+}
+
 export function usePondDetailMetrics(context: Context) {
   const { pond, company, operationalToday, today, copy } = context;
   const metrics = useMemo(() => {
@@ -61,16 +89,7 @@ export function usePondDetailMetrics(context: Context) {
       .sort((a, b) => new Date(b.date || '').getTime() - new Date(a.date || '').getTime());
   }, [pond]);
 
-  const getSamplingMbwAtDate = (dateStr?: string) => {
-    if (!pond || !dateStr) return 0;
-    const validSamplings = (pond.samplings || [])
-      .filter((s) => !isBaselineSampling(s) && getSamplingMbw(s) > 0 && (s.date || '') <= dateStr)
-      .sort((a, b) => new Date(b.date || '').getTime() - new Date(a.date || '').getTime());
-    if (validSamplings.length > 0) return getSamplingMbw(validSamplings[0]);
-    const baseline = (pond.samplings || []).find(isBaselineSampling);
-    if (baseline && getSamplingMbw(baseline) > 0) return getSamplingMbw(baseline);
-    return Number(pond.initialWeight || 0.5);
-  };
+  const getSamplingMbwAtDate = createSamplingLookup(pond);
 
   const latestLabStatus = pond?.latestLabStatus;
 
