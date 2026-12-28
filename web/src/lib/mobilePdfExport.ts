@@ -10,6 +10,48 @@ interface Html2PdfWorker {
 
 type Html2PdfFactory = () => Html2PdfWorker;
 
+// jsPDF 4.2.1 dispatches addImage through this.processRGBA synchronously.
+// Keep its page placement and resource handling, but supply the already
+// deflated RGB stream for this call only. Recheck the hook on upgrades.
+const preparePage = async (pdf: import('jspdf').jsPDF, canvas: HTMLCanvasElement) => {
+  if (typeof CompressionStream !== 'function' || !('processRGBA' in pdf)
+    || typeof pdf.processRGBA !== 'function') return null;
+
+  try {
+    const { width, height } = canvas;
+    const pixels = canvas.getContext('2d')?.getImageData(0, 0, width, height);
+    if (!pixels) return null;
+    const { data } = pixels;
+    const rgb = new Uint8Array(width * height * 3);
+    for (let i = 0, j = 0; i < data.length; i += 4) {
+      if (data[i + 3] !== 255) return null;
+      rgb[j++] = data[i];
+      rgb[j++] = data[i + 1];
+      rgb[j++] = data[i + 2];
+    }
+
+    const stream = new Blob([rgb]).stream().pipeThrough(new CompressionStream('deflate'));
+    const bytes = new Uint8Array(await new Response(stream).arrayBuffer());
+    const chunks: string[] = [];
+    for (let i = 0; i < bytes.length; i += 8192) {
+      chunks.push(String.fromCharCode(...bytes.subarray(i, i + 8192)));
+    }
+    const compressed = chunks.join('');
+    const page: import('jspdf').jsPDF = Object.create(pdf, {
+      processRGBA: {
+        value: (_pixels: ImageData, index: number, alias: string) => ({
+          index, alias, width, height, data: compressed,
+          colorSpace: 'DeviceRGB', bitsPerComponent: 8, filter: 'FlateDecode',
+        }),
+      },
+    });
+    return { page, pixels };
+  } catch {
+    // Canvas readback or native compression failed before any PDF writes.
+    return null;
+  }
+};
+
 const assetCache = new Map<string, Promise<string>>();
 
 const assetToBase64 = (url: string): Promise<string> => {
@@ -117,9 +159,14 @@ export const downloadMobilePdf = async ({
         const canvas = await html2canvas(page, { scale: 3, useCORS: true, backgroundColor: '#fff', width: pageWidth, height: pageHeight, windowWidth: pageWidth });
         try {
           if (index) pdf.addPage([physicalWidth, physicalHeight], orientation);
-          pdf.addImage(canvas.toDataURL('image/png'), 'PNG', 0, 0, physicalWidth, physicalHeight);
+          const prepared = compress && jsPDF.version === '4.2.1' && await preparePage(pdf, canvas);
+          if (prepared) {
+            prepared.page.addImage(prepared.pixels, 'RGBA', 0, 0, physicalWidth, physicalHeight, `page-${index}`);
+          } else {
+            pdf.addImage(canvas.toDataURL('image/png'), 'PNG', 0, 0, physicalWidth, physicalHeight);
+          }
         } finally {
-          // jsPDF has consumed the PNG synchronously. Release the large 3x
+          // jsPDF has consumed the image synchronously. Release the large 3x
           // bitmap before rendering the next page, including on export errors.
           canvas.width = 0;
           canvas.height = 0;
