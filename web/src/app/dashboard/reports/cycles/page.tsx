@@ -35,6 +35,7 @@ import { downloadMobilePdf, loadMobilePdfBrandAssets } from '@/lib/mobilePdfExpo
 import { useFarmPermissions } from '@/hooks/useFarmPermissions';
 import styles from './CycleReports.module.css';
 
+import { buildCycleArchiveRows } from '../../../../../../shared/cycleArchive';
 import { getReportableCycles } from '../../../../../../shared/cycleReportAvailability';
 
 type TabKey = 'overview' | 'ponds' | 'costs';
@@ -196,9 +197,7 @@ function CycleReportsContent() {
           </div>
         ) : (
           <div className={styles.archiveList}>
-            {reportableCycles.map((cycle) => {
-              const cyclePonds = ponds.filter((pond) => pond.cycleId === cycle.id);
-              const harvestedKg = cyclePonds.reduce((sum, pond) => sum + Number(pond.totalHarvestedBiomass || 0), 0);
+            {buildCycleArchiveRows(reportableCycles, ponds, Number).map(({ cycle, pondCount, harvestedKg }) => {
               return (
                 <Link key={cycle.id} href={`/dashboard/reports/cycles?cycleId=${encodeURIComponent(cycle.id)}`} className={styles.archiveCard}>
                   <span className={styles.archiveIcon}><FileText size={21} /></span>
@@ -206,7 +205,7 @@ function CycleReportsContent() {
                     <strong>{cycle.cycleName}{cycle.status !== 'closed' ? ` · ${t.cycleReport.interimLabel}` : ''}</strong>
                     <span>{t.cycleReport.archiveMeta
                       .replace('{{date}}', (cycle.status === 'closed' ? formatDate(cycle.closedAt || cycle.stockingEndDate) : t.cycleReport.interimLabel))
-                      .replace('{{pondCount}}', String(cyclePonds.length))
+                      .replace('{{pondCount}}', String(pondCount))
                       .replace('{{harvestedKg}}', formatNumber(harvestedKg))}</span>
                   </span>
                   <ChevronRight size={20} color="#6B8090" />
