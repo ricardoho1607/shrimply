@@ -479,3 +479,70 @@ test('deferred H1 cache acknowledgement retains H2 enqueued while cache write is
   assert.deepEqual(liveQueue.map((change) => change.id), ['op-h2']);
   assert.deepEqual(durableQueue.map((change) => change.id), ['op-h2']);
 });
+
+test('observation replay keeps duplicate ponds, record order and shared inputs intact on reconnect', () => {
+  const original = { id: 's', mbw: 1 };
+  const duplicate = { id: 's', mbw: 2 };
+  const untouched = { id: 'other' };
+  const ponds = [
+    { id: 'p', samplings: [original, duplicate], mortalityRecords: [{ id: 'm' }, { id: 'm' }] },
+    untouched,
+    { id: 'p', samplings: [original] },
+  ];
+  const updated = { id: 's', mbw: 3 };
+  const changes: PendingFarmChange[] = [
+    ...Array.from({ length: 20 }, (_, i): PendingFarmChange => ({
+      id: String(i), type: 'sampling', action: 'create', timestamp: i, pondId: 'missing',
+      samplingId: 's', data: original,
+    })),
+    { id: 'edit', type: 'sampling', action: 'update', timestamp: 21, pondId: 'p', samplingId: 's', data: updated },
+    { id: 'remove', type: 'mortality', action: 'delete', timestamp: 22, pondId: 'p', recordId: 'm', data: null },
+  ];
+  const before = structuredClone({ ponds, changes });
+  const farm = { ponds, physicalPonds: [], cycles: [], harvestRecords: [] };
+  const replayed = replayPendingFarmState(farm, changes);
+  for (const result of [
+    applyPendingPondChanges(ponds, changes), replayed.ponds,
+    replayPendingFarmState(replayed, changes).ponds,
+  ]) {
+    assert.equal(result[1], untouched);
+    assert.equal(result[0].samplings[1], duplicate);
+    assert.deepEqual(result, [
+      { id: 'p', samplings: [updated, duplicate], mortalityRecords: [] },
+      untouched,
+      { id: 'p', samplings: [updated], mortalityRecords: [] },
+    ]);
+  }
+  assert.deepEqual({ ponds, changes }, before);
+});
+
+test('observation replay follows shifted positions and a re-added pond across harvest', () => {
+  const ponds = [{ id: 'a' }, { id: 'b', initialPopulation: 10000 }];
+  const changes: PendingFarmChange[] = [];
+  const recordDeaths = (pondId: string, prefix: string) => {
+    for (let i = 0; i < 20; i++) {
+      const id = prefix + i;
+      changes.push({ id, type: 'mortality', action: 'create', timestamp: changes.length, pondId, recordId: id, data: { id } });
+    }
+  };
+  recordDeaths('a', 'old');
+  changes.push({ id: 'delete', type: 'pond', action: 'delete', timestamp: changes.length, data: { id: 'a' } });
+  recordDeaths('b', 'before');
+  const added = { id: 'a' };
+  changes.push({ id: 'add', type: 'pond', action: 'create', timestamp: changes.length, data: added });
+  recordDeaths('a', 'new');
+  changes.push({
+    id: 'harvest', type: 'harvest', action: 'create', timestamp: changes.length,
+    data: { id: 'h', date: '2026-09-27', ponds: [{ pondId: 'b', biomass: '5', size: '100', price: '10' }] },
+  });
+  recordDeaths('b', 'after');
+  const farm = { ponds, physicalPonds: [], cycles: [], harvestRecords: [] };
+  const records = (prefix: string) => Array.from({ length: 20 }, (_, i) => ({ id: prefix + i }));
+  for (const result of [applyPendingPondChanges(ponds, changes), replayPendingFarmState(farm, changes).ponds]) {
+    assert.deepEqual(result.map((pond) => pond.id), ['b', 'a']);
+    assert.deepEqual(result[0].mortalityRecords, [...records('before'), ...records('after')]);
+    assert.equal(result[0].totalHarvestedBiomass, 5);
+    assert.deepEqual(result[1].mortalityRecords, records('new'));
+  }
+  assert.deepEqual(added, { id: 'a' });
+});

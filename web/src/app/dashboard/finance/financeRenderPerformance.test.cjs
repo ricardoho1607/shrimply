@@ -477,3 +477,48 @@ test('FinancialReportsPage memoizes scopeExpenseRecords and filteredExpenses acr
   assert.equal(third.filteredExpenses.length, 1);
   assert.equal(scopeCalls, 2);
 });
+
+for (const screen of ['../reports/financial/page.tsx', '../../../../../app/financial-reports.tsx']) {
+  test(screen + ' reuses pond totals only for inventory edits', () => {
+    const { prepareProfitLoss } = require('../../../../../shared/financeReports.ts');
+    const source = fs.readFileSync(path.resolve(__dirname, screen), 'utf8');
+    const start = source.indexOf('  const cogsInput =');
+    const end = source.indexOf('  const cogs = pl;', start);
+    assert.ok(start >= 0 && end > start);
+    const runtime = createStatefulMemoRuntime();
+    const date = '2026-03-10';
+    const env = {
+      useMemo: runtime.useMemo, prepareProfitLoss, normalizeCategory: value => value,
+      ponds: [{ id: 'p1', pondName: 'P1', cycleId: 'c1' }],
+      cycles: [{ id: 'c1', cycleName: 'First' }], cycleScope: 'all', copy: text => text,
+      expenses: [], revenues: [{ date, pondId: 'p1', amount: 100 }],
+      harvests: [], harvestRecords: [], feeds: [], additives: [],
+      company: { timeZone: 'Asia/Jakarta' },
+      dateRange: { startDateKey: '2026-01-01', endDateKey: '2026-12-31' },
+      openingInventory: 0, closingInventory: 0,
+    };
+    const block = new Function(...Object.keys(env),
+      'const { startDateKey: cogsStartDateKey, endDateKey: cogsEndDateKey } = dateRange;\n'
+      + source.slice(start, end) + '\nreturn pl;');
+    function render(changes) {
+      Object.assign(env, changes);
+      runtime.beginRender();
+      return block(...Object.values(env));
+    }
+    const first = render();
+    const opening = render({ openingInventory: 12 });
+    assert.equal(opening.details, first.details);
+    assert.equal(opening.netProfit, 88);
+    const closing = render({ closingInventory: 15 });
+    assert.equal(closing.details, first.details);
+    assert.equal(closing.netProfit, 103);
+    assert.deepEqual(render({ openingInventory: 0, closingInventory: 0 }), first);
+    if (screen.includes('page.tsx')) {
+      assert.equal(render({ copy: () => 'Semua siklus' }).details.scopeLabel, 'Semua siklus');
+    }
+    assert.equal(render({ feeds: [{ usageHistory: [{ date, pondId: 'p1', totalCost: 20 }] }] }).netProfit, 80);
+    assert.equal(render({ revenues: [{ date, pondId: 'p1', amount: 120 }] }).netProfit, 100);
+    assert.equal(render({ cycleScope: 'c1' }).details.scopeLabel, 'First');
+    assert.equal(render({ dateRange: { ...env.dateRange, endDateKey: '2026-02-28' } }).netProfit, 0);
+  });
+}

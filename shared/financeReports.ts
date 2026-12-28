@@ -4,6 +4,11 @@ import { isDateKeyInRange, normalizeFarmDateKey } from './farmDate';
 import { expenseAmountForCycle, expenseMatchesCycle, requiresProductionAllocation } from './financeExpenseAllocation';
 
 export function buildProfitLoss(input: Parameters<typeof buildCogsReport>[0], openingWip = 0, closingWip = 0) {
+  return prepareProfitLoss(input)(openingWip, closingWip);
+}
+
+/** Reuse the ledger and pond totals while editing work in progress. */
+export function prepareProfitLoss(input: Parameters<typeof buildCogsReport>[0]) {
   const cogs = buildCogsReport(input);
   const opexBreakdown: Record<string, number> = {};
   const otherExpenseBreakdown: Record<string, number> = {};
@@ -30,17 +35,30 @@ export function buildProfitLoss(input: Parameters<typeof buildCogsReport>[0], op
     const amount = monetaryValue(record.amount);
     if (amount !== null && !NON_OPERATING_INCOME.includes(category)) revenueBreakdown[category] = (revenueBreakdown[category] || 0) + amount;
   }
-  const expenseBreakdown: Record<string, number> = {};
+  const baseExpenseBreakdown: Record<string, number> = {};
   for (const breakdown of [cogs.categoryBreakdown, opexBreakdown, otherExpenseBreakdown]) {
-    for (const [category, amount] of Object.entries(breakdown)) expenseBreakdown[category] = (expenseBreakdown[category] || 0) + amount;
+    for (const [category, amount] of Object.entries(breakdown)) baseExpenseBreakdown[category] = (baseExpenseBreakdown[category] || 0) + amount;
   }
-  if (openingWip || closingWip) expenseBreakdown['Production carry-forward adjustment'] = openingWip - closingWip;
-  const totalCOGS = cogs.totalProductionCost + openingWip - closingWip;
   const totalOPEX = Object.values(opexBreakdown).reduce((a, b) => a + b, 0);
   const totalOtherExpenses = Object.values(otherExpenseBreakdown).reduce((a, b) => a + b, 0);
-  const grossProfit = cogs.revenue - totalCOGS;
-  const operatingIncome = grossProfit - totalOPEX;
-  return { ...cogs, revenueBreakdown, expenseBreakdown, totalRevenue: cogs.revenue, totalCOGS, cogsBreakdown: { ...cogs.categoryBreakdown, ...(openingWip || closingWip ? { 'Production carry-forward adjustment': openingWip - closingWip } : {}) }, totalOPEX, opexBreakdown, totalOtherExpenses, otherExpenseBreakdown, grossProfit, operatingIncome, netProfit: operatingIncome - totalOtherExpenses, excludedCapital, missingAmounts };
+
+  return (openingWip = 0, closingWip = 0) => {
+    const expenseBreakdown = { ...baseExpenseBreakdown };
+    const cogsBreakdown = { ...cogs.categoryBreakdown };
+    if (openingWip || closingWip) {
+      const adjustment = openingWip - closingWip;
+      expenseBreakdown['Production carry-forward adjustment'] = adjustment;
+      cogsBreakdown['Production carry-forward adjustment'] = adjustment;
+    }
+    const totalCOGS = cogs.totalProductionCost + openingWip - closingWip;
+    const grossProfit = cogs.revenue - totalCOGS;
+    const operatingIncome = grossProfit - totalOPEX;
+    return {
+      ...cogs, revenueBreakdown, expenseBreakdown, totalRevenue: cogs.revenue, totalCOGS, cogsBreakdown,
+      totalOPEX, opexBreakdown, totalOtherExpenses, otherExpenseBreakdown, grossProfit, operatingIncome,
+      netProfit: operatingIncome - totalOtherExpenses, excludedCapital, missingAmounts,
+    };
+  };
 }
 
 export interface SettledTransaction extends CogsTransaction {

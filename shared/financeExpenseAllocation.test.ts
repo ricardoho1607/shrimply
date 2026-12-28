@@ -4,7 +4,7 @@ import { buildProductionAllocation, getActiveExpensePonds, getPlExpensePonds, pr
 import type { FinancePondRecord } from './financeCycleAllocation';
 import { monetaryValue } from './financeIntegrity';
 import { buildCogsReport } from './cogsReport';
-import { buildProfitLoss, buildConfirmedCashFlow } from './financeReports';
+import { buildProfitLoss, buildConfirmedCashFlow, prepareProfitLoss } from './financeReports';
 import { buildPondProfitabilityCostSnapshot } from './harvestProfitability';
 import { transactionOpeningPosition } from './reportingIntegrity';
 
@@ -362,4 +362,41 @@ test('scopeExpenseRecordsForPonds scans allocations and validates invoices once 
   assert.equal(legacyScoped.length, billCount);
   assert.equal(legacyScoped[0].amount, selectedCount * 10);
   assert.ok(legacyPondReads <= pondCount, `expected ponds indexed at most once (<= ${pondCount} reads), got ${legacyPondReads}`);
+});
+
+test('prepared profit and loss isolates carry-forward edits and preserves ledger totals', () => {
+  const date = '2026-09-10';
+  const input = {
+    ...reportInput,
+    expenses: [
+      { date, category: 'Labor', pondId: 'p1', amount: 80 },
+      { date, category: 'Office', amount: 10 },
+      { date, category: 'Taxes', amount: 5 },
+      { date, category: 'Equipment', amount: 1000 },
+    ],
+    feedUsage: [{ date, pondId: 'p1', totalCost: 20 }],
+    revenues: [{ date, category: 'Sales', pondId: 'p1', amount: 250 }],
+  };
+  const calculate = prepareProfitLoss(input);
+  const base = calculate();
+  assert.equal(base.totalProductionCost, 100);
+  assert.equal(base.excludedCapital, 1000);
+  assert.equal(base.totalOPEX, 10);
+  assert.equal(base.totalOtherExpenses, 5);
+  const key = 'Production carry-forward adjustment';
+  for (const [opening, closing] of [[12.5, 0], [0, 180], [5, 5], [2, 3], [0, 0]]) {
+    const report = calculate(opening, closing);
+    const adjustment = opening - closing;
+    assert.equal(report.totalCOGS, 100 + adjustment);
+    assert.equal(report.grossProfit, 150 - adjustment);
+    assert.equal(report.operatingIncome, 140 - adjustment);
+    assert.equal(report.netProfit, 135 - adjustment);
+    for (const field of ['expenseBreakdown', 'cogsBreakdown'] as const) {
+      assert.notEqual(report[field], base[field]);
+      assert.deepEqual(report[field], opening || closing ? { ...base[field], [key]: adjustment } : base[field]);
+      assert.equal(Object.hasOwn(base[field], key), false);
+    }
+    assert.deepEqual(report, buildProfitLoss(input, opening, closing));
+  }
+  assert.deepEqual(calculate(), base);
 });

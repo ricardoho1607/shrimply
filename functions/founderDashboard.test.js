@@ -94,3 +94,44 @@ test('loadData rejects a failed Auth page instead of returning a partial directo
   };
   await assert.rejects(loadData(directoryDb([]), auth, 0), failure);
 });
+
+test('overview counts each company once per UTC day across unsorted records and windows', () => {
+  const now = Date.parse('2026-10-19T12:00:00Z');
+  const farm = (...dates) => ({
+    company: { activity7d: false, activity30d: false }, subscription: { payments: [] },
+    dailyUsage: [], orson: { estimatedCostUsd: null }, records: dates.map(date => ({ date })),
+  });
+  const today = '2026-10-19T13:00:00Z';
+  const first = farm('2026-09-19T23:59:59Z', '2026-10-13T00:00:00Z', today,
+    '2026-09-20T00:00:00Z', '2026-10-13T23:59:59Z', today);
+  const snapshot = { now, users: [], companies: [first, farm(today, today), farm()] };
+  const weekly = responseFor(snapshot, '/overview', { days: '7' });
+  assert.deepEqual(weekly.data.dailyGrowth.map(day => day.activeCompanies), [1, 0, 0, 0, 0, 0, 2]);
+  assert.equal(weekly.data.activeCompanies7d.value, 0);
+  assert.ok(weekly.meta.warnings.some(text => text.startsWith('Future-dated')));
+  const monthly = responseFor(snapshot, '/overview', {});
+  assert.equal(monthly.data.dailyGrowth.length, 30);
+  assert.equal(monthly.data.dailyGrowth[0].activeCompanies, 1);
+  assert.deepEqual(monthly.data.dailyGrowth.slice(-7), weekly.data.dailyGrowth);
+  assert.deepEqual(responseFor(snapshot, '/overview', { days: '7' }), weekly);
+});
+
+test('future warnings check the exact time even after the last visible activity day is counted', () => {
+  const now = Date.parse('2026-10-19T12:00:00Z');
+  const records = Array.from({ length: 7 }, (_, i) => ({ date: new Date(now - i * 86400000).toISOString() }));
+  const snapshot = { now, users: [], companies: [{
+    company: {}, subscription: { payments: [] }, dailyUsage: [], orson: {}, records,
+  }] };
+  const read = () => responseFor(snapshot, '/overview', { days: '7' });
+  const before = read();
+  assert.ok(!before.meta.warnings.some(text => text.startsWith('Future-dated')));
+  records.push({ date: '2026-10-19T12:00:00.001Z' });
+  assert.ok(read().meta.warnings.some(text => text.startsWith('Future-dated')));
+  records.pop();
+  records.push({ date: '2026-10-19T13:00:00+02:00' });
+  assert.deepEqual(read(), before);
+  records.push({ date: '2026-10-20T00:00:00Z' });
+  const after = read();
+  assert.deepEqual(after.data, before.data);
+  assert.ok(after.meta.warnings.some(text => text.startsWith('Future-dated')));
+});

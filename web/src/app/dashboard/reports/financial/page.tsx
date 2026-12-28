@@ -5,7 +5,7 @@ import { showAppAlert } from '@/lib/appDialogs';
 import { scopeExpenseRecords } from '../../../../../../shared/financeExpenseAllocation';
 import { getFinanceAllocationCopy } from '../../../../../../shared/financeAllocationCopy';
 
-import { buildProfitLoss, buildConfirmedCashFlow } from '../../../../../../shared/financeReports';
+import { prepareProfitLoss, buildConfirmedCashFlow } from '../../../../../../shared/financeReports';
 import { monetaryValue, NON_OPERATING_INCOME } from '../../../../../../shared/financeIntegrity';
 import { transactionOpeningPosition } from '../../../../../../shared/reportingIntegrity';
 import React, { useMemo, useState } from 'react';
@@ -231,7 +231,8 @@ export default function FinancialReportsPage() {
     startDateKey: dateRange.startDateKey, endDateKey: dateRange.endDateKey,
     timeZone: company?.timeZone, normalizeCategory,
   }), [ponds, expenses, revenues, harvests, feeds, additives, cycleScope, cycles, copy, dateRange.startDateKey, dateRange.endDateKey, company?.timeZone]);
-  const pl = useMemo(() => buildProfitLoss(cogsInput, openingInventory, closingInventory), [cogsInput, openingInventory, closingInventory]);
+  const profitLossForInventory = useMemo(() => prepareProfitLoss(cogsInput), [cogsInput]);
+  const pl = useMemo(() => profitLossForInventory(openingInventory, closingInventory), [profitLossForInventory, openingInventory, closingInventory]);
   // P&L already includes the complete COGS result. Reuse it for the COGS view.
   const cogs = pl;
   const cash = useMemo(() => buildConfirmedCashFlow({ expenses, revenues, startDateKey: dateRange.startDateKey, endDateKey: dateRange.endDateKey, timeZone: company?.timeZone, normalizeCategory }), [expenses, revenues, dateRange.startDateKey, dateRange.endDateKey, company?.timeZone]);

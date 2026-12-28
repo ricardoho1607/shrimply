@@ -94,7 +94,39 @@ async function loadData(db, auth, now = Date.now()) {
   return { companies, users, joins: rows(joinSnapshot), audit: rows(auditSnapshot).map(entry => ({ ...entry, createdAt: iso(entry.createdAt) })), triage: rows(triageSnapshot), asOf: new Date(now).toISOString(), now };
 }
 
-function overview(snapshot, days) {
+function overviewActivity({ companies, now }, days) {
+  const counts = new Map();
+  for (let i = days - 1; i >= 0; i--) {
+    counts.set(new Date(now - i * DAY).toISOString().slice(0, 10), 0);
+  }
+  const nowIso = new Date(now).toISOString();
+  let hasFuture = false;
+  for (const { records } of companies) {
+    const seen = new Set();
+    let previous;
+    for (const { date } of records) {
+      // Multiple record kinds often share a timestamp. Input need not be sorted.
+      if (date === previous) continue;
+      previous = date;
+      // farmRecords emits fixed-width UTC timestamps, which sort chronologically.
+      // Parse other formats (including offsets and extended years) as before.
+      if (!hasFuture) {
+        hasFuture = nowIso.length === 24 && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(date)
+          ? date > nowIso
+          : Date.parse(date) > now;
+      }
+      // The chart includes the whole UTC day, even for a later time today.
+      const day = date.slice(0, 10);
+      if (counts.has(day) && !seen.has(day)) {
+        seen.add(day);
+        counts.set(day, counts.get(day) + 1);
+      }
+    }
+  }
+  return { counts, hasFuture };
+}
+
+function overview(snapshot, days, activity = overviewActivity(snapshot, days)) {
   const { companies, users, now } = snapshot;
   const since = now - days * DAY;
   const payments = new Map();
@@ -119,10 +151,12 @@ function overview(snapshot, days) {
     expiringCompanies: metric(currentPaid.filter(item => Date.parse(item.subscription.paidPeriodEnd) <= now + 7 * DAY).length, 'Paid expiry within 7 days'),
     orsonReservations: metric(reservations.reduce((sum, row) => sum + (number(row.functions?.chat) ?? 0) + (number(row.functions?.projection) ?? 0), 0), 'Daily authoritative reservation counters; not successful responses'),
     recordedEstimatedCostUsd: metric(costs.length ? costs.reduce((sum, value) => sum + value, 0) : null, 'Recorded estimates for current UTC month', 'USD'),
-    dailyGrowth: Array.from({ length: days }, (_, index) => {
-      const date = new Date(now - (days - 1 - index) * DAY).toISOString().slice(0, 10);
-      return { date, users: users.filter(user => user.createdAt?.startsWith(date)).length, companies: companies.filter(item => item.company.createdAt?.startsWith(date)).length, activeCompanies: companies.filter(item => item.records.some(record => record.date.startsWith(date))).length };
-    }),
+    dailyGrowth: Array.from(activity.counts, ([date, activeCompanies]) => ({
+      date,
+      users: users.filter(user => user.createdAt?.startsWith(date)).length,
+      companies: companies.filter(item => item.company.createdAt?.startsWith(date)).length,
+      activeCompanies,
+    })),
   };
 }
 
@@ -148,10 +182,12 @@ function attention(snapshot) {
 function responseFor(snapshot, path, query) {
   const days = query.days === '7' ? 7 : 30;
   const warnings = ['Recorded Orson costs cover the current UTC month. Successful-response counts are not available.', 'Physical ponds are counted only from physicalPonds; legacy pond snapshots are not inferred as physical structures.'];
-  if (snapshot.companies.some(item => item.records?.some(record => Date.parse(record.date) > snapshot.now))) warnings.push('Future-dated farm records exist. They are excluded from active-farm counts and last-activity dates.');
+  const activity = path === '/overview' ? overviewActivity(snapshot, days) : null;
+  const hasFuture = activity?.hasFuture ?? snapshot.companies.some(item => item.records?.some(record => Date.parse(record.date) > snapshot.now));
+  if (hasFuture) warnings.push('Future-dated farm records exist. They are excluded from active-farm counts and last-activity dates.');
   if (path === '/adoption') warnings.push('Inventory adoption reflects recorded feeds or additives. Asset-only inventory is not included.');
   const meta = { asOf: snapshot.asOf, windowDays: days, timeZone: 'UTC', coverage: 'partial', warnings, nextCursor: null };
-  if (path === '/overview') return { data: overview(snapshot, days), meta };
+  if (path === '/overview') return { data: overview(snapshot, days, activity), meta };
   const detailMatch = /^\/companies\/([^/]+)$/.exec(path);
   if (detailMatch) {
     const item = snapshot.companies.find(row => row.company.id === decodeURIComponent(detailMatch[1]));
