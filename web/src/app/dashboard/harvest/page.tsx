@@ -251,31 +251,34 @@ export default function HarvestPage() {
     const unsubPonds = onSnapshot(collection(db, 'companies', companyId, 'ponds'), (snapshot) => {
       if (!active) return;
       setPonds(snapshot.docs
-        .map(doc => ({
-          id: doc.id,
-          pondName: doc.data().pondName,
-          docStart: doc.data().docStart,
-          baselineDate: doc.data().baselineDate,
-          baselineDoc: doc.data().baselineDoc,
-          blockId: doc.data().blockId,
-          blockName: doc.data().blockName,
-          initialPopulation: doc.data().initialPopulation || 0,
-          initialWeight: doc.data().initialWeight || 0.5,
-          samplings: Array.isArray(doc.data().samplings) ? doc.data().samplings : [],
-          totalHarvestedBiomass: doc.data().totalHarvestedBiomass || 0,
-          totalHarvestedPopulation: doc.data().totalHarvestedPopulation || 0,
-          partialHarvestCount: doc.data().partialHarvestCount || 0,
-          postHarvestBaselineDate: doc.data().postHarvestBaselineDate ?? null,
-          postHarvestRemainingBiomass: doc.data().postHarvestRemainingBiomass ?? null,
-          postHarvestRemainingPopulation: doc.data().postHarvestRemainingPopulation ?? null,
-          postHarvestReferenceSamplingId: doc.data().postHarvestReferenceSamplingId ?? null,
-          postHarvestReferenceSamplingDate: doc.data().postHarvestReferenceSamplingDate ?? null,
-          postHarvestReferenceMbw: doc.data().postHarvestReferenceMbw ?? null,
-          cycleId: doc.data().cycleId,
-          cycleName: doc.data().cycleName,
-          pondCycleId: doc.data().pondCycleId || doc.id,
-          cycleStatus: doc.data().cycleStatus
-        } as Pond)));
+        .map(doc => {
+          const data = doc.data();
+          return {
+            id: doc.id,
+            pondName: data.pondName,
+            docStart: data.docStart,
+            baselineDate: data.baselineDate,
+            baselineDoc: data.baselineDoc,
+            blockId: data.blockId,
+            blockName: data.blockName,
+            initialPopulation: data.initialPopulation || 0,
+            initialWeight: data.initialWeight || 0.5,
+            samplings: Array.isArray(data.samplings) ? data.samplings : [],
+            totalHarvestedBiomass: data.totalHarvestedBiomass || 0,
+            totalHarvestedPopulation: data.totalHarvestedPopulation || 0,
+            partialHarvestCount: data.partialHarvestCount || 0,
+            postHarvestBaselineDate: data.postHarvestBaselineDate ?? null,
+            postHarvestRemainingBiomass: data.postHarvestRemainingBiomass ?? null,
+            postHarvestRemainingPopulation: data.postHarvestRemainingPopulation ?? null,
+            postHarvestReferenceSamplingId: data.postHarvestReferenceSamplingId ?? null,
+            postHarvestReferenceSamplingDate: data.postHarvestReferenceSamplingDate ?? null,
+            postHarvestReferenceMbw: data.postHarvestReferenceMbw ?? null,
+            cycleId: data.cycleId,
+            cycleName: data.cycleName,
+            pondCycleId: data.pondCycleId || doc.id,
+            cycleStatus: data.cycleStatus
+          } as Pond;
+        }));
       setPondsResolved(true);
     }, (error) => {
       if (!active) return;
