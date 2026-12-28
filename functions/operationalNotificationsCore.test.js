@@ -78,7 +78,7 @@ test("refreshActiveOperationalSummaries queries only active company summaries an
             refreshedCompanies.push(companyId);
             return {
               collection() {
-                return { async get() { return { docs: [] }; } };
+                return { select() { return this; }, async get() { return { docs: [] }; } };
               },
             };
           },
@@ -109,3 +109,72 @@ test("refreshActiveOperationalSummaries queries only active company summaries an
   assert.equal(queries[0].where[1], ">=");
   assert.equal(now.getTime() - queries[0].where[2].getTime(), 14 * 24 * 60 * 60 * 1000);
 });
+
+const mockRefresh = (readInventory) => {
+  const writes = [];
+  const db = {
+    collection(name) {
+      if (name === "companies") {
+        return {
+          doc: () => ({
+            collection: (kind) => ({
+              select: (...fields) => ({ get: () => readInventory(kind, fields) }),
+            }),
+          }),
+        };
+      }
+      assert.ok(["assets", "notifications"].includes(name));
+      return {
+        where() { return this; },
+        async get() { return { docs: [] }; },
+        count: () => ({ get: async () => ({ data: () => ({ count: writes.length }) }) }),
+        doc: (id) => ({ create: async (payload) => writes.push({ id, payload }) }),
+      };
+    },
+    doc: (path) => ({ set: async (payload, options) => writes.push({ path, payload, options }) }),
+  };
+  return { db, writes };
+};
+
+test("refresh selects only alert fields and preserves stored and document IDs", async () => {
+  const { refreshCompanyOperationalSummary } = require("./operationalNotifications");
+  const now = new Date("2026-12-25T04:00:00Z");
+  const { db, writes } = mockRefresh((kind, fields) => {
+    const name = kind === "feeds" ? "feedName" : "additiveName";
+    assert.deepEqual(fields.sort(), ["id", "inventoryKind", "totalStock", "reorderLevel", "unit", name].sort());
+    const item = kind === "feeds"
+      ? { id: "stored", feedName: "Starter", unit: "bags" }
+      : { additiveName: "Mineral", unit: "L" };
+    const stock = { totalStock: "2", reorderLevel: 3 };
+    return { docs: [
+      { id: kind, data: () => ({ ...stock, ...item }) },
+      { id: "mix", data: () => ({ ...stock, inventoryKind: "treatmentMix" }) },
+    ] };
+  });
+  assert.deepEqual(await refreshCompanyOperationalSummary(db, "farm", now), {
+    lowStockFeedCount: 1, lowStockAdditiveCount: 1, overdueAssetCount: 0,
+    unreadNotificationCount: 2, notificationsCreated: 2,
+  });
+  assert.deepEqual(writes.slice(0, 2).map(({ id, payload }) => [id, payload.data]), [
+    ["operational:farm:feed_low_stock:stored:20261225", {
+      itemId: "stored", itemName: "Starter", itemType: "feed", currentStock: 2, reorderLevel: 3, unit: "bags",
+    }],
+    ["operational:farm:feed_low_stock:additives:20261225", {
+      itemId: "additives", itemName: "Mineral", itemType: "additive", currentStock: 2, reorderLevel: 3, unit: "L",
+    }],
+  ]);
+  assert.equal(writes[2].path, "companies/farm/summaries/dashboard");
+});
+
+for (const failed of ["feeds", "additives"]) {
+  test(`refresh propagates a failed ${failed} read without writing partial results`, async () => {
+    const { refreshCompanyOperationalSummary } = require("./operationalNotifications");
+    const error = new Error("read unavailable");
+    const { db, writes } = mockRefresh(async (kind) => {
+      if (kind === failed) throw error;
+      return { docs: [{ id: "low", data: () => ({ totalStock: 0, reorderLevel: 2 }) }] };
+    });
+    await assert.rejects(refreshCompanyOperationalSummary(db, "farm"), (reason) => reason === error);
+    assert.deepEqual(writes, []);
+  });
+}
