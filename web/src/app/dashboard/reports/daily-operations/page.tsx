@@ -62,8 +62,7 @@ export default function DailyOperationsReportsPage() {
   const reportDate = selectedDate ?? today;
   const [activeTab, setActiveTab] = useState<ReportTab>('sipon');
   const [selectedBlock, setSelectedBlock] = useState('all');
-  const [ponds, setPonds] = useState<DailyOperationsPondSource[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [pondSource, setPondSource] = useState<{ scope: string; ponds: DailyOperationsPondSource[] } | null>(null);
   const [exporting, setExporting] = useState(false);
   const hasPermission = useFarmPermissions();
   const canViewReports = hasPermission('viewReports');
@@ -71,20 +70,34 @@ export default function DailyOperationsReportsPage() {
   const { data: harvests, loading: harvestLoading, error: harvestError } = useCompanyHarvestRecords<ReportHarvest & { id: string }>();
   const { data: farmBlocks } = useCompanyBlocks<FarmBlock>('asc');
 
+  const pondScope = canViewReports && company?.id && (!user?.companyId || user.companyId === company.id)
+    ? JSON.stringify([company.id, user?.uid])
+    : null;
+  const loading = !pondScope || pondSource?.scope !== pondScope;
+  const ponds = useMemo(() => loading ? [] : pondSource.ponds, [loading, pondSource]);
   useEffect(() => {
-    if (!company?.id || !canViewReports) return;
-    return onSnapshot(
+    if (!company?.id || !pondScope) return;
+    let active = true;
+    const unsubscribe = onSnapshot(
       query(collection(db, 'companies', company.id, 'ponds'), orderBy('pondName')),
       (snapshot) => {
-        setPonds(snapshot.docs.map((pondDoc) => ({ id: pondDoc.id, ...pondDoc.data() } as DailyOperationsPondSource)));
-        setLoading(false);
+        if (!active) return;
+        setPondSource({
+          scope: pondScope,
+          ponds: snapshot.docs.map(pondDoc => ({ id: pondDoc.id, ...pondDoc.data() } as DailyOperationsPondSource)),
+        });
       },
       (error) => {
         console.error('Failed to load daily operations report:', error);
-        setLoading(false);
+        if (active) setPondSource({ scope: pondScope, ponds: [] });
       },
     );
-  }, [canViewReports, company?.id]);
+    return () => {
+      active = false;
+      unsubscribe();
+      setPondSource(null);
+    };
+  }, [company?.id, pondScope]);
 
   const accessiblePonds = useMemo(() => filterEnterpriseRecordsForUser(ponds, {
     businessSize: company?.businessSize,

@@ -2,9 +2,10 @@
 import { showAppAlert } from '@/lib/appDialogs';
 
 
-import { forwardRef, useEffect, useImperativeHandle, useMemo, useState } from 'react';
+import { forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Loader2 } from 'lucide-react';
-import { collection, onSnapshot, orderBy, query } from 'firebase/firestore';
+import { collection, onSnapshot, orderBy, query, where, type QuerySnapshot } from 'firebase/firestore';
+import { useScopedSnapshot } from '@/hooks/useScopedSnapshot';
 import { db } from '@/lib/firebase';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { getManualLabColumns } from '@/lib/manualLabColumns';
@@ -78,13 +79,21 @@ const MineralLabResults = forwardRef<MineralLabResultsHandle, MineralLabResultsP
     }
     return merged as typeof dailyOperationsTranslations.en;
   }, [currentLanguage, localeCopy, t?.dailyOperationsReports]);
-  const [source, setSource] = useState<{ companyId: string; reports: SavedMineralLabReport[]; error?: boolean } | null>(null);
   const [selectedId, setSelectedId] = useState('');
   const [exporting, setExporting] = useState(false);
-  useEffect(() => onSnapshot(query(collection(db, 'companies', companyId, 'labReports'), orderBy('sampleDate', 'desc')),
-    snapshot => setSource({ companyId, reports: snapshot.docs.map(doc => ({ ...doc.data(), id: doc.id } as SavedMineralLabReport)) }),
-    error => { console.error('Failed to load mineral reports:', error); setSource({ companyId, reports: [], error: true }); }), [companyId]);
-  const reports = useMemo(() => selectMineralLabReports(source?.companyId === companyId ? source.reports : [], ponds, reportDate, selectedBlock), [companyId, ponds, reportDate, selectedBlock, source]);
+  const subscribe = useCallback((next: (snapshot: QuerySnapshot | null) => void, fail: (error: Error) => void) => {
+    // Increment the final digit to bound every suffix, including legacy timestamps.
+    const end = reportDate.slice(0, -1) + String.fromCharCode(reportDate.charCodeAt(reportDate.length - 1) + 1);
+    return onSnapshot(query(collection(db, 'companies', companyId, 'labReports'),
+      where('sampleDate', '>=', reportDate), where('sampleDate', '<', end), orderBy('sampleDate', 'desc')),
+      { includeMetadataChanges: true }, next, fail);
+  }, [companyId, reportDate]);
+  const { data: snapshot, error } = useScopedSnapshot(companyId, subscribe, null);
+  const ready = snapshot !== null && !snapshot.metadata.fromCache && !snapshot.metadata.hasPendingWrites;
+  const reports = useMemo(() => selectMineralLabReports(
+    snapshot?.docs.map(doc => ({ ...doc.data(), id: doc.id } as SavedMineralLabReport)) ?? [],
+    ponds, reportDate, selectedBlock,
+  ), [ponds, reportDate, selectedBlock, snapshot]);
   const confirmedReport = reports.find(report => report.id === selectedId) || reports[0];
   const columns = getManualLabColumns('water_quality');
 
@@ -104,7 +113,7 @@ const MineralLabResults = forwardRef<MineralLabResultsHandle, MineralLabResultsP
 
   const selected = useMemo(() => {
     if (confirmedReport) return confirmedReport;
-    if (defaultRows.length > 0) {
+    if (ready && defaultRows.length > 0) {
       return {
         id: `mineral-${reportDate}`,
         status: 'draft',
@@ -116,28 +125,35 @@ const MineralLabResults = forwardRef<MineralLabResultsHandle, MineralLabResultsP
       } as SavedMineralLabReport;
     }
     return null;
-  }, [confirmedReport, copy.mineralLabResults, defaultRows, reportDate]);
+  }, [confirmedReport, copy.mineralLabResults, defaultRows, ready, reportDate]);
 
   const rows = selected?.pondResults || [];
 
-  useEffect(() => {
-    onSelectedReportChange?.(selected || null);
+  const exportable = ready && canExport ? selected : null;
+  const currentReport = useRef<SavedMineralLabReport | null>(null);
+  useLayoutEffect(() => {
+    currentReport.current = exportable;
+    onSelectedReportChange?.(exportable);
     return () => {
+      currentReport.current = null;
       onSelectedReportChange?.(null);
     };
-  }, [onSelectedReportChange, selected]);
+  }, [onSelectedReportChange, exportable]);
 
   useEffect(() => {
     onExportingChange?.(exporting);
+    return () => onExportingChange?.(false);
   }, [onExportingChange, exporting]);
 
   const exportPdf = async () => {
     if (!canExport || exporting || !selected) return;
+    if (currentReport.current !== selected) return;
     setExporting(true);
     try {
       const { generateManualLabReportHTML } = await import('@/lib/manualLabReport');
       const { downloadMobilePdf, loadMobilePdfBrandAssets } = await import('@/lib/mobilePdfExport');
       const assets = await loadMobilePdfBrandAssets('landscape');
+      if (currentReport.current !== selected) return;
       await downloadMobilePdf({ html: generateManualLabReportHTML(selected, assets), filename: `Shrimply-Mineral-Lab-${reportDate}-${selected.id.replace(/[^a-zA-Z0-9_-]/g, '')}.pdf`, orientation: 'landscape' });
     } catch (error) {
       console.error('Failed to export mineral report:', error);
@@ -147,10 +163,10 @@ const MineralLabResults = forwardRef<MineralLabResultsHandle, MineralLabResultsP
 
   useImperativeHandle(ref, () => ({
     exportPdf,
-    selectedReport: selected || null,
-  }), [exportPdf, selected]);
+    selectedReport: exportable,
+  }));
 
-  if (source?.companyId !== companyId) {
+  if (!error && !ready && !confirmedReport) {
     return (
       <div style={{ width: '100%' }}>
         <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: '1800px' }}>
@@ -169,7 +185,7 @@ const MineralLabResults = forwardRef<MineralLabResultsHandle, MineralLabResultsP
     );
   }
 
-  if (source.error) {
+  if (error) {
     return (
       <div style={{ width: '100%' }}>
         <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: '1800px' }}>
