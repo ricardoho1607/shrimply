@@ -296,12 +296,22 @@ export function usePondManagementState() {
   const accessibleFarmCycles = useMemo(() => {
     if (!isEnterpriseFarm || user?.role !== 'technician') return cycles;
     const assignedBlockIds = new Set(availableEnterpriseBlocks.map((block) => block.id));
-    return cycles.filter((cycle) => (
-      cycle.blockIds?.some((blockId) => assignedBlockIds.has(blockId))
-      ||
-      (cycle.blockId && assignedBlockIds.has(cycle.blockId))
-      || (!cycle.blockId && accessiblePonds.some((pond) => pond.cycleId === cycle.id))
-    ));
+    let scannedPonds = false;
+    let accessibleCycleIds: Set<Pond['cycleId']> | undefined;
+    return cycles.filter((cycle) => {
+      if (cycle.blockIds?.some((blockId) => assignedBlockIds.has(blockId))) return true;
+      if (cycle.blockId) return assignedBlockIds.has(cycle.blockId);
+
+      // Avoid building an index for a single fallback, even in a mix of assigned cycles.
+      if (!scannedPonds) {
+        scannedPonds = true;
+        const cycleId = cycle.id;
+        return accessiblePonds.some((pond) => pond.cycleId === cycleId);
+      }
+      accessibleCycleIds ??= new Set(accessiblePonds.map((pond) => pond.cycleId));
+      // Preserve strict equality for malformed IDs since Set treats NaN as equal to itself.
+      return !Number.isNaN(cycle.id) && accessibleCycleIds.has(cycle.id);
+    });
   }, [accessiblePonds, availableEnterpriseBlocks, cycles, isEnterpriseFarm, user?.role]);
 
   const openAccessibleFarmCycles = useMemo(
