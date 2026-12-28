@@ -20,6 +20,7 @@ import { article as shrimpSurfacing } from "./en_articles/udang-vaname-naik-ke-p
 import { article as partialHarvest } from "./en_articles/panen-parsial-udang-vaname";
 import { article as shrimpGrading } from "./en_articles/sortir-grading-udang-vaname";
 import { article as shrimpCannibalism } from "./en_articles/udang-vaname-kanibal";
+import { article as ihhnvDisease } from "./en_articles/penyakit-ihhnv-udang-vaname-kerdil";
 import { article as vannameiBrackishWater } from "./en_articles/udang-vaname-air-payau-salinitas-rendah";
 import { article as bioflocRoundTank } from "./en_articles/bioflok-udang-vaname-tambak-bundar";
 import { article as vannameiProbiotics } from "./en_articles/probiotik-udang-vaname";
@@ -1218,7 +1219,7 @@ export const resourceArticles: ResourceArticle[] = [
           "Review your FCR records. If feed use rises while biomass barely changes, verify the feed log, growth samples and estimated SR (survival rate). An inaccurate count can distort the FCR.",
           "Check feed quality and ration. Inspect feed condition, distribution, tray placement and gut fullness. Spoiled feed or uneven distribution can reduce intake. A clean tray only tells you that feed disappeared from that spot. If you see leftovers or appetite drops, hold off on increasing the ration and follow your pond SOP. [How much feed should your shrimp get?](/resources/vannamei-feeding-rate)",
           "Recheck actual density. Update population and biomass estimates using sampling and mortality records. Higher survival means more shrimp compete for feed and need oxygen. Missed mortality can leave you feeding for biomass that has already fallen.",
-          "Check for EHP (Enterocytozoon hepatopenaei) with a laboratory PCR test if growth stays slow and shrimp size becomes more uneven. Record the pattern by pond and DOC. Limit movement of nets, trays and water from suspect ponds. EHP can interfere with nutrient absorption. Slow growth alone cannot confirm EHP.",
+          "Check for EHP (Enterocytozoon hepatopenaei) with a laboratory PCR test if growth stays slow and shrimp size becomes more uneven. Record the pattern by pond and DOC. Limit movement of nets, trays and water from suspect ponds. EHP can interfere with nutrient absorption. Slow growth alone cannot confirm EHP. If stunted shrimp also show bent rostrums or wrinkled antennae, check for [IHHNV in vannamei shrimp](/resources/penyakit-ihhnv-udang-vaname-kerdil) with lab PCR as well.",
           "[What is EHP disease in vannamei shrimp?](/resources/ehp-shrimp-disease)",
         ]
       },
@@ -2722,6 +2723,7 @@ export const resourceArticles: ResourceArticle[] = [
   { ...partialHarvest, author: { ...defaultResourceAuthor, name: "Tim Operasional Teknis Shrimply", type: "Organization" } },
   { ...shrimpGrading, author: { ...defaultResourceAuthor, type: "Organization" } },
   { ...shrimpCannibalism, author: { ...defaultResourceAuthor, name: "Tim Operasional Teknis Shrimply", type: "Organization" } },
+  { ...ihhnvDisease, author: { ...defaultResourceAuthor, name: "Tim Operasional Teknis Shrimply", type: "Organization" } },
   { ...vannameiBrackishWater, author: { ...defaultResourceAuthor, type: "Organization" } },
 ];
 
