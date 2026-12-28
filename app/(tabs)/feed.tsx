@@ -12,6 +12,7 @@ import { usePondStore, isPondCycleActive, type FeedData, type FeedingResponse, t
 import { useFeedAdditiveStore } from "../store/feedAdditiveStore";
 import {
   DAILY_FEED_ERROR_CODES,
+  formatFeedQuantityForDisplay,
   normalizeFeedAllocations,
   sumFeedAllocations,
 } from '../../shared/feedInventoryUsage';
@@ -467,7 +468,7 @@ export default function FeedManagementScreen() {
                       <View key={allocation.inventoryFeedId} style={styles.allocationRow}>
                         <View style={styles.allocationNameContainer}>
                           <Text style={styles.allocationName} numberOfLines={1}>{feed?.feedName || t.feed.feedUnavailable}</Text>
-                          <Text style={styles.allocationStock}>{feed?.totalStock ?? 0} {feed?.unit || 'kg'}</Text>
+                          <Text style={styles.allocationStock}>{formatFeedQuantityForDisplay(feed?.totalStock)} {feed?.unit || 'kg'}</Text>
                         </View>
                         <TextInput
                           style={styles.allocationInput}
@@ -501,7 +502,7 @@ export default function FeedManagementScreen() {
                               style={styles.pondOption}
                               onPress={() => setFeedAllocations((current) => [...current, { inventoryFeedId: feed.id, quantityKg: '' }])}>
                               <Text style={styles.pondOptionText}>
-                                + {feed.feedName} ({feed.totalStock} {feed.unit || 'kg'})
+                                + {feed.feedName} ({formatFeedQuantityForDisplay(feed.totalStock)} {feed.unit || 'kg'})
                               </Text>
                             </TouchableOpacity>
                           ))}

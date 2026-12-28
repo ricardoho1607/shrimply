@@ -169,3 +169,8 @@ test('feed page opts out of unused live harvestRecords subscription', () => {
   assert.match(source, /useCompanyPonds<Pond>\(\s*'desc'\s*,\s*\{\s*includeHarvests:\s*false\s*\}\s*\)/);
   assert.doesNotMatch(source, /\bharvestRecords\b|\bfinalHarvestDate\b|\bfinalHarvestDates\b/);
 });
+
+test('mobile feed stock uses the quantity formatter for selected and available feeds', () => {
+  assert.ok(mobileSource.includes('{formatFeedQuantityForDisplay(feed?.totalStock)}'));
+  assert.ok(mobileSource.includes('{formatFeedQuantityForDisplay(feed.totalStock)}'));
+});
