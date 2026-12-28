@@ -13,7 +13,7 @@ import { FARM_OPERATIONAL_DAY_ROLLOVER_HOUR, getFarmDateKey } from "../../shared
 import { createFinalHarvestDateLookup } from "../../shared/harvestCalculations";
 import { hasFarmPermission } from "../../shared/permissions";
 import { calculatePondMetricsWithHarvest, getPondCurrentDoc } from "../../shared/pondCalculations";
-import { compareByPondName, FormData } from './PondManagementModel';
+import { compareByPondName, FormData, groupPondsByCycle, pondNameOrderKey, sortedPondIndices } from './PondManagementModel';
 
 export function usePondManagementState() {
   const router = useRouter();
@@ -217,14 +217,12 @@ export function usePondManagementState() {
     blocks: enterpriseBlocks.blocks,
   }), [company?.businessSize, enterpriseBlocks.blocks, physicalPonds, user?.role, user?.uid]);
 
-  const activePonds = useMemo(
-    () => accessiblePonds.filter(isPondCycleActive).sort(compareByPondName),
-    [accessiblePonds]
-  );
-
-  const endedPonds = useMemo(
-    () => accessiblePonds.filter((pond) => !isPondCycleActive(pond)).sort(compareByPondName),
-    [accessiblePonds]
+  // Reuse only positions. Always read records and cycle status from the current access scope.
+  const orderKey = useMemo(() => pondNameOrderKey(accessiblePonds), [accessiblePonds]);
+  const pondOrder = useMemo(() => sortedPondIndices(orderKey), [orderKey]);
+  const { activePonds, endedPonds } = useMemo(
+    () => groupPondsByCycle(accessiblePonds, pondOrder, isPondCycleActive),
+    [accessiblePonds, pondOrder]
   );
 
   const activePhysicalPondNames = useMemo(
