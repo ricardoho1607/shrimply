@@ -6,7 +6,7 @@ import { AppAlert as Alert } from '../components/alerts/appAlert';
 import { scopeExpenseRecords } from '../shared/financeExpenseAllocation';
 import { getFinanceAllocationCopy, productionExpenseLabel } from '../shared/financeAllocationCopy';
 import { transactionOpeningPosition } from '../shared/reportingIntegrity';
-import { buildProfitLoss, buildConfirmedCashFlow } from '../shared/financeReports';
+import { prepareProfitLoss, buildConfirmedCashFlow } from '../shared/financeReports';
 import { monetaryValue } from '../shared/financeIntegrity';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useRouter } from 'expo-router';
@@ -249,7 +249,8 @@ export default function FinancialReportsPage() {
     cycleScope, scopeLabel: cycles.find(cycle => cycle.id === cycleScope)?.cycleName || 'All cycles',
     startDateKey: cogsStartDateKey, endDateKey: cogsEndDateKey, timeZone: company?.timeZone, normalizeCategory,
   }), [ponds, expenses, revenues, harvestRecords, feeds, additives, cycleScope, cycles, cogsStartDateKey, cogsEndDateKey, company?.timeZone]);
-  const pl = useMemo(() => buildProfitLoss(cogsInput, openingInventory, closingInventory), [cogsInput, openingInventory, closingInventory]);
+  const profitLossForInventory = useMemo(() => prepareProfitLoss(cogsInput), [cogsInput]);
+  const pl = useMemo(() => profitLossForInventory(openingInventory, closingInventory), [profitLossForInventory, openingInventory, closingInventory]);
   const cogs = pl;
   const { purchases, directLabor, directMaterials } = cogs;
   const totalCOGSInventory = openingInventory + cogs.totalProductionCost - closingInventory;
