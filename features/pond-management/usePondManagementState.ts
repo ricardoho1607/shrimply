@@ -266,8 +266,9 @@ export function usePondManagementState() {
 
     const groupedPonds = accessiblePonds.reduce((groups, pond) => {
       const cycleId = pond.cycleId || 'legacy-active-cycle';
-      const existing = groups.get(cycleId) || [];
-      groups.set(cycleId, [...existing, pond]);
+      const existing = groups.get(cycleId);
+      if (existing) existing.push(pond);
+      else groups.set(cycleId, [pond]);
       return groups;
     }, new Map<string, Pond[]>());
 
