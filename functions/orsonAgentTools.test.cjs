@@ -39,6 +39,7 @@ const inventoryAuth = ({ feeds = [], additives = [] } = {}) => ({
   allowed: () => true,
   base: {
     collection: (name) => ({
+      select() { return this; },
       get: async () => ({
         docs: (name === "feeds" ? feeds : name === "additives" ? additives : []).map((item) => ({
           id: item.id,
@@ -73,6 +74,7 @@ const observationAuth = () => ({
   allowed: () => true,
   base: {
     collection: (name) => ({
+      select() { return this; },
       get: async () => ({
         docs: name === "ponds" ? [{ id: "pond-a", data: () => ({ pondName: "SIM-A1", cycleStatus: "active" }) }] : [],
       }),
@@ -380,7 +382,7 @@ const depthAuth = (ponds = [
   { id: "pond-suffix", pondName: "SIM-A1-2" },
 ]) => ({
   ...observationAuth(),
-  base: { collection: (name) => ({ get: async () => ({
+  base: { collection: (name) => ({ select() { return this; }, get: async () => ({
     docs: name === "ponds" ? ponds.map((p) => ({ id: p.id, data: () => p })) : [],
   }) }) },
 });
@@ -529,6 +531,7 @@ test("decision input baseline fixtures: discover_farm_action_targets authorizati
     allowed: (perm) => Boolean(permissions[perm]),
     base: {
       collection: (name) => ({
+        select() { return this; },
         get: async () => {
           let docs = [];
           if (name === "ponds") docs = ponds;
@@ -658,3 +661,53 @@ test("agent action staging enforces draft-only lifecycle without autonomous exec
   assert.equal(toolNames.includes("record_replenishment"), false);
 });
 
+
+test("catalog projects pond fields and matches physical ponds before block filtering", async () => {
+  const { createAgentCatalog } = require("./shared/orsonEntityResolver");
+  const rows = {
+    ponds: [
+      ["z", { id: "stored", pondName: "Z", blockId: "a", cycleStatus: "closed", samples: [1] }],
+      ["hidden", { blockId: "b", physicalPondId: "linked" }],
+      ["a", { pondName: "A", blockId: "a" }],
+    ],
+    physicalPonds: [
+      ["linked", { pondName: "Linked", blockId: "a" }],
+      ["busy", { activePondId: "other", blockId: "a" }],
+      ["idle", { pondName: "Idle", blockId: "a" }],
+    ],
+  };
+  const reads = [];
+  const auth = {
+    company: {},
+    scoped: true,
+    blockIds: new Set(["a"]),
+    allowed: (permission) => permission === "viewFarm",
+    base: {
+      collection(name) {
+        reads.push(name);
+        const get = async (fields) => ({
+          docs: rows[name].map(([id, data]) => ({
+            id,
+            data: () => fields
+              ? Object.fromEntries(Object.entries(data).filter(([key]) => fields.includes(key)))
+              : data,
+          })),
+        });
+        if (name !== "ponds") return { get };
+        return {
+          select(...fields) {
+            assert.deepEqual(fields.sort(), ["blockId", "cycleStatus", "physicalPondId", "pondName"]);
+            return { get: () => get(fields) };
+          },
+        };
+      },
+    },
+  };
+  assert.deepEqual((await createAgentCatalog(auth)).ponds, [
+    { id: "z", name: "Z", cycleStatus: "closed" },
+    { id: "a", name: "A", cycleStatus: "active" },
+    { id: "idle", name: "Idle", cycleStatus: "idle" },
+  ]);
+  assert.deepEqual((await createAgentCatalog({ ...auth, allowed: () => false })).ponds, []);
+  assert.deepEqual(reads, ["ponds", "physicalPonds"]);
+});

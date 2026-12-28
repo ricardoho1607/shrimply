@@ -19,6 +19,7 @@ import { useFeedAdditiveStore } from './store/feedAdditiveStore';
 import { usePondStore } from './store/pondStore';
 import { hasFarmPermission } from '../shared/permissions';
 
+import { buildCycleArchiveRows } from '../shared/cycleArchive';
 import { getReportableCycles } from '../shared/cycleReportAvailability';
 
 type TabKey = 'overview' | 'ponds' | 'costs';
@@ -454,9 +455,7 @@ export default function CycleReportScreen() {
               <Text style={styles.centerTitle}>{t.cycleReport.emptyTitle}</Text>
               <Text style={styles.centerText}>{t.cycleReport.emptyBody}</Text>
             </View>
-          ) : reportableCycles.map((cycle) => {
-            const cyclePonds = ponds.filter((pond) => pond.cycleId === cycle.id);
-            const harvestedKg = cyclePonds.reduce((sum, pond) => sum + toNumber(pond.totalHarvestedBiomass || 0), 0);
+          ) : buildCycleArchiveRows(reportableCycles, ponds, toNumber).map(({ cycle, pondCount, harvestedKg }) => {
             return (
               <TouchableOpacity
                 key={cycle.id}
@@ -471,7 +470,7 @@ export default function CycleReportScreen() {
                   <Text style={styles.reportListMeta}>
                     {fillTemplate(t.cycleReport.archiveMeta, {
                       date: cycle.status === 'closed' ? formatDate(cycle.closedAt || cycle.stockingEndDate) : t.cycleReport.interimLabel,
-                      pondCount: cyclePonds.length,
+                      pondCount,
                       harvestedKg: formatCompact(harvestedKg),
                     })}
                   </Text>

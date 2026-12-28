@@ -118,9 +118,11 @@ const countUnreadNotifications = async (db, companyId) => {
 
 const loadCompanyOperationalSources = async (db, companyId) => {
   const companyRef = db.collection("companies").doc(companyId);
+  // Keep stored IDs because mapDocuments lets them override document IDs.
+  const stockFields = ["id", "inventoryKind", "totalStock", "reorderLevel", "unit"];
   const [feeds, additives, assets] = await Promise.all([
-    companyRef.collection("feeds").get(),
-    companyRef.collection("additives").get(),
+    companyRef.collection("feeds").select(...stockFields, "feedName").get(),
+    companyRef.collection("additives").select(...stockFields, "additiveName").get(),
     db.collection("assets").where("companyId", "==", companyId).get(),
   ]);
   const mapDocuments = (snapshot) => snapshot.docs.map((document) => ({ id: document.id, ...(document.data() || {}) }));

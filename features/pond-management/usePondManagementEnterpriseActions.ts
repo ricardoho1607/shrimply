@@ -2,8 +2,8 @@ import { AppAlert as Alert } from '../../components/alerts/appAlert';
 import { useCallback } from 'react';
 
 import { getPhysicalPondKey, isPondCycleActive, usePondStore, type FarmCycle, type PhysicalPond } from "../../app/store/pondStore";
-import { buildEnterpriseCycleAvailability } from '../../shared/enterpriseCycleAvailability';
-import { getEnterpriseCycleUnstartedPonds, isEnterpriseCycleOpen } from '../../shared/enterpriseCycles';
+import { buildEnterpriseCycleAvailability, getUnstartedPondsForStocking } from '../../shared/enterpriseCycleAvailability';
+import { isEnterpriseCycleOpen } from '../../shared/enterpriseCycles';
 import {
   type FarmBlock
 } from "../../shared/enterpriseBlocks";
@@ -150,11 +150,12 @@ export function usePondManagementEnterpriseActions(context: Context) {
       throw new Error('This cycle is no longer open. Sync the farm and try again.');
     }
     const availablePonds = currentCycle
-      ? getEnterpriseCycleUnstartedPonds(currentCycle, state.physicalPonds, state.ponds)
+      ? getUnstartedPondsForStocking(currentCycle, state.physicalPonds, state.ponds)
       : buildEnterpriseCycleAvailability([input.block], state.cycles, state.physicalPonds, state.ponds)
         .getAvailablePondsForBlock(input.block.id);
+    const availableIds = new Set(availablePonds.map((pond) => pond.id));
     if (input.ponds.length === 0 || input.ponds.some(({ pond }) => pond.blockId !== input.block.id
-      || !availablePonds.some((available) => available.id === pond.id))) {
+      || !availableIds.has(pond.id))) {
       throw new Error('One or more ponds are no longer available. Sync the farm and try again.');
     }
     const stockingRange = getEnterpriseStockingDateRange([

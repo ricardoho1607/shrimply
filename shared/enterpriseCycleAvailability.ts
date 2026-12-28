@@ -1,4 +1,5 @@
 import {
+  getEnterpriseCyclePlannedPonds,
   isEnterpriseCycleOpen,
   type EnterpriseCyclePondRecord,
   type EnterpriseCycleRecord,
@@ -71,6 +72,25 @@ const matchesRunIndex = (
     if (names?.has(pond.pondName.trim().toLowerCase())) return true;
   }
   return false;
+};
+
+// A single save only needs active runs and the selected cycle's history.
+export const getUnstartedPondsForStocking = <T extends EnterprisePhysicalPondRecord>(
+  cycle: EnterpriseCycleRecord,
+  physicalPonds: T[],
+  ponds: EnterpriseCyclePondRecord[],
+): T[] => {
+  const planned = getEnterpriseCyclePlannedPonds(cycle, physicalPonds, ponds);
+  if (!planned.length) return [];
+
+  const unavailable = createRunMatcherIndex();
+  for (const run of ponds) {
+    if (run.cycleStatus !== 'ended' || run.cycleId === cycle.id) {
+      addRunToIndex(unavailable, run);
+    }
+  }
+  return planned.filter((pond) => pond.status !== 'active' && !pond.activePondId
+    && !matchesRunIndex(pond, unavailable));
 };
 
 /**

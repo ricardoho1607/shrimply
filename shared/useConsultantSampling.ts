@@ -6,6 +6,7 @@ import type {
 } from "./consultants";
 import type { useConsultants } from "./useConsultants";
 import { consultantText } from "./consultantCopy";
+import { createNumericNameComparator } from "./pondNameSort";
 
 export function useConsultantSampling(
   model: ReturnType<typeof useConsultants>,
@@ -23,12 +24,13 @@ export function useConsultantSampling(
   const farm =
     currentFarm ??
     model.workspace?.clients.find((client) => client.companyId === companyId);
+  const compareNames = createNumericNameComparator();
   const ponds = (farm?.ponds || [])
     .filter((p) => p.active)
     .sort(
       (a, b) =>
         (a.blockName || "").localeCompare(b.blockName || "") ||
-        a.name.localeCompare(b.name, undefined, { numeric: true }),
+        compareNames(a.name, b.name),
     );
   const selected = new Set(ids);
   const chosen = ponds.filter((p) => selected.has(p.id));

@@ -47,14 +47,32 @@ export function reconcileDailyFeedStock(stock: DailyFeedStock, desired: number, 
 
 /** Preserve pending desired feed totals when a server snapshot replaces local ponds. */
 export function overlayDailyFeedIntents<T extends { id: string; samplings: { id: string; date: string; feedData?: unknown; isBaselineEstimate?: boolean; source?: string }[] }>(ponds: T[], intents: DailyFeedIntent[]): T[] {
-  return intents.reduce((current, intent) => current.map(pond => {
-    if (pond.id !== intent.pondId) return pond;
+  if (!intents.length) return ponds;
+
+  const byPond = new Map<string, DailyFeedIntent[]>();
+  for (const intent of intents) {
+    const pending = byPond.get(intent.pondId);
+    if (pending) pending.push(intent);
+    else byPond.set(intent.pondId, [intent]);
+  }
+
+  return ponds.map(pond => {
+    const pending = byPond.get(pond.id);
+    if (!pending) return pond;
+
+    // Replay in queue order so later edits can replace rows appended by earlier ones.
     const samplings = [...pond.samplings];
-    const index = samplings.findIndex(row => row.date === intent.date && row.feedData && !row.isBaselineEstimate && row.source !== 'midcycle_onboarding');
-    const feedData = { totalDailyFeed: intent.allocations.reduce((sum, row) => sum + row.quantityKg, 0).toFixed(2), feedAllocations: intent.allocations,
-      inventoryFeedId: intent.allocations.length === 1 ? intent.allocations[0].inventoryFeedId : null, feedingResponse: intent.feedingResponse ?? null };
-    if (index >= 0) samplings[index] = { ...samplings[index], feedData };
-    else samplings.push({ id: `feed-${intent.date}`, date: intent.date, mbw: 0, mortality: 0, feed: 0, feedData } as T['samplings'][number]);
+    for (const intent of pending) {
+      const index = samplings.findIndex(row => row.date === intent.date && row.feedData && !row.isBaselineEstimate && row.source !== 'midcycle_onboarding');
+      const feedData = {
+        totalDailyFeed: intent.allocations.reduce((sum, row) => sum + row.quantityKg, 0).toFixed(2),
+        feedAllocations: intent.allocations,
+        inventoryFeedId: intent.allocations.length === 1 ? intent.allocations[0].inventoryFeedId : null,
+        feedingResponse: intent.feedingResponse ?? null,
+      };
+      if (index >= 0) samplings[index] = { ...samplings[index], feedData };
+      else samplings.push({ id: `feed-${intent.date}`, date: intent.date, mbw: 0, mortality: 0, feed: 0, feedData } as T['samplings'][number]);
+    }
     return { ...pond, samplings };
-  }), ponds);
+  });
 }

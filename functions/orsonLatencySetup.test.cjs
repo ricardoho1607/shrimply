@@ -164,6 +164,7 @@ test('agent tools reuse catalog reads, support explicit refresh, and evict faile
     allowed: () => true,
     base: {
       collection: (name) => ({
+        select() { return this; },
         where: () => ({
           get: async () => {
             catalogQueries++;
@@ -225,6 +226,7 @@ test('write tools preserve idempotence within turn and do not cache across reque
     checkPond: () => {},
     base: {
       collection: (name) => ({
+        select() { return this; },
         where: () => ({
           get: async () => ({ docs: [] }),
         }),
@@ -319,6 +321,7 @@ test('discovery to prep shares single catalog and schema construction executes z
     checkPond: () => {},
     base: {
       collection: (name) => ({
+        select() { return this; },
         where: () => ({
           get: async () => ({ docs: [] }),
         }),

@@ -13,7 +13,7 @@ import { FARM_OPERATIONAL_DAY_ROLLOVER_HOUR, getFarmDateKey } from "../../shared
 import { createFinalHarvestDateLookup } from "../../shared/harvestCalculations";
 import { hasFarmPermission } from "../../shared/permissions";
 import { calculatePondMetricsWithHarvest, getPondCurrentDoc } from "../../shared/pondCalculations";
-import { compareByPondName, FormData } from './PondManagementModel';
+import { compareByPondName, FormData, groupPondsByCycle, pondNameOrderKey, sortedPondIndices } from './PondManagementModel';
 
 export function usePondManagementState() {
   const router = useRouter();
@@ -217,14 +217,12 @@ export function usePondManagementState() {
     blocks: enterpriseBlocks.blocks,
   }), [company?.businessSize, enterpriseBlocks.blocks, physicalPonds, user?.role, user?.uid]);
 
-  const activePonds = useMemo(
-    () => accessiblePonds.filter(isPondCycleActive).sort(compareByPondName),
-    [accessiblePonds]
-  );
-
-  const endedPonds = useMemo(
-    () => accessiblePonds.filter((pond) => !isPondCycleActive(pond)).sort(compareByPondName),
-    [accessiblePonds]
+  // Reuse only positions. Always read records and cycle status from the current access scope.
+  const orderKey = useMemo(() => pondNameOrderKey(accessiblePonds), [accessiblePonds]);
+  const pondOrder = useMemo(() => sortedPondIndices(orderKey), [orderKey]);
+  const { activePonds, endedPonds } = useMemo(
+    () => groupPondsByCycle(accessiblePonds, pondOrder, isPondCycleActive),
+    [accessiblePonds, pondOrder]
   );
 
   const activePhysicalPondNames = useMemo(
@@ -266,8 +264,9 @@ export function usePondManagementState() {
 
     const groupedPonds = accessiblePonds.reduce((groups, pond) => {
       const cycleId = pond.cycleId || 'legacy-active-cycle';
-      const existing = groups.get(cycleId) || [];
-      groups.set(cycleId, [...existing, pond]);
+      const existing = groups.get(cycleId);
+      if (existing) existing.push(pond);
+      else groups.set(cycleId, [pond]);
       return groups;
     }, new Map<string, Pond[]>());
 
@@ -296,12 +295,22 @@ export function usePondManagementState() {
   const accessibleFarmCycles = useMemo(() => {
     if (!isEnterpriseFarm || user?.role !== 'technician') return cycles;
     const assignedBlockIds = new Set(availableEnterpriseBlocks.map((block) => block.id));
-    return cycles.filter((cycle) => (
-      cycle.blockIds?.some((blockId) => assignedBlockIds.has(blockId))
-      ||
-      (cycle.blockId && assignedBlockIds.has(cycle.blockId))
-      || (!cycle.blockId && accessiblePonds.some((pond) => pond.cycleId === cycle.id))
-    ));
+    let scannedPonds = false;
+    let accessibleCycleIds: Set<Pond['cycleId']> | undefined;
+    return cycles.filter((cycle) => {
+      if (cycle.blockIds?.some((blockId) => assignedBlockIds.has(blockId))) return true;
+      if (cycle.blockId) return assignedBlockIds.has(cycle.blockId);
+
+      // Avoid building an index for a single fallback, even in a mix of assigned cycles.
+      if (!scannedPonds) {
+        scannedPonds = true;
+        const cycleId = cycle.id;
+        return accessiblePonds.some((pond) => pond.cycleId === cycleId);
+      }
+      accessibleCycleIds ??= new Set(accessiblePonds.map((pond) => pond.cycleId));
+      // Preserve strict equality for malformed IDs since Set treats NaN as equal to itself.
+      return !Number.isNaN(cycle.id) && accessibleCycleIds.has(cycle.id);
+    });
   }, [accessiblePonds, availableEnterpriseBlocks, cycles, isEnterpriseFarm, user?.role]);
 
   const openAccessibleFarmCycles = useMemo(

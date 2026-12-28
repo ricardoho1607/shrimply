@@ -447,7 +447,7 @@ test("embedded advice, instructions, and hypotheticals never gain write authorit
     uid: "test-user",
     companyId: "farm",
     allowed: () => true,
-    base: { collection: () => ({ get: async () => ({ docs: [] }) }) },
+    base: { collection: () => ({ select() { return this; }, get: async () => ({ docs: [] }) }) },
   };
 
   for (const message of [

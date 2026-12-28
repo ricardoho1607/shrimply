@@ -10,7 +10,60 @@ interface Html2PdfWorker {
 
 type Html2PdfFactory = () => Html2PdfWorker;
 
+// jsPDF 4.2.1 dispatches addImage through this.processRGBA synchronously.
+// Keep its page placement and resource handling, but supply the already
+// deflated RGB stream for this call only. Recheck the hook on upgrades.
+const preparePage = async (pdf: import('jspdf').jsPDF, canvas: HTMLCanvasElement) => {
+  if (typeof CompressionStream !== 'function' || !('processRGBA' in pdf)
+    || typeof pdf.processRGBA !== 'function') return null;
+
+  try {
+    const { width, height } = canvas;
+    const pixels = canvas.getContext('2d')?.getImageData(0, 0, width, height);
+    if (!pixels) return null;
+    const { data } = pixels;
+    // getImageData returns a private copy. Pack RGB into its front, always
+    // behind the read position. The original canvas stays intact for PNG.
+    const rgb = new Uint8Array(data.buffer, data.byteOffset, width * height * 3);
+    for (let i = 0, j = 0; i < data.length; i += 4) {
+      if (data[i + 3] !== 255) return null;
+      rgb[j++] = data[i];
+      rgb[j++] = data[i + 1];
+      rgb[j++] = data[i + 2];
+    }
+
+    // Enqueue the view directly so a Blob does not copy the page again.
+    const stream = new ReadableStream<BufferSource>({
+      start(controller) {
+        controller.enqueue(rgb);
+        controller.close();
+      },
+    }).pipeThrough(new CompressionStream('deflate'));
+    const bytes = new Uint8Array(await new Response(stream).arrayBuffer());
+    const chunks: string[] = [];
+    for (let i = 0; i < bytes.length; i += 8192) {
+      chunks.push(String.fromCharCode(...bytes.subarray(i, i + 8192)));
+    }
+    const compressed = chunks.join('');
+    const page: import('jspdf').jsPDF = Object.create(pdf, {
+      processRGBA: {
+        value: (_pixels: ImageData, index: number, alias: string) => ({
+          index, alias, width, height, data: compressed,
+          colorSpace: 'DeviceRGB', bitsPerComponent: 8, filter: 'FlateDecode',
+        }),
+      },
+    });
+    return { page, pixels };
+  } catch {
+    // Canvas readback or native compression failed before any PDF writes.
+    return null;
+  }
+};
+
 const assetCache = new Map<string, Promise<string>>();
+
+// Only the three bundled brand assets loaded below can be reused.
+const brandImages = new Map<string, Blob>();
 
 const assetToBase64 = (url: string): Promise<string> => {
   const cached = assetCache.get(url);
@@ -23,7 +76,11 @@ const assetToBase64 = (url: string): Promise<string> => {
     })
     .then((blob) => new Promise<string>((resolve, reject) => {
       const reader = new FileReader();
-      reader.onload = () => resolve(String(reader.result).split(',')[1] || '');
+      reader.onload = () => {
+        const base64 = String(reader.result).split(',')[1] || '';
+        if (base64) brandImages.set(` src="data:image/png;base64,${base64}"`, blob);
+        resolve(base64);
+      };
       reader.onerror = () => reject(reader.error || new Error(`Unable to read PDF asset: ${url}`));
       reader.readAsDataURL(blob);
     }))
@@ -48,7 +105,7 @@ export const loadMobilePdfBrandAssets = async (orientation: PdfOrientation): Pro
   return { backgroundBase64, logoBase64 };
 };
 
-export const downloadMobilePdf = async ({
+const renderMobilePdf = async ({
   html,
   filename,
   orientation,
@@ -117,9 +174,14 @@ export const downloadMobilePdf = async ({
         const canvas = await html2canvas(page, { scale: 3, useCORS: true, backgroundColor: '#fff', width: pageWidth, height: pageHeight, windowWidth: pageWidth });
         try {
           if (index) pdf.addPage([physicalWidth, physicalHeight], orientation);
-          pdf.addImage(canvas.toDataURL('image/png'), 'PNG', 0, 0, physicalWidth, physicalHeight);
+          const prepared = compress && jsPDF.version === '4.2.1' && await preparePage(pdf, canvas);
+          if (prepared) {
+            prepared.page.addImage(prepared.pixels, 'RGBA', 0, 0, physicalWidth, physicalHeight, `page-${index}`);
+          } else {
+            pdf.addImage(canvas.toDataURL('image/png'), 'PNG', 0, 0, physicalWidth, physicalHeight);
+          }
         } finally {
-          // jsPDF has consumed the PNG synchronously. Release the large 3x
+          // jsPDF has consumed the image synchronously. Release the large 3x
           // bitmap before rendering the next page, including on export errors.
           canvas.width = 0;
           canvas.height = 0;
@@ -150,5 +212,36 @@ export const downloadMobilePdf = async ({
     }).save();
   } finally {
     element.remove();
+  }
+};
+
+// Avoid parsing and serializing the same large PNG on every page. Each
+// export owns its URLs until the renderer has finished cloning the document.
+export const downloadMobilePdf = async (options: Parameters<typeof renderMobilePdf>[0]) => {
+  let { html } = options;
+  const urls: string[] = [];
+  try {
+    if (typeof URL.createObjectURL === 'function' && typeof URL.revokeObjectURL === 'function') {
+      for (const [source, blob] of brandImages) {
+        const parts = html.split(source);
+        if (parts.length < 3) continue;
+        try {
+          const url = URL.createObjectURL(blob);
+          urls.push(url);
+          const allowed = await new Promise<boolean>((resolve) => {
+            const image = new Image();
+            image.onload = () => resolve(true);
+            image.onerror = () => resolve(false);
+            image.src = url;
+          });
+          if (allowed) html = parts.join(` src="${url}"`);
+        } catch {
+          // Keep the embedded PNG if blob images are unsupported or blocked by CSP.
+        }
+      }
+    }
+    await renderMobilePdf({ ...options, html });
+  } finally {
+    for (const url of urls) URL.revokeObjectURL(url);
   }
 };

@@ -307,9 +307,17 @@ export const getEnterprisePondStatus = (
   };
 };
 
-export const sortFarmBlocks = (blocks: FarmBlock[]): FarmBlock[] => (
-  [...blocks].sort((first, second) => first.name.localeCompare(second.name, undefined, { numeric: true, sensitivity: 'base' }))
-);
+export const sortFarmBlocks = (blocks: FarmBlock[]): FarmBlock[] => {
+  if (blocks.length < 2) return [...blocks];
+  const options = { numeric: true, sensitivity: 'base' } as const;
+  let compare: (a: string, b: string) => number;
+  try {
+    compare = new Intl.Collator(undefined, options).compare;
+  } catch {
+    compare = (a, b) => a.localeCompare(b, undefined, options);
+  }
+  return [...blocks].sort((first, second) => compare(first.name, second.name));
+};
 
 export const getAssignedEnterpriseBlockIds = (
   blocks: FarmBlock[],

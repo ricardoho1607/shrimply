@@ -19,14 +19,19 @@ export function FinanceAllocationBreakdown({ rows, copy, formatCurrency }: { row
   </View>;
 }
 
-export default function FinanceAllocationPanel({ method, ponds, preview, selectedIds, quantities, onSelection, onQuantity, copy, formatCurrency, currencySymbol, usingSaved, onRecalculate }: {
+type PanelProps = {
   method: 'active_pond_area' | 'pl_quantity'; ponds: ExpensePond[]; preview: ProductionAllocationPreview;
   selectedIds: string[]; quantities: Record<string, string | number>; onSelection: (ids: string[]) => void;
   onQuantity: (pondId: string, quantity: string) => void; copy: FinanceAllocationCopy;
   formatCurrency: (value: number) => string; currencySymbol: string; usingSaved?: boolean; onRecalculate?: () => void;
-}) {
-  const [open, setOpen] = useState(false);
-  const [search, setSearch] = useState('');
+};
+
+type PondOptionsProps = Pick<PanelProps, 'ponds' | 'selectedIds' | 'quantities' | 'onSelection' | 'onQuantity' | 'copy'> & {
+  search: string;
+};
+
+// Let Modal mount the list only when needed and retain it during slide-out.
+function PondOptions({ ponds, selectedIds, quantities, onSelection, onQuantity, copy, search }: PondOptionsProps) {
   const visiblePonds = ponds.filter(pond => `${pond.pondName} ${pond.blockName || ''} ${pond.cycleName || ''}`.toLowerCase().includes(search.toLowerCase()));
   const groups = new Map<string, { name: string; ponds: ExpensePond[] }>();
   visiblePonds.forEach(pond => {
@@ -38,6 +43,21 @@ export default function FinanceAllocationPanel({ method, ponds, preview, selecte
     const allSelected = ids.every(id => selectedIds.includes(id));
     onSelection(allSelected ? selectedIds.filter(id => !ids.includes(id)) : [...new Set([...selectedIds, ...ids])]);
   };
+  return <ScrollView keyboardShouldPersistTaps="handled" style={styles.options}>{Array.from(groups, ([key, group]) => <View key={key}>
+    <View style={styles.group}><Text style={styles.title}>{group.name}</Text><TouchableOpacity accessibilityRole="button" style={styles.toggle} onPress={() => toggle(group.ponds.map(pond => pond.id))}><Text style={styles.link}>{group.ponds.every(pond => selectedIds.includes(pond.id)) ? copy.clearBlock : copy.selectBlock}</Text></TouchableOpacity></View>
+    {group.ponds.map(pond => <View key={pond.id} style={styles.option}>
+      <TouchableOpacity accessibilityRole="checkbox" accessibilityLabel={`${pond.pondName}, ${pond.cycleName || pond.cycleId}`} accessibilityState={{ checked: selectedIds.includes(pond.id) }} style={styles.checkboxRow} onPress={() => toggle([pond.id])}>
+        <View style={[styles.checkbox, selectedIds.includes(pond.id) && styles.checked]}><Text style={styles.white}>{selectedIds.includes(pond.id) ? '✓' : ''}</Text></View>
+        <View style={styles.rowLabel}><Text style={styles.title}>{pond.pondName}</Text><Text style={styles.detail}>{pond.cycleName || pond.cycleId}</Text></View>
+      </TouchableOpacity>
+      {selectedIds.includes(pond.id) && <View style={styles.quantity}><Text style={styles.detail}>{copy.quantity}</Text><TextInput accessibilityLabel={`${pond.pondName} ${copy.quantity}`} keyboardType="number-pad" value={String(quantities[pond.id] ?? pondPlQuantity(pond) ?? '')} onChangeText={value => onQuantity(pond.id, value)} style={[styles.input, styles.quantityInput]} /></View>}
+    </View>)}
+  </View>)}{!visiblePonds.length && <Text style={styles.detail}>{copy.noPonds}</Text>}</ScrollView>;
+}
+
+export default function FinanceAllocationPanel({ method, ponds, preview, selectedIds, quantities, onSelection, onQuantity, copy, formatCurrency, currencySymbol, usingSaved, onRecalculate }: PanelProps) {
+  const [open, setOpen] = useState(false);
+  const [search, setSearch] = useState('');
   return <View style={styles.panel}>
     <Text style={styles.title}>{method === 'active_pond_area' ? copy.production : copy.selectPonds}</Text>
     <Text style={styles.detail}>{method === 'active_pond_area' ? copy.areaHint : copy.plHint}</Text>
@@ -52,16 +72,8 @@ export default function FinanceAllocationPanel({ method, ponds, preview, selecte
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.overlay}><SafeAreaView edges={['bottom']} style={styles.sheet}>
         <View style={styles.header}><Text style={styles.heading}>{copy.selectPonds}</Text><TouchableOpacity accessibilityRole="button" accessibilityLabel={copy.close} onPress={() => setOpen(false)} style={styles.toggle}><Text style={styles.link}>×</Text></TouchableOpacity></View>
         <TextInput accessibilityLabel={copy.search} placeholder={copy.search} value={search} onChangeText={setSearch} style={styles.input} />
-        <ScrollView keyboardShouldPersistTaps="handled" style={styles.options}>{Array.from(groups, ([key, group]) => <View key={key}>
-          <View style={styles.group}><Text style={styles.title}>{group.name}</Text><TouchableOpacity accessibilityRole="button" style={styles.toggle} onPress={() => toggle(group.ponds.map(pond => pond.id))}><Text style={styles.link}>{group.ponds.every(pond => selectedIds.includes(pond.id)) ? copy.clearBlock : copy.selectBlock}</Text></TouchableOpacity></View>
-          {group.ponds.map(pond => <View key={pond.id} style={styles.option}>
-            <TouchableOpacity accessibilityRole="checkbox" accessibilityLabel={`${pond.pondName}, ${pond.cycleName || pond.cycleId}`} accessibilityState={{ checked: selectedIds.includes(pond.id) }} style={styles.checkboxRow} onPress={() => toggle([pond.id])}>
-              <View style={[styles.checkbox, selectedIds.includes(pond.id) && styles.checked]}><Text style={styles.white}>{selectedIds.includes(pond.id) ? '✓' : ''}</Text></View>
-              <View style={styles.rowLabel}><Text style={styles.title}>{pond.pondName}</Text><Text style={styles.detail}>{pond.cycleName || pond.cycleId}</Text></View>
-            </TouchableOpacity>
-            {selectedIds.includes(pond.id) && <View style={styles.quantity}><Text style={styles.detail}>{copy.quantity}</Text><TextInput accessibilityLabel={`${pond.pondName} ${copy.quantity}`} keyboardType="number-pad" value={String(quantities[pond.id] ?? pondPlQuantity(pond) ?? '')} onChangeText={value => onQuantity(pond.id, value)} style={[styles.input, styles.quantityInput]} /></View>}
-          </View>)}
-        </View>)}{!visiblePonds.length && <Text style={styles.detail}>{copy.noPonds}</Text>}</ScrollView>
+        <PondOptions ponds={ponds} selectedIds={selectedIds} quantities={quantities} onSelection={onSelection}
+          onQuantity={onQuantity} copy={copy} search={search} />
         <View style={styles.footer}><Text style={styles.detail}>{selectedIds.length} {copy.ponds} {copy.selected}</Text><TouchableOpacity accessibilityRole="button" style={styles.selector} onPress={() => setOpen(false)}><Text style={styles.white}>{copy.done}</Text></TouchableOpacity></View>
       </SafeAreaView></KeyboardAvoidingView>
     </Modal>
