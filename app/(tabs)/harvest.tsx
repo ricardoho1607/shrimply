@@ -196,20 +196,23 @@ export default function HarvestScreen() {
   const submitLockRef = useRef(false);
   const pendingHarvestOperation = useRef<HarvestOperation<HarvestRecord> | null>(null);
 
-  const visibleHarvestRecords = React.useMemo(
-    () => accessibleHarvestRecords.filter((harvest) =>
-      harvestFilter === 'current'
-        ? Boolean(selectedCycleId && (
-          harvestRecordMatchesCycle(harvest, selectedCycleId)
-          || harvest.ponds.some((pond) => selectedCyclePondIds.has(pond.pondId))
-        ))
-        : historyCycleId === 'all'
-          ? isHistoricalHarvestRecord(harvest, openCycleIds)
-            && !harvest.ponds.some((pond) => activePonds.some((activePond) => activePond.id === pond.pondId))
-          : harvestRecordMatchesCycle(harvest, historyCycleId)
-    ),
-    [accessibleHarvestRecords, activePonds, harvestFilter, historyCycleId, openCycleIds, selectedCycleId, selectedCyclePondIds]
-  );
+  const visibleHarvestRecords = React.useMemo(() => {
+    if (harvestFilter === 'current') {
+      return accessibleHarvestRecords.filter((harvest) => Boolean(selectedCycleId && (
+        harvestRecordMatchesCycle(harvest, selectedCycleId)
+        || harvest.ponds.some((pond) => selectedCyclePondIds.has(pond.pondId))
+      )));
+    }
+    if (historyCycleId !== 'all') {
+      return accessibleHarvestRecords.filter((harvest) => harvestRecordMatchesCycle(harvest, historyCycleId));
+    }
+
+    const activePondIds = new Set(activePonds.map((pond) => pond.id));
+    return accessibleHarvestRecords.filter((harvest) =>
+      isHistoricalHarvestRecord(harvest, openCycleIds)
+      && !harvest.ponds.some((pond) => activePondIds.has(pond.pondId))
+    );
+  }, [accessibleHarvestRecords, activePonds, harvestFilter, historyCycleId, openCycleIds, selectedCycleId, selectedCyclePondIds]);
 
   const fallbackCycleId = activeCycles[0]?.id || '';
   if (!activeCycles.some((cycle) => cycle.id === selectedCycleId) && selectedCycleId !== fallbackCycleId) {
