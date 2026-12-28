@@ -48,10 +48,12 @@ test('mortality title is consistent in the UI and PDF in every supported languag
 function mineralScreen() {
   const slots = [], listeners = [], downloads = [], ref = {};
   let cursor, tree, selection;
+  const browser = { onLine: true };
   const props = { companyId: 'farm', ponds, reportDate: report.sampleDate, selectedBlock: 'all',
     canExport: true, onSelectedReportChange: value => { selection = value; } };
   const hooks = {
     forwardRef: fn => fn,
+    useSyncExternalStore: (_, read) => read(),
     useImperativeHandle: (target, create) => { target.current = create(); },
     useRef(value) { return slots[cursor++] ||= { current: value }; },
     useState(value) {
@@ -97,7 +99,7 @@ function mineralScreen() {
     const js = ts.transpileModule(readFeatureSource(path.join(__dirname, fileName)), { fileName,
       compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX } }).outputText;
     const exports = {};
-    new Function('require', 'exports', js)(name => modules[name], exports);
+    new Function('require', 'exports', 'navigator', js)(name => modules[name], exports, browser);
     return exports;
   }
   modules['@/hooks/useScopedSnapshot'] = load('../hooks/useScopedSnapshot.ts');
@@ -113,7 +115,7 @@ function mineralScreen() {
     return render();
   }
   render();
-  return { listeners, downloads, render, emit, get tree() { return tree; }, exportPdf: () => ref.current.exportPdf(),
+  return { browser, listeners, downloads, render, emit, get tree() { return tree; }, exportPdf: () => ref.current.exportPdf(),
     unmount: () => slots.forEach(slot => slot.cleanup?.()) };
 }
 
@@ -185,4 +187,51 @@ test('late, dropped and superseded reads never restore a previous PDF or selecti
   assert.equal(ui.downloads[0].html.id, 'other');
   ui.unmount();
   assert.ok(ui.listeners.every(listener => listener.stopped));
+});
+
+test('offline exports use the current cached report or empty worksheet and wait again on reconnect', async () => {
+  const ui = mineralScreen();
+  ui.browser.onLine = false;
+  assert.equal(ui.render(), null);
+  await ui.exportPdf();
+  assert.equal(ui.emit([report], { fromCache: true }).id, report.id);
+  const firstBlock = ui.exportPdf();
+  ui.render({ selectedBlock: 'B' });
+  await firstBlock;
+  ui.render();
+  assert.equal(ui.downloads.length, 0);
+  await ui.exportPdf();
+  assert.deepEqual(ui.downloads[0].html.pondResults, [report.pondResults[1]]);
+  assert.equal(ui.emit([report], { fromCache: true, hasPendingWrites: true }), null);
+  await ui.exportPdf();
+  assert.equal(ui.render({ reportDate: '2026-09-09' }), null);
+  await ui.exportPdf();
+  assert.equal(ui.emit([], { fromCache: true }).status, 'draft');
+  await ui.exportPdf();
+  assert.equal(ui.downloads.length, 2);
+  assert.equal(ui.downloads[1].html.sampleDate, '2026-09-09');
+  assert.deepEqual(ui.downloads[1].html.pondResults.map(row => row.pondId), ['a2']);
+  const pending = ui.exportPdf();
+  ui.browser.onLine = true;
+  assert.equal(ui.render(), null);
+  await pending;
+  assert.equal(ui.downloads.length, 2);
+  assert.equal(ui.emit([{ ...report, sampleDate: '2026-09-09' }]).id, report.id);
+});
+
+test('changes to accessible ponds, export permission and unmount cancel a cached PDF in preparation', async () => {
+  const ui = mineralScreen();
+  ui.browser.onLine = false;
+  ui.emit([report], { fromCache: true });
+  const oldAccess = ui.exportPdf();
+  ui.render({ ponds: [ponds[0]] });
+  await oldAccess;
+  const beforeRevocation = ui.exportPdf();
+  ui.render({ canExport: false });
+  await beforeRevocation;
+  ui.render({ canExport: true });
+  const beforeSwitch = ui.exportPdf();
+  ui.unmount();
+  await beforeSwitch;
+  assert.equal(ui.downloads.length, 0);
 });

@@ -2,7 +2,7 @@
 import { showAppAlert } from '@/lib/appDialogs';
 
 
-import { forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Loader2 } from 'lucide-react';
 import { collection, onSnapshot, orderBy, query, where, type QuerySnapshot } from 'firebase/firestore';
 import { useScopedSnapshot } from '@/hooks/useScopedSnapshot';
@@ -61,6 +61,17 @@ const getDocDays = (stockingDate: unknown, reportDate: string): string => {
   return diff >= 0 ? String(diff) : 'N/A';
 };
 
+function subscribeToConnectivity(update: () => void) {
+  window.addEventListener('online', update);
+  window.addEventListener('offline', update);
+  return () => {
+    window.removeEventListener('online', update);
+    window.removeEventListener('offline', update);
+  };
+}
+
+const isOffline = () => navigator.onLine === false;
+
 const MineralLabResults = forwardRef<MineralLabResultsHandle, MineralLabResultsProps>(function MineralLabResults(
   { companyId, ponds, reportDate, selectedBlock, canExport, onSelectedReportChange, onExportingChange },
   ref,
@@ -89,7 +100,9 @@ const MineralLabResults = forwardRef<MineralLabResultsHandle, MineralLabResultsP
       { includeMetadataChanges: true }, next, fail);
   }, [companyId, reportDate]);
   const { data: snapshot, error } = useScopedSnapshot(companyId, subscribe, null);
-  const ready = snapshot !== null && !snapshot.metadata.fromCache && !snapshot.metadata.hasPendingWrites;
+  // Online, an empty local snapshot can precede the actual results for this date.
+  const offline = useSyncExternalStore(subscribeToConnectivity, isOffline, () => false);
+  const ready = snapshot !== null && !snapshot.metadata.hasPendingWrites && (offline || !snapshot.metadata.fromCache);
   const reports = useMemo(() => selectMineralLabReports(
     snapshot?.docs.map(doc => ({ ...doc.data(), id: doc.id } as SavedMineralLabReport)) ?? [],
     ponds, reportDate, selectedBlock,
