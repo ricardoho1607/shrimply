@@ -189,7 +189,19 @@ const getEnterprisePondStatus = (pond, timeZone, asOf) => {
     };
 };
 exports.getEnterprisePondStatus = getEnterprisePondStatus;
-const sortFarmBlocks = (blocks) => ([...blocks].sort((first, second) => first.name.localeCompare(second.name, undefined, { numeric: true, sensitivity: 'base' })));
+const sortFarmBlocks = (blocks) => {
+    if (blocks.length < 2)
+        return [...blocks];
+    const options = { numeric: true, sensitivity: 'base' };
+    let compare;
+    try {
+        compare = new Intl.Collator(undefined, options).compare;
+    }
+    catch {
+        compare = (a, b) => a.localeCompare(b, undefined, options);
+    }
+    return [...blocks].sort((first, second) => compare(first.name, second.name));
+};
 exports.sortFarmBlocks = sortFarmBlocks;
 const getAssignedEnterpriseBlockIds = (blocks, userId) => new Set(userId
     ? blocks

@@ -77,7 +77,7 @@ import {
 } from '../../../shared/enterpriseCycleSetup';
 import EnterpriseHealthDisplay from './EnterpriseHealthDisplay';
 import ProfileCompletionCard from './ProfileCompletionCard';
-import { groupEnterprisePonds } from '../../../shared/enterprisePondRows';
+import { groupEnterprisePonds, groupInactivePonds } from '../../../shared/enterprisePondRows';
 import styles from './EnterpriseDashboard.module.css';
 
 interface EnterpriseCycleDashboardProps {
@@ -265,12 +265,10 @@ export default function EnterpriseCycleDashboard({ ponds, timeZone }: Enterprise
     [cycleAvailability, editingCycle],
   );
   const openCycleByBlockId = cycleAvailability.openCycleByBlockId;
-  const inactiveBlockRows = useMemo(() => sortedBlocks.map((block) => ({
-    block,
-    inactivePonds: physicalPonds
-      .filter((pond) => pond.blockId === block.id && pond.status !== 'active' && !pond.activePondId && !activePhysicalPondIds.has(pond.id) && !activePondNames.has(pond.pondName.trim().toLowerCase()))
-      .sort((first, second) => first.pondName.localeCompare(second.pondName, undefined, { numeric: true })),
-  })).filter((row) => row.inactivePonds.length > 0), [activePhysicalPondIds, activePondNames, physicalPonds, sortedBlocks]);
+  const inactiveBlockRows = useMemo(
+    () => groupInactivePonds(sortedBlocks, physicalPonds, activePhysicalPondIds, activePondNames).filter((row) => row.inactivePonds.length > 0),
+    [activePhysicalPondIds, activePondNames, physicalPonds, sortedBlocks],
+  );
   const lockedEditingBlockIds = useMemo(() => new Set(
     editingCycle
       ? [...getEnterpriseCyclePonds(editingCycle.id, ponds),
@@ -310,7 +308,7 @@ export default function EnterpriseCycleDashboard({ ponds, timeZone }: Enterprise
     ? cycleAvailability.getUnstartedPondsForCycle(stockingCycle)
     : cycleAvailability.getAvailablePondsForBlock(selectedSetupBlock?.id || ''))
     .filter((pond) => pond.blockId === selectedSetupBlock?.id && pond.status !== 'active' && !pond.activePondId && !activePhysicalPondIds.has(pond.id) && !activePondNames.has(pond.pondName.trim().toLowerCase()))
-    .sort((first, second) => first.pondName.localeCompare(second.pondName, undefined, { numeric: true })), [activePhysicalPondIds, activePondNames, cycleAvailability, selectedSetupBlock?.id, stockingCycle]);
+    .sort(createPondNameComparator()), [activePhysicalPondIds, activePondNames, cycleAvailability, selectedSetupBlock?.id, stockingCycle]);
   const completedSetupCount = countCompletedEnterprisePondSetups(setupPonds.map((pond) => pond.id), pondSetupValues, cycleStartMode);
 
   const resetCycleForm = () => {
@@ -352,7 +350,7 @@ export default function EnterpriseCycleDashboard({ ponds, timeZone }: Enterprise
       ? cycleAvailability.getUnstartedPondsForCycle(existingCycle)
       : cycleAvailability.getAvailablePondsForBlock(blockId))
       .filter((pond) => pond.blockId === blockId && pond.status !== 'active' && !pond.activePondId && !activePhysicalPondIds.has(pond.id) && !activePondNames.has(pond.pondName.trim().toLowerCase()))
-      .sort((first, second) => first.pondName.localeCompare(second.pondName, undefined, { numeric: true }));
+      .sort(createPondNameComparator());
     setEditingCycle(null);
     setStockingCycle(existingCycle);
     setCycleFormOpen(true);

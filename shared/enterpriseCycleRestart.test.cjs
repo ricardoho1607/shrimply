@@ -4,6 +4,7 @@ const vm = require('node:vm');
 const ts = require('typescript');
 const test = require('node:test');
 const { loadCallback } = require('../scripts/test-module.cjs');
+const { createPondNameComparator } = require('./pondNameSort.ts');
 const domain = require('./enterpriseCycles.ts');
 const availabilityPath = require('node:path').join(__dirname, 'enterpriseCycleAvailability.ts');
 const availability = fs.existsSync(availabilityPath) ? require('./enterpriseCycleAvailability.ts') : {};
@@ -34,7 +35,7 @@ function callback(file, name, bindings) {
   visit(source);
   assert.ok(fn, name);
   const js = ts.transpileModule(`(${fn.getText(source)})`, { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText;
-  return vm.runInNewContext(js, { console: { ...console, error() {} }, Date, Map, Set, ...bindings });
+  return vm.runInNewContext(js, { console: { ...console, error() {} }, Date, Map, Set, createPondNameComparator, ...bindings });
 }
 
 for (const file of ['app/components/enterprise/EnterpriseCycleDashboard.tsx', 'web/src/components/EnterpriseCycleDashboard.tsx']) {
@@ -487,4 +488,65 @@ test('buildEnterpriseCycleAvailability matches enterpriseCycles reference 100% a
       );
     }
   }
+});
+
+const { groupInactivePonds } = require('./enterprisePondRows.ts');
+const { sortFarmBlocks } = require('./enterpriseBlocks.ts');
+
+for (const file of ['app/components/enterprise/EnterpriseCycleDashboard.tsx', 'web/src/components/EnterpriseCycleDashboard.tsx']) {
+  test(`${file}: inactive rows preserve filters, duplicate blocks, ties and fresh inputs`, () => {
+    const sortedBlocks = [block, { id: 'empty' }, { ...block, name: 'Duplicate' }, { id: 'B' }];
+    const records = ['Pond 10', 'Pond 02', 'Pond 2', 'Á', 'a', ' ACTIVE ', 'excluded'].map(
+      (pondName, i) => ({ id: String(i), pondName, blockId: 'C' }),
+    );
+    records.push(
+      { id: 'busy', pondName: 'Busy', blockId: 'C', status: 'active' },
+      { id: 'linked', pondName: 'Linked', blockId: 'C', activePondId: 'run' },
+      { id: 'missing', pondName: 'Missing' },
+      { id: 'deleted', pondName: 'Deleted', blockId: 'deleted' },
+      { id: 'b', pondName: 'B', blockId: 'B' },
+    );
+    const inputs = { sortedBlocks, physicalPonds: records, activePhysicalPondIds: new Set(['6']),
+      activePondNames: new Set(['active']), groupInactivePonds };
+    const check = () => {
+      const rows = loadCallback(file, 'inactiveBlockRows', inputs)();
+      const expected = inputs.sortedBlocks.map(block => ({
+        block,
+        inactivePonds: inputs.physicalPonds.filter(p => p.blockId === block.id && p.status !== 'active'
+          && !p.activePondId && !inputs.activePhysicalPondIds.has(p.id)
+          && !inputs.activePondNames.has(p.pondName.trim().toLowerCase()))
+          .sort((a, b) => a.pondName.localeCompare(b.pondName, undefined, { numeric: true })),
+      })).filter(row => !file.startsWith('web/') || row.inactivePonds.length);
+      assert.deepEqual(rows, expected);
+      const duplicates = rows.filter(row => row.block.id === 'C');
+      assert.notEqual(duplicates[0].inactivePonds, duplicates[1].inactivePonds);
+    };
+    check();
+    inputs.activePhysicalPondIds = new Set(['0']);
+    inputs.activePondNames = new Set(['pond 2']);
+    inputs.physicalPonds = records.map(p => p.id === '3' ? { ...p, blockId: 'B' } : p);
+    inputs.sortedBlocks = sortedBlocks.toReversed();
+    check();
+  });
+}
+
+test('inactive rows scan once and share one collator, while blocks keep base sensitivity and fallback', t => {
+  const blocks = Object.freeze(['Á 10', 'a 02', 'A 2', '池 3'].map((name, i) => ({ name, id: String(i) })));
+  let reads = 0;
+  const records = blocks.flatMap(block => ['p 10', 'p 2', 'P 02'].map(pondName => ({
+    id: pondName, pondName, get blockId() { reads++; return block.id; },
+  })));
+  const expected = [...blocks].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' }));
+  const Original = Intl.Collator;
+  const collator = t.mock.method(Intl, 'Collator', function (...args) { return new Original(...args); });
+  const group = () => groupInactivePonds(blocks, records, new Set(), new Set());
+  const rows = group();
+  assert.ok(reads <= records.length * 2);
+  assert.equal(collator.mock.callCount(), 1);
+  assert.deepEqual(sortFarmBlocks(blocks), expected);
+  assert.equal(collator.mock.callCount(), 2);
+  collator.mock.restore();
+  t.mock.property(Intl, 'Collator', undefined);
+  assert.deepEqual(sortFarmBlocks(blocks), expected);
+  assert.deepEqual(group(), rows);
 });
