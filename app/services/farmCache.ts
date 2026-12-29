@@ -14,6 +14,7 @@ import {
   parseFarmCacheSnapshot,
   type AuthBootstrapSnapshot,
 } from '../../shared/farmCache';
+import { areCollectionsEqual } from '../../shared/incrementalSync';
 import { createFarmStartupPreview, parseFarmStartupPreview } from '../../shared/farmStartupPreview';
 import {
   normalizePondLifecycle,
@@ -44,6 +45,7 @@ interface PendingFarmCacheWrite {
   userId: string;
   companyId: string;
   state: FarmStateForCache;
+  harvestOnly: boolean;
   lastSyncedAt?: number;
 }
 
@@ -57,6 +59,11 @@ interface PendingFarmCacheFreshnessWrite {
 const pendingWrites = new Map<string, PendingFarmCacheWrite>();
 const pendingFreshnessWrites = new Map<string, PendingFarmCacheFreshnessWrite>();
 const inFlightCacheWrites = new Map<string, Promise<void>>();
+
+// Keep only the last known disk selection, without retaining a departed farm.
+// Store updates replace arrays. A different reference requires a full save.
+type DiskSelection = Omit<FarmStateForCache, 'ponds'> & { key: string };
+let diskSelections = new WeakMap<Pond[], DiskSelection>();
 
 // Cached access is gated by Firebase's locally restored UID. A remote membership
 // revocation can only be enforced after reconnecting; permission denial then clears
@@ -122,7 +129,9 @@ export const hydrateFarmCache = async (
 ): Promise<boolean> => {
   if (!isCurrent()) return false;
   beginFarmCacheHydration(userId, companyId, fallbackTimeZone);
+  diskSelections = new WeakMap();
   const key = getFarmCacheKey(userId, companyId);
+  const selections = inFlightCacheWrites.has(key) ? undefined : diskSelections;
   const metaKey = getFarmCacheMetaKey(userId, companyId);
 
   try {
@@ -155,13 +164,18 @@ export const hydrateFarmCache = async (
       ? freshnessMeta.lastSyncedAt
       : baseLastUpdate;
 
-    usePondStore.setState({
-      ponds: (snapshot.data.ponds as Pond[]).map(normalizePondLifecycle),
+    const ponds = (snapshot.data.ponds as Pond[]).map(normalizePondLifecycle);
+    const data = {
       physicalPonds: snapshot.data.physicalPonds as PhysicalPond[],
       cycles: snapshot.data.cycles as FarmCycle[],
       harvestRecords: snapshot.data.harvestRecords as HarvestRecord[],
-      currentCompanyId: companyId,
       currentTimeZone: snapshot.data.currentTimeZone || fallbackTimeZone,
+    };
+    selections?.set(ponds, { key, ...data, currentTimeZone: snapshot.data.currentTimeZone });
+    usePondStore.setState({
+      ponds,
+      ...data,
+      currentCompanyId: companyId,
       farmCacheUserId: userId,
       farmCacheStatus: 'ready',
       lastFarmCacheUpdate,
@@ -198,21 +212,32 @@ const writeFarmCache = async (
   userId: string,
   companyId: string,
   state: FarmStateForCache,
-  lastSyncedAt?: number,
+  lastSyncedAt: number | undefined,
+  harvestOnly: boolean,
 ): Promise<void> => {
   const key = getFarmCacheKey(userId, companyId);
   const pending = inFlightCacheWrites.get(key);
   const save = async () => {
-    const snapshot = createFarmCacheSnapshot(userId, companyId, {
-      ponds: state.ponds,
-      physicalPonds: state.physicalPonds,
-      cycles: state.cycles,
-      harvestRecords: selectHarvestRecordsForCache(state),
-      currentTimeZone: state.currentTimeZone,
-    }, { lastSyncedAt });
-    await writeProtectedItem(userId, key, JSON.stringify(snapshot));
+    const { ponds, physicalPonds, cycles, currentTimeZone } = state;
+    const harvestRecords = selectHarvestRecordsForCache(state);
+    const disk = harvestOnly && diskSelections.get(ponds);
+    let savedAt: number;
+    if (disk && disk.key === key && disk.physicalPonds === physicalPonds && disk.cycles === cycles
+      && disk.currentTimeZone === currentTimeZone && lastSyncedAt
+      && areCollectionsEqual(disk.harvestRecords, harvestRecords)) {
+      savedAt = lastSyncedAt;
+      const meta = createFarmCacheFreshnessMeta(userId, companyId, lastSyncedAt);
+      await writeProtectedItem(userId, getFarmCacheMetaKey(userId, companyId), JSON.stringify(meta));
+    } else {
+      // Only hydration proves a snapshot exists. Protected writes can be unavailable.
+      diskSelections = new WeakMap();
+      const data = { ponds, physicalPonds, cycles, harvestRecords, currentTimeZone };
+      const snapshot = createFarmCacheSnapshot(userId, companyId, data, { lastSyncedAt });
+      await writeProtectedItem(userId, key, JSON.stringify(snapshot));
+      savedAt = lastSyncedAt ?? snapshot.cachedAt;
+    }
     try {
-      const preview = createFarmStartupPreview(userId, companyId, state.ponds, lastSyncedAt ?? snapshot.cachedAt);
+      const preview = createFarmStartupPreview(userId, companyId, state.ponds, savedAt);
       await writeProtectedItem(userId, getFarmStartupPreviewKey(userId, companyId), JSON.stringify(preview));
     } catch (error) {
       console.error('[FarmCache] startup preview persistence failed:', error);
@@ -256,8 +281,10 @@ export const scheduleFarmCachePersist = (
   companyId: string,
   state: FarmStateForCache,
   lastSyncedAt?: number,
+  source: 'full' | 'harvest' = 'full',
 ): void => {
   const key = getFarmCacheKey(userId, companyId);
+  const harvestOnly = source === 'harvest' && (pendingWrites.get(key)?.harvestOnly ?? true);
   const priorFreshness = pendingFreshnessWrites.get(key);
   clearPendingWrite(key);
   clearPendingFreshnessWrite(key);
@@ -266,10 +293,11 @@ export const scheduleFarmCachePersist = (
     userId,
     companyId,
     state,
+    harvestOnly,
     lastSyncedAt: effectiveLastSyncedAt,
     timer: setTimeout(() => {
       pendingWrites.delete(key);
-      void writeFarmCache(pending.userId, pending.companyId, pending.state, pending.lastSyncedAt).catch((error) => {
+      void writeFarmCache(pending.userId, pending.companyId, pending.state, pending.lastSyncedAt, pending.harvestOnly).catch((error) => {
         console.error('[FarmCache] persistence failed:', error);
       });
     }, 300),
@@ -312,7 +340,7 @@ export const flushFarmCachePersist = async (userId: string, companyId: string): 
   if (pending) {
     clearPendingWrite(key);
     clearPendingFreshnessWrite(key);
-    await writeFarmCache(pending.userId, pending.companyId, pending.state, pending.lastSyncedAt);
+    await writeFarmCache(pending.userId, pending.companyId, pending.state, pending.lastSyncedAt, pending.harvestOnly);
     return;
   }
   const pendingFreshness = pendingFreshnessWrites.get(key);
@@ -325,6 +353,7 @@ export const removeFarmCache = async (userId: string, companyId: string): Promis
   const key = getFarmCacheKey(userId, companyId);
   clearPendingWrite(key);
   clearPendingFreshnessWrite(key);
+  diskSelections = new WeakMap();
   await inFlightCacheWrites.get(key)?.catch(() => undefined);
   await Promise.all([
     removeProtectedItem(key),
@@ -340,6 +369,7 @@ export const clearUserFarmCaches = async (userId: string, preservePendingWork = 
   for (const [key, pending] of pendingFreshnessWrites) {
     if (pending.userId === userId) clearPendingFreshnessWrite(key);
   }
+  diskSelections = new WeakMap();
   await clearProtectedStorageForUser(userId, preservePendingWork);
 };
 

@@ -112,7 +112,7 @@ export function useSyncListeners(
       && initialState.farmCacheStatus === 'ready';
     let lastFreshnessPersistAt = 0;
 
-    const persistCurrentFarmSnapshot = (fromCache: boolean, syncedAt?: number) => {
+    const persistCurrentFarmSnapshot = (fromCache: boolean, syncedAt?: number, harvestOnly = false) => {
       const state = usePondStore.getState();
       if (!isActiveFarmIdentity()) return;
       // Do not mark a partial restore as a fresh full cache.
@@ -123,6 +123,7 @@ export function useSyncListeners(
         companyId,
         state,
         fromCache ? state.lastFarmCacheUpdate : (syncedAt ?? Date.now()),
+        harvestOnly && !restore ? 'harvest' : 'full',
       );
       if (restore) {
         restore.resolve();
@@ -582,7 +583,8 @@ export function useSyncListeners(
               lastFarmCacheUpdate: syncedAt,
             });
             if (hasChanges) {
-              persistCurrentFarmSnapshot(snapshot.metadata.fromCache, syncedAt);
+              const harvestOnly = !snapshot.metadata.hasPendingWrites && pendingChangesRef.current.length === 0;
+              persistCurrentFarmSnapshot(snapshot.metadata.fromCache, syncedAt, harvestOnly);
             } else if (typeof syncedAt === 'number') {
               persistFreshnessUpdate(syncedAt);
             }

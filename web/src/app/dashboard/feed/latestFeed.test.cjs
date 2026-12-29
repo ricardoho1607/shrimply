@@ -7,7 +7,7 @@ const ts = require('typescript');
 require('../../../../../scripts/register-typescript.cjs');
 
 // Render the page and grouped grid with simulated hook slots and fixed dashboard data.
-// No effects, reconciliation, DOM, or network. Only the search and block controls change state.
+// No DOM or network. Tests can invoke the deep link effect explicitly.
 const page = fs.readFileSync(path.join(__dirname, 'page.tsx'), 'utf8');
 const grid = fs.readFileSync(path.join(__dirname, '../../../components/EnterpriseDashboard.tsx'), 'utf8');
 function compile(source) {
@@ -32,7 +32,7 @@ function compile(source) {
 const loadGrid = compile(grid);
 const loadPage = compile(page);
 
-function fixture(ponds, enterprise, loader = loadPage) {
+function fixture(ponds, enterprise, loader = loadPage, state = {}) {
   const blocks = [{ id: 'b', name: 'Block' }];
   const company = { businessSize: enterprise ? 'enterprise' : 'regular', timeZone: 'Asia/Jakarta' };
   const user = { uid: 'u', role: 'owner' };
@@ -40,13 +40,13 @@ function fixture(ponds, enterprise, loader = loadPage) {
   const slots = [];
   let cursor;
   const mocks = {
-    useCompanyId: () => ({ company, user }), useAuth: () => ({ company }),
-    useCompanyPonds: () => ({ data: ponds }), useCompanyBlocks: () => ({ data: blocks }),
-    useCompanyFeeds: () => ({ data: empty }), useCompanyMembers: () => ({ data: empty }),
-    useLanguage: () => ({ t: { feed: { feedingResponseNormal: 'Normal' }, enterprise: { pondCount: '{{count}}' } } }),
-    useDashboardCopy: () => text => text, useSearchParams: () => new URLSearchParams(),
-    useFarmDateKey: () => '2026-04-01', useFarmPermissions: () => () => true, useSaveOperation: () => ({}),
-    useEffect() {}, useRef: current => ({ current }),
+    useCompanyId: () => ({ company, user: state.user || user, scope: state.scope || 'farm' }), useAuth: () => ({ company }),
+    useCompanyPonds: () => ({ data: ponds, companyId: 'farm', loading: state.pondsLoading }), useCompanyBlocks: () => ({ data: state.blocks || blocks, loading: state.blocksLoading }),
+    useCompanyFeeds: enabled => { state.enabled = enabled; return { data: empty, ...state.inventory }; }, useCompanyMembers: () => ({ data: empty }),
+    useLanguage: () => ({ t: { feedHistory: { deleteMessage: '{amount} {date}' }, forms: {}, actions: {}, feed: { feedingResponseNormal: 'Normal' }, enterprise: { pondCount: '{{count}}' } } }),
+    useDashboardCopy: () => text => text, useSearchParams: () => new URLSearchParams(state.query),
+    useFarmDateKey: () => '2026-04-01', useFarmPermissions: () => () => state.allowed !== false, useSaveOperation: () => ({}),
+    useEffect(fn) { state.effects.push(fn); }, useRef: current => slots[cursor++] ??= { current },
     useState(initial) {
       const slot = slots[cursor++] ??= { value: initial };
       return [slot.value, next => { slot.value = typeof next === 'function' ? next(slot.value) : next; }];
@@ -58,14 +58,18 @@ function fixture(ponds, enterprise, loader = loadPage) {
     },
   };
   Object.assign(mocks, loadGrid(mocks));
-  const content = loader(mocks).default().type;
+  const wrapper = loader(mocks).default;
   let input, header;
   function render() {
     cursor = 0;
-    const tree = content();
+    const element = wrapper();
+    if (state.key !== element.key) slots.length = 0;
+    state.key = element.key;
+    state.effects = [];
+    const tree = element.type(element.props);
     const [toolbar, body] = tree.props.children;
     input = toolbar.props.children[0].props.children[1];
-    if (!enterprise) return tree;
+    if (typeof body.type !== 'function' || body.type !== mocks.EnterpriseGroupedPondGrid) return tree;
     const grouped = body.type(body.props);
     header = grouped.props.children[0].props.children[0];
     return [toolbar, grouped];
@@ -148,3 +152,116 @@ if (process.env.FEED_BENCH_BASE) {
     }
   });
 }
+
+
+test('pond cards and history stay readable while inventory is pending or failed', () => {
+  const state = { pondsLoading: true, inventory: { loading: true } };
+  const view = fixture([pond('A', [record('2026-04-01', '17.2')])], false, loadPage, state);
+  assert.doesNotMatch(JSON.stringify(view.render()), /feed-pond-card/);
+  state.pondsLoading = false;
+  const pending = view.render();
+  assert.match(JSON.stringify(pending), /feed-pond-card/);
+  assert.doesNotMatch(JSON.stringify(pending), /feed-quick-entry|dashboard-action-primary/);
+  find(pending, p => p.className === 'feed-history-button').onClick();
+  for (const inventory of [{ loading: true }, { loading: false, error: Error('offline') }]) {
+    state.inventory = inventory;
+    const history = view.render();
+    assert.match(JSON.stringify(history), /feed-history-list/);
+    assert.doesNotMatch(JSON.stringify(history), /"feed-history-desktop-delete"|feed-quick-entry/);
+    const row = find(history, p => p.onKeyDown && p.onClick);
+    assert.equal(row.role, undefined);
+    row.onKeyDown({ key: 'Enter' });
+    row.onClick();
+    assert.doesNotMatch(JSON.stringify(view.render()), /feed-log-modal/);
+  }
+  state.inventory = { loading: false };
+  const ready = view.render();
+  find(ready, p => p.className === 'feed-history-desktop-delete').onClick({ stopPropagation() {} });
+  assert.match(JSON.stringify(view.render()), /alertdialog/);
+  state.inventory = { error: Error('disconnected') };
+  assert.doesNotMatch(JSON.stringify(view.render()), /alertdialog|feed-quick-entry/);
+});
+
+function find(tree, predicate) {
+  if (Array.isArray(tree)) return tree.map(child => find(child, predicate)).find(Boolean);
+  if (tree?.props) return predicate(tree.props) ? tree.props : find(tree.props.children, predicate);
+}
+
+test('stalled inventory does not block empty, large or updated pond lists', () => {
+  const state = { inventory: { loading: true } };
+  const view = fixture([], false, loadPage, state);
+  assert.match(JSON.stringify(view.render()), /feed-pond-grid/);
+  const many = Array.from({ length: 500 }, (_, i) => pond(String(i), []));
+  assert.match(JSON.stringify(view.replace(many)), /Pond 499/);
+  assert.doesNotMatch(JSON.stringify(view.replace([])), /Pond 499|feed-quick-entry/);
+});
+
+if (process.env.FEED_LOAD_BENCH) test('simulated first pond render', async () => {
+  const state = { pondsLoading: true, inventory: { loading: true } };
+  const view = fixture(Array.from({ length: 10 }, (_, i) => pond(String(i), [])), false, loadPage, state);
+  view.render();
+  const start = performance.now();
+  await new Promise(resolve => setTimeout(resolve, 30));
+  state.pondsLoading = false;
+  const visible = () => JSON.stringify(view.render()).includes('feed-pond-card');
+  console.log('ponds only', visible(), performance.now() - start);
+  await new Promise(resolve => setTimeout(resolve, 600 - (performance.now() - start)));
+  state.inventory.loading = false;
+  console.log('with inventory', visible(), performance.now() - start);
+});
+
+test('viewers skip inventory and access changes discard the previous drawer', () => {
+  const state = { allowed: false };
+  const view = fixture([pond('A', [])], false, loadPage, state);
+  const tree = view.render();
+  assert.equal(state.enabled, false);
+  assert.doesNotMatch(JSON.stringify(tree), /feed-quick-entry/);
+  find(tree, p => p.className === 'feed-history-button').onClick();
+  assert.match(JSON.stringify(view.render()), /feed-history-drawer/);
+  state.allowed = true;
+  state.inventory = { loading: true };
+  assert.doesNotMatch(JSON.stringify(view.render()), /feed-history-drawer|feed-quick-entry/);
+  assert.equal(state.enabled, true);
+  const key = state.key;
+  state.user = { uid: 'u', role: 'technician' };
+  view.render();
+  assert.notEqual(state.key, key);
+  const technicianKey = state.key;
+  state.scope = 'another-farm';
+  view.render();
+  assert.notEqual(state.key, technicianKey);
+});
+
+test('deep links require assigned active ponds and successful inventory', async () => {
+  const state = { query: 'action=new&pondId=A', user: { uid: 'u', role: 'technician' },
+    blocksLoading: true, blocks: [], inventory: { loading: true } };
+  const view = fixture([pond('A', []), { ...pond('B', []), blockId: 'other' },
+    { ...pond('C', []), cycleStatus: 'ended' }], true, loadPage, state);
+  const previous = global.window;
+  global.window = { setTimeout, clearTimeout };
+  try {
+    assert.doesNotMatch(JSON.stringify(view.render()), /feed-pond-card/);
+    state.blocksLoading = false;
+    state.inventory = { loading: false };
+    view.render();
+    assert.equal(state.effects[0](), undefined);
+    state.blocks = [{ id: 'b', assignedTechnicianId: 'u' }];
+    for (const inventory of [{ loading: true }, { error: Error('offline') }]) {
+      state.inventory = inventory;
+      const output = JSON.stringify(view.render());
+      assert.match(output, /Pond A/);
+      assert.doesNotMatch(output, /Pond B|Pond C|feed-quick-entry/);
+      assert.equal(state.effects[0](), undefined);
+    }
+    state.inventory = { loading: false };
+    view.render();
+    state.effects[0]();
+    await new Promise(resolve => setTimeout(resolve, 5));
+    assert.match(JSON.stringify(view.render()), /feed-log-modal/);
+    state.inventory = { error: Error('lost') };
+    assert.doesNotMatch(JSON.stringify(view.render()), /feed-log-modal/);
+  } finally {
+    if (previous === undefined) delete global.window;
+    else global.window = previous;
+  }
+});

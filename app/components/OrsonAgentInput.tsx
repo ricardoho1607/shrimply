@@ -111,10 +111,15 @@ export default function OrsonAgentInput({
       if (!abort.current.signal.aborted)
         setError(getUserErrorMessage(e, "Document upload failed."));
     } finally {
-      await deleteObject(fileRef).catch(() => {});
       setUploading(false);
       agent.setInputBusy(false);
       agent.clearActivity();
+      // Cleanup belongs to this upload only. The next one may already be running when it settles.
+      try {
+        await deleteObject(fileRef);
+      } catch {
+        // The server also deletes the temporary file.
+      }
     }
   };
   const attach = async () => {

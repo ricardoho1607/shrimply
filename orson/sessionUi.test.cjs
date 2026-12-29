@@ -6,7 +6,7 @@ const { createRequire } = require('node:module');
 const path = require('node:path');
 
 // Render the real component with disposable identities and controllable snapshots/requests.
-const setup = (kind = 'web', farm = {}) => {
+const setup = (kind = 'web', farm = {}, upload) => {
   let authState;
   let current;
   let instance;
@@ -62,7 +62,28 @@ const setup = (kind = 'web', farm = {}) => {
     esModuleInterop: true,
     target: ts.ScriptTarget.ES2020,
   } }).outputText;
+  // Exercise the real mobile composer and busy flag in attachment tests.
+  let Input;
+  const loadMobile = file => {
+    const resolve = createRequire(file);
+    const code = ts.transpileModule(fs.readFileSync(file, 'utf8'), {
+      compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, target: ts.ScriptTarget.ES2022 },
+    }).outputText;
+    const exports = {};
+    const imports = name => {
+      if (name === '../../config/firebase') return { auth, storage: {} };
+      if (name.startsWith('.')) return resolve(name);
+      return upload.modules[name] ?? mockedRequire(name);
+    };
+    new Function('require', 'exports', 'fetch', code)(imports, exports, upload.fetch);
+    return exports;
+  };
   const mockedRequire = name => {
+    if (upload && name === './components/OrsonAgentInput') {
+      Input = loadMobile(localRequire.resolve(name + '.tsx')).default;
+      return { __esModule: true, default: Input };
+    }
+    if (upload && name.endsWith('/orson/useAgentOperations')) return loadMobile(localRequire.resolve(name));
     if (name === 'react') return react;
     if (name.endsWith('/orson/useOrsonWait')) {
       const code = ts.transpileModule(fs.readFileSync(localRequire.resolve(name), 'utf8'), {
@@ -149,6 +170,7 @@ const setup = (kind = 'web', farm = {}) => {
     mockedRequire, loaded, loaded.exports, window, document, sessionStorage, () => 1, () => {}, window.setTimeout);
   const makeInstance = () => ({ hooks: [], pending: [], cursor: 0 });
   const root = makeInstance();
+  const input = makeInstance();
   const cleanup = owner => owner?.hooks.forEach(hook => hook?.cleanup?.());
   const renderWith = (owner, Component, props) => {
     current = owner; owner.cursor = 0;
@@ -165,6 +187,7 @@ const setup = (kind = 'web', farm = {}) => {
     return view;
   };
   const children = node => {
+    if (Input && node.type === Input) return [renderWith(input, Input, node.props)];
     const rendered = memoizedComponents.has(node.type) ? node.type(node.props) : node.props?.children;
     const result = node.props?.visible && Array.isArray(rendered) && typeof rendered[0] === 'function' ? rendered[0]() : rendered;
     return [result].flat(Infinity).filter(child => child !== undefined);
@@ -202,6 +225,7 @@ const setup = (kind = 'web', farm = {}) => {
     render();
   };
   return {
+    unmount: () => { cleanup(input); cleanup(instance); cleanup(root); },
     storage, signIn, render, send, requests, text, elements, settle, OrsonIncompleteResponseError, advance, announcements, receivePonds, failPonds,
     waitTimers: () => [...timers.values()].filter(timer => timer.delay === 5000).length,
     reload: () => { cleanup(instance); instance = null; signIn(authState.user.uid, authState.company.id); },
@@ -718,3 +742,92 @@ for (const kind of ['web','mobile']) {
     }
   });
 }
+
+async function mobileUpload(size = 128) {
+  const uploads = [], extractions = [], deletes = [];
+  let id = 0;
+  const ui = setup('mobile', {}, {
+    fetch: async () => ({ blob: async () => ({ size }) }),
+    modules: {
+      'expo-document-picker': { getDocumentAsync: async () => size === 0
+        ? { canceled: true } : { canceled: false, assets: [{ uri: 'local', name: 'feed.csv' }] } },
+      'expo-image-picker': {}, expo: {},
+      'expo-crypto': { randomUUID: () => String(++id) },
+      '@react-native-community/netinfo': { __esModule: true, default: { fetch: async () => ({ isConnected: true }) } },
+      'firebase/storage': {
+        ref: (_, key) => ({ key }),
+        uploadBytes: async file => { uploads.push(file); },
+        deleteObject: file => {
+          const pending = Promise.withResolvers();
+          deletes.push({ file, ...pending });
+          return pending.promise;
+        },
+      },
+      'firebase/functions': {
+        getFunctions: () => ({}),
+        httpsCallable: () => ({ stream: async (request, { signal }) => {
+          const pending = Promise.withResolvers();
+          extractions.push({ request, signal, ...pending });
+          const step = { type: 'status_step', requestId: request.uploadId, sequence: 1, step: 'ocr_extract', state: 'running' };
+          return { stream: [step], data: pending.promise };
+        } }),
+      },
+    },
+  });
+  ui.signIn('u1', 'farm');
+  await ui.settle();
+  const button = () => ui.elements().find(node => node.props.accessibilityLabel === 'Add files').props;
+  const attach = async () => { assert.equal(button().disabled, false); button().onPress(); await ui.settle(); };
+  const checkBusy = busy => {
+    assert.equal(ui.elements().find(node => node.type === 'TextInput').props.editable, !busy);
+    assert.equal(button().disabled, busy);
+  };
+  await attach();
+  return { ...ui, uploads, extractions, deletes, attach, checkBusy };
+}
+
+test('mobile: an earlier delete cannot block or unlock another upload', async () => {
+  const ui = await mobileUpload();
+  ui.checkBusy(true);
+  ui.extractions[0].resolve({ operation: { id: 'draft', state: 'draft' } });
+  await ui.settle();
+  assert.equal(ui.deletes[0].file, ui.uploads[0]);
+  ui.checkBusy(false);
+  assert.deepEqual(JSON.parse(ui.storage.get('orson-agent:u1:farm')), ['draft']);
+  await ui.attach();
+  ui.checkBusy(true);
+  ui.deletes[0].reject(new Error('already deleted'));
+  await ui.settle();
+  ui.checkBusy(true);
+  assert.match(ui.text(), /Reading your document/);
+  assert.doesNotMatch(ui.text(), /already deleted/);
+  ui.extractions[1].reject(new Error('Extraction failed'));
+  await ui.settle();
+  ui.checkBusy(false);
+  assert.match(ui.text(), /Extraction failed/);
+  assert.deepEqual(ui.uploads.map(file => file.key), ['companies/farm/orsonTemp/u1/1', 'companies/farm/orsonTemp/u1/2']);
+  assert.equal(ui.deletes[1].file, ui.uploads[1]);
+  await ui.send('How is Pond A1?');
+  assert.equal(ui.requests.length, 1);
+  ui.requests[0].resolve('Answer');
+  await ui.settle();
+});
+
+test('mobile: canceled picker, unmount and file size limits preserve cleanup', async () => {
+  const canceled = await mobileUpload(0);
+  canceled.checkBusy(false);
+  assert.equal(canceled.deletes.length, 0);
+  const limit = 10 * 1024 * 1024;
+  const large = await mobileUpload(limit);
+  large.unmount();
+  assert.equal(large.extractions[0].signal.aborted, true);
+  large.extractions[0].resolve({ operation: { id: 'late' } });
+  await new Promise(setImmediate);
+  assert.equal(large.storage.has('orson-agent:u1:farm'), false);
+  assert.equal(large.deletes[0].file, large.uploads[0]);
+  const oversized = await mobileUpload(limit + 1);
+  oversized.checkBusy(false);
+  assert.match(oversized.text(), /up to 10 MB/);
+  assert.equal(oversized.uploads.length, 0);
+  assert.equal(oversized.deletes.length, 1);
+});

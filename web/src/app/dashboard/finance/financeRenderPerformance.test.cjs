@@ -5,6 +5,7 @@ const test = require('node:test');
 const ts = require('typescript');
 require('../../../../../scripts/register-typescript.cjs');
 const allocation = require('../../../../../shared/financeExpenseAllocation.ts');
+const { hasFarmPermission } = require('../../../../../shared/permissions.ts');
 const farmDate = require('../../../../../shared/farmDate.ts');
 
 function createStatefulMemoRuntime() {
@@ -75,11 +76,12 @@ function createFinanceHookHarness(mockView) {
   ).outputText;
   new Function('exports', 'module', 'window', sessionCode)(sessionMod.exports, sessionMod, {});
 
+  const revisions = { webFinanceRevision: 1, webPondChoicesRevision: 1 };
   const modules = {
     react,
     '@/lib/firebase': { app: {}, auth },
     '@/contexts/AuthContext': { useAuth: () => context },
-    './useWebRevisions': { useWebRevisions: () => ({ webFinanceRevision: 1, webPondChoicesRevision: 1 }) },
+    './useWebRevisions': { useWebRevisions: () => revisions },
     '@/lib/webSessionCache': sessionMod.exports,
     '@/lib/webViewCache': {
       readWebView: async () => null,
@@ -88,7 +90,7 @@ function createFinanceHookHarness(mockView) {
       isWebViewConnectionError: () => false,
     },
     '@/lib/regionalCallable': {
-      callRegionalCallable: async () => ({ data: mockView }),
+      callRegionalCallable: async (_, name, query) => ({ data: typeof mockView === 'function' ? mockView(query) : mockView }),
     },
   };
 
@@ -105,12 +107,13 @@ function createFinanceHookHarness(mockView) {
     () => {},
   );
 
-  const render = (cycle, tab, search, enabled) => {
+  const renderWithHooks = (component) => {
     cursor = 0;
-    client = hookMod.exports.useWebFinanceView(cycle, tab, search, enabled);
+    client = component();
     while (effects.length) effects.shift()();
     return client;
   };
+  const render = (...args) => renderWithHooks(() => hookMod.exports.useWebFinanceView(...args));
   const settle = async (cycle, tab, search, enabled) => {
     for (let i = 0; i < 15; i++) {
       render(cycle, tab, search, enabled);
@@ -120,7 +123,9 @@ function createFinanceHookHarness(mockView) {
     }
     return render(cycle, tab, search, enabled);
   };
-  return { render, settle, cleanup: () => cells.forEach(c => c?.cleanup?.()) };
+  return { render, settle, context, revisions, react, renderWithHooks, useWebFinanceView: hookMod.exports.useWebFinanceView,
+    flush: async () => { while (timers.length) timers.shift()(); await new Promise(resolve => setImmediate(resolve)); },
+    cleanup: () => cells.forEach(c => c?.cleanup?.()) };
 }
 
 test('useWebFinanceView preserves duplicate-record order parity, memoizes page/recent, and indexes in O(N)', async (t) => {
@@ -522,3 +527,213 @@ for (const screen of ['../reports/financial/page.tsx', '../../../../../app/finan
     assert.equal(render({ dateRange: { ...env.dateRange, endDateKey: '2026-02-28' } }).netProfit, 0);
   });
 }
+
+function overviewPage(size) {
+  const records = Array.from({ length: size }, (_, i) => ({
+    id: String(i), type: i % 2 ? 'expense' : 'income', amount: i % 2 ? 2 : 8,
+    date: '2026-01-01', category: 'General', item: 'Entry ' + i,
+  }));
+  const view = {
+    records, recentIds: ['income:0', 'expense:1'], pageIds: [], ponds: [],
+    summary: { totalIncome: size * 4, totalExpense: size, profit: size * 3, count: size,
+      incomeCount: size / 2, expenseCount: size / 2, months: [{ key: '2026-01', income: size * 4, expenses: size }] },
+  };
+  const requests = [];
+  const h = createFinanceHookHarness(query => {
+    requests.push(query);
+    if (view.error) throw view.error;
+    return view;
+  });
+  const cycles = { loading: true, data: [], error: null };
+  const location = { search: '', hash: '' };
+  const labels = new Proxy({}, { get: (_, key) => key });
+  const jsx = (type, props) => ({ type, props });
+  const modules = {
+    react: h.react, 'react/jsx-runtime': { jsx, jsxs: jsx, Fragment: 'fragment' },
+    'next/link': { __esModule: true, default: 'link' }, 'lucide-react': labels,
+    '@/contexts/AuthContext': { useAuth: () => h.context },
+    '@/contexts/LanguageContext': { useLanguage: () => ({ t: new Proxy({}, { get: () => labels }), currentLanguage: 'en' }) },
+    '@/contexts/CurrencyContext': { useCurrency: () => ({ currencyConfig: {}, formatCurrency: n => '$' + n }) },
+    '@/hooks/useFarmDateKey': { useFarmDateKey: () => '2026-01-01' },
+    '@/hooks/useDashboardCopy': { useDashboardCopy: () => s => s, getFinanceBalanceMessage: (_, profit, count) => [profit, count].join('/') },
+    '@/hooks/useFarmPermissions': { useFarmPermissions: () => key => hasFarmPermission(h.context.user, key, h.context.company.ownerId) },
+    '@/hooks/useDashboardData': { useCompanyCycles: () => cycles, useDebouncedValue: s => s },
+    '@/hooks/useWebFinanceView': { useWebFinanceView: h.useWebFinanceView },
+    '@/lib/userError': { getUserErrorMessage: (_, fallback) => fallback },
+    '../../../../../shared/useSaveOperation': { useSaveOperation: () => ({ save: { reset: () => true } }) },
+    './finance.module.css': { __esModule: true, default: labels },
+  };
+  const code = ts.transpileModule(fs.readFileSync(path.join(__dirname, 'page.tsx'), 'utf8'), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, target: ts.ScriptTarget.ES2022 },
+  }).outputText;
+  const page = {};
+  new Function('require', 'exports', 'window', 'document', code)(
+    name => modules[name] ?? (name.includes('/shared/') ? require(name) : {}), page, { location },
+    { addEventListener() {}, removeEventListener() {} },
+  );
+  const render = () => {
+    const nodes = [];
+    function visit(node) {
+      if (Array.isArray(node)) return node.forEach(visit);
+      if (!node?.props) return;
+      nodes.push(node);
+      visit(node.props.children);
+    }
+    visit(h.renderWithHooks(page.default));
+    return nodes;
+  };
+  return { ...h, render, view, cycles, location, requests };
+}
+
+const overviewContent = nodes => JSON.stringify(nodes.find(n => n.props.className === 'balanceNote')
+  ? nodes.slice(nodes.findIndex(n => n.props.className === 'balanceNote')) : []);
+const controls = nodes => nodes.filter(n => ['button', 'select', 'link', 'form'].includes(n.type));
+
+for (const size of [10, 5000]) {
+  test('FinancePage shows only the complete all-history overview while cycles stall, size ' + size, async t => {
+    const h = overviewPage(size);
+    t.after(h.cleanup);
+    assert.equal(overviewContent(h.render()), '[]');
+    await h.flush();
+    const early = h.render();
+    assert.deepEqual(controls(early), []);
+    const content = overviewContent(early);
+    for (const expected of ['$' + size * 4, '$' + size, '$' + size * 3, '75.0%', 'Entry 0', 'Entry 1', size * 3 + '/' + size]) {
+      assert.ok(content.includes(JSON.stringify(expected)), expected);
+    }
+    assert.equal(overviewContent(h.render()), content);
+    h.cycles.data = [{ id: 'c1', cycleName: 'Cycle 1', status: 'active' }];
+    h.cycles.loading = false;
+    const ready = h.render();
+    assert.equal(overviewContent(ready), content);
+    assert.ok(ready.some(n => n.props['aria-label'] === 'Add finance input'));
+    ready.find(n => n.type === 'select').props.onChange({ target: { value: 'c1' } });
+    assert.equal(overviewContent(h.render()), '[]');
+    h.cycles.loading = true;
+    await h.flush();
+    assert.equal(overviewContent(h.render()), '[]');
+    h.cycles.loading = false;
+    assert.equal(h.requests.at(-1).scope, 'c1');
+    assert.equal(h.render().find(n => n.type === 'select').props.value, 'c1');
+  });
+}
+
+test('FinancePage drops the old overview immediately on company, role and permission changes', async t => {
+  const h = overviewPage(10);
+  t.after(h.cleanup);
+  const { company, user } = h.context;
+  h.render();
+  await h.flush();
+  assert.match(overviewContent(h.render()), /Entry 0/);
+  company.id = 'other';
+  company.ownerId = 'other-owner';
+  assert.equal(overviewContent(h.render()), '[]');
+  user.companyId = company.id;
+  user.role = 'technician';
+  user.permissionOverrides = { viewFinance: true };
+  h.view.records = [{ ...h.view.records[0], item: 'Other farm' }];
+  assert.equal(overviewContent(h.render()), '[]');
+  await h.flush();
+  assert.match(overviewContent(h.render()), /Other farm/);
+  h.cycles.loading = false;
+  assert.ok(!h.render().some(n => n.props['aria-label'] === 'Add finance input'));
+  h.cycles.loading = true;
+  user.permissionOverrides = {};
+  assert.ok(h.render().some(n => n.props.children === 'accessDenied'));
+  assert.equal(overviewContent(h.render()), '[]');
+  user.role = 'manager';
+  assert.equal(overviewContent(h.render()), '[]');
+  await h.flush();
+  assert.match(overviewContent(h.render()), /Other farm/);
+  user.founderAccessSuspended = true;
+  assert.equal(overviewContent(h.render()), '[]');
+});
+
+test('FinancePage keeps links, open forms and filtered ledgers behind cycle readiness', async t => {
+  const h = overviewPage(10);
+  t.after(h.cleanup);
+  h.location.search = '?cycle=c1';
+  h.render();
+  await h.flush();
+  assert.equal(overviewContent(h.render()), '[]');
+  h.location.search = '';
+  h.location.hash = '#income';
+  assert.equal(overviewContent(h.render()), '[]');
+  h.location.hash = '';
+  h.cycles.loading = false;
+  h.render().find(n => n.props['aria-label'] === 'Add finance input').props.onClick();
+  h.render().find(n => n.props.role === 'menuitem').props.onClick();
+  h.cycles.loading = true;
+  assert.deepEqual(controls(h.render()), []);
+  assert.equal(overviewContent(h.render()), '[]');
+  h.cycles.loading = false;
+  h.render().find(n => n.props.children === 'cancel').props.onClick();
+  h.render().filter(n => n.props['aria-pressed'] !== undefined)[1].props.onClick();
+  h.render();
+  await h.flush();
+  h.render().find(n => n.type === 'input').props.onChange({ target: { value: 'feed' } });
+  h.cycles.loading = true;
+  h.render();
+  await h.flush();
+  assert.equal(h.requests.at(-1).type, 'income');
+  assert.equal(h.requests.at(-1).search, 'feed');
+  assert.equal(overviewContent(h.render()), '[]');
+  h.cycles.loading = false;
+  assert.equal(h.render().find(n => n.type === 'input').props.value, 'feed');
+});
+
+test('FinancePage handles failed finance, retry, cycle failure and recovery', async t => {
+  const h = overviewPage(10);
+  t.after(h.cleanup);
+  h.view.error = new Error('failed');
+  h.render();
+  await h.flush();
+  const failed = h.render();
+  assert.equal(overviewContent(failed), '[]');
+  delete h.view.error;
+  failed.find(n => n.props.children === 'Try again').props.onClick();
+  await h.flush();
+  const recovered = overviewContent(h.render());
+  assert.match(recovered, /Entry 0/);
+  h.cycles.loading = false;
+  h.cycles.error = new Error('failed');
+  const unavailable = h.render();
+  assert.ok(unavailable.some(n => n.props.role === 'alert'));
+  assert.deepEqual(controls(unavailable), []);
+  assert.equal(overviewContent(unavailable), recovered);
+  h.cycles.error = null;
+  assert.ok(controls(h.render()).length);
+  assert.equal(overviewContent(h.render()), recovered);
+});
+
+test('FinancePage waits for refreshed totals and recent rows together while cycles stall', async t => {
+  const h = overviewPage(10);
+  t.after(h.cleanup);
+  h.render();
+  await h.flush();
+  assert.match(overviewContent(h.render()), /Entry 0/);
+  h.revisions.webFinanceRevision++;
+  h.view.records = [];
+  h.view.recentIds = [];
+  h.view.summary = { count: 0, incomeCount: 0, expenseCount: 0, totalIncome: 0, totalExpense: 0, profit: 0, months: [] };
+  assert.equal(overviewContent(h.render()), '[]');
+  await h.flush();
+  const refreshed = overviewContent(h.render());
+  assert.doesNotMatch(refreshed, /Entry 0|\$40/);
+  assert.match(refreshed, /noDataMonthly/);
+  assert.match(refreshed, /\$0/);
+  h.cycles.loading = false;
+  assert.equal(overviewContent(h.render()), refreshed);
+});
+
+test('FinancePage keeps unavailable totals behind the normal loading gate', async t => {
+  const h = overviewPage(10);
+  t.after(h.cleanup);
+  h.view.summary.totalIncome = null;
+  h.view.summary.profit = null;
+  h.render();
+  await h.flush();
+  assert.equal(overviewContent(h.render()), '[]');
+  h.cycles.loading = false;
+  assert.match(overviewContent(h.render()), /Totals are unavailable/);
+});

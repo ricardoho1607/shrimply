@@ -122,11 +122,12 @@ export default function AgentInputTools({
       if (!abort.current.signal.aborted)
         setError(getUserErrorMessage(e, "Document upload failed."));
     } finally {
-      if (fileRef && deleteUploadedObject) await deleteUploadedObject(fileRef).catch(() => {});
       setUploading(false);
       agent.setInputBusy(false);
       agent.clearActivity();
       if (input.current) input.current.value = "";
+      // A new upload can start while this file's cleanup is still pending.
+      if (fileRef && deleteUploadedObject) await deleteUploadedObject(fileRef).catch(() => {});
     }
   };
   const voice = () => {
