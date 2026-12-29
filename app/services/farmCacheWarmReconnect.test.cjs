@@ -623,3 +623,182 @@ test('offline dropped connection preserves hydrated ponds and pending edits, the
   assert.equal(h.writes.filter((w) => w.key === getFarmCacheMetaKey(userId, companyId)).length, 1);
   warmMounted.unmount();
 });
+
+const userId = 'history-user';
+const companyId = 'history-farm';
+const fullKey = getFarmCacheKey(userId, companyId);
+const previewKey = getFarmStartupPreviewKey(userId, companyId);
+
+async function warmHistory(count, pondCount = 2) {
+  const h = createHarness();
+  const data = makeDataset(pondCount);
+  for (const pond of data.ponds) {
+    pond.samplings = Array.from({ length: 90 }, (_, i) => ({
+      ...pond.samplings[0], id: 'sampling-' + i, population: 300000, survivalRate: 99, biomass: 750,
+    }));
+  }
+  const records = Array.from({ length: count }, (_, i) => ({
+    id: 'history-' + i,
+    date: new Date(Date.UTC(2024, 0, i + 1)).toISOString().slice(0, 10),
+    cycleId: 'closed', cycleName: 'Closed',
+    ponds: [{ pondId: 'former', biomass: String(i) }],
+  }));
+  h.farmCache.enableFarmCacheForUser(userId);
+  h.farmCache.scheduleFarmCachePersist(userId, companyId, {
+    ...data, harvestRecords: records, currentTimeZone: 'Asia/Jakarta',
+  }, h.getNow());
+  await h.farmCache.flushFarmCachePersist(userId, companyId);
+  const read = async (key) => JSON.parse(await h.protectedStorage.readProtectedItem(userId, key));
+  const original = (await read(fullKey)).data;
+  assert.deepEqual(original.harvestRecords, records.slice(-25));
+  h.advanceNow(60_000);
+  assert.ok(await h.farmCache.hydrateFarmCache(userId, companyId));
+  h.writes.length = 0;
+  const mounted = h.mountListeners({ userId, companyId });
+  const receive = (rows, cached = false) => mounted.getListener('harvestRecords').onNext(makeSnapshot(rows, cached));
+  const fullWrites = () => h.writes.filter(w => w.key === fullKey);
+  return { h, records, mounted, receive, fullWrites, read, original };
+}
+
+for (const [pondCount, count] of [[2, 25], [2, 26], [40, 80], [250, 500]]) {
+  test(`warm harvest history with ${pondCount} ponds and ${count} records keeps the disk selection`, async t => {
+    const { h, records, mounted, receive, fullWrites, read, original } = await warmHistory(count, pondCount);
+    const started = performance.now();
+    receive(records);
+    await h.flushDebounceTimers();
+    t.diagnostic(`${(performance.now() - started).toFixed(2)} ms, ${fullWrites()[0]?.bytes ?? 0} full cache bytes`);
+    assert.deepEqual(JSON.parse(JSON.stringify(h.getState().harvestRecords)), records);
+    assert.deepEqual((await read(fullKey)).data, original);
+    assert.equal(fullWrites().length, 0);
+    if (count > 25) assert.equal((await read(previewKey)).savedAt, h.getNow());
+    assert.ok(await h.farmCache.hydrateFarmCache(userId, companyId));
+    assert.equal(h.getState().lastFarmCacheUpdate, h.getNow());
+    mounted.unmount();
+  });
+}
+
+test('delayed reconnect updates older history in memory and persists changes at the cutoff', async () => {
+  const { h, records, mounted, receive, fullWrites, read, original } = await warmHistory(27);
+  h.advanceNow(13 * 60 * 60 * 1000);
+  receive([], true);
+  await h.flushDebounceTimers();
+  assert.equal(h.getState().harvestRecords.length, 25);
+  assert.equal(h.writes.length, 0);
+  receive(records, true);
+  await h.flushDebounceTimers();
+  assert.equal(h.getState().harvestRecords.length, 27);
+  assert.equal((await read(previewKey)).savedAt, h.getState().lastFarmCacheUpdate);
+  h.advanceNow(6000);
+  const edited = [{ ...records[0], cycleName: 'Updated' }, ...records.slice(1)];
+  receive(edited);
+  await h.flushDebounceTimers();
+  assert.equal(h.getState().harvestRecords[0].cycleName, 'Updated');
+  assert.equal((await read(previewKey)).savedAt, h.getNow());
+  receive(edited.slice(1));
+  await h.flushDebounceTimers();
+  assert.equal(h.getState().harvestRecords.length, 26);
+  assert.equal(fullWrites().length, 0);
+  assert.deepEqual((await read(fullKey)).data, original);
+  const deleted = edited.slice(1, -1);
+  receive(deleted);
+  await h.flushDebounceTimers();
+  assert.equal(fullWrites().length, 1);
+  assert.deepEqual((await read(fullKey)).data.harvestRecords, deleted);
+  mounted.unmount();
+});
+
+for (const [name, change] of [
+  ['active cycle', rows => { rows[0].cycleId = 'cycle-1'; }],
+  ['active pond', rows => { rows[0].ponds[0].pondId = 'pond-1'; }],
+  ['nested edit', rows => { rows[1].ponds[0].biomass = '200'; }],
+  ['same-date order', rows => { rows[1].date = rows[2].date; [rows[1], rows[2]] = [rows[2], rows[1]]; }],
+]) {
+  test(`retained harvest change persists for ${name}`, async () => {
+    const { h, records, mounted, receive, fullWrites, read } = await warmHistory(26);
+    change(records);
+    receive(records);
+    await h.flushDebounceTimers();
+    assert.equal(fullWrites().length, 1);
+    assert.deepEqual((await read(fullKey)).data.harvestRecords, name.startsWith('active') ? records : records.slice(1));
+    mounted.unmount();
+  });
+}
+
+test('pending full save and pending harvest overlay survive history expansion', async () => {
+  const { h, records, mounted, receive, fullWrites, read } = await warmHistory(26);
+  h.farmCache.scheduleFarmCachePersist(userId, companyId, h.getState(), h.getNow());
+  receive(records);
+  await h.flushDebounceTimers();
+  assert.equal(fullWrites().length, 1);
+  assert.ok(await h.farmCache.hydrateFarmCache(userId, companyId));
+  const updated = { ...records.at(-1), cycleName: 'Pending' };
+  mounted.queue.pendingChangesRef.current = [{ type: 'harvest', action: 'update', data: updated }];
+  receive(records);
+  await h.flushDebounceTimers();
+  assert.equal(fullWrites().length, 2);
+  assert.deepEqual((await read(fullKey)).data.harvestRecords.at(-1), updated);
+  mounted.unmount();
+});
+
+test('retry after failed write cannot reuse stale selection, and detached listeners cannot recreate removed data', async () => {
+  const { h, records, mounted, receive, fullWrites, read } = await warmHistory(26);
+  const write = h.protectedStorage.writeProtectedItem;
+  h.protectedStorage.writeProtectedItem = async () => { throw new Error('storage unavailable'); };
+  receive(records.slice(0, -1));
+  await assert.rejects(h.farmCache.flushFarmCachePersist(userId, companyId), /storage unavailable/);
+  h.protectedStorage.writeProtectedItem = write;
+  receive(records);
+  await h.flushDebounceTimers();
+  assert.equal(fullWrites().length, 1);
+  assert.deepEqual((await read(fullKey)).data.harvestRecords, records.slice(1));
+  await h.farmCache.removeFarmCache(userId, companyId);
+  h.pondStore.setState({ farmCacheUserId: 'other' });
+  receive([]);
+  mounted.unmount();
+  h.pondStore.setState({ farmCacheUserId: userId });
+  receive([]);
+  await h.flushDebounceTimers();
+  assert.equal(h.storage.has(fullKey), false);
+  assert.equal(h.getState().harvestRecords.length, 26);
+});
+
+test('pending Firestore writes and unsaved pond changes force a full save', async () => {
+  const { h, records, mounted, receive, fullWrites, read } = await warmHistory(26);
+  const snapshot = makeSnapshot(records, false);
+  snapshot.metadata.hasPendingWrites = true;
+  mounted.getListener('harvestRecords').onNext(snapshot);
+  await h.flushDebounceTimers();
+  assert.equal(fullWrites().length, 1);
+  assert.ok(await h.farmCache.hydrateFarmCache(userId, companyId));
+  h.pondStore.setState({ ponds: h.getState().ponds.map(p => ({ ...p, pondName: 'Edited' })) });
+  receive(records);
+  await h.flushDebounceTimers();
+  assert.equal(fullWrites().length, 2);
+  assert.equal((await read(fullKey)).data.ponds[0].pondName, 'Edited');
+  mounted.unmount();
+});
+
+test('a retained edit queued behind a delayed metadata write wins', async () => {
+  const { h, records, mounted, receive, read, fullWrites } = await warmHistory(26);
+  const write = h.protectedStorage.writeProtectedItem;
+  let release;
+  const delay = new Promise(resolve => { release = resolve; });
+  h.protectedStorage.writeProtectedItem = async (...args) => {
+    if (args[1] === getFarmCacheMetaKey(userId, companyId)) await delay;
+    await write(...args);
+  };
+  receive(records);
+  const first = h.farmCache.flushFarmCachePersist(userId, companyId);
+  h.advanceNow(1000);
+  const changed = records.slice(1);
+  changed[0] = { ...changed[0], cycleName: 'New' };
+  receive(changed);
+  const second = h.farmCache.flushFarmCachePersist(userId, companyId);
+  assert.equal(h.writes.length, 0);
+  release();
+  await Promise.all([first, second]);
+  assert.equal(fullWrites().length, 1);
+  assert.deepEqual((await read(fullKey)).data.harvestRecords, changed);
+  assert.equal((await read(previewKey)).savedAt, h.getNow());
+  mounted.unmount();
+});
