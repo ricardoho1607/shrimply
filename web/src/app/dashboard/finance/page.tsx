@@ -452,10 +452,20 @@ export default function FinancePage() {
   }
 
   if (financeView.error) return <div role="alert" style={{ padding: 40 }}><p>{getUserErrorMessage(financeView.error, 'Finance could not be loaded.')}</p><button type="button" onClick={() => void financeView.refresh()}>{copy('Try again')}</button></div>;
-  if (loading || cyclesLoading || pondsLoading) return <div style={{ display: 'flex', justifyContent: 'center', padding: '100px' }}><Loader2 className="animate-spin" size={40} color="var(--primary)" /></div>;
+  // The finance hook only exposes a summary for the current identity and query.
+  // The all-history overview needs no cycle metadata. Keep every control gated.
+  const cyclesReady = !cyclesLoading && !cyclesError;
+  const canShowOverview = activeTab === 'overview' && cycleScope === 'all'
+    && !isModalOpen && !isInputMenuOpen && !searchQuery && !debouncedSearchQuery
+    && !financeView.saved && Number.isFinite(stats.totalIncome) && Number.isFinite(stats.totalExpense) && balanceAvailable
+    && typeof window !== 'undefined' && !window.location.search && !window.location.hash;
+  const cycleError = cyclesError && <p role="alert">{getUserErrorMessage(cyclesError, 'Cycles could not be loaded.')}</p>;
+  if (cyclesError && !canShowOverview) return cycleError;
+  if (loading || !summary || (!cyclesReady && !canShowOverview)) return <div style={{ display: 'flex', justifyContent: 'center', padding: '100px' }}><Loader2 className="animate-spin" size={40} color="var(--primary)" /></div>;
 
   return (
     <div className={`dashboard-page authenticated-compact-page business-dashboard-page ${styles.financePage}`}>
+      {cyclesReady ? <>
       <div className={styles.workspaceNav} role="navigation" aria-label={t.finance.title}>
         {([
           { id: 'overview', label: t.finance.overview, icon: BarChart3 },
@@ -530,7 +540,7 @@ export default function FinancePage() {
           )}
         </div>}
       </div>
-
+      </> : cycleError || <div role="status"><Loader2 className="animate-spin" size={18} /> {t.financeCycle.allHistory}</div>}
       {financeView.saved && <p role="status">Unable to refresh. Showing saved finance data. Connect to refresh.</p>}
       <p className={styles.balanceNote}>{copy('Recorded balance compares income with purchases and expenses. Use the P&L report for profit and Cash Flow for confirmed payments. New entries require a separate payment confirmation.')}</p>
       {(summary?.totalExpense === null || summary?.totalIncome === null) && <p className={styles.dataWarning} role="alert">Some finance amounts are missing or invalid. Totals are unavailable until these entries are corrected.</p>}
