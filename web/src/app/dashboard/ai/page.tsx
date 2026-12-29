@@ -58,6 +58,18 @@ const OrsonAnswerContent = memo(function OrsonAnswerContent({ message, tableLabe
 }) {
   const blocks = parseOrsonMessageBlocks(cleanOrsonResponse(message), { showTrends: complete });
   return <div className="orson-answer">{blocks.map((block, index) => {
+    if (block.type === 'sources') return <details key={index} className="orson-sources" style={{ marginTop: 8 }}>
+      <summary style={{ display: 'inline-flex', alignItems: 'center', gap: 6, cursor: 'pointer', padding: '4px 10px', borderRadius: 999, fontSize: 12, fontWeight: 700, background: '#dce7f3', color: '#0d2137', listStyle: 'none' }}>
+        {language === 'id' ? `Sumber · ${block.items.length}` : `${block.items.length === 1 ? 'Source' : 'Sources'} · ${block.items.length}`}
+      </summary>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>
+        {block.items.map((source) => (
+          <a key={source.url} href={source.url} target="_blank" rel="noopener noreferrer" style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '4px 9px', borderRadius: 999, fontSize: 11, fontWeight: 600, background: '#eef1f3', color: '#0d2137', textDecoration: 'none' }}>
+            <span>{source.title}</span>
+          </a>
+        ))}
+      </div>
+    </details>;
     if (block.type === 'trends') return <div key={index} className="orson-trends">
       {block.items.map((item, line) => (
         <div key={line} className="orson-trend" role="img" aria-label={trendDescription(item, language)}>

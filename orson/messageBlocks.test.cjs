@@ -76,3 +76,40 @@ test('comparisons embedded in Markdown examples and unfinished replies stay in c
   }
   assert.deepEqual(parseOrsonMessageBlocks('- ' + line, {showTrends:false}), [{type:'list',ordered:false,start:1,items:[line]}]);
 });
+
+test('parses trailing Sources / Sumber URL lists into compact sources blocks with shrimplytech.com first and 1-2 other sources', () => {
+  const blocks = parseOrsonMessageBlocks(
+    'Keep pre-dawn DO above 5 mg/L.\n\nSources:\n- FAO Aquaculture Guide: https://www.fao.org/4/AC210E/AC210E09.htm\n- Shrimp Water Guide: https://www.shrimplytech.com/resources/vannamei-water-quality-parameters\n- Extension Note: https://extension.example.edu/shrimp\n- Extra Source: https://other.example.org/extra\n- FAO Aquaculture Guide: https://www.fao.org/4/AC210E/AC210E09.htm'
+  );
+  assert.deepEqual(blocks, [
+    { type: 'text', text: 'Keep pre-dawn DO above 5 mg/L.\n' },
+    {
+      type: 'sources',
+      items: [
+        { title: 'Shrimp Water Guide', url: 'https://www.shrimplytech.com/resources/vannamei-water-quality-parameters', host: 'shrimplytech.com' },
+        { title: 'FAO Aquaculture Guide', url: 'https://www.fao.org/4/AC210E/AC210E09.htm', host: 'fao.org' },
+        { title: 'Extension Note', url: 'https://extension.example.edu/shrimp', host: 'extension.example.edu' },
+      ],
+    },
+  ]);
+});
+
+test('strips internal bracket source IDs from reply text and turns shrimply guides into clean website pills', () => {
+  const blocks = parseOrsonMessageBlocks(
+    'Target DO ideal di atas 5 mg/L [shrimply-vannamei-water-quality-v1, fao-srac-anchor].\n1. Tingkatkan aerasi [shrimply-vannamei-water-quality-v1].'
+  );
+  assert.deepEqual(blocks, [
+    { type: 'text', text: 'Target DO ideal di atas 5 mg/L.' },
+    { type: 'list', ordered: true, start: 1, items: ['Tingkatkan aerasi.'] },
+    {
+      type: 'sources',
+      items: [
+        {
+          title: 'shrimplytech.com',
+          url: 'https://www.shrimplytech.com/resources/vannamei-water-quality-parameters',
+          host: 'shrimplytech.com',
+        },
+      ],
+    },
+  ]);
+});

@@ -30,6 +30,7 @@ import FarmModal from '../components/FarmModal';
 import FarmModalBackdrop from '../components/FarmModalBackdrop';
 import { FARM_HEADER_OVERLAP, farmEdgeStyles } from '../components/FarmEdgeGradient';
 import { useFarmTabBarSpace } from '../hooks/useFarmTabBarSpace';
+import { FeedTrendChart } from '../components/FeedTrendChart';
 import { recordFeedDayForPlayReview } from '../services/playReview';
 
 interface FeedAllocationInput {
@@ -60,7 +61,12 @@ export default function FeedManagementScreen() {
   const navigation = useNavigation();
   const bottomTabSpace = useFarmTabBarSpace();
   const addButtonBottom = Math.max(bottomTabSpace + 12, 30);
-  const { t } = useLanguage();
+  const { t, currentLanguage } = useLanguage();
+  const isId = currentLanguage === 'id';
+  const shortDailyLabel = isId ? 'Harian' : 'Daily';
+  const shortResponseLabel = isId ? 'Respons' : 'Response';
+  const trendTitle = isId ? '7h' : '7d';
+  const noTrendLabel = isId ? 'Belum ada tren' : 'No trend yet';
   const { user, company } = useAuth();
   const cycles = usePondStore((state) => state.cycles);
   const { ponds, addFeedData } = usePondStore(useShallow((state) => ({
@@ -157,7 +163,13 @@ export default function FeedManagementScreen() {
       if (feedData) feedByPondId.set(pond.id, feedData);
       const amount = Number(feedData?.totalDailyFeed);
       if (Number.isFinite(amount) && amount > 0) totalKg += amount;
-      allFeedRecords.push({ ...feedData, pondId: pond.id, pondName: pond.pondName, date: farmToday });
+      allFeedRecords.push({
+        ...feedData,
+        pondId: pond.id,
+        pondName: pond.pondName,
+        date: farmToday,
+        samplings: pond.samplings,
+      });
     }
     return { allFeedRecords, feedByPondId, totalKg };
   }, [activePonds, farmToday, getFeedRecordForDate]);
@@ -388,19 +400,24 @@ export default function FeedManagementScreen() {
                     {rec.date ? new Date(rec.date).toLocaleDateString() : "N/A"}
                   </Text>
                 </View>
-                <View style={styles.parametersContainer}>
-                  <View style={styles.cardMetricsRow}>
+                <View style={styles.cardBodyRow}>
+                  <View style={styles.cardMetricsColumn}>
                     <View style={styles.cardMetric}>
-                      <Text style={styles.cardMetricLabel}>{t.feed.dailyFeed}</Text>
+                      <Text style={styles.cardMetricLabel}>{shortDailyLabel}</Text>
                       <Text style={styles.cardMetricValue}>{`${rec.totalDailyFeed || "N/A"} kg`}</Text>
                     </View>
-                    <View style={[styles.cardMetric, styles.cardMetricRight]}>
-                      <Text style={styles.cardMetricLabel}>{t.feed.feedingResponse}</Text>
+                    <View style={styles.cardMetric}>
+                      <Text style={styles.cardMetricLabel}>{shortResponseLabel}</Text>
                       <Text style={styles.cardMetricValue}>
                         {getFeedingResponseLabel(rec.feedingResponse) || "—"}
                       </Text>
                     </View>
                   </View>
+                  <FeedTrendChart
+                    samplings={rec.samplings}
+                    title={trendTitle}
+                    noTrendLabel={noTrendLabel}
+                  />
                 </View>
               </TouchableOpacity>
           )}
@@ -596,12 +613,11 @@ const styles = StyleSheet.create({
   cardHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 },
   pondName: { paddingHorizontal: 8, paddingVertical: 5, borderRadius: 8, overflow: 'hidden', backgroundColor: farmSurfaceColors.selected, fontSize: 14, fontWeight: '800', color: farmSurfaceColors.text },
   dateText: { color: '#0d2137', fontSize: Platform.OS === 'android' ? 11 : 12 },
-  parametersContainer: { gap: Platform.OS === 'android' ? 10 : 12 },
-  cardMetricsRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', gap: 16 },
-  cardMetric: { flex: 1, minWidth: 0 },
-  cardMetricRight: { alignItems: 'flex-end' },
+  cardBodyRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  cardMetricsColumn: { flex: 1, gap: 8, minWidth: 0 },
+  cardMetric: { minWidth: 0 },
   cardMetricLabel: { color: '#6B8AA0', fontSize: Platform.OS === 'android' ? 10 : 11, fontWeight: '600', textTransform: 'uppercase' },
-  cardMetricValue: { color: '#0D2137', fontSize: Platform.OS === 'android' ? 15 : 16, fontWeight: '800', marginTop: 4 },
+  cardMetricValue: { color: '#0D2137', fontSize: Platform.OS === 'android' ? 15 : 16, fontWeight: '800', marginTop: 2 },
   floatingButton: { position: 'absolute', right: 30, backgroundColor: '#0d2137', width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center', shadowColor: '#315f57', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 8, elevation: 8 },
   modalContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 20 },
   modalContent: { backgroundColor: farmSurfaceColors.card, borderRadius: 20, width: '100%', maxWidth: 480, maxHeight: '85%', borderWidth: 1, borderColor: farmSurfaceColors.border, overflow: 'hidden' },

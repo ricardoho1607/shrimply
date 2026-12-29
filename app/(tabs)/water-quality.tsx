@@ -28,6 +28,10 @@ import FarmModalBackdrop from '../components/FarmModalBackdrop';
 import { FARM_HEADER_OVERLAP, farmEdgeStyles } from '../components/FarmEdgeGradient';
 import { useFarmTabBarSpace } from '../hooks/useFarmTabBarSpace';
 import {
+  WaterQualityTrendChart,
+  type WaterTrendMetric,
+} from '../components/WaterQualityTrendChart';
+import {
   createOfflineOperationId,
   loadOfflineCollectionWithMutations,
   overlayOfflineMutations,
@@ -156,13 +160,43 @@ const Input = React.memo(function Input({ label, value, onChange, placeholder = 
   );
 });
 
-const Parameter = React.memo(function Parameter({ icon, label, value, color, unit }: any) {
+const Parameter = React.memo(function Parameter({ label, value, color, unit }: any) {
   return (
-  <View style={styles.parameterItem}>
-    {value ? <Ionicons name={icon} size={16} color="#315f57" /> : null}
-    <Text style={styles.parameterLabel}>{label}</Text>
-    <Text style={[styles.parameterValue, { color }]}>{value || "N/A"}{value && unit ? ` ${unit}` : null}</Text>
+  <View style={styles.metricCell}>
+    <Text style={styles.metricLabel} numberOfLines={1}>{label}</Text>
+    <Text style={[styles.metricValue, { color }]} numberOfLines={1}>
+      {value || "N/A"}{value && unit ? ` ${unit}` : null}
+    </Text>
   </View>
+  );
+});
+
+const DualParameter = React.memo(function DualParameter({
+  label,
+  morningValue,
+  eveningValue,
+  morningColor,
+  eveningColor,
+}: {
+  label: string;
+  morningValue: string;
+  eveningValue: string;
+  morningColor: string;
+  eveningColor: string;
+}) {
+  return (
+    <View style={styles.metricCell}>
+      <Text style={styles.metricLabel} numberOfLines={1}>{label}</Text>
+      <View style={styles.dualValueRow}>
+        <Text style={[styles.metricValue, { color: morningValue ? morningColor : '#8ba0ad' }]}>
+          {morningValue || '—'}
+        </Text>
+        <Text style={styles.dualValueDivider}>/</Text>
+        <Text style={[styles.metricValue, { color: eveningValue ? eveningColor : '#8ba0ad' }]}>
+          {eveningValue || '—'}
+        </Text>
+      </View>
+    </View>
   );
 });
 
@@ -176,31 +210,57 @@ function getColor(type: string, value: string) {
 }
 
 const DailyWaterCard = React.memo(function DailyWaterCard({ pond, today }: { pond: Pond; today: string }) {
-  const { t } = useLanguage();
+  const { t, currentLanguage } = useLanguage();
   const router = useRouter();
+  const [trendMetric, setTrendMetric] = useState<WaterTrendMetric>('ph');
   const record = useMemo(() => pond.samplings.find(sampling =>
     sampling.date === today && hasWaterQualityData(sampling)
   ), [pond.samplings, today]);
+  const isId = currentLanguage === 'id';
+  const trendLabels = useMemo(() => ({
+    ph: 'pH',
+    do: 'DO',
+    transparency: 'Tr',
+    salinity: 'Sal',
+    noTrend: isId ? 'Belum ada tren' : 'No trend yet',
+  }), [isId]);
+
   return (
-    <TouchableOpacity style={styles.recordCard} accessibilityRole="link"
+    <TouchableOpacity style={styles.recordCard} accessibilityRole="link" activeOpacity={0.85}
       onPress={() => router.navigate({ pathname: '/water-quality-history', params: { pondId: pond.id, pondName: pond.pondName }})}>
       <View style={styles.cardHeader}>
         <Text style={styles.pondName}>{pond.pondName}</Text>
         <Text style={styles.dateText}>{new Date(today).toLocaleDateString()}</Text>
       </View>
-      <View style={styles.parametersContainer}>
-        <View style={styles.parameterRow}>
-          <Parameter icon="sunny-outline" label={t.waterQuality.phMorning} value={record?.phMorning ?? ""} color={getColor("ph", record?.phMorning ?? "")} />
-          <Parameter icon="moon-outline" label={t.waterQuality.phEvening} value={record?.phEvening ?? ""} color={getColor("ph", record?.phEvening ?? "")} />
+      <View style={styles.cardBodyRow}>
+        <View style={styles.metricsGrid}>
+          <View style={styles.metricsRow}>
+            <DualParameter
+              label="pH"
+              morningValue={record?.phMorning ?? ""}
+              eveningValue={record?.phEvening ?? ""}
+              morningColor={getColor("ph", record?.phMorning ?? "")}
+              eveningColor={getColor("ph", record?.phEvening ?? "")}
+            />
+            <DualParameter
+              label="DO"
+              morningValue={record?.doMorning ?? ""}
+              eveningValue={record?.doEvening ?? ""}
+              morningColor={getColor("do", record?.doMorning ?? "")}
+              eveningColor={getColor("do", record?.doEvening ?? "")}
+            />
+          </View>
+          <View style={styles.metricsRow}>
+            <Parameter label={t.waterQuality.transparency} value={record?.transparency} unit="cm" color={getColor("transparency", record?.transparency ?? "")} />
+            <Parameter label={t.waterQuality.salinity} value={record?.salinity} unit="ppt" color="#0d2137" />
+          </View>
         </View>
-        <View style={styles.parameterRow}>
-          <Parameter icon="sunny-outline" label={t.waterQuality.doMorning} value={record?.doMorning ?? ""} color={getColor("do", record?.doMorning ?? "")} />
-          <Parameter icon="moon-outline" label={t.waterQuality.doEvening} value={record?.doEvening ?? ""} color={getColor("do", record?.doEvening ?? "")} />
-        </View>
-        <View style={styles.parameterRow}>
-          <Parameter icon="eye-outline" label={t.waterQuality.transparency} value={record?.transparency} unit="cm" color={getColor("transparency", record?.transparency ?? "")} />
-          <Parameter icon="water-outline" label={t.waterQuality.salinity} value={record?.salinity} unit="ppt" color="#0d2137" />
-        </View>
+        <WaterQualityTrendChart
+          samplings={pond.samplings}
+          activeMetric={trendMetric}
+          onSelectMetric={setTrendMetric}
+          labels={trendLabels}
+        />
       </View>
     </TouchableOpacity>
   );
@@ -1628,11 +1688,14 @@ const styles = StyleSheet.create({
   cardHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 },
   pondName: { paddingHorizontal: 8, paddingVertical: 5, borderRadius: 8, overflow: 'hidden', backgroundColor: farmSurfaceColors.selected, fontSize: 14, fontWeight: '800', color: farmSurfaceColors.text },
   dateText: { color: '#315f57', fontSize: Platform.OS === 'android' ? 11 : 12 },
-  parametersContainer: { gap: Platform.OS === 'android' ? 10 : 12 },
-  parameterRow: { flexDirection: 'row', justifyContent: 'space-between' },
-  parameterItem: { flex: 1, flexDirection: 'row', alignItems: 'center', marginHorizontal: 4, minWidth: 0 },
-  parameterLabel: { color: '#0d2137', fontSize: Platform.OS === 'android' ? 11 : 12, marginLeft: 6, width: Platform.OS === 'android' ? 75 : 80, flexShrink: 0 },
-  parameterValue: { fontSize: Platform.OS === 'android' ? 11 : 12, fontWeight: '600', textAlign: 'right', flex: 1 },
+  cardBodyRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  metricsGrid: { flex: 1, gap: 10, minWidth: 0 },
+  metricsRow: { flexDirection: 'row', gap: 10 },
+  metricCell: { flex: 1, minWidth: 0 },
+  metricLabel: { color: '#5c7c89', fontSize: 11, fontWeight: '600', marginBottom: 2 },
+  metricValue: { fontSize: 13, fontWeight: '800', color: '#0d2137' },
+  dualValueRow: { flexDirection: 'row', alignItems: 'center', gap: 3 },
+  dualValueDivider: { fontSize: 12, color: '#9eb2bf', fontWeight: '600' },
   labBadge: { flexDirection: 'row', alignItems: 'center', gap: 5, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 6 },
   labBadgeText: { fontSize: 11, fontWeight: '900' },
   labTypeStatusGrid: { gap: 10 },

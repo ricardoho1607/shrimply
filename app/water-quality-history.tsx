@@ -2,7 +2,6 @@ import { FARM_HEADER_OVERLAP, farmEdgeStyles } from './components/FarmEdgeGradie
 import { farmSurfaceColors } from '../constants/Colors';
 import React, { useEffect, useMemo } from "react";
 import { FlatList, StyleSheet, Text, View, StatusBar, Platform } from "react-native";
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { useLocalSearchParams, useNavigation } from 'expo-router';
 import { hasWaterQualityData, usePondStore, type Sampling } from "./store/pondStore";
 import { useLanguage } from '.././context/LanguageContext';
@@ -10,10 +9,9 @@ import { useAuth } from '../context/AuthContext';
 import { getAssignedEnterpriseBlockIds } from '../shared/enterpriseBlocks';
 import { useEnterpriseBlocks } from './hooks/useEnterpriseBlocks';
 
-const ParameterItem = React.memo(function ParameterItem({ iconName, label, value, color, unit }: any) {
+const ParameterItem = React.memo(function ParameterItem({ label, value, color, unit }: any) {
   return (
     <View style={styles.parameterItem}>
-      {value ? <Ionicons name={iconName} size={16} color={farmSurfaceColors.mutedText} /> : null}
       <Text style={styles.parameterLabel}>{label}</Text>
       <Text style={[styles.parameterValue, { color }]}>{value || "N/A"}{value && unit ? ` ${unit}` : null}</Text>
     </View>
@@ -134,22 +132,22 @@ export default function WaterQualityHistoryScreen() {
 
                 <View style={styles.parametersContainer}>
                   <View style={styles.parameterRow}>
-                    <ParameterItem iconName="sunny-outline" label={t.waterQuality.phMorning} 
+                    <ParameterItem label={t.waterQuality.phMorning}
                       value={record.phMorning ?? ""} color={getColor("ph", record.phMorning ?? "")} />
-                    <ParameterItem iconName="moon-outline" label={t.waterQuality.phEvening} 
+                    <ParameterItem label={t.waterQuality.phEvening}
                       value={record.phEvening ?? ""} color={getColor("ph", record.phEvening ?? "")} />
                   </View>
                   <View style={styles.parameterRow}>
-                    <ParameterItem iconName="sunny-outline" label={t.waterQuality.doMorning} 
+                    <ParameterItem label={t.waterQuality.doMorning}
                       value={record.doMorning ?? ""} color={getColor("do", record.doMorning ?? "")} />
-                    <ParameterItem iconName="moon-outline" label={t.waterQuality.doEvening} 
+                    <ParameterItem label={t.waterQuality.doEvening}
                       value={record.doEvening ?? ""} color={getColor("do", record.doEvening ?? "")} />
                   </View>
                   <View style={styles.parameterRow}>
-                    <ParameterItem iconName="eye-outline" label={t.waterQuality.transparency} 
+                    <ParameterItem label={t.waterQuality.transparency}
                       value={record.transparency} unit="cm"
                       color={getColor("transparency", record.transparency ?? "")} />
-                    <ParameterItem iconName="water-outline" label={t.waterQuality.salinity} 
+                    <ParameterItem label={t.waterQuality.salinity}
                       value={record.salinity} unit="ppt" color={farmSurfaceColors.text} />
                   </View>
                 </View>
@@ -175,8 +173,8 @@ const styles = StyleSheet.create({
   recordDate: { fontSize: Platform.OS === 'android' ? 17 : 18, fontWeight: 'bold', color: farmSurfaceColors.text },
   daysAgo: { fontSize: Platform.OS === 'android' ? 11 : 12, color: farmSurfaceColors.mutedText, marginTop: 2 },
   parametersContainer: { gap: Platform.OS === 'android' ? 10 : 12 },
-  parameterRow: { flexDirection: 'row', justifyContent: 'space-between' },
-  parameterItem: { flex: 1, flexDirection: 'row', alignItems: 'center', marginHorizontal: 4, minWidth: 0 },
-  parameterLabel: { color: farmSurfaceColors.text, fontSize: Platform.OS === 'android' ? 11 : 12, marginLeft: 6, flexShrink: 1 },
+  parameterRow: { flexDirection: 'row', justifyContent: 'space-between', gap: 16 },
+  parameterItem: { flex: 1, flexDirection: 'row', alignItems: 'center', minWidth: 0 },
+  parameterLabel: { color: farmSurfaceColors.text, fontSize: Platform.OS === 'android' ? 11 : 12, flexShrink: 1 },
   parameterValue: { fontSize: Platform.OS === 'android' ? 11 : 12, fontWeight: '600', textAlign: 'right', marginLeft: 'auto', paddingLeft: 4 },
 });

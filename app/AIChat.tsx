@@ -16,7 +16,7 @@ import { trendDescription, trendSymbols } from '../orson/trend';
 import OrsonAgentCards from './components/OrsonAgentCards';
 import OrsonAgentInput from './components/OrsonAgentInput';
 import React, { memo, useCallback, useState, useRef, useEffect, useMemo } from 'react';
-import { AccessibilityInfo, BackHandler, Keyboard, View, Text, TextInput, Pressable, TouchableOpacity, StyleSheet, KeyboardAvoidingView, Platform, StatusBar, ScrollView } from 'react-native';
+import { AccessibilityInfo, BackHandler, Keyboard, Linking, View, Text, TextInput, Pressable, TouchableOpacity, StyleSheet, KeyboardAvoidingView, Platform, StatusBar, ScrollView } from 'react-native';
 import type { NativeScrollEvent, NativeSyntheticEvent } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useRouter } from 'expo-router';
@@ -28,7 +28,7 @@ import { useLanguage } from '../context/LanguageContext';
 import { orsonIdentityKey, OrsonSessionChangedError } from '../orson/session';
 import { loadOrsonTranscript, saveOrsonTranscript } from '../orson/transcriptStorage';
 import { cleanOrsonResponse } from '../orson/promptBuilder';
-import { parseOrsonMessageBlocks } from '../orson/messageBlocks';
+import { parseOrsonMessageBlocks, type OrsonSourceItem } from '../orson/messageBlocks';
 import { OrsonIncompleteResponseError } from '../orson/responseCompletion';
 import type { OrsonResponsePreview } from '../orson/responsePreview';
 import { hasFarmPermission } from '../shared/permissions';
@@ -82,11 +82,66 @@ const starterQuestions = [
   },
 ] as const;
 
+const OrsonSourcesPill = React.memo(function OrsonSourcesPill({
+  items,
+  language,
+}: {
+  items: OrsonSourceItem[];
+  language: string;
+}) {
+  const [expanded, setExpanded] = useState(false);
+  const isId = language === 'id';
+  const label = isId
+    ? `Sumber · ${items.length}`
+    : `${items.length === 1 ? 'Source' : 'Sources'} · ${items.length}`;
+
+  const handleOpen = useCallback((url: string) => {
+    if (!/^https?:\/\//i.test(url)) return;
+    void Linking.openURL(url).catch(() => undefined);
+  }, []);
+
+  return (
+    <View style={styles.sourcesWrap}>
+      <Pressable
+        onPress={() => setExpanded((prev) => !prev)}
+        style={({ pressed }) => [styles.sourcesPill, pressed && styles.sourcesPillPressed]}
+        accessibilityRole="button"
+        accessibilityState={{ expanded }}
+        accessibilityLabel={label}
+      >
+        <Ionicons name="globe-outline" size={13} color="#4a78a8" />
+        <Text style={styles.sourcesPillText}>{label}</Text>
+        <Ionicons name={expanded ? 'chevron-up' : 'chevron-down'} size={12} color="#526777" />
+      </Pressable>
+      {expanded && (
+        <View style={styles.sourcesChipList}>
+          {items.map((source) => (
+            <Pressable
+              key={source.url}
+              onPress={() => handleOpen(source.url)}
+              style={({ pressed }) => [styles.sourceChip, pressed && styles.sourcesPillPressed]}
+              accessibilityRole="link"
+              accessibilityLabel={source.title}
+            >
+              <Text style={styles.sourceChipTitle} numberOfLines={1}>{source.title}</Text>
+              {!!source.host && source.host.toLowerCase() !== source.title.toLowerCase() && (
+                <Text style={styles.sourceChipHost} numberOfLines={1}>{source.host}</Text>
+              )}
+              <Ionicons name="open-outline" size={11} color="#526777" />
+            </Pressable>
+          ))}
+        </View>
+      )}
+    </View>
+  );
+});
+
 const OrsonAnswerContent = React.memo(function OrsonAnswerContent({ message, complete, language }: {
   message: string; complete: boolean; language: string;
 }) {
   const blocks = parseOrsonMessageBlocks(cleanOrsonResponse(message), { showTrends: complete });
   return blocks.map((block, index) => {
+    if (block.type === 'sources') return <OrsonSourcesPill key={index} items={block.items} language={language} />;
     if (block.type === 'trends') return <View key={index} style={styles.trends}>
       {block.items.map((item, line) => (
         <View key={line} accessible accessibilityLabel={trendDescription(item, language)} style={styles.trend}>
@@ -872,6 +927,35 @@ const styles = StyleSheet.create({
   trendLabel: { color: farmSurfaceColors.secondaryText, fontSize: 12, fontWeight: '500', flexShrink: 1 },
   trendChange: { color: farmSurfaceColors.primary, fontSize: 12, fontWeight: '600', fontVariant: ['tabular-nums'], flexShrink: 1 },
   trendValue: { color: farmSurfaceColors.text, fontWeight: '700', fontSize: 16, fontVariant: ['tabular-nums'] },
+  sourcesWrap: { marginTop: 8, alignItems: 'flex-start', gap: 6 },
+  sourcesPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 999,
+    backgroundColor: farmSurfaceColors.selected,
+    borderWidth: 1,
+    borderColor: '#cddceb',
+  },
+  sourcesPillPressed: { opacity: 0.72 },
+  sourcesPillText: { color: farmSurfaceColors.text, fontSize: 12, fontWeight: '700' },
+  sourcesChipList: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, maxWidth: '100%' },
+  sourceChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    maxWidth: '100%',
+    paddingHorizontal: 9,
+    paddingVertical: 5,
+    borderRadius: 999,
+    backgroundColor: farmSurfaceColors.inset,
+    borderWidth: 1,
+    borderColor: farmSurfaceColors.border,
+  },
+  sourceChipTitle: { color: farmSurfaceColors.text, fontSize: 11, fontWeight: '600', flexShrink: 1 },
+  sourceChipHost: { color: farmSurfaceColors.mutedText, fontSize: 10, fontWeight: '500' },
   retryText: { minHeight: 44, paddingVertical: 10, color: farmSurfaceColors.text, fontSize: 13, fontWeight: '600' },
   timestamp: { color: farmSurfaceColors.mutedText, fontSize: 11 },
   inputContainer: { paddingHorizontal: 12, backgroundColor: farmSurfaceColors.card, zIndex: 1 },
