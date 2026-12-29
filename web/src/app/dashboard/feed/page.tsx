@@ -174,11 +174,14 @@ function createLatestFeedLookup() {
 }
 
 export default function FeedRecordsPage() {
-  const { scope } = useCompanyId();
-  return <FeedRecordsContent key={scope || 'signed-out'} />;
+  const { scope, user } = useCompanyId();
+  const hasPermission = useFarmPermissions();
+  const canEditFeed = hasPermission('manageFeedInventory');
+  // Discard drafts and subscriptions when the farm or access changes.
+  return <FeedRecordsContent key={JSON.stringify([scope, user?.role, canEditFeed])} mayEdit={canEditFeed} />;
 }
 
-function FeedRecordsContent() {
+function FeedRecordsContent({ mayEdit }: { mayEdit: boolean }) {
   const copy = useDashboardCopy();
   const { t } = useLanguage();
   const { user, company } = useCompanyId();
@@ -186,7 +189,7 @@ function FeedRecordsContent() {
   const requestedPondId = searchParams.get('pondId');
   const requestedAction = searchParams.get('action');
   const today = useFarmDateKey(company?.timeZone);
-  const { data: companyPonds, loading: pondsLoading, companyId } = useCompanyPonds<Pond>('desc', { includeHarvests: false });
+  const { data: companyPonds, loading: pondsLoading, error: pondsError, companyId } = useCompanyPonds<Pond>('desc', { includeHarvests: false });
   const ponds = useMemo(() => companyPonds.filter(pond => pond.cycleStatus !== 'ended'), [companyPonds]);
   const { save, busy: savePending } = useSaveOperation();
 
@@ -198,9 +201,8 @@ function FeedRecordsContent() {
   const [revealedFeedRecordId, setRevealedFeedRecordId] = useState<string | null>(null);
   const [isDeletingFeedRecord, setIsDeletingFeedRecord] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
-  const { data: companyFeeds, loading: feedsLoading } = useCompanyFeeds<InventoryFeed>();
+  const { data: companyFeeds, loading: feedsLoading, error: feedsError } = useCompanyFeeds<InventoryFeed>(mayEdit);
   const inventoryFeeds = useMemo(() => [...companyFeeds].sort((a, b) => (a.feedName || '').localeCompare(b.feedName || '')), [companyFeeds]);
-  const loading = pondsLoading || feedsLoading;
   const historyTouchStartXRef = useRef<number | null>(null);
   const suppressHistoryClickRef = useRef(false);
   const requestedFeedActionHandledRef = useRef(false);
@@ -218,10 +220,12 @@ function FeedRecordsContent() {
     normal: t.feed.feedingResponseNormal,
     weak: t.feed.feedingResponseWeak,
   };
-  const hasPermission = useFarmPermissions();
-  const canEditFeed = hasPermission('manageFeedInventory');
   const enterpriseOwnerView = isEnterpriseOwner(company?.businessSize, user?.role);
-  const { data: farmBlocks } = useCompanyBlocks<FarmBlock>('asc');
+  const { data: farmBlocks, loading: blocksLoading, error: blocksError } = useCompanyBlocks<FarmBlock>('asc');
+  const needsBlocks = company?.businessSize === 'enterprise' && user?.role === 'technician';
+  const loading = pondsLoading || (needsBlocks && blocksLoading);
+  const canEditFeed = mayEdit && !!companyId && !loading && !pondsError
+    && !(needsBlocks && blocksError) && !feedsLoading && !feedsError;
   const accessiblePonds = useMemo(() => filterEnterpriseRecordsForUser(ponds, {
     businessSize: company?.businessSize,
     role: user?.role,
@@ -260,14 +264,14 @@ function FeedRecordsContent() {
       requestedFeedActionHandledRef.current
       || requestedAction !== 'new'
       || !requestedPondId
-      || loading
+      || !canEditFeed
     ) return;
 
     const requestedPond = accessiblePonds.find((pond) => pond.id === requestedPondId);
-    if (!requestedPond || !canEditFeed) return;
+    if (!requestedPond) return;
 
-    requestedFeedActionHandledRef.current = true;
     const openRequestedFeedForm = window.setTimeout(() => {
+      requestedFeedActionHandledRef.current = true;
       setEditingFeedRecord(null);
       setFormData({
         pondId: requestedPond.id,
@@ -280,7 +284,7 @@ function FeedRecordsContent() {
     }, 0);
 
     return () => window.clearTimeout(openRequestedFeedForm);
-  }, [accessiblePonds, canEditFeed, loading, requestedAction, requestedPondId, today]);
+  }, [accessiblePonds, canEditFeed, requestedAction, requestedPondId, today]);
 
   // -- Sync form data with existing records when pond/date changes ----
   useEffect(() => {
@@ -944,7 +948,7 @@ function FeedRecordsContent() {
         </div>
       )}
 
-      {deletingFeedRecord && selectedPondForHistory && (
+      {canEditFeed && deletingFeedRecord && selectedPondForHistory && (
         <div className="responsive-modal-overlay dashboard-confirm-overlay" style={{ position: 'fixed', inset: 0, zIndex: 9200, background: 'rgba(15, 23, 42, 0.55)', backdropFilter: 'blur(8px)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '24px' }}>
           <div role="alertdialog" aria-modal="true" aria-labelledby="delete-feed-title" className="glass-card animate-fade-up responsive-modal dashboard-confirm-modal" style={{ width: '100%', maxWidth: '460px', padding: '28px', background: '#FFFFFF', textAlign: 'center' }}>
             <div style={{ width: '56px', height: '56px', margin: '0 auto 14px', borderRadius: '50%', background: '#FDECEC', color: '#E74C3C', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
