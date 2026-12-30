@@ -41,7 +41,7 @@ export const article: ResourceArticle = {
       ],
       items: [
         "DO rendah. Saat suplai oksigen tidak cukup untuk biomassa dan kebutuhan dasar kolam, udang mu bergerak mendekati permukaan dan kincir.",
-        "Amonia dan hidrogen sulfida (H2S). Sisa pakan dan lumpur hitam yang membusuk tanpa oksigen bisa melepas H2S, sementara penguraian limbah menghasilkan amonia. Jaga amonia bebas sebagai NH3-N di bawah 0,05 mg/L dan total amonia nitrogen (TAN) di bawah 0,5 mg/L. Waspadai hasil yang mencapai atau melampaui batas itu.",
+        "Amonia dan hidrogen sulfida (H2S). Sisa pakan dan [lumpur hitam](/id/resources/lumpur-hitam-h2s-tambak-udang-vaname) yang membusuk tanpa oksigen bisa melepas H2S, sementara penguraian limbah menghasilkan amonia. Jaga amonia bebas sebagai NH3-N di bawah 0,05 mg/L dan total amonia nitrogen (TAN) di bawah 0,5 mg/L. Waspadai hasil yang mencapai atau melampaui batas itu.",
         "[Plankton drop](/id/resources/plankton-drop-tambak-udang-vaname). Saat alga mati mendadak, produksi oksigen turun dan bakteri memakai oksigen untuk mengurai alga mati.",
         "Infeksi atau gangguan insang. Insang yang terganggu membuat udang mu sulit mengambil oksigen. Periksa lebih lanjut kalau DO sudah membaik tetapi udang tetap gelisah, berubah warna atau mati.",
       ],
