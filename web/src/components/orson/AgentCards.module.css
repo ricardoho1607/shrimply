@@ -1,39 +1,87 @@
 .card {
-  margin: 16px 0;
-  padding: 18px;
+  margin: 8px 0;
+  padding: 12px 14px;
   border: 1px solid #cbdce8;
   border-radius: 12px;
   background: #f8fbfd;
   color: #17324d;
-  font-size: 14px;
-  line-height: 1.55;
+  font-size: 13px;
+  line-height: 1.45;
+  max-width: 480px;
 }
 .card p {
-  margin: 8px 0;
+  margin: 6px 0;
 }
 .row {
-  margin: 14px 0;
-  padding: 12px;
-  border: 1px solid #d9e4ec;
-  border-radius: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
   min-width: 0;
+}
+.row + .row {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid #d9e4ec;
+}
+.rowHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.datePill {
+  font-size: 11px;
+  font-weight: 600;
+  color: #4a657a;
+  background: #e8f2f9;
+  padding: 2px 8px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+.kvList {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 6px;
+}
+.kvRow {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13px;
+}
+.kvRow span {
+  color: #526777;
+}
+.editDetails {
+  margin-top: 6px;
+}
+.editDetails summary {
+  color: #0f4c75;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
 }
 .fields {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-  gap: 10px;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 8px;
+  margin-top: 8px;
 }
 .fields label {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 3px;
+  font-size: 12px;
 }
 .fields input,
 .fields select {
   width: 100%;
   min-width: 0;
   border: 1px solid #cbdce8;
-  padding: 9px;
+  padding: 7px 8px;
   border-radius: 6px;
   background: white;
   color: #17324d;
@@ -44,20 +92,35 @@
   align-items: center;
   flex-wrap: wrap;
   gap: 8px;
-  margin: 12px 0;
+  margin-top: 10px;
 }
 .card button {
-  padding: 8px 12px;
+  padding: 7px 14px;
   border: 1px solid #0f4c75;
-  border-radius: 6px;
+  border-radius: 8px;
   background: white;
   color: #0f4c75;
   cursor: pointer;
   font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+}
+.card button.primaryBtn {
+  background: #0f4c75;
+  border-color: #0f4c75;
+  color: #fff;
+}
+.card button.secondaryBtn {
+  border-color: #cbdce8;
+  color: #526777;
 }
 .card button:disabled {
-  opacity: 0.5;
+  opacity: 0.48;
   cursor: default;
+}
+.subtleMeta {
+  font-size: 12px;
+  color: #526777;
 }
 .card a {
   display: inline-block;
@@ -68,7 +131,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  margin-bottom: 10px;
+  margin-bottom: 8px;
 }
 .error {
   color: #b3261e;
@@ -77,10 +140,10 @@
   color: #805a00;
 }
 .receipt {
-  padding: 10px;
+  padding: 8px 10px;
   border-left: 3px solid #3282b8;
   background: white;
-  margin: 8px 0;
+  margin: 6px 0;
 }
 
 .pulse { animation: agentPulse 1.5s ease-in-out infinite; }

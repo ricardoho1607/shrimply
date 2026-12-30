@@ -1,13 +1,17 @@
 "use client";
 import { memo, useCallback, useMemo } from 'react';
+import Link from 'next/link';
 import { EnterpriseGroupedPondGrid } from '@/components/EnterpriseDashboard';
 import {
   ChevronDown,
   ClipboardList,
   ExternalLink,
   FileText,
-  Loader2
+  Loader2,
+  MessageSquare,
 } from 'lucide-react';
+import { useFarmPermissions } from '@/hooks/useFarmPermissions';
+import { buildOrsonWebHref } from '../../../../../orson/phase1Helpers';
 import { labMeasurementLabel } from "../../../../../functions/shared/labMeasurementContract";
 import {
   getEnterprisePondStatus,
@@ -46,6 +50,8 @@ type Props = Pick<WaterQualityViewModel,
   | 'formatLabValue'
   | 'filteredLabReports'>;
 export const WaterQualityOverview = memo(function WaterQualityOverview({ loading, activeView, enterpriseOwnerView, filteredPonds, copy, company, today, setSelectedPondForHistory, getLatestWQ, getSeverityStyle, savePending, t, canEditWater, openWaterRecord, groupedLabReports, toggleLabDateGroup, expandedLabDateKeys, expandedLabReportId, accessiblePonds, setExpandedLabReportId, canManageLabReports, openLabReportReview, handleDeleteLabReport, downloadingLabReportId, handleDownloadLabReport, formatLabValue, filteredLabReports }: Props) {
+  const hasPermission = useFarmPermissions();
+  const canUseOrson = hasPermission('useOrson');
   const enterpriseToneCache = useMemo(
     () => new WeakMap<EnterprisePond, EnterprisePondRisk>(),
     // Invalidate cached risk tones when farm timezone or operational day changes.
@@ -292,6 +298,28 @@ export const WaterQualityOverview = memo(function WaterQualityOverview({ loading
                     >
                       {copy(isExpanded ? 'Hide Details' : 'Details')}
                     </button>
+                    {canUseOrson && (() => {
+                      const firstPondRow = (report.pondResults || []).find((row) =>
+                        accessiblePonds.some((pond) => pond.id === row.pondId || pond.pondName.toLowerCase() === (row.pondCode || '').toLowerCase()),
+                      );
+                      const matchedPond = firstPondRow
+                        ? accessiblePonds.find((pond) => pond.id === firstPondRow.pondId || pond.pondName.toLowerCase() === (firstPondRow.pondCode || '').toLowerCase())
+                        : undefined;
+                      const reportLabel = report.labName || getLabReportTypeLabel(report.reportType, copy);
+                      return (
+                        <Link
+                          href={buildOrsonWebHref({
+                            pondId: matchedPond?.id,
+                            prompt: `Review the ${reportLabel} lab report${report.sampleDate ? ` from ${new Date(report.sampleDate).toLocaleDateString()}` : ''}${matchedPond ? ` for ${matchedPond.pondName}` : ''} and highlight what needs attention.`,
+                          })}
+                          className="btn-secondary"
+                          style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '8px 12px', fontSize: '0.76rem', textDecoration: 'none' }}
+                        >
+                          <MessageSquare size={13} aria-hidden="true" />
+                          <span>{copy('Ask Orson')}</span>
+                        </Link>
+                      );
+                    })()}
                     {canManageLabReports && report.status !== 'confirmed' && (
                       <button
                         type="button"
@@ -358,12 +386,31 @@ export const WaterQualityOverview = memo(function WaterQualityOverview({ loading
                               <div style={{ color: 'var(--text-primary)', fontWeight: 600 }}>{row.pondCode || `${copy('Pond')} ${rowIndex + 1}`}</div>
                               <div style={{ color: 'var(--text-muted)', fontSize: '0.74rem', fontWeight: 600 }}>{getLabReportTypeLabel(report.reportType, copy)}</div>
                             </div>
-                            {report.sourcePdfUrl && (
-                              <a href={report.sourcePdfUrl} target="_blank" rel="noreferrer" style={{ borderRadius: '10px', padding: '7px 10px', background: 'var(--primary)', color: '#fff', fontSize: '0.72rem', fontWeight: 600, textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
-                                <ExternalLink size={12} />
-                                PDF
-                              </a>
-                            )}
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                              {canUseOrson && (() => {
+                                const rowPond = accessiblePonds.find((pond) =>
+                                  pond.id === row.pondId || pond.pondName.toLowerCase() === (row.pondCode || '').toLowerCase(),
+                                );
+                                return (
+                                  <Link
+                                    href={buildOrsonWebHref({
+                                      pondId: rowPond?.id,
+                                      prompt: `Interpret the latest ${getLabReportTypeLabel(report.reportType, copy)} lab results for ${rowPond?.pondName || row.pondCode || 'this pond'} and tell me what to check next.`,
+                                    })}
+                                    style={{ borderRadius: '10px', padding: '7px 10px', background: 'var(--primary-dim)', color: 'var(--primary)', fontSize: '0.72rem', fontWeight: 600, textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '5px' }}
+                                  >
+                                    <MessageSquare size={12} aria-hidden="true" />
+                                    {copy('Ask Orson')}
+                                  </Link>
+                                );
+                              })()}
+                              {report.sourcePdfUrl && (
+                                <a href={report.sourcePdfUrl} target="_blank" rel="noreferrer" style={{ borderRadius: '10px', padding: '7px 10px', background: 'var(--primary)', color: '#fff', fontSize: '0.72rem', fontWeight: 600, textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+                                  <ExternalLink size={12} />
+                                  PDF
+                                </a>
+                              )}
+                            </div>
                           </div>
                           {report.reportType !== 'plankton' && (
                             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>

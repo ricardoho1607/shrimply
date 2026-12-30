@@ -53,7 +53,7 @@ function setup() {
         return upload.result.promise;
       },
     },
-    'lucide-react': { Plus: 'svg' },
+    'lucide-react': { Plus: 'svg', Mic: 'svg', Square: 'svg' },
     '../../../../shared/orsonAgentPresentation': {},
   };
   const component = {};
@@ -154,4 +154,68 @@ test('unmount aborts the stream and discards a late response while still deletin
   assert.equal(upload.deletes, 1);
   upload.cleanup.resolve();
   await flush();
+});
+
+test('voice button starts speech recognition, delivers transcripts, and toggles off', () => {
+  const transcripts = [];
+  let started = 0;
+  let stopped = 0;
+  let activeInstance = null;
+  class FakeSpeech {
+    start() { started++; activeInstance = this; }
+    stop() { stopped++; this.onend?.(); }
+    abort() {}
+  }
+  const hooks = [];
+  let index = 0;
+  const mocks = {
+    react: {
+      useState(value) {
+        const i = index++;
+        if (!(i in hooks)) hooks[i] = value;
+        return [hooks[i], next => { hooks[i] = next; }];
+      },
+      useRef(value) { return hooks[index++] ||= { current: value }; },
+      useEffect() {},
+    },
+    '@/hooks/useDashboardCopy': { useDashboardCopy: () => text => text },
+    '@/lib/userError': { getUserErrorMessage: error => error.message },
+    '@/lib/firebase': { auth: { currentUser: { uid: 'user' } } },
+    '@/lib/firebaseStorage': { storage: {} },
+    'firebase/storage': {},
+    'firebase/functions': {},
+    '../../../../orson/callableStream': {},
+    'lucide-react': { Plus: 'svg', Mic: 'svg', Square: 'svg' },
+    '../../../../shared/orsonAgentPresentation': {},
+  };
+  const component = {};
+  new Function('exports', 'require', 'navigator', 'window', outputText)(
+    component,
+    name => mocks[name] ?? require(name),
+    { onLine: true, language: 'id-ID' },
+    { SpeechRecognition: FakeSpeech },
+  );
+  const render = () => {
+    index = 0;
+    const children = component.default({
+      companyId: 'farm',
+      language: 'id',
+      uid: 'user',
+      agent: { setInputBusy() {}, clearActivity() {}, receive() {} },
+      disabled: false,
+      onTranscript: text => transcripts.push(text),
+    }).props.children;
+    return children.filter(child => child?.type === 'button');
+  };
+  const [, voiceBtn] = render();
+  assert.equal(voiceBtn.props['aria-label'], 'Voice input');
+  voiceBtn.props.onClick();
+  assert.equal(started, 1);
+  assert.equal(activeInstance.lang, 'id-ID');
+  activeInstance.onresult({ results: [[{ transcript: 'Pond A1 DO 4.5' }]] });
+  assert.deepEqual(transcripts, ['Pond A1 DO 4.5']);
+  const [, activeVoiceBtn] = render();
+  assert.equal(activeVoiceBtn.props['aria-label'], 'Stop voice input');
+  activeVoiceBtn.props.onClick();
+  assert.equal(stopped, 1);
 });

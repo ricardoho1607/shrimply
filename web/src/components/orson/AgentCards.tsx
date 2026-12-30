@@ -202,6 +202,7 @@ function OperationCard({
   const [quantityDrafts, setQuantityDrafts] = useState<Record<string, string>>({});
   const [dirty, setDirty] = useState(false);
 
+  const isId = currentLanguage === "id";
   const [checkingStatus, setCheckingStatus] = useState(false);
   const closed = op.state === "completed" || op.state === "discarded";
   const selectedTypes = commands
@@ -209,7 +210,15 @@ function OperationCard({
     .map((command) => command.type);
   const includesDelete = selectedTypes.includes("delete_inventory_item");
   const includesVoid = selectedTypes.includes("void_inventory_purchase");
-  const confirmLabel = `Confirm ${selected.length} selected`;
+  const confirmLabel = selected.length > 1
+    ? (isId ? `Simpan ${selected.length} data` : `Save ${selected.length} entries`)
+    : (isId ? "Simpan" : "Save");
+  const unselectedCount = commands.length - selected.length;
+  const needsRecoveryControl =
+    op.state === "partial" ||
+    op.receipts.some((r) => r.status === "failed") ||
+    Boolean(agent.error) ||
+    Boolean(agent.recoveryStatus[op.id]);
   const edit = (index: number, patch: Partial<OrsonCommand>) => {
     setCommands((old) =>
       old.map((c, i) => (i === index ? { ...c, ...patch } : c)),
@@ -241,20 +250,18 @@ function OperationCard({
   };
   return (
     <section className={styles.card} aria-label="Orson farm entry">
-      <strong>
-        {closed
-          ? op.state === "completed"
-            ? "Saved records"
-            : "Draft discarded"
-          : "Review farm entries"}
-      </strong>
-      {!closed && (
-        <p>
+      {closed && (
+        <strong>
+          {op.state === "completed"
+            ? (isId ? "Data tersimpan" : "Saved")
+            : (isId ? "Draf dibatalkan" : "Discarded")}
+        </strong>
+      )}
+      {!closed && (includesDelete || includesVoid) && (
+        <p className={styles.warning}>
           {includesDelete
             ? "Check the item and stock details. Deletion is permanent."
-            : includesVoid
-              ? "Check the purchase and stock details. Voiding is auditable and permanent."
-              : "Check the target, date, and changes. Selected entries for each pond save together."}
+            : "Check the purchase and stock details. Voiding is auditable and permanent."}
         </p>
       )}
       {op.receipts.map((receipt, i) => (
@@ -265,7 +272,7 @@ function OperationCard({
           }
           role="status"
         >
-          <strong>{receipt.status === "saved" ? "Saved" : "Not saved"}</strong>{" "}
+          <strong>{receipt.status === "saved" ? (isId ? "Tersimpan" : "Saved") : (isId ? "Belum tersimpan" : "Not saved")}</strong>{" "}
           {getUserErrorMessage(receipt.message)}
           {receipt.links?.map((link, j) => (
             <a key={j} href={link.web}>
@@ -279,9 +286,10 @@ function OperationCard({
           const row = remaining.find((r) => r.command.id === c.id)!;
           return (
             <fieldset key={c.id} disabled={agent.busy} className={styles.row}>
-              <legend>
-                {row.title} {row.target && `· ${row.target}`}
-              </legend>
+              <div className={styles.rowHeader}>
+                <strong>{row.title}{row.target && ` · ${row.target}`}</strong>
+                <span className={styles.datePill}>{c.date || (isId ? "Belum diisi" : "No date")}</span>
+              </div>
               {remaining.filter((item) => item.valid).length > 1 && <label className={styles.check}>
                 <input
                   type="checkbox"
@@ -298,7 +306,6 @@ function OperationCard({
                 Include this entry
               </label>}
               {row.error && <p className={styles.error}>{getUserErrorMessage(row.error)}</p>}
-              <p>Date: {c.date || "Not set"}</p>
               {c.type === "void_inventory_purchase" && (
                 <div style={{
                   margin: "8px 0",
@@ -329,26 +336,29 @@ function OperationCard({
                   )}
                 </div>
               )}
-              {agentFields(c).map((field) => {
-                const hasPrevious = Object.hasOwn(row.before || {}, field);
-                const previous = row.before?.[field];
-                const proposed = c.values?.[field];
-                const label = getFieldLabel(field, currentLanguage);
-                const beforeText = formatObservationValue(field, previous, currentLanguage);
-                const afterText = formatObservationValue(field, proposed, currentLanguage);
-                return (
-                  <p key={field}>
-                    {label}: {hasPrevious ? `${beforeText} → ` : ""}{afterText}
-                  </p>
-                );
-              })}
+              <div className={styles.kvList}>
+                {agentFields(c).map((field) => {
+                  const previous = row.before?.[field];
+                  const hasPrevious = previous !== null && previous !== undefined && previous !== "";
+                  const proposed = c.values?.[field];
+                  const label = getFieldLabel(field, currentLanguage);
+                  const beforeText = formatObservationValue(field, previous, currentLanguage);
+                  const afterText = formatObservationValue(field, proposed, currentLanguage);
+                  return (
+                    <div key={field} className={styles.kvRow}>
+                      <span>{label}</span>
+                      <strong>{hasPrevious ? `${beforeText} → ` : ""}{afterText}</strong>
+                    </div>
+                  );
+                })}
+              </div>
               {c.type === "record_feeding" && (c.allocations || []).map((allocation, j) => (
                 <p key={`${allocation.inventoryFeedId}-${j}`}>
                   Feed: {agent.catalog.feeds.find((feed) => feed.id === allocation.inventoryFeedId)?.name || allocation.inventoryFeedId || "Not selected"} · {allocation.quantityKg} kg/day
                 </p>
               ))}
-              <details>
-                <summary>Edit details</summary>
+              <details className={styles.editDetails}>
+                <summary>{isId ? "Ubah" : "Edit"}</summary>
               <div className={styles.fields}>
                 <label>
                   Date
@@ -578,52 +588,63 @@ function OperationCard({
         })}
       {!closed && (
         <div className={styles.actions}>
-          {dirty && <button
-            type="button"
-            disabled={agent.busy || !commands.length}
-            onClick={() => void agent.update(op, commands)}
-          >
-            Refresh review
-          </button>}
+          {dirty ? (
+            <button
+              type="button"
+              className={styles.primaryBtn}
+              disabled={agent.busy || !commands.length}
+              onClick={() => void agent.update(op, commands)}
+            >
+              {isId ? "Perbarui" : "Update"}
+            </button>
+          ) : (
+            <button
+              type="button"
+              className={styles.primaryBtn}
+              disabled={
+                agent.busy ||
+                !selected.length ||
+                selected.some(
+                  (id) => !remaining.find((r) => r.command.id === id)?.valid,
+                )
+              }
+              onClick={() => void agent.confirm(op, selected)}
+            >
+              {confirmLabel}
+            </button>
+          )}
           <button
             type="button"
-            disabled={
-              agent.busy ||
-              dirty ||
-              !selected.length ||
-              selected.some(
-                (id) => !remaining.find((r) => r.command.id === id)?.valid,
-              )
-            }
-            onClick={() => void agent.confirm(op, selected)}
-          >
-            {confirmLabel}
-          </button>
-          <button
-            type="button"
+            className={styles.secondaryBtn}
             disabled={agent.busy}
             onClick={() => void agent.discard(op)}
           >
-            Discard
+            {isId ? "Batal" : "Cancel"}
           </button>
-          <span>{commands.length - selected.length} not selected</span>
+          {commands.length > 1 && unselectedCount > 0 && (
+            <span className={styles.subtleMeta}>
+              {unselectedCount} {isId ? "tidak dipilih" : "not selected"}
+            </span>
+          )}
         </div>
       )}
-      <details>
-        <summary>Save status</summary>
-        <button
-          type="button"
-          disabled={agent.busy || checkingStatus}
-          onClick={async () => {
-            setCheckingStatus(true);
-            try { await agent.recover(op); }
-            finally { setCheckingStatus(false); }
-          }}
-        >
-          {checkingStatus ? "Checking…" : "Check now"}
-        </button>
-        {!!agent.recoveryStatus[op.id] && <p role="status">{agent.recoveryStatus[op.id]}</p>}
-      </details>
+      {needsRecoveryControl && (
+        <details className={styles.editDetails}>
+          <summary>{isId ? "Cek status simpan" : "Check save status"}</summary>
+          <button
+            type="button"
+            disabled={agent.busy || checkingStatus}
+            onClick={async () => {
+              setCheckingStatus(true);
+              try { await agent.recover(op); }
+              finally { setCheckingStatus(false); }
+            }}
+          >
+            {checkingStatus ? "Checking…" : "Check now"}
+          </button>
+          {!!agent.recoveryStatus[op.id] && <p role="status">{agent.recoveryStatus[op.id]}</p>}
+        </details>
+      )}
     </section>
   );
 }

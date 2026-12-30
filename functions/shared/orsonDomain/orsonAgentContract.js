@@ -136,6 +136,8 @@ exports.ORSON_ACTIVITY_LABELS = {
     sampling_lookup: "Reading recent sampling records",
     inventory_check: "Checking inventory",
     record_lookup: "Reading farm records",
+    scenario_analysis: "Analyzing farm scenarios",
+    visual_triage: "Inspecting field photo",
     ocr_extract: "Reading your document",
     entity_lookup: "Matching pond and item names",
     draft_prepare: "Preparing your entry",

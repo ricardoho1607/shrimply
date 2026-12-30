@@ -20,6 +20,7 @@ import EnterprisePondGrid from '../components/enterprise/EnterprisePondGrid';
 import { createEnterprisePondToneCache } from '../components/enterprise/enterprisePondToneCache';
 import { useEnterpriseBlocks } from '../hooks/useEnterpriseBlocks';
 import { hasFarmPermission } from '../../shared/permissions';
+import { buildOrsonMobileRoute } from '../../orson/phase1Helpers';
 import { farmSurfaceColors } from '../../constants/Colors';
 import { FarmHeaderButton } from '../components/FarmPageHeader';
 import FarmFormActions from '../components/FarmFormActions';
@@ -282,6 +283,7 @@ export default function WaterQualityScreen() {
   })));
   const canEditPonds = hasFarmPermission(user, 'recordPondData', company?.ownerId);
   const canManageLabReports = hasFarmPermission(user, 'manageLabReports', company?.ownerId);
+  const canUseOrson = hasFarmPermission(user, 'useOrson', company?.ownerId);
   const enterpriseOwnerView = isEnterpriseOwner(company?.businessSize, user?.role);
   const enterpriseBlocks = useEnterpriseBlocks(
     company?.businessSize === 'enterprise' ? company?.id : undefined,
@@ -824,12 +826,36 @@ export default function WaterQualityScreen() {
               {report.labName || report.originalFileName || t.waterQuality.labReports}
             </Text>
           </View>
-          {report.sourcePdfUrl && (
-            <TouchableOpacity style={styles.pdfButton} onPress={() => openLabPdf(report)}>
-              <Ionicons name="document-text-outline" size={16} color="#FFFFFF" />
-              <Text style={styles.pdfButtonText}>{t.waterQuality.pdfLabel}</Text>
-            </TouchableOpacity>
-          )}
+          <View style={styles.labHeaderActions}>
+            {canUseOrson && selectedLabPond && (
+              <TouchableOpacity
+                accessibilityRole="button"
+                accessibilityLabel={currentLanguage === 'id' ? 'Tanya Orson' : 'Ask Orson'}
+                style={styles.askOrsonLabButton}
+                onPress={() => {
+                  const pondId = selectedLabPond.id;
+                  const pondName = selectedLabPond.pondName;
+                  const label = report.labName || getLabReportTypeLabel(report.reportType);
+                  setSelectedLabPond(null);
+                  router.push(buildOrsonMobileRoute({
+                    pondId,
+                    prompt: currentLanguage === 'id'
+                      ? `Tafsirkan hasil lab ${label} untuk ${pondName} dan beri tahu hal yang perlu dicek selanjutnya.`
+                      : `Interpret the ${label} lab report for ${pondName} and tell me what to check next.`,
+                  }));
+                }}
+              >
+                <Ionicons name="chatbubble-ellipses-outline" size={14} color="#0F4C75" />
+                <Text style={styles.askOrsonLabButtonText}>{currentLanguage === 'id' ? 'Orson' : 'Ask Orson'}</Text>
+              </TouchableOpacity>
+            )}
+            {report.sourcePdfUrl && (
+              <TouchableOpacity style={styles.pdfButton} onPress={() => openLabPdf(report)}>
+                <Ionicons name="document-text-outline" size={16} color="#FFFFFF" />
+                <Text style={styles.pdfButtonText}>{t.waterQuality.pdfLabel}</Text>
+              </TouchableOpacity>
+            )}
+          </View>
         </View>
 
         <View style={styles.reviewDetails}>
@@ -1810,6 +1836,19 @@ const styles = StyleSheet.create({
   labHistoryEmptyText: { color: '#315f57', fontSize: 13, fontWeight: '700', marginTop: 6, textAlign: 'center', lineHeight: 19 },
   pdfButton: { backgroundColor: '#0d2137', borderRadius: 12, paddingVertical: 9, paddingHorizontal: 11, flexDirection: 'row', alignItems: 'center', gap: 6 },
   pdfButtonText: { color: '#FFFFFF', fontSize: 12, fontWeight: '900' },
+  labHeaderActions: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  askOrsonLabButton: {
+    backgroundColor: '#e8f2f9',
+    borderColor: '#c8dfee',
+    borderWidth: 1,
+    borderRadius: 12,
+    paddingVertical: 8,
+    paddingHorizontal: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
+  askOrsonLabButtonText: { color: '#0F4C75', fontSize: 12, fontWeight: '800' },
   extractedPondCard: { backgroundColor: farmSurfaceColors.inset, borderRadius: 14, padding: 14, marginBottom: 12, borderWidth: 1, borderColor: farmSurfaceColors.border },
   reviewPondHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10, marginBottom: 12 },
   reviewPondMeta: { color: '#6b8aa0', fontSize: 11, fontWeight: '800', marginTop: 2 },

@@ -2,12 +2,15 @@
 import {
   Activity,
   ArrowLeft,
+  MessageSquare,
   Plus,
   RotateCcw,
   Settings,
   ShoppingBag
 } from 'lucide-react';
 import Link from 'next/link';
+import { useFarmPermissions } from '@/hooks/useFarmPermissions';
+import { buildOrsonWebHref } from '../../../../../../orson/phase1Helpers';
 import { getCycleStatus, isActiveCycle } from './PondDetailModel';
 import type { PondDetailViewModel } from './usePondDetail';
 type Props = Pick<PondDetailViewModel,
@@ -33,6 +36,12 @@ type Props = Pick<PondDetailViewModel,
   | 'setMortalityModalOpen'
   | 'canManageFeed'> & { pond: NonNullable<PondDetailViewModel['pond']> };
 export function PondDetailToolbar({ copy, pond, metrics, canEditPond, canManagePond, canManageCycles, setStartCycleForm, today, setStartCycleOpen, savePending, canRecordPondData, openBaselineModal, recordMenuRef, isRecordMenuOpen, setRecordMenuOpen, setEditingSamplingId, setSamplingForm, setSamplingModalOpen, setMortalityForm, setMortalityModalOpen, canManageFeed }: Props) {
+  const hasPermission = useFarmPermissions();
+  const canUseOrson = hasPermission('useOrson');
+  const askOrsonHref = buildOrsonWebHref({
+    pondId: pond.id,
+    prompt: `Review ${pond.pondName} (DOC ${metrics?.doc ?? 0}) using the latest saved water, feed, sampling, and mortality records. What should I check next?`,
+  });
   return (<><div className="glass-card animate-fade-up pond-detail-toolbar">
     <div className="pond-detail-identity">
       <Link href="/dashboard/ponds" className="pond-detail-back" aria-label={copy.backToPonds}>
@@ -57,9 +66,19 @@ export function PondDetailToolbar({ copy, pond, metrics, canEditPond, canManageP
         </div>
       </div>
     </div>
-    {canEditPond && (
+    {(canEditPond || canUseOrson) && (
       <div className="pond-detail-actions">
-        {!isActiveCycle(pond) && canManagePond && canManageCycles && (
+        {canUseOrson && (
+          <Link
+            href={askOrsonHref}
+            className="btn-secondary"
+            style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '8px 12px', fontSize: '0.82rem', fontWeight: 600, textDecoration: 'none' }}
+          >
+            <MessageSquare size={15} aria-hidden="true" />
+            <span>Ask Orson</span>
+          </Link>
+        )}
+        {canEditPond && !isActiveCycle(pond) && canManagePond && canManageCycles && (
           <button onClick={() => {
             setStartCycleForm(prev => ({ ...prev, docStart: today }));
             setStartCycleOpen(true);

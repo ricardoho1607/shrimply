@@ -224,6 +224,11 @@ export const runPromptBuilderSelfTest = () => {
   assert(estimateOrsonPromptTokens(farmRequestPrompt) <= ORSON_PROMPT_TOKEN_BUDGET, 'keeps the final farm request within its token budget');
   assert(cleanOrsonResponse('## **Risk**  \nUse aeration.') === '## Risk\nUse aeration.', 'preserves headings for the response renderer');
   assert(cleanOrsonResponse('Weather: heavy_rain') === 'Weather: Heavy Rain', 'formats raw enum values for display');
+  assert(
+    cleanOrsonResponse('*Cakupan: 10 tambak.*\n* pH 7.8 (*warning/watch*)\nFeed: 2 * 3 = 6 kg') ===
+      'Cakupan: 10 tambak.\n* pH 7.8 (warning/watch)\nFeed: 2 * 3 = 6 kg',
+    'strips inline single-asterisk italics without breaking bullet lists or multiplication',
+  );
 
   const pond2 = normalizePondData(
     {

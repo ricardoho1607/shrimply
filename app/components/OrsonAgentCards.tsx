@@ -222,7 +222,7 @@ function Choice({
 }) {
   const [open, setOpen] = useState(false);
   return (
-    <View>
+    <View style={styles.cardsWrap}>
       <Text style={styles.label}>{label}</Text>
       <Button
         title={
@@ -266,6 +266,7 @@ function Card({ op, agent, onDismiss }: { op: OrsonOperation; agent: AgentContro
   const [quantityDrafts, setQuantityDrafts] = useState<Record<string, string>>({});
   const [dirty, setDirty] = useState(false);
 
+  const isId = currentLanguage === "id";
   const [checkingStatus, setCheckingStatus] = useState(false);
   const [showSaveStatus, setShowSaveStatus] = useState(false);
   const closed = op.state === "completed" || op.state === "discarded";
@@ -274,7 +275,15 @@ function Card({ op, agent, onDismiss }: { op: OrsonOperation; agent: AgentContro
     .map((command) => command.type);
   const includesDelete = selectedTypes.includes("delete_inventory_item");
   const includesVoid = selectedTypes.includes("void_inventory_purchase");
-  const confirmLabel = `Confirm ${selected.length} selected`;
+  const confirmLabel = selected.length > 1
+    ? (isId ? `Simpan ${selected.length} data` : `Save ${selected.length} entries`)
+    : (isId ? "Simpan" : "Save");
+  const unselectedCount = commands.length - selected.length;
+  const needsRecoveryControl =
+    op.state === "partial" ||
+    op.receipts.some((r) => r.status === "failed") ||
+    Boolean(agent.error) ||
+    Boolean(agent.recoveryStatus[op.id]);
   const edit = (i: number, patch: Partial<OrsonCommand>) => {
     if (agent.busy) return;
     setCommands((old) => old.map((c, j) => (i === j ? { ...c, ...patch } : c)));
@@ -305,52 +314,74 @@ function Card({ op, agent, onDismiss }: { op: OrsonOperation; agent: AgentContro
   };
   return (
     <View style={styles.card}>
-      <Text style={styles.title}>
-        {closed
-          ? op.state === "completed"
-            ? "Saved records"
-            : "Draft discarded"
-          : "Review farm entries"}
-      </Text>
-      {!closed && (
-        <Text style={styles.text}>
+      {closed && (
+        <Text style={styles.title}>
+          {op.state === "completed"
+            ? (isId ? "Data tersimpan" : "Saved")
+            : (isId ? "Draf dibatalkan" : "Discarded")}
+        </Text>
+      )}
+      {!closed && (includesDelete || includesVoid) && (
+        <Text style={styles.warning}>
           {includesDelete
             ? "Check the item and stock details. Deletion is permanent."
-            : includesVoid
-              ? "Check the purchase and stock details. Voiding is auditable and permanent."
-              : "Check the target, date, and changes. Selected entries for each pond save together."}
+            : "Check the purchase and stock details. Voiding is auditable and permanent."}
         </Text>
       )}
       {op.receipts.map((r, i) => (
-        <View key={i}>
+        <View key={i} style={styles.receiptBox}>
           <Text style={[styles.text, r.status === "failed" && styles.error]}>
-            {r.status === "saved" ? "Saved" : "Not saved"} — {getUserErrorMessage(r.message)}
+            {r.status === "saved" ? (isId ? "Tersimpan" : "Saved") : (isId ? "Belum tersimpan" : "Not saved")} · {getUserErrorMessage(r.message)}
           </Text>
           {r.links?.map((link, j) => (
-            <Button
+            <TouchableOpacity
               key={j}
-              title={link.label}
+              accessibilityRole="button"
               onPress={() => router.push(link.mobile as never)}
-            />
+              style={styles.linkBtn}
+            >
+              <Text style={styles.linkBtnText}>{link.label}</Text>
+            </TouchableOpacity>
           ))}
         </View>
       ))}
       {closed && onDismiss && (
-        <Button
-          title="Dismiss"
+        <TouchableOpacity
+          accessibilityRole="button"
           disabled={agent.busy}
           onPress={() => onDismiss(op.id)}
-        />
+          style={styles.secondaryBtn}
+        >
+          <Text style={styles.secondaryBtnText}>{isId ? "Tutup" : "Dismiss"}</Text>
+        </TouchableOpacity>
       )}
       {!closed &&
         commands.map((c, i) => {
           const row = remaining.find((r) => r.command.id === c.id)!;
+          const isEditing = editingRows.includes(c.id);
           return (
-            <View key={c.id} style={styles.row}>
-              <Text style={styles.title}>
-                {row.title}
-                {row.target ? ` · ${row.target}` : ""}
-              </Text>
+            <View key={c.id} style={[styles.row, i === 0 && styles.firstRow]}>
+              <View style={styles.rowHeader}>
+                <View style={styles.rowTitleWrap}>
+                  <Text style={styles.title} numberOfLines={1}>
+                    {row.title}
+                    {row.target ? ` · ${row.target}` : ""}
+                  </Text>
+                  <Text style={styles.datePill}>{c.date || (isId ? "Belum diisi" : "No date")}</Text>
+                </View>
+                {c.type !== "void_inventory_purchase" && c.type !== "delete_inventory_item" && (
+                  <TouchableOpacity
+                    accessibilityRole="button"
+                    disabled={agent.busy}
+                    onPress={() => setEditingRows((old) => old.includes(c.id) ? old.filter((id) => id !== c.id) : [...old, c.id])}
+                    style={styles.editLink}
+                  >
+                    <Text style={styles.editLinkText}>
+                      {isEditing ? (isId ? "Selesai" : "Done") : (isId ? "Ubah" : "Edit")}
+                    </Text>
+                  </TouchableOpacity>
+                )}
+              </View>
               {remaining.filter((item) => item.valid).length > 1 && <Button
                 title={`${selected.includes(c.id) ? "☑" : "☐"} Include entry`}
                 disabled={agent.busy || dirty || !row.valid}
@@ -363,7 +394,6 @@ function Card({ op, agent, onDismiss }: { op: OrsonOperation; agent: AgentContro
                 }
               />}
               {row.error && <Text style={styles.error}>{getUserErrorMessage(row.error)}</Text>}
-              <Text style={styles.text}>Date: {c.date || "Not set"}</Text>
               {c.type === "void_inventory_purchase" && (
                 <View style={{
                   marginVertical: 8,
@@ -411,31 +441,29 @@ function Card({ op, agent, onDismiss }: { op: OrsonOperation; agent: AgentContro
                   ) : null}
                 </View>
               )}
-              {agentFields(c).map((field) => {
-                const hasPrevious = Object.hasOwn(row.before || {}, field);
-                const previous = row.before?.[field];
-                const proposed = c.values?.[field];
-                const label = getFieldLabel(field, currentLanguage);
-                const beforeText = formatObservationValue(field, previous, currentLanguage);
-                const afterText = formatObservationValue(field, proposed, currentLanguage);
-                return (
-                  <Text key={field} style={styles.text}>
-                    {label}: {hasPrevious ? `${beforeText} → ` : ""}{afterText}
-                  </Text>
-                );
-              })}
+              <View style={styles.kvList}>
+                {agentFields(c).map((field) => {
+                  const previous = row.before?.[field];
+                  const hasPrevious = previous !== null && previous !== undefined && previous !== "";
+                  const proposed = c.values?.[field];
+                  const label = getFieldLabel(field, currentLanguage);
+                  const beforeText = formatObservationValue(field, previous, currentLanguage);
+                  const afterText = formatObservationValue(field, proposed, currentLanguage);
+                  return (
+                    <View key={field} style={styles.kvRow}>
+                      <Text style={styles.kvLabel} numberOfLines={1}>{label}</Text>
+                      <Text style={styles.kvValue}>
+                        {hasPrevious ? `${beforeText} → ` : ""}{afterText}
+                      </Text>
+                    </View>
+                  );
+                })}
+              </View>
               {c.type === "record_feeding" && (c.allocations || []).map((allocation, j) => (
                 <Text key={`${allocation.inventoryFeedId}-${j}`} style={styles.text}>
                   Feed: {agent.catalog.feeds.find((feed) => feed.id === allocation.inventoryFeedId)?.name || allocation.inventoryFeedId || "Not selected"} · {allocation.quantityKg} kg/day
                 </Text>
               ))}
-              {c.type !== "void_inventory_purchase" && c.type !== "delete_inventory_item" && (
-                <Button
-                  title={editingRows.includes(c.id) ? "Done editing" : "Edit details"}
-                  disabled={agent.busy}
-                  onPress={() => setEditingRows((old) => old.includes(c.id) ? old.filter((id) => id !== c.id) : [...old, c.id])}
-                />
-              )}
               {editingRows.includes(c.id) && <View>
               <Text style={styles.label}>Date (YYYY-MM-DD)</Text>
               <TextInput
@@ -603,55 +631,79 @@ function Card({ op, agent, onDismiss }: { op: OrsonOperation; agent: AgentContro
           );
         })}
       {!closed && (
-        <>
-          {dirty && <Button
-            title="Refresh review"
-            disabled={agent.busy || !commands.length}
-            onPress={() => void agent.update(op, commands)}
-          />}
-          <Button
-            title={confirmLabel}
-            disabled={
-              agent.busy ||
-              dirty ||
-              !selected.length ||
-              selected.some(
-                (id) => !remaining.find((r) => r.command.id === id)?.valid,
-              )
-            }
-            onPress={() => void agent.confirm(op, selected)}
-          />
-          <Text style={styles.text}>
-            {commands.length - selected.length} not selected
-          </Text>
-          <Button
-            title="Discard"
+        <View style={styles.actionRow}>
+          {dirty ? (
+            <TouchableOpacity
+              accessibilityRole="button"
+              disabled={agent.busy || !commands.length}
+              onPress={() => void agent.update(op, commands)}
+              style={[styles.primaryBtn, (agent.busy || !commands.length) && styles.disabledBtn]}
+            >
+              <Text style={styles.primaryBtnText}>{isId ? "Perbarui" : "Update"}</Text>
+            </TouchableOpacity>
+          ) : (
+            <TouchableOpacity
+              accessibilityRole="button"
+              disabled={
+                agent.busy ||
+                !selected.length ||
+                selected.some(
+                  (id) => !remaining.find((r) => r.command.id === id)?.valid,
+                )
+              }
+              onPress={() => void agent.confirm(op, selected)}
+              style={[
+                styles.primaryBtn,
+                (agent.busy || !selected.length || selected.some((id) => !remaining.find((r) => r.command.id === id)?.valid)) && styles.disabledBtn,
+              ]}
+            >
+              <Text style={styles.primaryBtnText}>{confirmLabel}</Text>
+            </TouchableOpacity>
+          )}
+          <TouchableOpacity
+            accessibilityRole="button"
             disabled={agent.busy}
             onPress={() => void agent.discard(op)}
-          />
-        </>
+            style={[styles.secondaryBtn, agent.busy && styles.disabledBtn]}
+          >
+            <Text style={styles.secondaryBtnText}>{isId ? "Batal" : "Cancel"}</Text>
+          </TouchableOpacity>
+        </View>
       )}
-      <Button
-        title="Save status"
-        disabled={agent.busy}
-        onPress={() => setShowSaveStatus((old) => !old)}
-      />
-      {showSaveStatus && <View>
-        <Button
-          title={checkingStatus ? "Checking…" : "Check now"}
-          disabled={agent.busy || checkingStatus}
-          onPress={async () => {
-            setCheckingStatus(true);
-            try { await agent.recover(op); }
-            finally { setCheckingStatus(false); }
-          }}
-        />
-        {!!agent.recoveryStatus[op.id] && (
-          <Text accessibilityLiveRegion="polite" style={styles.text}>
-            {agent.recoveryStatus[op.id]}
-          </Text>
-        )}
-      </View>}
+      {!closed && commands.length > 1 && unselectedCount > 0 && (
+        <Text style={styles.subtleMeta}>
+          {unselectedCount} {isId ? "tidak dipilih" : "not selected"}
+        </Text>
+      )}
+      {needsRecoveryControl && (
+        <View style={styles.recoveryRow}>
+          <TouchableOpacity
+            accessibilityRole="button"
+            disabled={agent.busy}
+            onPress={() => setShowSaveStatus((old) => !old)}
+          >
+            <Text style={styles.editLinkText}>{isId ? "Cek status simpan" : "Check save status"}</Text>
+          </TouchableOpacity>
+          {showSaveStatus && (
+            <View style={{ marginTop: 6 }}>
+              <Button
+                title={checkingStatus ? "Checking…" : "Check now"}
+                disabled={agent.busy || checkingStatus}
+                onPress={async () => {
+                  setCheckingStatus(true);
+                  try { await agent.recover(op); }
+                  finally { setCheckingStatus(false); }
+                }}
+              />
+              {!!agent.recoveryStatus[op.id] && (
+                <Text accessibilityLiveRegion="polite" style={styles.text}>
+                  {agent.recoveryStatus[op.id]}
+                </Text>
+              )}
+            </View>
+          )}
+        </View>
+      )}
     </View>
   );
 }
@@ -671,7 +723,7 @@ export default function OrsonAgentCards({ agent, operationIds, showStatus = true
     if (draftOperationKey) void loadCatalog();
   }, [draftOperationKey, loadCatalog]);
   return (
-    <View>
+    <View style={styles.cardsWrap}>
       {operations.map((op) => (
         <Card
           key={`${op.id}:${op.revision}:${JSON.stringify(op.receipts)}`}
@@ -698,36 +750,86 @@ export default function OrsonAgentCards({ agent, operationIds, showStatus = true
   );
 }
 const styles = StyleSheet.create({
+  cardsWrap: { width: "100%" },
   card: {
-    padding: 16,
-    marginVertical: 12,
+    width: "100%",
+    padding: 12,
+    marginVertical: 6,
     borderWidth: 1,
     borderColor: "#cbdce8",
-    borderRadius: 12,
+    borderRadius: 14,
     backgroundColor: "#f8fbfd",
-    gap: 10,
+    gap: 8,
   },
-  title: { fontSize: 16, fontWeight: "600", color: "#17324d" },
-  text: { fontSize: 14, lineHeight: 21, color: "#17324d" },
-  label: { fontSize: 14, color: "#17324d", marginTop: 8, marginBottom: 4 },
+  title: { fontSize: 14, fontWeight: "700", color: "#17324d", flexShrink: 1 },
+  text: { fontSize: 13, lineHeight: 19, color: "#17324d" },
+  label: { fontSize: 13, color: "#17324d", marginTop: 6, marginBottom: 3 },
   input: {
-    padding: 10,
+    padding: 8,
     borderWidth: 1,
     borderColor: "#cbdce8",
-    borderRadius: 6,
+    borderRadius: 8,
     backgroundColor: "#fff",
     color: "#17324d",
-    fontSize: 15,
+    fontSize: 14,
   },
-  row: { borderTopWidth: 1, borderColor: "#d9e4ec", paddingTop: 12, gap: 6 },
+  row: { borderTopWidth: 1, borderColor: "#d9e4ec", paddingTop: 10, gap: 6 },
+  firstRow: { borderTopWidth: 0, paddingTop: 0 },
+  rowHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
+  rowTitleWrap: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 6, flex: 1 },
+  datePill: {
+    fontSize: 11,
+    fontWeight: "600",
+    color: "#4a657a",
+    backgroundColor: "#e8f2f9",
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: 999,
+  },
+  editLink: { paddingHorizontal: 6, paddingVertical: 4 },
+  editLinkText: { color: "#0f4c75", fontSize: 12, fontWeight: "600" },
+  kvList: { gap: 4 },
+  kvRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10 },
+  kvLabel: { fontSize: 13, color: "#526777", flexShrink: 1 },
+  kvValue: { fontSize: 13, fontWeight: "700", color: "#17324d" },
+  actionRow: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 2 },
+  primaryBtn: {
+    flex: 1,
+    minHeight: 38,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 10,
+    backgroundColor: "#0f4c75",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  primaryBtnText: { color: "#fff", fontSize: 13, fontWeight: "700" },
+  secondaryBtn: {
+    minHeight: 38,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: "#cbdce8",
+    backgroundColor: "#fff",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  secondaryBtnText: { color: "#526777", fontSize: 13, fontWeight: "600" },
+  disabledBtn: { opacity: 0.48 },
+  subtleMeta: { fontSize: 11, color: "#526777" },
+  receiptBox: { gap: 4 },
+  linkBtn: { alignSelf: "flex-start", paddingVertical: 2 },
+  linkBtnText: { color: "#0f4c75", fontSize: 13, fontWeight: "600", textDecorationLine: "underline" },
+  recoveryRow: { paddingTop: 2 },
   button: {
-    padding: 10,
+    padding: 8,
     borderWidth: 1,
     borderColor: "#0f4c75",
-    borderRadius: 6,
-    marginVertical: 3,
+    borderRadius: 8,
+    marginVertical: 2,
   },
-  buttonText: { color: "#0f4c75", fontSize: 14, fontWeight: "500" },
-  error: { color: "#b3261e", fontSize: 14 },
-  warning: { color: "#805a00", fontSize: 14 },
+  buttonText: { color: "#0f4c75", fontSize: 13, fontWeight: "500" },
+  error: { color: "#b3261e", fontSize: 13 },
+  warning: { color: "#805a00", fontSize: 13 },
 });

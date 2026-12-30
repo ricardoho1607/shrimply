@@ -11,7 +11,7 @@ import {
 import type { AgentController } from "../../../../orson/useAgentOperations";
 import type { OrsonOperation } from "../../../../shared/orsonAgentContract";
 import { agentActivityLabel } from "../../../../shared/orsonAgentPresentation";
-import { Plus } from "lucide-react";
+import { Mic, Plus, Square } from "lucide-react";
 import { useDashboardCopy } from "@/hooks/useDashboardCopy";
 type Recognition = {
   lang: string;
@@ -153,32 +153,37 @@ export default function AgentInputTools({
     setError("");
     const instance = new Speech();
     recognition.current = instance;
-    instance.lang = navigator.language || "en-US";
+    const localeMap: Record<string, string> = {
+      en: "en-US",
+      id: "id-ID",
+      zh: "zh-CN",
+      th: "th-TH",
+      vi: "vi-VN",
+    };
+    instance.lang = localeMap[language] || navigator.language || "en-US";
     instance.interimResults = false;
     instance.continuous = false;
-    instance.onresult = (e) =>
-      onTranscript(
-        Array.from(e.results)
-          .map((result) => result[0]?.transcript || "")
-          .join(" "),
-      );
+    instance.onresult = (e) => {
+      const transcript = Array.from(e.results)
+        .map((result) => result[0]?.transcript || "")
+        .join(" ")
+        .trim();
+      if (transcript) onTranscript(transcript);
+    };
     instance.onend = () => setListening(false);
     instance.onerror = () => {
       setListening(false);
       setError(
-        "Microphone or speech recognition unavailable. You can still type.",
+        copy("Microphone or speech recognition unavailable. You can still type."),
       );
     };
     try {
       instance.start();
       setListening(true);
     } catch {
-      setError("Voice input could not start.");
+      setError(copy("Voice input could not start."));
     }
   };
-  // Keep dictation available for a future composer action without showing it today.
-  const futureInputActions = { voice };
-  void futureInputActions;
   return (
     <>
       <input
@@ -200,6 +205,19 @@ export default function AgentInputTools({
         title={copy("Add files")}
       >
         <Plus size={19} strokeWidth={2.25} aria-hidden="true" />
+      </button>
+      <button
+        type="button"
+        disabled={disabled || uploading}
+        onClick={voice}
+        className={`orson-add-files orson-voice-btn${listening ? " is-listening" : ""}`}
+        aria-label={listening ? copy("Stop voice input") : copy("Voice input")}
+        aria-pressed={listening}
+        title={listening ? copy("Stop voice input") : copy("Voice input")}
+      >
+        {listening
+          ? <Square size={15} strokeWidth={2.5} aria-hidden="true" />
+          : <Mic size={18} strokeWidth={2.1} aria-hidden="true" />}
       </button>
       {selectedFile && (
         <div className="orson-file-review">

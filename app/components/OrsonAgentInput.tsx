@@ -1,4 +1,5 @@
 import { getUserErrorMessage } from '../../shared/userError';
+import { AppAlert as Alert } from '../../components/alerts/appAlert';
 import { farmSurfaceColors } from '../../constants/Colors';
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { View, Text, TouchableOpacity, StyleSheet } from "react-native";
@@ -44,6 +45,7 @@ export default function OrsonAgentInput({
   language,
   addFilesLabel,
   onTranscript,
+  onPickTriagePhoto,
   children,
 }: {
   companyId: string;
@@ -53,6 +55,7 @@ export default function OrsonAgentInput({
   language: string;
   addFilesLabel: string;
   onTranscript: (text: string) => void;
+  onPickTriagePhoto?: (photo: { uri: string; mimeType: string; fileName?: string }) => void;
   children: ReactNode;
 }) {
   const [uploading, setUploading] = useState(false),
@@ -217,9 +220,83 @@ export default function OrsonAgentInput({
       setError(getUserErrorMessage(e, "Voice input unavailable."));
     }
   };
-  // Keep camera and dictation available for future composer actions without showing them today.
-  const futureInputActions = { camera, voice };
-  void futureInputActions;
+  const pickTriagePhoto = async (source: "camera" | "library") => {
+    if (!onPickTriagePhoto) return;
+    try {
+      if (source === "camera") {
+        if (!(await ImagePicker.requestCameraPermissionsAsync()).granted) {
+          setError(isIndonesian ? "Akses kamera ditolak." : "Camera access was denied.");
+          return;
+        }
+        const result = await ImagePicker.launchCameraAsync({
+          mediaTypes: ["images"],
+          quality: 0.8,
+        });
+        if (!result.canceled && result.assets[0]) {
+          const asset = result.assets[0];
+          onPickTriagePhoto({
+            uri: asset.uri,
+            mimeType: asset.mimeType || "image/jpeg",
+            fileName: asset.fileName || "field-photo.jpg",
+          });
+        }
+      } else {
+        const result = await ImagePicker.launchImageLibraryAsync({
+          mediaTypes: ["images"],
+          quality: 0.8,
+        });
+        if (!result.canceled && result.assets[0]) {
+          const asset = result.assets[0];
+          onPickTriagePhoto({
+            uri: asset.uri,
+            mimeType: asset.mimeType || "image/jpeg",
+            fileName: asset.fileName || "field-photo.jpg",
+          });
+        }
+      }
+    } catch {
+      setError(isIndonesian ? "Foto tidak dapat dibuka." : "Photo could not be opened.");
+    }
+  };
+  const handleCameraPress = () => {
+    if (!onPickTriagePhoto) {
+      void camera();
+      return;
+    }
+    Alert.alert(
+      isIndonesian ? "Pilih mode foto" : "Choose photo mode",
+      isIndonesian
+        ? "Periksa kondisi udang/anco/air dengan Orson, atau pindai lembar catatan untuk input data."
+        : "Inspect shrimp, feed tray, or water color with Orson, or scan a log sheet to extract entries.",
+      [
+        {
+          text: isIndonesian ? "Periksa foto (Kamera)" : "Inspect photo (Camera)",
+          onPress: () => void pickTriagePhoto("camera"),
+        },
+        {
+          text: isIndonesian ? "Periksa foto (Galeri)" : "Inspect photo (Gallery)",
+          onPress: () => void pickTriagePhoto("library"),
+        },
+        {
+          text: isIndonesian ? "Pindai catatan (Input data)" : "Scan log sheet (Extract data)",
+          onPress: () => void camera(),
+        },
+        { text: isIndonesian ? "Batal" : "Cancel", style: "cancel" },
+      ],
+    );
+  };
+  const isIndonesian = language === "id";
+  const holdToTalkRef = useRef(false);
+  const startHoldToTalk = () => {
+    if (disabled || uploading || listening) return;
+    holdToTalkRef.current = true;
+    void voice();
+  };
+  const endHoldToTalk = () => {
+    if (!holdToTalkRef.current) return;
+    holdToTalkRef.current = false;
+    if (listening) speech.current?.stop();
+  };
   return (
     <>
       <View style={styles.actions}>
@@ -232,18 +309,59 @@ export default function OrsonAgentInput({
         >
           <Ionicons name="add" size={21} color={farmSurfaceColors.primary} />
         </TouchableOpacity>
+        <TouchableOpacity
+          accessibilityRole="button"
+          accessibilityLabel={isIndonesian ? "Ambil foto catatan" : "Take photo"}
+          disabled={disabled || uploading || listening}
+          onPress={handleCameraPress}
+          style={[styles.toolButton, (disabled || uploading || listening) && styles.disabled]}
+        >
+          <Ionicons name="camera-outline" size={20} color={farmSurfaceColors.primary} />
+        </TouchableOpacity>
+        <TouchableOpacity
+          accessibilityRole="button"
+          accessibilityLabel={
+            listening
+              ? (isIndonesian ? "Hentikan input suara" : "Stop voice input")
+              : (isIndonesian ? "Input suara (ketuk atau tahan)" : "Voice input (tap or hold)")
+          }
+          accessibilityState={{ selected: listening }}
+          disabled={disabled || uploading}
+          onPress={() => {
+            if (holdToTalkRef.current) return;
+            void voice();
+          }}
+          onLongPress={startHoldToTalk}
+          onPressOut={endHoldToTalk}
+          delayLongPress={250}
+          style={[
+            styles.toolButton,
+            listening && styles.listeningButton,
+            (disabled || uploading) && styles.disabled,
+          ]}
+        >
+          <Ionicons
+            name={listening ? "stop-circle" : "mic-outline"}
+            size={20}
+            color={listening ? farmSurfaceColors.onPrimary : farmSurfaceColors.primary}
+          />
+        </TouchableOpacity>
         {children}
       </View>
       {uploading && !agent.activityFinished && (
         <Text style={styles.inputStatus} accessibilityLiveRegion="polite">
           {agent.activity
             ? agentActivityLabel(agent.activity.step, language)
-            : "Uploading your document"}
+            : (isIndonesian ? "Mengunggah dokumen Anda" : "Uploading your document")}
           …{agent.elapsed >= 10 ? ` (${agent.elapsed}s)` : ""}
         </Text>
       )}
       {listening && (
-        <Text style={styles.inputStatus}>Listening. Review the transcript before sending.</Text>
+        <Text style={styles.inputStatus}>
+          {isIndonesian
+            ? "Mendengarkan. Tinjau transkrip sebelum mengirim."
+            : "Listening. Review the transcript before sending."}
+        </Text>
       )}
       {!!error && <Text style={[styles.inputStatus, styles.inputError]} accessibilityLiveRegion="polite">{error}</Text>}
     </>
@@ -251,8 +369,10 @@ export default function OrsonAgentInput({
 }
 
 const styles = StyleSheet.create({
-  actions: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  addButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  actions: { flexDirection: 'row', alignItems: 'center', gap: 2 },
+  addButton: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center', borderRadius: 20 },
+  toolButton: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center', borderRadius: 20 },
+  listeningButton: { backgroundColor: farmSurfaceColors.danger },
   disabled: { opacity: 0.48 },
   inputStatus: {
     paddingHorizontal: 10,

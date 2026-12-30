@@ -106,7 +106,7 @@ const setup = (kind = 'web', farm = {}, upload) => {
       Alert: { alert: (_, __, actions) => actions.find(action => action.text === 'Clear')?.onPress() },
     }, { get: (object, key) => object[key] || String(key) });
     if (name === '@expo/vector-icons/Ionicons') return { __esModule: true, default: 'Icon' };
-    if (name === 'expo-router') return { useRouter: () => ({ back() {} }) };
+    if (name === 'expo-router') return { useRouter: () => ({ back() {} }), useLocalSearchParams: () => ({}) };
     if (name === 'react-native-safe-area-context') return { SafeAreaView: 'SafeAreaView', useSafeAreaInsets: () => ({ bottom: 0 }) };
     if (name === '@react-native-async-storage/async-storage') return { __esModule: true, default: {
       getItem: async key => storage.get(key) ?? null,
@@ -126,7 +126,9 @@ const setup = (kind = 'web', farm = {}, upload) => {
     if (['./components/FarmEdgeGradient', './components/FarmModal', './components/FarmModalBackdrop'].includes(name)) return {
       __esModule: true, default: 'FarmComponent', FARM_HEADER_OVERLAP: 36, farmEdgeStyles: {},
     };
-    if (name === './components/OrsonAgentCards' || name === './components/OrsonAgentInput') return { __esModule: true, default: 'AgentTools' };
+    if (name === './components/OrsonAgentCards' || name === './components/OrsonAgentInput' || name === './components/OrsonInlineCharts' || name === './components/OrsonMorningRoundsModal' || name === './components/OrsonMorningWaterCard') return { __esModule: true, default: 'AgentTools' };
+    if (name === 'expo-crypto') return { randomUUID: () => 'test-uuid' };
+    if (name === 'firebase/storage') return { ref: (_, p) => ({ p }), uploadBytes: async () => {}, deleteObject: async () => {} };
     if (name.startsWith('@/components/orson/')) return { __esModule: true, default: name };
     if (name.endsWith('/orson/useAgentOperations')) return { useAgentOperations: () => ({ busy: false, operations: [], activity: null, elapsed: 0, onActivity() {}, receive() {}, clearActivity() {} }) };
     if (name === 'lucide-react') return new Proxy({}, { get: (_, key) => String(key) });
@@ -144,11 +146,17 @@ const setup = (kind = 'web', farm = {}, upload) => {
       onSnapshot: (ref, callback, error) => { snapshots.push({ ref, callback, error }); return () => {}; },
     };
     if (name === '@/hooks/useGemini' || name === './hooks/useGemini') return { useGemini: () => ({
-      loading: hookLoading, clearChat() { hookLoading = false; }, error: null,
+      loading: hookLoading, clearChat() { hookLoading = false; }, stopGeneration() { hookLoading = false; }, error: null,
       sendMessage: (question, ponds, options) => {
         hookLoading = true;
         return new Promise((resolve, reject) => requests.push({ question, ponds, options,
-          resolve: value => { hookLoading = false; resolve(value); },
+          resolve: (value, meta) => {
+            hookLoading = false;
+            if (meta && typeof meta.suggestedPrompt === 'string') {
+              options?.onSuggestedPrompt?.(meta.suggestedPrompt);
+            }
+            resolve(value);
+          },
           reject: error => { hookLoading = false; reject(error); },
         }));
       },
@@ -831,3 +839,78 @@ test('mobile: canceled picker, unmount and file size limits preserve cleanup', a
   assert.equal(oversized.uploads.length, 0);
   assert.equal(oversized.deletes.length, 1);
 });
+
+for (const kind of ['web', 'mobile']) {
+  test(kind + ': phase 1 pond scoping, stop button, follow-up chips, and share actions work end to end', async () => {
+    const ui = setup(kind, {
+      ponds: [
+        { id: 'pond-1', pondName: 'SIM-A1' },
+        { id: 'pond-2', pondName: 'SIM-B1' },
+      ],
+    });
+    ui.signIn('u1', 'farm');
+    await ui.settle();
+
+    if (kind === 'mobile') {
+      ui.elements().find(node => node.props.accessibilityLabel === 'Context · All').props.onPress();
+      ui.render();
+      ui.elements().find(node => node.props.accessibilityRole === 'radio' && node.props.accessibilityLabel === 'SIM-B1').props.onPress();
+      ui.render();
+    } else {
+      ui.elements().find(node => node.type === 'button' && node.props['aria-label'] === 'farm-pond').props.onClick();
+      ui.render();
+    }
+
+    await ui.send('Check morning DO');
+    assert.equal(ui.requests.length, 1);
+    assert.match(ui.requests[0].options.scopeInstruction, /Use the selected pond/);
+
+    // Stop button replaces Send while loading and cancels without wiping history
+    const stopBtn = ui.elements().find(node =>
+      (node.props['aria-label'] || node.props.accessibilityLabel) === 'Stop response',
+    );
+    assert.ok(stopBtn, 'Stop button must appear while generating');
+    if (kind === 'web') stopBtn.props.onClick();
+    else stopBtn.props.onPress();
+    ui.render();
+    assert.ok(ui.text().includes('Check morning DO'));
+
+    // Next turn with NO AI suggestion keeps the composer clean and empty (no static spam)
+    await ui.send('Morning DO was 3.9 mg/L after heavy rain');
+    ui.requests[1].resolve('Morning DO at 3.9 mg/L is low. Run all aerators and recheck in 2 hours.');
+    await ui.settle();
+    assert.ok(!ui.text().includes('WhatsApp'));
+    assert.ok(!ui.text().includes('Compare DO, pH, and temperature trends'));
+
+    // Next turn WITH an AI-generated suggestion shows ghost prompt (Tab on web, Space on mobile)
+    await ui.send('Should I hold the midday feed too?');
+    ui.requests[2].resolve(
+      'Yes, cut midday feed by 30% until DO rises above 4.5 mg/L.',
+      { suggestedPrompt: 'Compare afternoon DO with yesterday?' },
+    );
+    await ui.settle();
+    if (kind === 'web') {
+      assert.ok(ui.text().includes('Compare afternoon DO with yesterday?'));
+      const textarea = ui.elements().find(node => node.type === 'textarea');
+      let prevented = false;
+      textarea.props.onKeyDown({
+        key: 'Tab',
+        shiftKey: false,
+        nativeEvent: { isComposing: false },
+        preventDefault: () => { prevented = true; },
+      });
+      ui.render();
+      assert.equal(prevented, true);
+      const updatedTextarea = ui.elements().find(node => node.type === 'textarea');
+      assert.equal(updatedTextarea.props.value, 'Compare afternoon DO with yesterday?');
+    } else {
+      ui.render();
+      const textInput = ui.elements().find(node => node.type === 'TextInput');
+      assert.match(textInput.props.placeholder, /Compare afternoon DO with yesterday\?/);
+      textInput.props.onChangeText(' ');
+      ui.render();
+      const updatedInput = ui.elements().find(node => node.type === 'TextInput');
+      assert.equal(updatedInput.props.value, 'Compare afternoon DO with yesterday?');
+    }
+  });
+}

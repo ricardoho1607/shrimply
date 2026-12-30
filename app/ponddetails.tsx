@@ -26,6 +26,7 @@ import { hasFarmPermission } from '../shared/permissions';
 import { useFarmDateKey } from './hooks/useFarmDateKey';
 import { PondGrowthChart } from '../features/pond-management/PondGrowthChart';
 import { pondDetailTranslations } from '../shared/pondDetailI18n';
+import { buildOrsonMobileRoute } from '../orson/phase1Helpers';
 
 const InputField = React.memo(({ 
   label, 
@@ -1032,6 +1033,8 @@ export default function PondDetails() {
   } = calculations;
   const isEnded = getPondCycleStatus(pond) === 'ended';
   const canEditRecords = canRecordPondData && isPondCycleActive(pond);
+  const canUseOrson = hasFarmPermission(user, 'useOrson', company?.ownerId);
+  const isIndonesian = currentLanguage === 'id';
   const visibleMortalityRows = currentCycleMortalityRecords.slice(0, visibleMortalityCount);
   const remainingMortalityCount = Math.max(0, currentCycleMortalityRecords.length - visibleMortalityRows.length);
   const visibleSamplingRows = enrichedSamplingRows.slice(0, visibleSamplingCount);
@@ -1090,6 +1093,25 @@ export default function PondDetails() {
               <DataRow summary label={copy.averageDailyGrowth} value={lastADG.toFixed(2)} unit={`g/${copy.days}`} />
               <DataRow summary label={copy.survivalRate} value={`${sr}%`} />
             </View>
+            {canUseOrson && (
+              <TouchableOpacity
+                accessibilityRole="button"
+                accessibilityLabel={isIndonesian ? 'Tanya Orson tentang kolam ini' : 'Ask Orson about this pond'}
+                style={styles.askOrsonPondButton}
+                onPress={() => router.push(buildOrsonMobileRoute({
+                  pondId: pond.id,
+                  prompt: isIndonesian
+                    ? `Tinjau kondisi ${pond.pondName} (DOC ${doc}) berdasarkan data air, pakan, sampling, dan mortalitas terbaru. Apa yang harus saya cek berikutnya?`
+                    : `Review ${pond.pondName} (DOC ${doc}) using the latest saved water, feed, sampling, and mortality records. What should I check next?`,
+                }))}
+              >
+                <Ionicons name="chatbubble-ellipses-outline" size={16} color={farmSurfaceColors.primary} />
+                <Text style={styles.askOrsonPondButtonText}>
+                  {isIndonesian ? 'Tanya Orson tentang kolam ini' : 'Ask Orson about this pond'}
+                </Text>
+                <Ionicons name="chevron-forward" size={15} color={farmSurfaceColors.primary} />
+              </TouchableOpacity>
+            )}
           </View>
 
           {feedBiomassInsight?.latest && (
@@ -1253,6 +1275,22 @@ export default function PondDetails() {
                 <Ionicons name="flask-outline" size={18} color={farmSurfaceColors.secondaryText} />
                 <Text style={styles.labStatusTitle}>{t.waterQuality.labReports}</Text>
               </View>
+              {canUseOrson && labStatusCards.length > 0 && (
+                <TouchableOpacity
+                  accessibilityRole="button"
+                  accessibilityLabel={isIndonesian ? 'Tanya Orson tentang hasil lab' : 'Ask Orson about lab results'}
+                  style={styles.askOrsonLabChip}
+                  onPress={() => router.push(buildOrsonMobileRoute({
+                    pondId: pond.id,
+                    prompt: isIndonesian
+                      ? `Tafsirkan hasil lab terbaru untuk ${pond.pondName} dan jelaskan risiko atau tindakan pengecekan selanjutnya.`
+                      : `Interpret the latest lab results for ${pond.pondName} and explain what to check next.`,
+                  }))}
+                >
+                  <Ionicons name="chatbubble-ellipses-outline" size={13} color={farmSurfaceColors.primary} />
+                  <Text style={styles.askOrsonLabChipText}>{isIndonesian ? 'Tanya Orson' : 'Ask Orson'}</Text>
+                </TouchableOpacity>
+              )}
             </View>
             {labStatusCards.length === 0 ? (
               <View style={styles.labStatusEmpty}>
@@ -1766,5 +1804,41 @@ const styles = StyleSheet.create({
     minHeight: 64,
     textAlignVertical: 'top',
     paddingTop: 8,
+  },
+  askOrsonPondButton: {
+    marginTop: 10,
+    minHeight: 42,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    borderRadius: 12,
+    backgroundColor: farmSurfaceColors.ice,
+    borderWidth: 1,
+    borderColor: '#c8dfee',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  askOrsonPondButtonText: {
+    flex: 1,
+    color: farmSurfaceColors.primary,
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  askOrsonLabChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 999,
+    backgroundColor: farmSurfaceColors.ice,
+    borderWidth: 1,
+    borderColor: '#c8dfee',
+  },
+  askOrsonLabChipText: {
+    color: farmSurfaceColors.primary,
+    fontSize: 12,
+    fontWeight: '600',
   },
 });

@@ -2405,7 +2405,10 @@ export const buildOrsonPromptPackage = (params: {
 
 export const cleanOrsonResponse = (text: string): string => {
   return readableOrsonText(text)
+    .replace(/\s*\[\[ORSON_NEXT:[^\]]*(?:\]\]|$)/gi, '')
     .replace(/\*\*/g, '')
+    // Strip single-asterisk Markdown italics (*word* or *sentence*) while preserving "* bullet" lists and "2 * 3" math.
+    .replace(/(^|[^\w*])\*([^\s*](?:[^*\n]*?[^\s*])?)\*(?!\w)/g, '$1$2')
     .replace(/^(?:Evidence|Bukti|Sumber):[^\n]*\b(?:dataset|pondCycleId|documentId|recordId|samplings id|read_app_records)\b[^\n]*(?:\n[ \t]*[-*][^\n]*)*/gmi, '')
     .replace(/\n[ \t]*\n(?:[ \t]*\n)+/g, '\n\n')
     .replace(/\bheavy_rain\b/gi, 'Heavy Rain')

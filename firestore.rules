@@ -1069,6 +1069,30 @@ service cloud.firestore {
       match /monitoredCompanies/{companyId} {
         allow read, write: if currentSessionAllowed() && (signedIn() && request.auth.uid == userId);
       }
+
+      match /orsonThreads/{threadId} {
+        allow read, delete: if currentSessionAllowed()
+          && signedIn()
+          && request.auth.uid == userId;
+        allow create, update: if currentSessionAllowed()
+          && signedIn()
+          && request.auth.uid == userId
+          && request.resource.data.keys().hasOnly([
+            'companyId', 'title', 'pondId', 'pondName', 'cycleId', 'cycleName',
+            'createdAt', 'updatedAt', 'messages'
+          ])
+          && validNonEmptyString(request.resource.data.companyId)
+          && hasCompanyPermission(request.resource.data.companyId, 'useOrson')
+          && validNonEmptyString(request.resource.data.title)
+          && validOptionalString(request.resource.data, 'pondId', 160)
+          && validOptionalString(request.resource.data, 'pondName', 160)
+          && validOptionalString(request.resource.data, 'cycleId', 160)
+          && validOptionalString(request.resource.data, 'cycleName', 160)
+          && request.resource.data.createdAt is number
+          && request.resource.data.updatedAt is number
+          && request.resource.data.messages is list
+          && request.resource.data.messages.size() <= 60;
+      }
     }
 
     match /companies/{companyId} {

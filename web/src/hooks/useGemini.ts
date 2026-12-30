@@ -36,6 +36,7 @@ import { consumeOrsonCallableStream, type OrsonTextStreamChunk } from '../../../
 import { buildOrsonTimelineHint } from '../../../orson/timelineHint';
 import { loadCachedOrsonCalibration } from '../../../orson/calibrationCache';
 import { buildOrsonResponsePreview, type OrsonResponsePreview } from '../../../orson/responsePreview';
+import type { OrsonPhotoAttachment } from '../../../orson/photoTriage';
 
 // Types for the chat history
 interface Message {
@@ -56,6 +57,9 @@ type SendMessageOptions = {
   onActivity?: (activity: OrsonActivity) => void;
   onOperation?: (operation: OrsonOperation) => void;
   agentOperationIds?: string[];
+  photoAttachment?: OrsonPhotoAttachment;
+  onPhotoInspected?: (inspected: boolean) => void;
+  onSuggestedPrompt?: (prompt: string) => void;
   projectionSnapshot?: {
     pond: Record<string, unknown>;
     projection: OrsonHarvestProjection;
@@ -209,7 +213,7 @@ export const useGemini = () => {
       }
 
       let previewCache: { key: string | null; text: string | null } | undefined;
-      const getCacheKey = () => options.scopeInstruction ? null : analysis.promptPackage.cacheKey;
+      const getCacheKey = () => (options.scopeInstruction || options.photoAttachment) ? null : analysis.promptPackage.cacheKey;
       if (options.onPreview && !farmAction) {
         const preview = buildOrsonResponsePreview(analysis);
         if (preview) {
@@ -315,12 +319,12 @@ export const useGemini = () => {
       }
       assertCurrent();
       const generateOrsonResponse = httpsCallable<
-        { agentOperationIds?: string[]; agentVersion?: number; companyId?: string; systemInstruction?: string; prompt: string; userMessage: string; questionRoute: string; mode: 'standard' | 'pond_diagnostic' | 'mortality_diagnostic'; aiFunction: OrsonAiFunction; timelineHint?: ReturnType<typeof buildOrsonTimelineHint> },
+        { agentOperationIds?: string[]; agentVersion?: number; companyId?: string; systemInstruction?: string; prompt: string; userMessage: string; questionRoute: string; mode: 'standard' | 'pond_diagnostic' | 'mortality_diagnostic'; aiFunction: OrsonAiFunction; timelineHint?: ReturnType<typeof buildOrsonTimelineHint>; photoAttachment?: { uploadId: string; category: string } },
         OrsonResponse,
         OrsonTextStreamChunk
       >(functions, 'generateOrsonResponse', { timeout: ORSON_MODEL_TIMEOUT_MS });
       const generateOrsonResponseSingapore = httpsCallable<
-        { agentOperationIds?: string[]; agentVersion?: number; companyId?: string; systemInstruction?: string; prompt: string; userMessage: string; questionRoute: string; mode: 'standard' | 'pond_diagnostic' | 'mortality_diagnostic'; aiFunction: OrsonAiFunction; timelineHint?: ReturnType<typeof buildOrsonTimelineHint> },
+        { agentOperationIds?: string[]; agentVersion?: number; companyId?: string; systemInstruction?: string; prompt: string; userMessage: string; questionRoute: string; mode: 'standard' | 'pond_diagnostic' | 'mortality_diagnostic'; aiFunction: OrsonAiFunction; timelineHint?: ReturnType<typeof buildOrsonTimelineHint>; photoAttachment?: { uploadId: string; category: string } },
         OrsonResponse,
         OrsonTextStreamChunk
       >(getFunctions(app, SINGAPORE_REGION), 'generateOrsonResponseSingapore', { timeout: ORSON_MODEL_TIMEOUT_MS });
@@ -330,6 +334,7 @@ export const useGemini = () => {
         : undefined;
       const requestPayload = {
         ...(timelineHint ? { timelineHint } : {}),
+        ...(options.photoAttachment ? { photoAttachment: { uploadId: options.photoAttachment.uploadId, category: options.photoAttachment.category } } : {}),
           companyId: options.companyId,
         agentVersion: options.onOperation ? 1 : undefined,
         agentOperationIds: options.onOperation ? options.agentOperationIds?.slice(-10) : undefined,
@@ -384,6 +389,8 @@ export const useGemini = () => {
 
       assertCurrent();
       resultData.operations?.forEach(operation => options.onOperation?.(operation));
+      if (options.photoAttachment) options.onPhotoInspected?.(resultData.photoInspected === true);
+      options.onSuggestedPrompt?.(typeof resultData.suggestedPrompt === 'string' ? resultData.suggestedPrompt.trim() : '');
       const text = cleanOrsonResponse(requireCompleteOrsonResponse(resultData));
       console.info('orson_client_latency', {
         route: analysis.promptPackage.questionFocus.route,
@@ -468,7 +475,14 @@ export const useGemini = () => {
     }
   };
 
+  const stopGeneration = () => {
+    latestRequestId.current += 1;
+    requestSessionRef.current?.cancel();
+    setLoading(false);
+  };
+
   const clearChat = () => {
+    latestRequestId.current += 1;
     requestSessionRef.current?.cancel();
     setLoading(false);
     setError(null);
@@ -476,5 +490,5 @@ export const useGemini = () => {
     chatSessionRef.current = null;
   };
 
-  return { sendMessage, clearChat, chatHistory, loading, error };
+  return { sendMessage, stopGeneration, clearChat, chatHistory, loading, error };
 };

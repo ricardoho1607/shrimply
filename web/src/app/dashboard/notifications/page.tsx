@@ -14,7 +14,10 @@ import {
   Filter,
   Check,
   Loader2,
+  MessageSquare,
 } from 'lucide-react';
+import { useFarmPermissions } from '@/hooks/useFarmPermissions';
+import { buildOrsonWebHref } from '../../../../../orson/phase1Helpers';
 import { 
   collection, 
   query, 
@@ -63,6 +66,8 @@ export default function NotificationsPage() {
   const { t } = useLanguage();
   const router = useRouter();
   const inbox = usePondAlerts();
+  const hasPermission = useFarmPermissions();
+  const canUseOrson = hasPermission('useOrson');
   const {
     data: notifications,
     loading,
@@ -384,6 +389,19 @@ export default function NotificationsPage() {
           {filteredNotifications.map((notification) => {
             const alert = inbox.byId.get(notification.id);
             const href = alert && pondWebRoute(alert);
+            const notifPondId = alert?.pondId
+              || ('data' in notification && typeof notification.data?.pondId === 'string' ? notification.data.pondId : undefined);
+            const showAskOrson = canUseOrson && Boolean(
+              alert ||
+              notifPondId ||
+              ['orson_risk', 'orson_daily_brief', 'orson_biosecurity', 'disease_alert'].includes(notification.type),
+            );
+            const askOrsonHref = showAskOrson
+              ? buildOrsonWebHref({
+                  pondId: notifPondId,
+                  prompt: `Explain this farm alert and what I should check next: "${notification.title}. ${notification.message}"`,
+                })
+              : null;
             return (
             <div 
               key={notification.id}
@@ -426,10 +444,37 @@ export default function NotificationsPage() {
                 }}>
                   {notification.message}
                 </p>
-                {href && <Link href={href} prefetch={false} onClick={event => {
-                  event.stopPropagation();
-                  if (!notification.read) void markAsRead(notification.id);
-                }}>{t.enterprise.openPondDetails} ›</Link>}
+                {(href || askOrsonHref) && (
+                  <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
+                    {href && <Link href={href} prefetch={false} onClick={event => {
+                      event.stopPropagation();
+                      if (!notification.read) void markAsRead(notification.id);
+                    }}>{t.enterprise.openPondDetails} ›</Link>}
+                    {askOrsonHref && <Link
+                      href={askOrsonHref}
+                      prefetch={false}
+                      onClick={event => {
+                        event.stopPropagation();
+                        if (!notification.read) void markAsRead(notification.id);
+                      }}
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '5px',
+                        padding: '4px 10px',
+                        borderRadius: '999px',
+                        background: 'var(--primary-dim)',
+                        color: 'var(--primary)',
+                        fontSize: '0.78rem',
+                        fontWeight: 600,
+                        textDecoration: 'none',
+                      }}
+                    >
+                      <MessageSquare size={13} aria-hidden="true" />
+                      <span>{copy('Ask Orson')}</span>
+                    </Link>}
+                  </div>
+                )}
               </div>
 
               <div className={`notification-actions ${styles.notificationActions}`} style={{ display: 'flex', gap: '8px', alignSelf: 'center' }}>

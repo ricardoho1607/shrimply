@@ -67,6 +67,8 @@ const ID_LABELS: Record<string, string> = {
   sampling_lookup: "Membaca catatan sampling terbaru",
   inventory_check: "Memeriksa persediaan",
   record_lookup: "Membaca catatan tambak",
+  scenario_analysis: "Menganalisis skenario tambak",
+  visual_triage: "Memeriksa foto lapangan",
   ocr_extract: "Membaca dokumen Anda",
   entity_lookup: "Mencocokkan nama kolam dan barang",
   draft_prepare: "Menyiapkan catatan Anda",

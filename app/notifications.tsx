@@ -8,6 +8,9 @@ import { AppAlert as Alert } from '../components/alerts/appAlert';
 import { usePondAlerts } from './hooks/usePondAlerts';
 import { mergePondInbox, pondAppRoute } from '../shared/pondInbox';
 import { getOrsonAlertCaption } from '../shared/orsonNotification';
+import { hasFarmPermission } from '../shared/permissions';
+import { buildOrsonMobileRoute } from '../orson/phase1Helpers';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useCallback, useState, useEffect, useMemo, useRef } from 'react';
 import { View, Text, Pressable, TouchableOpacity, StyleSheet, StatusBar, ActivityIndicator, FlatList, RefreshControl, ScrollView } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -63,7 +66,9 @@ export default function NotificationsScreen() {
   const { company, user } = useAuth();
   const companyId = company?.id;
   const userId = user?.uid;
-  const { t } = useLanguage();
+  const { t, currentLanguage } = useLanguage();
+  const isIndonesian = currentLanguage === 'id';
+  const canUseOrson = hasFarmPermission(user, 'useOrson', company?.ownerId);
   const inbox = usePondAlerts();
   
   const [notifications, setNotifications] = useState<Notification[]>([]);
@@ -379,13 +384,21 @@ export default function NotificationsScreen() {
           style={styles.scrollView}
           data={loading ? [] : filteredNotifications}
           keyExtractor={(item) => item.id}
-          renderItem={({ item: notification }) => (
+          renderItem={({ item: notification }) => {
+            const pondAlert = inbox.byId.get(notification.id);
+            const notifPondId = pondAlert?.pondId
+              || ('data' in notification && typeof notification.data?.pondId === 'string' ? notification.data.pondId : undefined);
+            const showAskOrson = canUseOrson && Boolean(
+              pondAlert ||
+              notifPondId ||
+              ['orson_risk', 'orson_daily_brief', 'orson_biosecurity', 'disease_alert'].includes(notification.type),
+            );
+            return (
             <TouchableOpacity
               accessibilityRole="button"
-              accessibilityLabel={inbox.byId.has(notification.id) ? notification.title + '. ' + notification.message : notification.title || t.notifications.title}
+              accessibilityLabel={pondAlert ? notification.title + '. ' + notification.message : notification.title || t.notifications.title}
               style={[styles.notificationCard, !notification.read && styles.unreadCard]}
               onPress={() => {
-                const pondAlert = inbox.byId.get(notification.id);
                 if (pondAlert) {
                   void inbox.save('read', notification.id).catch(() => console.warn('Could not mark pond alert read.'));
                   router.push(pondAppRoute(pondAlert));
@@ -395,11 +408,40 @@ export default function NotificationsScreen() {
                 void markNotificationAsRead(notification);
               }}
             >
-              <Text style={[styles.notificationTitle, notification.priority === 'high' && inbox.byId.has(notification.id) && styles.criticalTitle]} numberOfLines={inbox.byId.has(notification.id) ? 2 : 1}>{notification.title || t.notifications.title}</Text>
-              <Text style={styles.notificationMessage} numberOfLines={inbox.byId.has(notification.id) ? undefined : 1}>{notification.message}</Text>
-              {inbox.byId.has(notification.id) && <Text style={styles.pondAction}>{t.enterprise.openPondDetails} ›</Text>}
+              <Text style={[styles.notificationTitle, notification.priority === 'high' && pondAlert && styles.criticalTitle]} numberOfLines={pondAlert ? 2 : 1}>{notification.title || t.notifications.title}</Text>
+              <Text style={styles.notificationMessage} numberOfLines={pondAlert ? undefined : 1}>{notification.message}</Text>
+              {(pondAlert || showAskOrson) && (
+                <View style={styles.cardActionRow}>
+                  {pondAlert && <Text style={styles.pondAction}>{t.enterprise.openPondDetails} ›</Text>}
+                  {showAskOrson && (
+                    <TouchableOpacity
+                      accessibilityRole="button"
+                      accessibilityLabel={isIndonesian ? 'Tanya Orson' : 'Ask Orson'}
+                      style={styles.askOrsonChip}
+                      onPress={(event) => {
+                        event.stopPropagation?.();
+                        if (pondAlert) {
+                          void inbox.save('read', notification.id).catch(() => console.warn('Could not mark pond alert read.'));
+                        } else {
+                          void markNotificationAsRead(notification);
+                        }
+                        router.push(buildOrsonMobileRoute({
+                          pondId: notifPondId,
+                          prompt: isIndonesian
+                            ? `Jelaskan peringatan ini dan apa yang harus saya periksa selanjutnya: "${notification.title}. ${notification.message}"`
+                            : `Explain this farm alert and what I should check next: "${notification.title}. ${notification.message}"`,
+                        }));
+                      }}
+                    >
+                      <Ionicons name="chatbubble-ellipses-outline" size={13} color={farmSurfaceColors.primary} />
+                      <Text style={styles.askOrsonChipText}>{isIndonesian ? 'Tanya Orson' : 'Ask Orson'}</Text>
+                    </TouchableOpacity>
+                  )}
+                </View>
+              )}
             </TouchableOpacity>
-          )}
+            );
+          }}
           contentContainerStyle={styles.scrollContent}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => setRefreshing(true)} />}
           onEndReached={() => void loadMore()}
@@ -451,9 +493,31 @@ export default function NotificationsScreen() {
               {selectedCaption ? <Text style={styles.timestamp}>{selectedCaption}</Text> : null}
               <Text selectable style={styles.detailMessage}>{selectedNotification.message}</Text>
             </ScrollView>
-            <TouchableOpacity accessibilityRole="button" onPress={closeNotification} style={farmPageStyles.secondaryButton}>
-              <Text style={farmPageStyles.secondaryButtonText}>{t.harvest.close}</Text>
-            </TouchableOpacity>
+            <View style={styles.detailActions}>
+              {canUseOrson && (
+                <TouchableOpacity
+                  accessibilityRole="button"
+                  onPress={() => {
+                    const notifPondId = typeof selectedNotification.data?.pondId === 'string'
+                      ? selectedNotification.data.pondId
+                      : undefined;
+                    closeNotification();
+                    router.push(buildOrsonMobileRoute({
+                      pondId: notifPondId,
+                      prompt: isIndonesian
+                        ? `Jelaskan peringatan ini dan langkah cek berikutnya: "${selectedNotification.title}. ${selectedNotification.message}"`
+                        : `Explain this alert and what I should check next: "${selectedNotification.title}. ${selectedNotification.message}"`,
+                    }));
+                  }}
+                  style={[farmPageStyles.primaryButton, styles.detailActionButton]}
+                >
+                  <Text style={farmPageStyles.primaryButtonText}>{isIndonesian ? 'Tanya Orson' : 'Ask Orson'}</Text>
+                </TouchableOpacity>
+              )}
+              <TouchableOpacity accessibilityRole="button" onPress={closeNotification} style={[farmPageStyles.secondaryButton, styles.detailActionButton]}>
+                <Text style={farmPageStyles.secondaryButtonText}>{t.harvest.close}</Text>
+              </TouchableOpacity>
+            </View>
           </View>
         </SafeAreaView>
       ) : null}</FarmModal>
@@ -502,7 +566,22 @@ const styles = StyleSheet.create({
   unreadCard: { backgroundColor: farmSurfaceColors.selected },
   notificationTitle: { fontSize: 15, fontWeight: '600', color: farmSurfaceColors.text },
   criticalTitle: { color: '#AD3429' },
-  pondAction: { color: '#145983', fontSize: 13, fontWeight: '600', marginTop: 4 },
+  pondAction: { color: '#145983', fontSize: 13, fontWeight: '600' },
+  cardActionRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginTop: 6 },
+  askOrsonChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 999,
+    backgroundColor: farmSurfaceColors.ice,
+    borderWidth: 1,
+    borderColor: '#c8dfee',
+  },
+  askOrsonChipText: { color: farmSurfaceColors.primary, fontSize: 12, fontWeight: '600' },
+  detailActions: { flexDirection: 'row', gap: 10 },
+  detailActionButton: { flex: 1 },
   notificationMessage: { fontSize: 13, color: farmSurfaceColors.mutedText, lineHeight: 18 },
   emptyContainer: { alignItems: 'center', marginTop: 60 },
   emptyTitle: { fontSize: 16, color: farmSurfaceColors.mutedText, textAlign: 'center' },
