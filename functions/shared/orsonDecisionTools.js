@@ -2175,8 +2175,19 @@ const evaluateHarvestScenario = async (args = {}, context = {}) => {
   const now = new Date();
   const canViewFinance = Boolean(allowed('viewFinance'));
 
-  // Load full pond cohort across company for equitable shared cycle expense allocation
-  const pondsSnap = await readBoundedCollection(baseRef.collection('ponds'));
+  // Parallelize independent collection reads (bounded by session maxConcurrent).
+  // Skip company-wide pond cohort and expense reads when caller lacks viewFinance.
+  const [pondsSnap, feedsSnap, additivesSnap, expResult] = await Promise.all([
+    canViewFinance
+      ? readBoundedCollection(baseRef.collection('ponds'))
+      : Promise.resolve({ docs: [], truncated: false, failed: false }),
+    readBoundedCollection(baseRef.collection('feeds')),
+    readBoundedCollection(baseRef.collection('additives')),
+    canViewFinance
+      ? readBoundedCollection(baseRef.collection('expenses')).catch(() => ({ docs: [], truncated: false, failed: true }))
+      : Promise.resolve({ docs: [], truncated: false, failed: false }),
+  ]);
+
   const pondsTruncated = pondsSnap.truncated;
   const cohortPonds = [];
   for (const doc of pondsSnap.docs) {
@@ -2185,8 +2196,6 @@ const evaluateHarvestScenario = async (args = {}, context = {}) => {
   }
   const allCycleCohortPonds = cohortPonds.filter((p) => p.id !== scopedPond.id).concat([scopedPond]);
 
-  // Fetch feeds and additives for biological and nutritional projections
-  const feedsSnap = await readBoundedCollection(baseRef.collection('feeds'));
   const feedsTruncated = feedsSnap.truncated;
   const feeds = [];
   let usageHistoryTruncated = false;
@@ -2210,7 +2219,6 @@ const evaluateHarvestScenario = async (args = {}, context = {}) => {
     feeds.push(f);
   }
 
-  const additivesSnap = await readBoundedCollection(baseRef.collection('additives'));
   const additivesTruncated = additivesSnap.truncated;
   const additives = [];
   for (const doc of additivesSnap.docs) {
@@ -2235,20 +2243,13 @@ const evaluateHarvestScenario = async (args = {}, context = {}) => {
 
   // Strict finance gating: expenses only queried if user has viewFinance
   const expenses = [];
-  let expensesTruncated = false;
-  let expenseReadFailed = false;
+  const expensesTruncated = expResult.truncated;
+  const expenseReadFailed = expResult.failed;
   if (canViewFinance) {
-    try {
-      const expSnap = await readBoundedCollection(baseRef.collection('expenses'));
-      expensesTruncated = expSnap.truncated;
-      expenseReadFailed = expSnap.failed;
-      for (const doc of expSnap.docs) {
-        const exp = { id: doc.id, ...doc.data() };
-        if (exp.voided === true || exp.isVoid === true) continue;
-        expenses.push(exp);
-      }
-    } catch (_) {
-      expenseReadFailed = true;
+    for (const doc of expResult.docs) {
+      const exp = { id: doc.id, ...doc.data() };
+      if (exp.voided === true || exp.isVoid === true) continue;
+      expenses.push(exp);
     }
   }
 

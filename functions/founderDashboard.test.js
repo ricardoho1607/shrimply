@@ -135,3 +135,50 @@ test('future warnings check the exact time even after the last visible activity 
   assert.deepEqual(after.data, before.data);
   assert.ok(after.meta.warnings.some(text => text.startsWith('Future-dated')));
 });
+
+test('loadData batches company singleton reads via db.getAll and projects pond fields', async () => {
+  const getAllCalls = [];
+  const pondSelects = [];
+  const emptySnap = { docs: [], size: 0, empty: true };
+  const docRef = path => ({
+    path,
+    collection: name => colRef(`${path}/${name}`),
+    get: async () => ({ exists: false, data: () => undefined }),
+  });
+  const colRef = path => ({
+    path,
+    doc: id => docRef(`${path}/${id}`),
+    where() { return this; },
+    orderBy() { return this; },
+    limit() { return this; },
+    select(...fields) {
+      if (path.endsWith('/ponds')) pondSelects.push(fields);
+      return this;
+    },
+    get: async () => {
+      if (path === 'companies') {
+        return {
+          docs: ['c1', 'c2'].map(id => ({
+            id,
+            createTime: { toDate: () => new Date('2026-01-01T00:00:00Z') },
+            data: () => ({ companyName: `Farm ${id}` }),
+          })),
+        };
+      }
+      return emptySnap;
+    },
+  });
+  const db = {
+    collection: name => colRef(name),
+    getAll: async (...refs) => {
+      getAllCalls.push(refs.map(ref => ref.path));
+      return refs.map(() => ({ exists: false, data: () => undefined }));
+    },
+  };
+  const auth = { listUsers: async () => ({ users: [] }) };
+  const data = await loadData(db, auth, Date.parse('2026-10-19T12:00:00Z'));
+  assert.equal(data.companies.length, 2);
+  assert.equal(getAllCalls.length, 1, 'all singleton docs in a wave should batch into one db.getAll call');
+  assert.equal(getAllCalls[0].length, 12);
+  assert.deepEqual(pondSelects, [['cycleStatus', 'samplings'], ['cycleStatus', 'samplings']]);
+});

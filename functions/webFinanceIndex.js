@@ -2,7 +2,7 @@
 
 const { createHash } = require('node:crypto');
 const { monetaryValue } = require('./shared/orsonDomain/financeIntegrity');
-const { expenseMatchesCycle, expenseAmountForCycle, allocationCycleId } = require('./shared/orsonDomain/financeExpenseAllocation');
+const { hasValidExpenseAllocations } = require('./shared/orsonDomain/financeExpenseAllocation');
 
 const VERSION = 1;
 const keyFor = (type, id) => `${type}:${id}`;
@@ -10,14 +10,65 @@ const shardFor = (key, count) => createHash('sha256').update(key).digest().readU
 const stamp = value => Number(value) || 0;
 const sortTime = record => stamp(record.timestamp) || Date.parse(record.date) || 0;
 
+const pondLookupCache = new WeakMap();
+function getPondLookup(ponds) {
+  let cached = pondLookupCache.get(ponds);
+  if (cached) return cached;
+  const byId = new Map();
+  const byPondCycleKey = new Map();
+  for (let i = 0; i < ponds.length; i += 1) {
+    const pond = ponds[i];
+    if (!byId.has(pond.id)) byId.set(pond.id, pond.cycleId);
+    const runKey = pond.pondCycleId || pond.id;
+    if (!byPondCycleKey.has(runKey)) byPondCycleKey.set(runKey, pond.cycleId);
+  }
+  cached = { byId, byPondCycleKey };
+  pondLookupCache.set(ponds, cached);
+  return cached;
+}
+
+function resolveRowCycleId(row, record, ponds) {
+  if (row.cycleId) return row.cycleId;
+  if (record.cycleId) return record.cycleId;
+  if (!ponds.length) return undefined;
+  const lookup = getPondLookup(ponds);
+  return row.pondCycleId ? lookup.byPondCycleKey.get(row.pondCycleId) : lookup.byId.get(row.pondId);
+}
+
 function indexEntry(id, type, record, ponds = []) {
   if (!record || record.voided) return null;
-  const candidates = new Set([record.cycleId, ...((record.pondAllocations || []).map(row => allocationCycleId(row, record, ponds))),
-    ponds.find(pond => pond.id === record.pondId)?.cycleId].filter(Boolean));
-  const amounts = { all: monetaryValue(record.amount) };
-  for (const cycle of candidates) {
-    if (type === 'expense' && expenseMatchesCycle(record, cycle, ponds)) amounts[cycle] = expenseAmountForCycle(record, cycle, ponds);
-    if (type === 'income' && record.cycleId === cycle) amounts[cycle] = monetaryValue(record.amount);
+  const totalAmount = monetaryValue(record.amount);
+  const amounts = { all: totalAmount };
+  const allocations = Array.isArray(record.pondAllocations) && record.pondAllocations.length
+    ? record.pondAllocations
+    : null;
+  if (type === 'expense') {
+    if (allocations) {
+      const cycleTotals = new Map();
+      for (let i = 0; i < allocations.length; i += 1) {
+        const row = allocations[i];
+        const cycle = resolveRowCycleId(row, record, ponds);
+        if (!cycle) continue;
+        cycleTotals.set(cycle, (cycleTotals.get(cycle) || 0) + Number(row.amount));
+      }
+      if (cycleTotals.size > 0) {
+        if (totalAmount === null) {
+          for (const cycle of cycleTotals.keys()) amounts[cycle] = null;
+        } else {
+          const validAllocations = hasValidExpenseAllocations(record);
+          for (const [cycle, sum] of cycleTotals.entries()) {
+            amounts[cycle] = validAllocations
+              ? Math.round(sum * 100) / 100
+              : (record.cycleId === cycle ? totalAmount : null);
+          }
+        }
+      }
+    } else {
+      const directCycle = record.cycleId || (record.pondId && ponds.length ? getPondLookup(ponds).byId.get(record.pondId) : undefined);
+      if (directCycle) amounts[directCycle] = totalAmount;
+    }
+  } else if (type === 'income' && record.cycleId) {
+    amounts[record.cycleId] = totalAmount;
   }
   const date = new Date(record.date);
   return { id, type, time: sortTime(record), amounts,

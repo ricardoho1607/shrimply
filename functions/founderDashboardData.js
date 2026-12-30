@@ -56,38 +56,72 @@ async function loadData(db, auth, now = Date.now()) {
     if (!profileIds.has(identity.uid)) users.push({ id: identity.uid, name: identity.displayName || 'No profile', email: identity.email ?? null, companyId: null, role: null, disabled: identity.disabled, lastSignInAt: iso(identity.metadata.lastSignInTime), accessRevision: access.get(identity.uid)?.revision || 0, accessPending: !!access.get(identity.uid)?.pendingOperationId, accessProtected: protectedIdentity(identity), createdAt: iso(identity.metadata.creationTime) });
   }
   const monthKey = new Date(now).toISOString().slice(0, 7);
+  const usageSinceKey = new Date(Math.min(now - 30 * DAY, Date.parse(monthKey + '-01T00:00:00Z'))).toISOString().slice(0, 10);
+  const usersByCompanyId = new Map();
+  for (const user of users) {
+    if (!user.companyId) continue;
+    const list = usersByCompanyId.get(user.companyId);
+    if (list) list.push(user);
+    else usersByCompanyId.set(user.companyId, [user]);
+  }
   const companies = [];
-  // Bound concurrency to keep reads predictable for the founder's small directory.
+  // Bound concurrency while batching singleton docs per wave via db.getAll.
   const sourceCompanies = rows(companySnapshot);
   const companyCreationTimes = new Map(companySnapshot.docs.map(snapshot => [snapshot.id, snapshot.createTime]));
-  for (let offset = 0; offset < sourceCompanies.length; offset += 5) {
-    const batch = await Promise.all(sourceCompanies.slice(offset, offset + 5).map(async source => {
+  for (let offset = 0; offset < sourceCompanies.length; offset += 20) {
+    const wave = sourceCompanies.slice(offset, offset + 20);
+    const singletonRefsByCompany = wave.map(source => {
       const ref = db.collection('companies').doc(source.id);
-      const [ponds, physicalPonds, cycles, entitlement, billing, grant, payments, usage, monthly, cost, feeds, additives, notes, override] = await Promise.all([
-        ref.collection('ponds').get(), ref.collection('physicalPonds').get(), ref.collection('cycles').get(),
-        ref.collection('entitlements').doc('current').get(), ref.collection('billing').doc('current').get(), ref.collection('subscriptionGrants').doc('current').get(),
-        ref.collection('billingPayments').get(), ref.collection('orsonUsage').where('__name__', '>=', new Date(Math.min(now - 30 * DAY, Date.parse(monthKey + '-01T00:00:00Z'))).toISOString().slice(0, 10)).get(),
-        ref.collection('orsonUsageMonthly').doc(monthKey).get(), ref.collection('orsonCost').doc(monthKey).get(),
-        ref.collection('feeds').limit(1).get(), ref.collection('additives').limit(1).get(), ref.collection('founderNotes').orderBy('createdAt', 'desc').limit(100).get(), ref.collection('accessOverrides').doc('current').get(),
+      return [
+        ref.collection('entitlements').doc('current'),
+        ref.collection('billing').doc('current'),
+        ref.collection('subscriptionGrants').doc('current'),
+        ref.collection('orsonUsageMonthly').doc(monthKey),
+        ref.collection('orsonCost').doc(monthKey),
+        ref.collection('accessOverrides').doc('current'),
+      ];
+    });
+    const waveSingletonsPromise = typeof db.getAll === 'function' && singletonRefsByCompany.length > 0
+      ? db.getAll(...singletonRefsByCompany.flat())
+      : null;
+
+    const batch = await Promise.all(wave.map(async (source, waveIndex) => {
+      const ref = db.collection('companies').doc(source.id);
+      const pondsCollection = ref.collection('ponds');
+      const pondsQuery = typeof pondsCollection.select === 'function'
+        ? pondsCollection.select('cycleStatus', 'samplings')
+        : pondsCollection;
+      const singletonsPromise = waveSingletonsPromise
+        ? waveSingletonsPromise.then(all => all.slice(waveIndex * 6, waveIndex * 6 + 6))
+        : Promise.all(singletonRefsByCompany[waveIndex].map(docRef => docRef.get()));
+
+      const [ponds, physicalPonds, cycles, payments, usage, feeds, additives, notes, singletons] = await Promise.all([
+        pondsQuery.get(), ref.collection('physicalPonds').get(), ref.collection('cycles').get(),
+        ref.collection('billingPayments').get(), ref.collection('orsonUsage').where('__name__', '>=', usageSinceKey).get(),
+        ref.collection('feeds').limit(1).get(), ref.collection('additives').limit(1).get(), ref.collection('founderNotes').orderBy('createdAt', 'desc').limit(100).get(),
+        singletonsPromise,
       ]);
+      const [entitlement, billing, grant, monthly, cost, override] = singletons;
+      const companyMembers = usersByCompanyId.get(source.id) || [];
       const effective = resolveEntitlements(entitlement.data(), source, now, grant.data(), override.data(), companyCreationTimes.get(source.id));
       const base = resolveBaseEntitlements(entitlement.data(), source, now, grant.data(), companyCreationTimes.get(source.id));
       const temporary = override.data();
       const lifetime = hasLifetimeGrant(grant.data());
       const storedBilling = billing.data() || {};
       const history = rows(payments).map(payment => ({ ...payment, createdAt: iso(payment.createdAt), activatedAt: iso(payment.activatedAt), recordedPaymentAt: paymentDate(payment) }));
-      const records = farmRecords(rows(ponds).map(pond => ({ ...pond, companyId: source.id }))).sort((a, b) => b.date.localeCompare(a.date));
+      const pondRows = rows(ponds);
+      const records = farmRecords(pondRows.map(pond => ({ ...pond, companyId: source.id }))).sort((a, b) => b.date.localeCompare(a.date));
       const count = (kind, days) => records.filter(record => record.kind === kind && Date.parse(record.date) >= now - days * DAY && Date.parse(record.date) <= now).length;
       const active = days => records.some(record => Date.parse(record.date) >= now - days * DAY && Date.parse(record.date) <= now);
       const paidPlanId = ['plus', 'pro'].includes(storedBilling.planId) ? storedBilling.planId : null;
       const subscription = { companyId: source.id, companyName: source.companyName || source.name || 'Unnamed company', paidPlanId, billingStatus: storedBilling.status ?? null, effectivePlanId: effective.planId, accessSource: lifetime ? 'lifetime' : effective.complimentaryAccess ? 'complimentary' : paidPlanId && ['active', 'grace'].includes(base.status) ? 'paid' : base.planId === 'legacy' ? 'early_access' : 'free', paidPeriodStart: iso(storedBilling.currentPeriodStart), paidPeriodEnd: iso(storedBilling.currentPeriodEnd), graceUntil: iso(storedBilling.graceUntil), lifetime, override: temporary ? { ...temporary, startsAt: iso(temporary.startsAt), expiresAt: iso(temporary.expiresAt), status: temporary.status === 'active' ? (lifetime ? 'superseded' : activeOverride(temporary, now) ? 'active' : 'expired') : temporary.status } : null, payments: history };
-      const company = { id: source.id, name: subscription.companyName, ownerId: source.ownerId ?? null, timeZone: source.timeZone ?? null, createdAt: iso(source.createdAt), memberCount: users.filter(user => user.companyId === source.id).length, physicalPondCount: physicalPonds.size, activeCycleCount: rows(ponds).filter(pond => pond.cycleStatus === 'active').length, lastActivityAt: records.find(record => Date.parse(record.date) <= now)?.date ?? null, activity7d: active(7), activity30d: active(30), paidPlanId, effectivePlanId: effective.planId, accessSource: subscription.accessSource, accessExpiresAt: lifetime ? null : iso(effective.complimentaryAccess?.expiresAt || effective.currentPeriodEnd || effective.graceUntil), overrideRevision: temporary?.revision || 0 };
+      const company = { id: source.id, name: subscription.companyName, ownerId: source.ownerId ?? null, timeZone: source.timeZone ?? null, createdAt: iso(source.createdAt), memberCount: companyMembers.length, physicalPondCount: physicalPonds.size, activeCycleCount: pondRows.filter(pond => pond.cycleStatus === 'active').length, lastActivityAt: records.find(record => Date.parse(record.date) <= now)?.date ?? null, activity7d: active(7), activity30d: active(30), paidPlanId, effectivePlanId: effective.planId, accessSource: subscription.accessSource, accessExpiresAt: lifetime ? null : iso(effective.complimentaryAccess?.expiresAt || effective.currentPeriodEnd || effective.graceUntil), overrideRevision: temporary?.revision || 0 };
       const dailyUsage = rows(usage).filter(row => /^\d{4}-\d{2}-\d{2}$/.test(row.id));
       const monthUsage = dailyUsage.filter(row => row.id.startsWith(monthKey));
       const sumUsage = key => monthUsage.length ? monthUsage.reduce((total, row) => total + (number(row.functions?.[key]) ?? 0), 0) : null;
       const costData = cost.data();
       const orson = { companyId: source.id, companyName: company.name, monthKey, reservedChat: sumUsage('chat'), reservedProjection: sumUsage('projection'), reservedTotal: number(monthly.data()?.total), monthlyLimit: number(effective.orson?.monthlyTotal), monthlyLimitUnlimited: effective.orson?.monthlyTotal === null, estimatedCostUsd: number(costData?.estimatedCostUsdMicros) === null ? null : costData.estimatedCostUsdMicros / 1e6, inputTokens: number(costData?.inputTokens), outputTokens: number(costData?.outputTokens), costRecordedAt: iso(costData?.updatedAt) };
-      return { company, subscription, records, dailyUsage, orson, billing: storedBilling, adoption: { companyId: source.id, companyName: company.name, feeding7d: count('feeding', 7), sampling7d: count('sampling', 7), waterQuality7d: count('waterQuality', 7), feeding30d: count('feeding', 30), sampling30d: count('sampling', 30), waterQuality30d: count('waterQuality', 30), inventory: !feeds.empty || !additives.empty, orson: dailyUsage.length > 0, lastActivityAt: company.lastActivityAt }, detail: { company, members: users.filter(user => user.companyId === source.id), physicalPonds: rows(physicalPonds), cycles: rows(cycles), recentRecords: records.slice(0, 100), subscription, notes: rows(notes).map(note => ({ id: note.id, text: note.text, createdAt: iso(note.createdAt) })) } };
+      return { company, subscription, records, dailyUsage, orson, billing: storedBilling, adoption: { companyId: source.id, companyName: company.name, feeding7d: count('feeding', 7), sampling7d: count('sampling', 7), waterQuality7d: count('waterQuality', 7), feeding30d: count('feeding', 30), sampling30d: count('sampling', 30), waterQuality30d: count('waterQuality', 30), inventory: !feeds.empty || !additives.empty, orson: dailyUsage.length > 0, lastActivityAt: company.lastActivityAt }, detail: { company, members: companyMembers, physicalPonds: rows(physicalPonds), cycles: rows(cycles), recentRecords: records.slice(0, 100), subscription, notes: rows(notes).map(note => ({ id: note.id, text: note.text, createdAt: iso(note.createdAt) })) } };
     }));
     companies.push(...batch);
   }
@@ -141,6 +175,16 @@ function overview(snapshot, days, activity = overviewActivity(snapshot, days)) {
   });
   const costs = companies.map(item => item.orson.estimatedCostUsd).filter(value => value !== null);
   const reservations = companies.flatMap(item => item.dailyUsage).filter(row => Date.parse(`${row.id}T00:00:00Z`) >= since && Date.parse(`${row.id}T00:00:00Z`) <= now);
+  const usersByDay = new Map();
+  for (const user of users) {
+    const day = user.createdAt?.slice(0, 10);
+    if (day) usersByDay.set(day, (usersByDay.get(day) || 0) + 1);
+  }
+  const companiesByDay = new Map();
+  for (const item of companies) {
+    const day = item.company.createdAt?.slice(0, 10);
+    if (day) companiesByDay.set(day, (companiesByDay.get(day) || 0) + 1);
+  }
   return {
     companies: metric(companies.length, 'companies'), users: metric(users.length, 'Firebase Authentication + users'),
     activeCompanies7d: metric(companies.filter(item => item.company.activity7d).length, 'Persisted feeding, sampling or water-quality records'),
@@ -153,8 +197,8 @@ function overview(snapshot, days, activity = overviewActivity(snapshot, days)) {
     recordedEstimatedCostUsd: metric(costs.length ? costs.reduce((sum, value) => sum + value, 0) : null, 'Recorded estimates for current UTC month', 'USD'),
     dailyGrowth: Array.from(activity.counts, ([date, activeCompanies]) => ({
       date,
-      users: users.filter(user => user.createdAt?.startsWith(date)).length,
-      companies: companies.filter(item => item.company.createdAt?.startsWith(date)).length,
+      users: usersByDay.get(date) || 0,
+      companies: companiesByDay.get(date) || 0,
       activeCompanies,
     })),
   };
@@ -173,8 +217,9 @@ function attention(snapshot) {
     if (item.subscription.payments.some(payment => payment.requiresRefundReview)) add(company.id, 'refund_review', `${company.name}: payment needs refund review`, `companies/${company.id}/billingPayments`, null, 'high');
   }
   for (const join of snapshot.joins.filter(row => row.status === 'pending')) add(join.companyId || null, `membership_${join.id}`, 'Pending company membership request', `joinRequests/${join.id}`, iso(join.createdAt));
+  const triageById = new Map((snapshot.triage || []).map(row => [row.id, row]));
   return issues.map(issue => {
-    const followUp = snapshot.triage?.find(row => row.id === issue.id);
+    const followUp = triageById.get(issue.id);
     return { ...issue, triageStatus: followUp?.status || null, snoozedUntil: followUp?.snoozedUntil || null, revision: followUp?.revision || 0 };
   });
 }

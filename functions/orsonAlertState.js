@@ -117,9 +117,22 @@ const syncRiskAlerts = async ({
 
     const findings = [...activeFindings, ...eventFindings.map(finding => ({ ...finding, status: 'historical' }))];
     const existing = await transaction.get(
-      db.collection('notifications').where('companyId', '==', companyId).where('type', '==', 'orson_risk')
+      db.collection('notifications')
+        .where('companyId', '==', companyId)
+        .where('type', '==', 'orson_risk')
+        .where('pondId', '==', pondId)
     );
     const relevant = existing.docs.filter(snapshot => (snapshot.data().pondId || snapshot.data().data?.pondId) === pondId);
+    const relevantByDedupeKey = new Map();
+    const legacyRelevant = [];
+    for (const snapshot of relevant) {
+      const value = snapshot.data() || {};
+      if (value.dedupeKey != null) {
+        if (!relevantByDedupeKey.has(value.dedupeKey)) relevantByDedupeKey.set(value.dedupeKey, snapshot);
+      } else {
+        legacyRelevant.push(snapshot);
+      }
+    }
     const keys = new Set();
     let notified = false;
 
@@ -129,10 +142,10 @@ const syncRiskAlerts = async ({
       if (keys.has(key)) continue;
       keys.add(key);
 
-      const previous = relevant.find(snapshot => {
+      const previous = relevantByDedupeKey.get(key) || legacyRelevant.find(snapshot => {
         const value = snapshot.data() || {};
-        return value.dedupeKey === key || (!value.dedupeKey && value.data?.riskId === finding.id
-          && notificationSourceDate(value, finding.id, timeZone) === finding.eventDate);
+        return value.data?.riskId === finding.id
+          && notificationSourceDate(value, finding.id, timeZone) === finding.eventDate;
       });
 
       if (previous) {

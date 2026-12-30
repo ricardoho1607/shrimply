@@ -161,16 +161,39 @@ const loadEnterpriseTechnicianScope = async (db, company, user, uid, companyId, 
   if (cache?.has(cacheKey)) return cache.get(cacheKey);
   const promise = (async () => {
     const base = db.collection("companies").doc(companyId);
-    const blocksSnap = await base.collection("blocks")
-      .where("assignedTechnicianId", "==", uid)
-      .get();
+    let blocksQuery = base.collection("blocks").where("assignedTechnicianId", "==", uid);
+    if (typeof blocksQuery.select === "function") blocksQuery = blocksQuery.select("assignedTechnicianId");
+    const blocksSnap = await blocksQuery.get();
     const blockIds = new Set(blocksSnap.docs.map((docSnap) => docSnap.id));
-    const pondsSnap = await base.collection("ponds").get();
-    const pondIds = new Set(
-      pondsSnap.docs
-        .filter((docSnap) => blockIds.has(docSnap.data()?.blockId))
-        .map((docSnap) => docSnap.id),
-    );
+    if (blockIds.size === 0) {
+      return { scoped: true, blockIds, pondIds: new Set() };
+    }
+    const pondsCollection = base.collection("ponds");
+    const pondIds = new Set();
+    if (typeof pondsCollection.where === "function") {
+      const assignedBlocks = Array.from(blockIds);
+      const chunks = [];
+      for (let i = 0; i < assignedBlocks.length; i += 30) {
+        chunks.push(assignedBlocks.slice(i, i + 30));
+      }
+      const chunkSnaps = await Promise.all(chunks.map((chunk) => {
+        let pondsQuery = pondsCollection.where("blockId", "in", chunk);
+        if (typeof pondsQuery.select === "function") pondsQuery = pondsQuery.select("blockId");
+        return pondsQuery.get();
+      }));
+      for (const snap of chunkSnaps) {
+        for (const docSnap of snap.docs) {
+          if (blockIds.has(docSnap.data()?.blockId)) pondIds.add(docSnap.id);
+        }
+      }
+    } else {
+      let pondsQuery = pondsCollection;
+      if (typeof pondsQuery.select === "function") pondsQuery = pondsQuery.select("blockId");
+      const pondsSnap = await pondsQuery.get();
+      for (const docSnap of pondsSnap.docs) {
+        if (blockIds.has(docSnap.data()?.blockId)) pondIds.add(docSnap.id);
+      }
+    }
     return { scoped: true, blockIds, pondIds };
   })();
   if (cache) cache.set(cacheKey, promise);

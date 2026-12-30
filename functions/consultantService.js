@@ -109,8 +109,8 @@ function createConsultantService({ db, now = Date.now, generateInsights }) {
     }
     return scope;
   }
-  async function refreshPond(companyId, pondId) {
-    if (!(await db.doc(`consultantCompanies/${companyId}`).get()).exists)
+  async function refreshPond(companyId, pondId, { verifiedEnabled = false } = {}) {
+    if (!verifiedEnabled && !(await db.doc(`consultantCompanies/${companyId}`).get()).exists)
       return;
     // Read the current pond in a transaction, rather than replaying an old event.
     return db.runTransaction(async (tx) => {
@@ -231,7 +231,7 @@ function createConsultantService({ db, now = Date.now, generateInsights }) {
     for (let i = 0; i < stale.length; i += 10) {
       await Promise.all(
         stale.slice(i, i + 10).map(async ({ p, i }) => {
-          summaries[i] = await refreshPond(ctx.companyId, p.id);
+          summaries[i] = await refreshPond(ctx.companyId, p.id, { verifiedEnabled: true });
         }),
       );
     }
@@ -288,29 +288,35 @@ function createConsultantService({ db, now = Date.now, generateInsights }) {
           .get(),
         db.doc(`consultantPreferences/${uid}`).get(),
       ]);
-      const clients = [];
-      for (const doc of grants.docs.slice(0, 12)) {
-        const grant = doc.data();
-        if (grant.status !== "active") continue;
-        try {
-          clients.push(
-            await clientFor(await authorize(uid, grant.companyId, { userSnap })),
-          );
-        } catch (error) {
-          if (["permission-denied", "not-found"].includes(error.code)) continue;
-          clients.push({
-            companyId: grant.companyId,
-            companyName: grant.companyName,
-            farmType: null,
-            timeZone: "UTC",
-            permissions: P.permissions(grant.permissions),
-            scope: { allPonds: grant.allPonds, pondIds: grant.pondIds },
-            ponds: [],
-            notes: [],
-            error: "Client data could not be loaded. Refresh to try again.",
-          });
-        }
-      }
+      const activeGrants = grants.docs
+        .slice(0, 12)
+        .map((doc) => doc.data())
+        .filter((grant) => grant.status === "active");
+      const loadedClients = await Promise.all(
+        activeGrants.map(async (grant) => {
+          try {
+            return await clientFor(
+              await authorize(uid, grant.companyId, { userSnap }),
+            );
+          } catch (error) {
+            if (["permission-denied", "not-found"].includes(error.code)) {
+              return null;
+            }
+            return {
+              companyId: grant.companyId,
+              companyName: grant.companyName,
+              farmType: null,
+              timeZone: "UTC",
+              permissions: P.permissions(grant.permissions),
+              scope: { allPonds: grant.allPonds, pondIds: grant.pondIds },
+              ponds: [],
+              notes: [],
+              error: "Client data could not be loaded. Refresh to try again.",
+            };
+          }
+        }),
+      );
+      const clients = loadedClients.filter(Boolean);
       return {
         clients,
         invitations: invitations.docs
