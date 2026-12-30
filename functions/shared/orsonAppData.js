@@ -419,17 +419,24 @@ const createOrsonAppDataReader = ({ db, company, user, uid, companyId, cache }) 
   const decisionBudget = createDecisionBudget();
   const readerCache = new Map();
   let scopePromise;
+  const selectProjection = (queryRef, ...fields) => (
+    typeof queryRef.select === 'function' ? queryRef.select(...fields) : queryRef
+  );
   const scopedData = async (dataset, record) => {
     if (!enterpriseScoped) return record;
     scopePromise ||= (async () => {
       const base = db.collection('companies').doc(companyId);
-      const blocks = await base.collection('blocks')
-        .where('assignedTechnicianId', '==', uid)
+      const blocks = await selectProjection(
+        base.collection('blocks').where('assignedTechnicianId', '==', uid),
+        'assignedTechnicianId',
+      )
         .limit(MAX_SCOPED_BLOCKS + 1)
         .get();
       if (blocks.docs.length > MAX_SCOPED_BLOCKS) throw new Error('Scope exceeds the supported block limit.');
       const blockIds = new Set(blocks.docs.map(doc => doc.id));
-      const ponds = await base.collection('ponds').limit(MAX_SCOPED_PONDS + 1).get();
+      const ponds = await selectProjection(base.collection('ponds'), 'blockId')
+        .limit(MAX_SCOPED_PONDS + 1)
+        .get();
       if (ponds.docs.length > MAX_SCOPED_PONDS) throw new Error('Scope exceeds the supported pond limit.');
       return { blockIds, pondIds: new Set(ponds.docs.filter(doc => blockIds.has(doc.data().blockId)).map(doc => doc.id)) };
     })();
@@ -465,8 +472,14 @@ const createOrsonAppDataReader = ({ db, company, user, uid, companyId, cache }) 
     if (!enterpriseScoped || !scopePromise) return true;
     const previous = await scopePromise;
     const base = readDb.collection('companies').doc(companyId);
-    const blocks = await base.collection('blocks').where('assignedTechnicianId', '==', uid).limit(MAX_SCOPED_BLOCKS + 1).get();
-    const ponds = await base.collection('ponds').limit(MAX_SCOPED_PONDS + 1).get();
+    const [blocks, ponds] = await Promise.all([
+      selectProjection(base.collection('blocks').where('assignedTechnicianId', '==', uid), 'assignedTechnicianId')
+        .limit(MAX_SCOPED_BLOCKS + 1)
+        .get(),
+      selectProjection(base.collection('ponds'), 'blockId')
+        .limit(MAX_SCOPED_PONDS + 1)
+        .get(),
+    ]);
     if (blocks.docs.length > MAX_SCOPED_BLOCKS || ponds.docs.length > MAX_SCOPED_PONDS) return false;
     const blockIds = new Set(blocks.docs.map(doc => doc.id));
     const pondIds = new Set(ponds.docs.filter(doc => blockIds.has(doc.data().blockId)).map(doc => doc.id));

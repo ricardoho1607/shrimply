@@ -232,3 +232,63 @@ test('read state and creation time survive updates and transitions', async () =>
   assert.equal(alert.createdAt, 1000);
   assert.equal(alert.resolvedAt, 3000);
 });
+
+test('syncRiskAlerts scopes its transaction query to the target pondId without touching other ponds', async () => {
+  const seenFilters = [];
+  const state = fixture();
+  state.documents.set('notifications/other-pond-alert', {
+    companyId: 'test-company',
+    pondId: 'other-pond',
+    type: 'orson_risk',
+    data: { pondId: 'other-pond', riskId: 'heavy_rain_low_do', status: 'active' },
+  });
+  const origCollection = state.documents;
+  const queried = [];
+  const reference = (path, filters = []) => ({
+    path,
+    filters,
+    collection: name => reference(`${path}/${name}`),
+    doc: id => reference(`${path}/${id}`),
+    where: (field, op, value) => reference(path, [...filters, [field, op, value]]),
+  });
+  const snapshot = (path, value) => ({
+    id: path.split('/').pop(),
+    exists: value !== undefined,
+    ref: reference(path),
+    data: () => structuredClone(value),
+  });
+  const db = {
+    collection: name => reference(name),
+    runTransaction: callback => callback({
+      get: async ref => {
+        if (ref.filters.length) {
+          seenFilters.push(ref.filters);
+          const docs = [...origCollection]
+            .filter(([path, data]) => path.startsWith(`${ref.path}/`) && ref.filters.every(([key, , value]) => data[key] === value))
+            .map(([path, data]) => snapshot(path, data));
+          queried.push(docs.map(d => d.id));
+          return { docs };
+        }
+        return snapshot(ref.path, origCollection.get(ref.path));
+      },
+      set: (ref, value) => origCollection.set(ref.path, structuredClone(value)),
+      update: () => {},
+    }),
+  };
+  await syncRiskAlerts({
+    db,
+    companyId: 'test-company',
+    pondId: 'sim-b1',
+    calculateRiskReport,
+    timestamp: () => 'creation-time',
+    priority: () => 'high',
+    asOfDate: '2026-09-01',
+  });
+  assert.equal(seenFilters.length, 1);
+  assert.deepEqual(seenFilters[0], [
+    ['companyId', '==', 'test-company'],
+    ['type', '==', 'orson_risk'],
+    ['pondId', '==', 'sim-b1'],
+  ]);
+  assert.deepEqual(queried[0], []);
+});
