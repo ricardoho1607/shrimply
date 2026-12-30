@@ -140,12 +140,17 @@ export default function HarvestScreen() {
   const today = getFarmDateKey(new Date(), company?.timeZone);
   
   const canEditHarvest = hasFarmPermission(user, 'manageHarvests', company?.ownerId);
+  const harvestRecordsById = React.useMemo(() => {
+    const map = new Map<string, HarvestRecord>();
+    for (const harvest of harvestRecords) map.set(harvest.id, harvest);
+    return map;
+  }, [harvestRecords]);
   const canModifyHarvestRecord = useCallback((harvestId: string) => {
-    const record = harvestRecords.find((harvest) => harvest.id === harvestId);
+    const record = harvestRecordsById.get(harvestId);
     if (!record) return false;
     if (company?.businessSize !== 'enterprise' || user?.role !== 'technician') return true;
     return record.ponds.every((pond) => accessiblePondIds.has(pond.pondId));
-  }, [accessiblePondIds, company?.businessSize, harvestRecords, user?.role]);
+  }, [accessiblePondIds, company?.businessSize, harvestRecordsById, user?.role]);
 
   const [isModalVisible, setIsModalVisible] = useState(false);
   const [editingHarvest, setEditingHarvest] = useState<HarvestRecord | null>(null);

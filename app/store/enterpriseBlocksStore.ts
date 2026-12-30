@@ -1,3 +1,4 @@
+import { areCollectionsEqual } from '../../shared/incrementalSync';
 import { create } from 'zustand';
 import {
   collection,
@@ -106,6 +107,7 @@ export const useEnterpriseBlocksStore = create<EnterpriseBlocksStore>((set, get)
     });
 
     let blocksSnapshotVersion = 0;
+    let lastPersistedBlocks: FarmBlock[] | null = null;
     const entry: ListenerEntry = {
       refCount: 1,
       userId: effectiveUserId,
@@ -123,8 +125,10 @@ export const useEnterpriseBlocksStore = create<EnterpriseBlocksStore>((set, get)
       ).then((cachedBlocks) => {
         if (!entry.active) return;
         if (cachedBlocks.length > 0 && blocksSnapshotVersion === 0) {
+          const sortedCachedBlocks = sortFarmBlocks(cachedBlocks);
+          lastPersistedBlocks = sortedCachedBlocks;
           patchCompanySlice(set, companyId, {
-            blocks: sortFarmBlocks(cachedBlocks),
+            blocks: sortedCachedBlocks,
             loading: false,
           });
         } else if (blocksSnapshotVersion === 0) {
@@ -159,12 +163,19 @@ export const useEnterpriseBlocksStore = create<EnterpriseBlocksStore>((set, get)
           ? await overlayOfflineMutations(remoteBlocks, cacheUserId, companyId, ['companies', companyId, 'blocks'])
           : remoteBlocks;
         if (!entry.active || snapshotVersion !== blocksSnapshotVersion) return;
-        patchCompanySlice(set, companyId, {
-          blocks: sortFarmBlocks(nextBlocks),
-          loading: false,
-        });
-        if (cacheUserId) {
-          await persistOfflineCollection(cacheUserId, companyId, 'enterprise-blocks', nextBlocks);
+        const sortedNextBlocks = sortFarmBlocks(nextBlocks);
+        const changed = !lastPersistedBlocks || !areCollectionsEqual(lastPersistedBlocks, sortedNextBlocks);
+        if (changed) {
+          patchCompanySlice(set, companyId, {
+            blocks: sortedNextBlocks,
+            loading: false,
+          });
+        } else {
+          patchCompanySlice(set, companyId, { loading: false });
+        }
+        if (cacheUserId && changed) {
+          lastPersistedBlocks = sortedNextBlocks;
+          await persistOfflineCollection(cacheUserId, companyId, 'enterprise-blocks', sortedNextBlocks);
         }
       })().catch((overlayError) => {
         if (!entry.active) return;
@@ -230,6 +241,7 @@ export const useEnterpriseBlocksStore = create<EnterpriseBlocksStore>((set, get)
     }
 
     let techniciansSnapshotVersion = 0;
+    let lastPersistedTechnicians: (EnterpriseTechnician & { id: string })[] | null = null;
     const entry: ListenerEntry = {
       refCount: 1,
       userId: effectiveUserId,
@@ -247,6 +259,7 @@ export const useEnterpriseBlocksStore = create<EnterpriseBlocksStore>((set, get)
       ).then((cachedTechnicians) => {
         if (!entry.active) return;
         if (cachedTechnicians.length > 0 && techniciansSnapshotVersion === 0) {
+          lastPersistedTechnicians = cachedTechnicians.map((member) => ({ ...member, id: member.uid }));
           patchCompanySlice(set, companyId, { technicians: cachedTechnicians });
         }
       }).catch((cacheError) => {
@@ -268,9 +281,14 @@ export const useEnterpriseBlocksStore = create<EnterpriseBlocksStore>((set, get)
       );
       if (snapshot.metadata.fromCache && team.length === 0) return;
       techniciansSnapshotVersion += 1;
-      patchCompanySlice(set, companyId, { technicians: team });
+      const comparableTeam = team.map((member) => ({ ...member, id: member.uid }));
+      const changed = !lastPersistedTechnicians || !areCollectionsEqual(lastPersistedTechnicians, comparableTeam);
+      if (changed) {
+        patchCompanySlice(set, companyId, { technicians: team });
+      }
       const cacheUserId = entry.userId ?? auth.currentUser?.uid;
-      if (cacheUserId && (!snapshot.metadata.fromCache || team.length > 0)) {
+      if (cacheUserId && changed && (!snapshot.metadata.fromCache || team.length > 0)) {
+        lastPersistedTechnicians = comparableTeam;
         void persistOfflineCollection(cacheUserId, companyId, 'enterprise-technicians', team);
       }
     }, (snapshotError) => {

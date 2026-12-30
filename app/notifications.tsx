@@ -26,6 +26,7 @@ import {
   type DocumentData,
   type QueryDocumentSnapshot,
 } from 'firebase/firestore';
+import { areCollectionsEqual } from '../shared/incrementalSync';
 import {
   createOfflineOperationId,
   loadOfflineCollectionWithMutations,
@@ -33,6 +34,7 @@ import {
   persistOfflineCollection,
   requestOfflineMutationFlush,
   saveDurableMutation,
+  saveDurableMutations,
 } from './services/offlineWorkspace';
 
 interface Notification {
@@ -73,6 +75,7 @@ export default function NotificationsScreen() {
   const [loadingMore, setLoadingMore] = useState(false);
   const cursorRef = useRef<QueryDocumentSnapshot<DocumentData> | null>(null);
   const olderNotificationsRef = useRef<Notification[]>([]);
+  const lastPersistedNotificationsRef = useRef<Notification[] | null>(null);
 
   const notificationScope = `${user?.uid ?? ''}:${company?.id ?? ''}`;
   const [previousNotificationScope, setPreviousNotificationScope] = useState(notificationScope);
@@ -103,6 +106,7 @@ export default function NotificationsScreen() {
     let snapshotVersion = 0;
     cursorRef.current = null;
     olderNotificationsRef.current = [];
+    lastPersistedNotificationsRef.current = null;
     void loadOfflineCollectionWithMutations<Notification>(
       user.uid,
       company.id,
@@ -110,6 +114,7 @@ export default function NotificationsScreen() {
       ['notifications'],
     ).then((cached) => {
       if (active && cached.length > 0 && snapshotVersion === 0) {
+        lastPersistedNotificationsRef.current = cached;
         setNotifications(cached);
         setLoading(false);
       }
@@ -142,10 +147,17 @@ export default function NotificationsScreen() {
       const version = ++snapshotVersion;
       void overlayOfflineMutations(combinedNotifications, user.uid, company.id, ['notifications']).then(async (next) => {
         if (!active || version !== snapshotVersion) return;
-        setNotifications(next);
+        const changed = !lastPersistedNotificationsRef.current
+          || !areCollectionsEqual(lastPersistedNotificationsRef.current, next);
+        if (changed) {
+          lastPersistedNotificationsRef.current = next;
+          setNotifications(next);
+        }
         setLoading(false);
         setRefreshing(false);
-        await persistOfflineCollection(user.uid, company.id, 'notifications', next);
+        if (changed) {
+          await persistOfflineCollection(user.uid, company.id, 'notifications', next);
+        }
       }).catch((cacheError) => {
         console.error('Error applying pending notifications:', cacheError);
         if (active && version === snapshotVersion) {
@@ -218,18 +230,20 @@ export default function NotificationsScreen() {
       } catch (lookupError) {
         console.log('Using loaded notifications while offline:', lookupError);
       }
-      await Promise.all(unreadNotifications.map((notification) => saveDurableMutation({
+      const createdAt = Date.now();
+      await saveDurableMutations(unreadNotifications.map((notification) => ({
         id: createOfflineOperationId(`notification-read-${notification.id}`),
         userId: user.uid,
         companyId: company.id,
-        createdAt: Date.now(),
-        kind: 'set',
+        createdAt,
+        kind: 'set' as const,
         path: ['notifications', notification.id],
         data: { read: true },
         merge: true,
-      }, { deferFlush: true })));
+      })), { deferFlush: true });
       const next = notifications.map((notification) => ({ ...notification, read: true }));
       olderNotificationsRef.current = olderNotificationsRef.current.map((notification) => ({ ...notification, read: true }));
+      lastPersistedNotificationsRef.current = next;
       setNotifications(next);
       await persistOfflineCollection(user.uid, company.id, 'notifications', next);
       requestOfflineMutationFlush(user.uid, company.id);
@@ -295,14 +309,16 @@ export default function NotificationsScreen() {
       } catch (lookupError) {
         console.log('Clearing loaded notifications while offline:', lookupError);
       }
-      await Promise.all(notificationIds.map((notificationId) => saveDurableMutation({
+      const createdAt = Date.now();
+      await saveDurableMutations(notificationIds.map((notificationId) => ({
         id: createOfflineOperationId(`notification-delete-${notificationId}`),
         userId: user.uid,
         companyId: company.id,
-        createdAt: Date.now(),
-        kind: 'delete',
+        createdAt,
+        kind: 'delete' as const,
         path: ['notifications', notificationId],
-      }, { deferFlush: true })));
+      })), { deferFlush: true });
+      lastPersistedNotificationsRef.current = [];
       setNotifications([]);
       olderNotificationsRef.current = [];
       setHasMore(false);

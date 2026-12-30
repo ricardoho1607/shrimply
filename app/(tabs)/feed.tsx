@@ -38,6 +38,66 @@ interface FeedAllocationInput {
   quantityKg: string;
 }
 
+interface FeedRecordCardProps {
+  pondId: string;
+  pondName: string;
+  date?: string;
+  totalDailyFeed?: string;
+  responseLabel: string;
+  samplings: Pond['samplings'];
+  shortDailyLabel: string;
+  shortResponseLabel: string;
+  trendTitle: string;
+  noTrendLabel: string;
+  onPress: (pondId: string, pondName: string) => void;
+}
+
+const FeedRecordCard = React.memo(function FeedRecordCard({
+  pondId,
+  pondName,
+  date,
+  totalDailyFeed,
+  responseLabel,
+  samplings,
+  shortDailyLabel,
+  shortResponseLabel,
+  trendTitle,
+  noTrendLabel,
+  onPress,
+}: FeedRecordCardProps) {
+  return (
+    <TouchableOpacity
+      style={styles.recordCard}
+      accessibilityRole="link"
+      onPress={() => onPress(pondId, pondName)}
+    >
+      <View style={styles.cardHeader}>
+        <Text style={styles.pondName}>{pondName}</Text>
+        <Text style={styles.dateText}>
+          {date ? new Date(date).toLocaleDateString() : "N/A"}
+        </Text>
+      </View>
+      <View style={styles.cardBodyRow}>
+        <View style={styles.cardMetricsColumn}>
+          <View style={styles.cardMetric}>
+            <Text style={styles.cardMetricLabel}>{shortDailyLabel}</Text>
+            <Text style={styles.cardMetricValue}>{`${totalDailyFeed || "N/A"} kg`}</Text>
+          </View>
+          <View style={styles.cardMetric}>
+            <Text style={styles.cardMetricLabel}>{shortResponseLabel}</Text>
+            <Text style={styles.cardMetricValue}>{responseLabel}</Text>
+          </View>
+        </View>
+        <FeedTrendChart
+          samplings={samplings}
+          title={trendTitle}
+          noTrendLabel={noTrendLabel}
+        />
+      </View>
+    </TouchableOpacity>
+  );
+});
+
 const dateKeyToLocalDate = (dateKey: string): Date => {
   const [year, month, day] = dateKey.split('-').map(Number);
   return new Date(year, month - 1, day, 12);
@@ -344,6 +404,32 @@ export default function FeedManagementScreen() {
     [router],
   );
 
+  const feedKeyExtractor = useCallback((item: { pondId: string }) => item.pondId, []);
+  const handleFeedCardPress = useCallback((pondId: string, pondName: string) => {
+    router.navigate({
+      pathname: '/feed-history',
+      params: { pondId, pondName },
+    });
+  }, [router]);
+  const renderFeedRecordItem = useCallback(
+    ({ item: rec }: { item: (typeof allFeedRecords)[number] }) => (
+      <FeedRecordCard
+        pondId={rec.pondId}
+        pondName={rec.pondName}
+        date={rec.date}
+        totalDailyFeed={rec.totalDailyFeed}
+        responseLabel={getFeedingResponseLabel(rec.feedingResponse) || "—"}
+        samplings={rec.samplings}
+        shortDailyLabel={shortDailyLabel}
+        shortResponseLabel={shortResponseLabel}
+        trendTitle={trendTitle}
+        noTrendLabel={noTrendLabel}
+        onPress={handleFeedCardPress}
+      />
+    ),
+    [getFeedingResponseLabel, handleFeedCardPress, noTrendLabel, shortDailyLabel, shortResponseLabel, trendTitle],
+  );
+
   const list = useFarmListState('feed', activePonds.length > 0);
   if (list.blocked) {
     return (
@@ -377,7 +463,10 @@ export default function FeedManagementScreen() {
           ListHeaderComponent={feedSummary}
           ListHeaderComponentStyle={styles.listHeader}
           data={allFeedRecords}
-          keyExtractor={(item) => item.pondId}
+          keyExtractor={feedKeyExtractor}
+          initialNumToRender={8}
+          maxToRenderPerBatch={6}
+          windowSize={5}
           contentContainerStyle={[styles.scrollContent, { paddingBottom: canEditPonds ? addButtonBottom + 70 : bottomTabSpace + 16 }]}
           showsVerticalScrollIndicator={false}
           ListEmptyComponent={
@@ -388,39 +477,7 @@ export default function FeedManagementScreen() {
               </Text>
             </View>
           }
-          renderItem={({ item: rec }) => (
-              <TouchableOpacity style={styles.recordCard} accessibilityRole="link"
-                onPress={() => {
-                  router.navigate({ pathname: '/feed-history',
-                    params: { pondId: rec.pondId, pondName: rec.pondName }});
-                }}>
-                <View style={styles.cardHeader}>
-                  <Text style={styles.pondName}>{rec.pondName}</Text>
-                  <Text style={styles.dateText}>
-                    {rec.date ? new Date(rec.date).toLocaleDateString() : "N/A"}
-                  </Text>
-                </View>
-                <View style={styles.cardBodyRow}>
-                  <View style={styles.cardMetricsColumn}>
-                    <View style={styles.cardMetric}>
-                      <Text style={styles.cardMetricLabel}>{shortDailyLabel}</Text>
-                      <Text style={styles.cardMetricValue}>{`${rec.totalDailyFeed || "N/A"} kg`}</Text>
-                    </View>
-                    <View style={styles.cardMetric}>
-                      <Text style={styles.cardMetricLabel}>{shortResponseLabel}</Text>
-                      <Text style={styles.cardMetricValue}>
-                        {getFeedingResponseLabel(rec.feedingResponse) || "—"}
-                      </Text>
-                    </View>
-                  </View>
-                  <FeedTrendChart
-                    samplings={rec.samplings}
-                    title={trendTitle}
-                    noTrendLabel={noTrendLabel}
-                  />
-                </View>
-              </TouchableOpacity>
-          )}
+          renderItem={renderFeedRecordItem}
         />
         )}
 

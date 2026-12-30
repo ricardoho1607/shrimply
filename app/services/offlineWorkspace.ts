@@ -10,6 +10,7 @@ import {
   setDoc,
   Timestamp,
   runTransaction,
+  writeBatch,
 } from 'firebase/firestore';
 import { getDownloadURL, ref, uploadBytes } from 'firebase/storage';
 import { getFunctions, httpsCallable } from 'firebase/functions';
@@ -257,31 +258,70 @@ export const listOfflineMutations = async (
   return mutations.filter(mutation => mutation.kind !== 'callable');
 };
 
+const mergeMutationIntoQueue = (
+  existing: OfflineMutation[],
+  mutation: OfflineMutation,
+): OfflineMutation[] => [
+  ...existing.filter((entry) => entry.id !== mutation.id && !(mutation.dailyFeed && !entry.dailyFeed && entry.inventory?.adjustments.some(adjustment => adjustment.historyEntry.source === 'daily_feed_record' && adjustment.historyEntry.pondId === mutation.dailyFeed!.pondId && adjustment.historyEntry.date === mutation.dailyFeed!.date))),
+  mutation,
+];
+
+export const enqueueOfflineMutations = async (mutations: OfflineMutation[]): Promise<void> => {
+  if (mutations.length === 0) return;
+  const groups = new Map<string, OfflineMutation[]>();
+  for (const mutation of mutations) {
+    const key = getOfflineMutationQueueKey(mutation.userId, mutation.companyId);
+    const group = groups.get(key);
+    if (group) group.push(mutation);
+    else groups.set(key, [mutation]);
+  }
+  for (const [key, group] of groups) {
+    const { userId, companyId } = group[0];
+    await serializeWrite(queueWriteChains, key, async () => {
+      let next = await readMutationQueue(userId, companyId);
+      for (const mutation of group) {
+        next = mergeMutationIntoQueue(next, mutation);
+      }
+      await writeMutationQueue(userId, companyId, next);
+    });
+  }
+};
+
 export const enqueueOfflineMutation = async (mutation: OfflineMutation): Promise<void> => {
-  const key = getOfflineMutationQueueKey(mutation.userId, mutation.companyId);
+  await enqueueOfflineMutations([mutation]);
+};
+
+const removeOfflineMutations = async (
+  userId: string,
+  companyId: string,
+  mutationIds: readonly string[],
+  uploadedFilesMutation?: { mutation: OfflineMutation; uploadedFiles: ReadonlyMap<string, string> },
+): Promise<void> => {
+  if (mutationIds.length === 0) return;
+  const key = getOfflineMutationQueueKey(userId, companyId);
+  const removeSet = new Set(mutationIds);
   await serializeWrite(queueWriteChains, key, async () => {
-    const existing = await readMutationQueue(mutation.userId, mutation.companyId);
+    const existing = await readMutationQueue(userId, companyId);
+    if (!existing.some(entry => removeSet.has(entry.id))) throw new Error('Pending change is unavailable.');
+    // Keep readers from overlaying staged paths between the cache update and acknowledgment.
+    if (uploadedFilesMutation && uploadedFilesMutation.uploadedFiles.size) {
+      await updateCachedAssetFiles(uploadedFilesMutation.mutation, uploadedFilesMutation.uploadedFiles);
+    }
     await writeMutationQueue(
-      mutation.userId,
-      mutation.companyId,
-      [...existing.filter((entry) => entry.id !== mutation.id && !(mutation.dailyFeed && !entry.dailyFeed && entry.inventory?.adjustments.some(adjustment => adjustment.historyEntry.source === 'daily_feed_record' && adjustment.historyEntry.pondId === mutation.dailyFeed!.pondId && adjustment.historyEntry.date === mutation.dailyFeed!.date))), mutation],
+      userId,
+      companyId,
+      existing.filter((entry) => !removeSet.has(entry.id)),
     );
   });
 };
 
 const removeOfflineMutation = async (mutation: OfflineMutation, uploadedFiles: ReadonlyMap<string, string>): Promise<void> => {
-  const key = getOfflineMutationQueueKey(mutation.userId, mutation.companyId);
-  await serializeWrite(queueWriteChains, key, async () => {
-    const existing = await readMutationQueue(mutation.userId, mutation.companyId);
-    if (!existing.some(entry => entry.id === mutation.id)) throw new Error('Pending change is unavailable.');
-    // Keep readers from overlaying staged paths between the cache update and acknowledgment.
-    if (uploadedFiles.size) await updateCachedAssetFiles(mutation, uploadedFiles);
-    await writeMutationQueue(
-      mutation.userId,
-      mutation.companyId,
-      existing.filter((entry) => entry.id !== mutation.id),
-    );
-  });
+  await removeOfflineMutations(
+    mutation.userId,
+    mutation.companyId,
+    [mutation.id],
+    uploadedFiles.size ? { mutation, uploadedFiles } : undefined,
+  );
 };
 
 type AssetUploadListener = (mutation: OfflineMutation, urls: ReadonlyMap<string, string>) => void;
@@ -525,6 +565,60 @@ const applyRemoteMutation = async (mutation: OfflineMutation, uploadedFiles: Map
   }
 };
 
+const FIRESTORE_BATCH_LIMIT = 450;
+
+const restoreFirestoreTimestampValues = (value: unknown): unknown => {
+  if (Array.isArray(value)) return value.map(restoreFirestoreTimestampValues);
+  if (!value || typeof value !== 'object') return value;
+  const record = value as Record<string, unknown>;
+  if (typeof record.seconds === 'number'
+    && typeof record.nanoseconds === 'number'
+    && Object.keys(record).every((key) => key === 'seconds' || key === 'nanoseconds')) {
+    return new Timestamp(record.seconds, record.nanoseconds);
+  }
+  const restored: Record<string, unknown> = {};
+  for (const key in record) {
+    if (Object.prototype.hasOwnProperty.call(record, key)) {
+      restored[key] = restoreFirestoreTimestampValues(record[key]);
+    }
+  }
+  return restored;
+};
+
+const isBatchableSimpleMutation = (mutation: OfflineMutation): boolean => {
+  if (mutation.dailyFeed || mutation.settlement || mutation.uploadLocalFiles || mutation.createOnly || mutation.functionCall) {
+    return false;
+  }
+  if (mutation.kind === 'delete') {
+    return !['feeds', 'additives'].includes(mutation.path[2]);
+  }
+  if (mutation.kind === 'set') {
+    if (mutation.path[0] === 'assets') return false;
+    if (mutation.path[0] === 'companies' && ['feeds', 'additives'].includes(mutation.path[2]) && typeof mutation.data?.archived === 'boolean') {
+      return false;
+    }
+    return true;
+  }
+  return false;
+};
+
+const commitBatchableMutations = async (mutations: OfflineMutation[]): Promise<void> => {
+  const batch = writeBatch(db);
+  for (const mutation of mutations) {
+    const reference = doc(db, mutation.path[0], ...mutation.path.slice(1));
+    if (mutation.kind === 'delete') {
+      batch.delete(reference);
+    } else {
+      const data = restoreFirestoreTimestampValues(mutation.data ?? {}) as Record<string, unknown>;
+      mutation.serverTimestampFields?.forEach((field) => {
+        data[field] = serverTimestamp();
+      });
+      batch.set(reference, data, { merge: mutation.merge !== false });
+    }
+  }
+  await batch.commit();
+};
+
 export const flushOfflineMutations = async (
   userId: string,
   companyId: string,
@@ -540,8 +634,33 @@ export const flushOfflineMutations = async (
       const mutations = await listOfflineMutations(userId, companyId);
       if (mutations.length === 0) return applied;
       let firstError: unknown;
-      for (const mutation of mutations) {
+      let index = 0;
+      while (index < mutations.length) {
         if (auth.currentUser?.uid !== userId) return applied;
+        const mutation = mutations[index];
+        if (typeof writeBatch === 'function' && isBatchableSimpleMutation(mutation)) {
+          const chunk: OfflineMutation[] = [mutation];
+          let scan = index + 1;
+          while (
+            scan < mutations.length
+            && chunk.length < FIRESTORE_BATCH_LIMIT
+            && isBatchableSimpleMutation(mutations[scan])
+          ) {
+            chunk.push(mutations[scan]);
+            scan += 1;
+          }
+          if (chunk.length > 1) {
+            try {
+              await commitBatchableMutations(chunk);
+              await removeOfflineMutations(userId, companyId, chunk.map((entry) => entry.id));
+              applied += chunk.length;
+              index = scan;
+              continue;
+            } catch (batchError) {
+              console.error('[OfflineWorkspace] batch flush failed; retrying items individually:', batchError);
+            }
+          }
+        }
         try {
           const uploadedFiles = new Map<string, string>();
           await applyRemoteMutation(mutation, uploadedFiles);
@@ -555,6 +674,7 @@ export const flushOfflineMutations = async (
           firstError ??= error;
           console.error(`[OfflineWorkspace] mutation ${mutation.id} is waiting to retry:`, error);
         }
+        index += 1;
       }
       if (firstError) throw firstError;
     }
@@ -567,15 +687,31 @@ export const flushOfflineMutations = async (
   }
 };
 
+export const saveDurableMutations = async (
+  mutations: OfflineMutation[],
+  options: { deferFlush?: boolean } = {},
+): Promise<OfflineMutation[]> => {
+  if (mutations.length === 0) return [];
+  const durableMutations = await Promise.all(mutations.map((mutation) => persistMutationLocalFiles(mutation)));
+  await enqueueOfflineMutations(durableMutations);
+  if (!options.deferFlush) {
+    const flushedScopes = new Set<string>();
+    for (const mutation of durableMutations) {
+      const scopeKey = `${mutation.userId}:${mutation.companyId}`;
+      if (!flushedScopes.has(scopeKey)) {
+        flushedScopes.add(scopeKey);
+        requestOfflineMutationFlush(mutation.userId, mutation.companyId);
+      }
+    }
+  }
+  return durableMutations;
+};
+
 export const saveDurableMutation = async (
   mutation: OfflineMutation,
   options: { deferFlush?: boolean } = {},
 ): Promise<OfflineMutation> => {
-  const durableMutation = await persistMutationLocalFiles(mutation);
-  await enqueueOfflineMutation(durableMutation);
-  if (!options.deferFlush) {
-    requestOfflineMutationFlush(durableMutation.userId, durableMutation.companyId);
-  }
+  const [durableMutation] = await saveDurableMutations([mutation], options);
   return durableMutation;
 };
 

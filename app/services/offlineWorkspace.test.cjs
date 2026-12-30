@@ -9,10 +9,10 @@ const edit = {
   kind: 'set', path: ['assets', 'pump'], data: { name: 'Pump' }, merge: true,
 };
 
-function setup({ unavailable = false } = {}) {
+function setup({ unavailable = false, enableWriteBatch = false } = {}) {
   const disk = new Map();
   const files = new Set();
-  const controls = {};
+  const controls = { protectedWrites: 0, protectedRemovals: 0, batchCommits: 0 };
   const platform = { Platform: { OS: 'android' } };
   const protectedStorage = unavailable ? loadModule('app/services/protectedStorage.ts', {
     '@react-native-async-storage/async-storage': {
@@ -27,13 +27,48 @@ function setup({ unavailable = false } = {}) {
     readProtectedItem: async (_, key) => disk.get(key) ?? null,
     writeProtectedItem: async (_, key, value) => {
       if (controls.failWrite) throw new Error('disk full');
+      controls.protectedWrites += 1;
       disk.set(key, value);
     },
     removeProtectedItem: async key => {
       if (controls.failRemoval) throw new Error('disk busy');
+      controls.protectedRemovals += 1;
       disk.delete(key);
     },
   };
+  const firestoreMock = {
+    setDoc: async (...args) => controls.setDoc(...args),
+    deleteDoc: async (...args) => controls.deleteDoc?.(...args),
+    doc: (_, ...path) => path.join('/'),
+    serverTimestamp: () => 'server-time',
+    Timestamp: class Timestamp {
+      constructor(seconds, nanoseconds) {
+        this.seconds = seconds;
+        this.nanoseconds = nanoseconds;
+      }
+    },
+    runTransaction: async (_, work) => {
+      if (controls.failCommit) throw new Error('remote unavailable');
+      await work({
+        get: async () => ({ exists: () => true, data: () => ({ companyId: 'farm' }) }),
+        update: (_, data) => { controls.saved = data; },
+      });
+    },
+  };
+  if (enableWriteBatch) {
+    firestoreMock.writeBatch = () => {
+      const ops = [];
+      return {
+        set: (ref, data, options) => ops.push({ kind: 'set', ref, data, options }),
+        delete: (ref) => ops.push({ kind: 'delete', ref }),
+        commit: async () => {
+          controls.batchCommits += 1;
+          if (controls.failBatchCommit) throw new Error('batch failed');
+          controls.batchedOps = [...(controls.batchedOps || []), ops];
+        },
+      };
+    };
+  }
   const workspace = loadModule('app/services/offlineWorkspace.ts', {
     './protectedStorage': protectedStorage,
     './dailyFeedTransaction': {},
@@ -53,17 +88,7 @@ function setup({ unavailable = false } = {}) {
       getDownloadURL: async path => 'https://files.test/' + path,
     },
     'firebase/functions': {},
-    'firebase/firestore': {
-      setDoc: async (...args) => controls.setDoc(...args),
-      doc: (_, ...path) => path.join('/'),
-      runTransaction: async (_, work) => {
-        if (controls.failCommit) throw new Error('remote unavailable');
-        await work({
-          get: async () => ({ exists: () => true, data: () => ({ companyId: 'farm' }) }),
-          update: (_, data) => { controls.saved = data; },
-        });
-      },
-    },
+    'firebase/firestore': firestoreMock,
   }, {
     fetch: async file => { assert.ok(files.has(file)); return { blob: async () => ({ type: 'image/jpeg' }) }; },
     console: { error() {} },
@@ -248,4 +273,48 @@ test('pending edits remain visible during a stalled write, disconnect and reconn
   assert.equal(await flush(), 2);
   assert.deepEqual(saved, [['companies/farm/expenses/a', 1], ['companies/farm/expenses/b', 2]]);
   assert.equal(await workspace.overlayOfflineMutations(expected, 'alice', 'farm', expenses), expected);
+});
+
+test('saveDurableMutations and flushOfflineMutations batch bulk notification updates in one queue write and one Firestore batch', async () => {
+  const { workspace, controls } = setup({ enableWriteBatch: true });
+  const batch = Array.from({ length: 50 }, (_, index) => ({
+    id: `notif-read-${index}`,
+    userId: 'alice',
+    companyId: 'farm',
+    createdAt: 1000 + index,
+    kind: 'set',
+    path: ['notifications', `n-${index}`],
+    data: { read: true },
+    merge: true,
+  }));
+  await workspace.saveDurableMutations(batch, { deferFlush: true });
+  assert.equal(controls.protectedWrites, 1, 'bulk enqueue should write the encrypted queue once');
+  assert.equal((await workspace.listOfflineMutations('alice', 'farm')).length, 50);
+
+  const flushed = await workspace.flushOfflineMutations('alice', 'farm');
+  assert.equal(flushed, 50);
+  assert.equal(controls.batchCommits, 1, '50 notification updates should commit in one Firestore writeBatch');
+  assert.equal(controls.batchedOps[0].length, 50);
+  assert.equal(controls.protectedRemovals, 1, 'queue should be cleared in one storage operation');
+  assert.equal((await workspace.listOfflineMutations('alice', 'farm')).length, 0);
+});
+
+test('batch flush failure falls back to per-item commits so surviving mutations still succeed', async () => {
+  const { workspace, controls } = setup({ enableWriteBatch: true });
+  controls.failBatchCommit = true;
+  const saved = [];
+  controls.setDoc = async (path, data) => {
+    if (path.endsWith('/n-1')) throw new Error('permission denied');
+    saved.push([path, data.read]);
+  };
+  await workspace.saveDurableMutations([
+    { id: 'r-0', userId: 'alice', companyId: 'farm', createdAt: 1, kind: 'set', path: ['notifications', 'n-0'], data: { read: true }, merge: true },
+    { id: 'r-1', userId: 'alice', companyId: 'farm', createdAt: 2, kind: 'set', path: ['notifications', 'n-1'], data: { read: true }, merge: true },
+    { id: 'r-2', userId: 'alice', companyId: 'farm', createdAt: 3, kind: 'set', path: ['notifications', 'n-2'], data: { read: true }, merge: true },
+  ], { deferFlush: true });
+
+  await assert.rejects(workspace.flushOfflineMutations('alice', 'farm'), /permission denied/);
+  assert.deepEqual(saved, [['notifications/n-0', true], ['notifications/n-2', true]]);
+  const remaining = await workspace.listOfflineMutations('alice', 'farm');
+  assert.deepEqual(remaining.map((entry) => entry.id), ['r-1']);
 });

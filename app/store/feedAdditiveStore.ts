@@ -1,3 +1,4 @@
+import { areCollectionsEqual } from '../../shared/incrementalSync';
 import { getUsageReturnCost } from '../../shared/financeIntegrity';
 import type { SupplierReturnRecord } from '../../shared/financeSync';
 import { removeAdditiveUsage } from '../../shared/additiveUsageRemoval';
@@ -548,6 +549,9 @@ export const useFeedAdditiveStore = create<FeedAdditiveStore>((set, get) => ({
     };
     activeFeedAdditiveListener = listener;
 
+    let lastPersistedFeeds: Feed[] | null = null;
+    let lastPersistedAdditives: Additive[] | null = null;
+
     if (userId) {
       void Promise.all([
         loadOfflineCollectionWithMutations<Feed>(
@@ -564,6 +568,12 @@ export const useFeedAdditiveStore = create<FeedAdditiveStore>((set, get) => ({
         ),
       ]).then(([cachedFeeds, cachedAdditives]) => {
         if (!listener.active || get().currentCompanyId !== companyId) return;
+        if (cachedFeeds.length > 0 && feedsSnapshotVersion === 0) {
+          lastPersistedFeeds = cachedFeeds;
+        }
+        if (cachedAdditives.length > 0 && additivesSnapshotVersion === 0) {
+          lastPersistedAdditives = cachedAdditives;
+        }
         set({
           ...(cachedFeeds.length > 0 && feedsSnapshotVersion === 0 ? { feeds: cachedFeeds } : {}),
           ...(cachedAdditives.length > 0 && additivesSnapshotVersion === 0 ? { additives: cachedAdditives } : {}),
@@ -583,8 +593,20 @@ export const useFeedAdditiveStore = create<FeedAdditiveStore>((set, get) => ({
           ? await overlayOfflineMutations(remoteFeeds, userId, companyId, ['companies', companyId, 'feeds'])
           : remoteFeeds;
         if (!listener.active || get().currentCompanyId !== companyId || snapshotVersion !== feedsSnapshotVersion) return;
-        set({ feeds, ...(!snapshot.metadata.fromCache && !snapshot.metadata.hasPendingWrites ? { feedLoad: 'ready' as const } : {}) });
-        if (userId) await persistOfflineCollection(userId, companyId, 'inventory-feeds', feeds);
+        const currentFeeds = get().feeds;
+        const feedsChanged = lastPersistedFeeds === null
+          ? !areCollectionsEqual(currentFeeds, feeds) || currentFeeds.length === 0
+          : !areCollectionsEqual(currentFeeds, feeds);
+        const readyPatch = !snapshot.metadata.fromCache && !snapshot.metadata.hasPendingWrites
+          ? { feedLoad: 'ready' as const }
+          : {};
+        if (feedsChanged || Object.keys(readyPatch).length > 0) {
+          set({ ...(feedsChanged ? { feeds } : {}), ...readyPatch });
+        }
+        if (userId && (!lastPersistedFeeds || !areCollectionsEqual(lastPersistedFeeds, feeds))) {
+          lastPersistedFeeds = feeds;
+          await persistOfflineCollection(userId, companyId, 'inventory-feeds', feeds);
+        }
         feedsLoaded = true;
         if (feedsLoaded && additivesLoaded) set({ loading: false });
       })().catch((error) => {
@@ -611,8 +633,20 @@ export const useFeedAdditiveStore = create<FeedAdditiveStore>((set, get) => ({
           ? await overlayOfflineMutations(remoteAdditives, userId, companyId, ['companies', companyId, 'additives'])
           : remoteAdditives;
         if (!listener.active || get().currentCompanyId !== companyId || snapshotVersion !== additivesSnapshotVersion) return;
-        set({ additives, ...(!snapshot.metadata.fromCache && !snapshot.metadata.hasPendingWrites ? { additiveLoad: 'ready' as const } : {}) });
-        if (userId) await persistOfflineCollection(userId, companyId, 'inventory-additives', additives);
+        const currentAdditives = get().additives;
+        const additivesChanged = lastPersistedAdditives === null
+          ? !areCollectionsEqual(currentAdditives, additives) || currentAdditives.length === 0
+          : !areCollectionsEqual(currentAdditives, additives);
+        const readyPatch = !snapshot.metadata.fromCache && !snapshot.metadata.hasPendingWrites
+          ? { additiveLoad: 'ready' as const }
+          : {};
+        if (additivesChanged || Object.keys(readyPatch).length > 0) {
+          set({ ...(additivesChanged ? { additives } : {}), ...readyPatch });
+        }
+        if (userId && (!lastPersistedAdditives || !areCollectionsEqual(lastPersistedAdditives, additives))) {
+          lastPersistedAdditives = additives;
+          await persistOfflineCollection(userId, companyId, 'inventory-additives', additives);
+        }
         additivesLoaded = true;
         if (feedsLoaded && additivesLoaded) set({ loading: false });
       })().catch((error) => {

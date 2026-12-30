@@ -301,6 +301,9 @@ export default function PondManagementScreen() {
           data={visiblePonds}
           keyExtractor={pondKeyExtractor}
           renderItem={renderPondItem}
+          initialNumToRender={8}
+          maxToRenderPerBatch={6}
+          windowSize={5}
           contentContainerStyle={[styles.scrollContent, { paddingBottom: listBottomPadding }]}
           showsVerticalScrollIndicator={false}
           ListHeaderComponent={(

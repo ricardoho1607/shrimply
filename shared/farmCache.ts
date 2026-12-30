@@ -99,7 +99,13 @@ export const toCacheSafeValue = (value: unknown): unknown => {
   if (typeof value === 'number') return Number.isFinite(value) ? value : null;
   if (value instanceof Date) return value.toISOString();
   if (Array.isArray(value)) {
-    return value.map((entry) => toCacheSafeValue(entry) ?? null);
+    const length = value.length;
+    const result = new Array<unknown>(length);
+    for (let i = 0; i < length; i += 1) {
+      const normalized = toCacheSafeValue(value[i]);
+      result[i] = normalized === undefined ? null : normalized;
+    }
+    return result;
   }
   if (typeof value === 'object') {
     const timestamp = value as { toMillis?: () => number; seconds?: number; nanoseconds?: number };
@@ -111,11 +117,14 @@ export const toCacheSafeValue = (value: unknown): unknown => {
       };
     }
 
-    return Object.entries(value).reduce<Record<string, unknown>>((safe, [key, entry]) => {
-      const normalized = toCacheSafeValue(entry);
+    const record = value as Record<string, unknown>;
+    const safe: Record<string, unknown> = {};
+    for (const key in record) {
+      if (!Object.prototype.hasOwnProperty.call(record, key)) continue;
+      const normalized = toCacheSafeValue(record[key]);
       if (normalized !== undefined) safe[key] = normalized;
-      return safe;
-    }, {});
+    }
+    return safe;
   }
   return undefined;
 };

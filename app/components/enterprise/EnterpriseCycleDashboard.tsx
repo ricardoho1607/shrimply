@@ -9,7 +9,7 @@ import { getUserErrorMessage } from '../../../shared/userError';
 import { AppAlert as Alert } from '../../../components/alerts/appAlert';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useRouter } from 'expo-router';
-import { type ReactNode, useEffect, useMemo, useState } from 'react';
+import { memo, type ReactNode, useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, AppState, Keyboard, Modal, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, TouchableWithoutFeedback, useWindowDimensions, View } from 'react-native';
 import { useAuth } from '../../../context/AuthContext';
 import { localizeAlert, readingLabel } from '../../../shared/enterpriseHealthCopy';
@@ -104,6 +104,50 @@ const RISK_COLORS: Record<EnterprisePondRisk, { background: string; text: string
   'high-risk': { background: '#FFE3E5', text: '#A21F36', signal: '#D83F4E' },
 };
 
+const ENDED_TILE_COLORS = {
+  background: farmSurfaceColors.selected,
+  text: farmSurfaceColors.text,
+  signal: '#738698',
+};
+
+interface EnterprisePondTileProps {
+  pond: Pond;
+  ended: boolean;
+  risk: EnterprisePondRisk;
+  riskLabel: string;
+  meta: string;
+  width: number;
+  onSelect: (pond: Pond) => void;
+}
+
+const EnterprisePondTile = memo(function EnterprisePondTile({
+  pond,
+  ended,
+  risk,
+  riskLabel,
+  meta,
+  width,
+  onSelect,
+}: EnterprisePondTileProps) {
+  const colors = ended ? ENDED_TILE_COLORS : RISK_COLORS[risk];
+  return (
+    <TouchableOpacity
+      accessibilityRole="button"
+      accessibilityLabel={[pond.pondName, !ended && riskLabel, meta].filter(Boolean).join(', ')}
+      style={[styles.pondTile, { width, backgroundColor: colors.background, borderColor: colors.signal + '3B' }]}
+      onPress={() => onSelect(pond)}
+    >
+      <Text style={[styles.pondName, { color: colors.text }]} numberOfLines={2}>{pond.pondName}</Text>
+      <Text style={[styles.pondMeta, { color: colors.text }]}>{meta}</Text>
+      {!ended && risk === 'unknown' && <Ionicons style={styles.questionIcon} name="help-circle-outline" size={12} color={colors.text} />}
+      <Svg width="100%" height={15} style={styles.waterline} viewBox="0 0 100 24" preserveAspectRatio="none">
+        <Path d="M0 10 Q12 3 25 10 T50 10 T75 10 T100 10 V24 H0Z" fill={colors.signal} fillOpacity={0.24} />
+        <Path d="M0 16 Q12 23 25 16 T50 16 T75 16 T100 16 V24 H0Z" fill={colors.signal} fillOpacity={0.24} />
+      </Svg>
+    </TouchableOpacity>
+  );
+});
+
 export default function EnterpriseCycleDashboard({
   ponds,
   physicalPonds,
@@ -138,7 +182,8 @@ export default function EnterpriseCycleDashboard({
   const pondTileWidth = Math.floor((gridWidth + 6) / columns) - 6;
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
   const [search, setSearch] = useState('');
-  const query = search.trim().toLocaleLowerCase();
+  const deferredSearch = useDeferredValue(search);
+  const query = deferredSearch.trim().toLocaleLowerCase();
   const [riskFilter, setRiskFilter] = useState<EnterprisePondRisk | null>(null);
   const [pondFilter, setPondFilter] = useState<PondFilter>('active');
   const [addMenuVisible, setAddMenuVisible] = useState(false);
@@ -249,6 +294,21 @@ export default function EnterpriseCycleDashboard({
     inactive: inactiveBlockRows.reduce((sum, row) => sum + row.inactivePonds.length, 0),
     ended: ponds.length - activePonds.length,
   };
+  const techniciansByUid = useMemo(() => {
+    const map = new Map<string, EnterpriseTechnician>();
+    for (const technician of technicians) {
+      if (!map.has(technician.uid)) map.set(technician.uid, technician);
+    }
+    return map;
+  }, [technicians]);
+  const cycleStartDateById = useMemo(() => {
+    const map = new Map<string, string | undefined>();
+    for (const cycle of cycles) {
+      map.set(cycle.id, summarizeEnterpriseCycle(cycle, ponds, physicalPonds).stockingStartDate);
+    }
+    return map;
+  }, [cycles, physicalPonds, ponds]);
+  const handleSelectPond = useCallback((pond: Pond) => setSelectedPond(pond), []);
   const filteredCycleRows = useMemo(() => {
     if (pondFilter === 'inactive') return [];
     const matches = ponds.filter(pond =>
@@ -257,9 +317,9 @@ export default function EnterpriseCycleDashboard({
       && pond.pondName.toLocaleLowerCase().includes(query));
     return groupEnterprisePonds(matches, sortedBlocks, cycles);
   }, [pondFilter, ponds, sortedBlocks, cycles, query, riskFilter, statusByPond]);
-  const inactiveRows = inactiveBlockRows.map(row => ({
+  const inactiveRows = useMemo(() => inactiveBlockRows.map(row => ({
     ...row, inactivePonds: row.inactivePonds.filter(pond => pond.pondName.toLocaleLowerCase().includes(query)),
-  })).filter(row => !query || row.inactivePonds.length);
+  })).filter(row => !query || row.inactivePonds.length), [inactiveBlockRows, query]);
   const noMatches = !filteredCycleRows.length && (pondFilter !== 'inactive' || !inactiveRows.length);
   const selectedSetupBlock = sortedBlocks.find((block) => selectedBlockIds.includes(block.id));
   const setupPonds = useMemo(() => (stockingCycle
@@ -571,7 +631,7 @@ export default function EnterpriseCycleDashboard({
               ))}
               {pondFilter === 'inactive' ? inactiveRows.map(({ block, inactivePonds }) => {
                 const openCycle = openCycleByBlockId.get(block.id);
-                const blockTechnician = technicians.find((candidate) => candidate.uid === block.assignedTechnicianId);
+                const blockTechnician = block.assignedTechnicianId ? techniciansByUid.get(block.assignedTechnicianId) : undefined;
                 const technicianLabel = getEnterpriseTechnicianLabel(blockTechnician?.name, blockTechnician?.email, t.enterprise.unassigned);
 
                 return (
@@ -610,9 +670,9 @@ export default function EnterpriseCycleDashboard({
                 );
               }) : null}
               {filteredCycleRows.map(({ key, cycle, block: cycleBlock, visiblePonds }) => {
-                const startDate = cycle && summarizeEnterpriseCycle(cycle, ponds, physicalPonds).stockingStartDate;
+                const startDate = cycle ? cycleStartDateById.get(cycle.id) : undefined;
                 const cycleExpanded = !collapsed[key];
-                const cycleTechnician = technicians.find((technician) => technician.uid === cycleBlock?.assignedTechnicianId);
+                const cycleTechnician = cycleBlock?.assignedTechnicianId ? techniciansByUid.get(cycleBlock.assignedTechnicianId) : undefined;
                 const technicianLabel = getEnterpriseTechnicianLabel(cycleTechnician?.name, cycleTechnician?.email, t.enterprise.unassigned);
 
                 return (
@@ -638,21 +698,18 @@ export default function EnterpriseCycleDashboard({
                             const pondStatus = statusByPond.get(pond.id);
                             const ended = pond.cycleStatus === 'ended';
                             const risk = pondStatus?.risk || 'stable';
-                            const colors = ended ? { background: farmSurfaceColors.selected, text: farmSurfaceColors.text, signal: '#738698' } : RISK_COLORS[risk];
                             const meta = ended ? copy.ended : `DOC ${pondStatus?.doc ?? 0}`;
                             return (
-                              <TouchableOpacity key={pond.id} accessibilityRole="button"
-                                accessibilityLabel={[pond.pondName, !ended && riskLabels[risk], meta].filter(Boolean).join(', ')}
-                                style={[styles.pondTile, { width: pondTileWidth, backgroundColor: colors.background, borderColor: colors.signal + '3B' }]}
-                                onPress={() => setSelectedPond(pond)}>
-                                <Text style={[styles.pondName, { color: colors.text }]} numberOfLines={2}>{pond.pondName}</Text>
-                                <Text style={[styles.pondMeta, { color: colors.text }]}>{meta}</Text>
-                                {!ended && risk === 'unknown' && <Ionicons style={styles.questionIcon} name="help-circle-outline" size={12} color={colors.text} />}
-                                <Svg width="100%" height={15} style={styles.waterline} viewBox="0 0 100 24" preserveAspectRatio="none">
-                                  <Path d="M0 10 Q12 3 25 10 T50 10 T75 10 T100 10 V24 H0Z" fill={colors.signal} fillOpacity={0.24} />
-                                  <Path d="M0 16 Q12 23 25 16 T50 16 T75 16 T100 16 V24 H0Z" fill={colors.signal} fillOpacity={0.24} />
-                                </Svg>
-                              </TouchableOpacity>
+                              <EnterprisePondTile
+                                key={pond.id}
+                                pond={pond}
+                                ended={ended}
+                                risk={risk}
+                                riskLabel={riskLabels[risk]}
+                                meta={meta}
+                                width={pondTileWidth}
+                                onSelect={handleSelectPond}
+                              />
                             );
                           }) : null}
                         </View>

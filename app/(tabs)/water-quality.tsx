@@ -31,6 +31,7 @@ import {
   WaterQualityTrendChart,
   type WaterTrendMetric,
 } from '../components/WaterQualityTrendChart';
+import { areCollectionsEqual } from '../../shared/incrementalSync';
 import {
   createOfflineOperationId,
   loadOfflineCollectionWithMutations,
@@ -329,13 +330,17 @@ export default function WaterQualityScreen() {
 
     let active = true;
     let snapshotVersion = 0;
+    let lastPersistedReports: MobileLabReport[] | null = null;
     void loadOfflineCollectionWithMutations<MobileLabReport>(
       user.uid,
       company.id,
       'lab-reports',
       ['companies', company.id, 'labReports'],
     ).then((cachedReports) => {
-      if (active && cachedReports.length > 0 && snapshotVersion === 0) setLabReports(cachedReports);
+      if (active && cachedReports.length > 0 && snapshotVersion === 0) {
+        lastPersistedReports = cachedReports;
+        setLabReports(cachedReports);
+      }
     });
 
     const reportsQuery = query(
@@ -349,8 +354,12 @@ export default function WaterQualityScreen() {
       void overlayOfflineMutations(remoteReports, user.uid, company.id, ['companies', company.id, 'labReports'])
         .then(async (reports) => {
           if (!active || version !== snapshotVersion) return;
-          setLabReports(reports);
-          await persistOfflineCollection(user.uid, company.id, 'lab-reports', reports);
+          const changed = !lastPersistedReports || !areCollectionsEqual(lastPersistedReports, reports);
+          if (changed) {
+            lastPersistedReports = reports;
+            setLabReports(reports);
+            await persistOfflineCollection(user.uid, company.id, 'lab-reports', reports);
+          }
         }).catch((cacheError) => {
           console.error('Error applying pending lab reports:', cacheError);
           if (active && version === snapshotVersion) setLabReports(remoteReports);
@@ -945,6 +954,58 @@ export default function WaterQualityScreen() {
     </View>
   ), [activeView, t.waterQuality.dailyLog, t.waterQuality.labReports]);
 
+  const pondKeyExtractor = useCallback((item: Pond) => item.id, []);
+  const renderDailyWaterItem = useCallback(
+    ({ item }: { item: Pond }) => <DailyWaterCard pond={item} today={today} />,
+    [today],
+  );
+  const renderLabPondItem = useCallback(({ item: pond }: { item: Pond }) => {
+    const mineralStatus = getPondLabStatusByType(pond, 'water_quality');
+    const planktonStatus = getPondLabStatusByType(pond, 'plankton');
+    const labStatusRows = [
+      { key: 'water_quality', title: t.waterQuality.mineralQuality, icon: 'water-outline' as const, status: mineralStatus },
+      { key: 'plankton', title: t.waterQuality.planktonQuality, icon: 'leaf-outline' as const, status: planktonStatus },
+    ];
+    return (
+      <TouchableOpacity style={styles.recordCard} onPress={() => setSelectedLabPond(pond)} activeOpacity={0.85}>
+        <View style={styles.cardHeader}>
+          <Text style={styles.pondName}>{pond.pondName}</Text>
+          <Ionicons name="chevron-forward" size={20} color="#6b8aa0" />
+        </View>
+        <View style={styles.labTypeStatusGrid}>
+          {labStatusRows.map((item) => {
+            const labStyle = getLabStatusStyle(item.status?.status);
+            return (
+              <View key={item.key} style={styles.labTypeStatusCard}>
+                <View style={styles.labTypeStatusHeader}>
+                  <View style={styles.labTypeTitleRow}>
+                    <Ionicons name={item.icon} size={15} color="#315f57" />
+                    <Text style={styles.labTypeTitle}>{item.title}</Text>
+                  </View>
+                  <View style={[styles.labBadge, { backgroundColor: item.status ? labStyle.bg : '#f1f5f9' }]}>
+                    <Text style={[styles.labBadgeText, { color: item.status ? labStyle.color : '#64748b' }]}>
+                      {item.status ? labStyle.label : t.waterQuality.noDataShort}
+                    </Text>
+                  </View>
+                </View>
+                <Text style={styles.labIssue} numberOfLines={2}>
+                  {item.status?.mainIssue || t.waterQuality.noConfirmedLabWarning}
+                </Text>
+                {item.status?.sampleDate && (
+                  <Text style={styles.labDate}>{t.waterQuality.lastLab}: {new Date(item.status.sampleDate).toLocaleDateString()}</Text>
+                )}
+              </View>
+            );
+          })}
+        </View>
+        <View style={styles.labCardFooter}>
+          <Text style={styles.labCardFooterText}>{t.waterQuality.tapToViewReportHistoryPdf}</Text>
+          <Ionicons name="document-text-outline" size={15} color="#315f57" />
+        </View>
+      </TouchableOpacity>
+    );
+  }, [getLabStatusStyle, getPondLabStatusByType, t.waterQuality.lastLab, t.waterQuality.mineralQuality, t.waterQuality.noConfirmedLabWarning, t.waterQuality.noDataShort, t.waterQuality.planktonQuality, t.waterQuality.tapToViewReportHistoryPdf]);
+
   const list = useFarmListState('water', activePonds.length > 0);
   if (list.blocked) {
     return (
@@ -980,7 +1041,10 @@ export default function WaterQualityScreen() {
           ListHeaderComponentStyle={styles.listHeader}
           data={activePonds}
           extraData={today}
-          keyExtractor={(item) => item.id}
+          keyExtractor={pondKeyExtractor}
+          initialNumToRender={8}
+          maxToRenderPerBatch={6}
+          windowSize={5}
           contentContainerStyle={[
             styles.scrollContent,
             { paddingBottom: canEditPonds ? addButtonBottom + 70 : bottomTabSpace + 16 }
@@ -994,14 +1058,17 @@ export default function WaterQualityScreen() {
               </Text>
             </View>
           }
-          renderItem={({ item }) => <DailyWaterCard pond={item} today={today} />}
+          renderItem={renderDailyWaterItem}
         />
         )
         ) : (
           <FlatList
             style={farmEdgeStyles.underHeaderScroll}
             data={activePonds}
-            keyExtractor={(item) => item.id}
+            keyExtractor={pondKeyExtractor}
+            initialNumToRender={8}
+            maxToRenderPerBatch={6}
+            windowSize={5}
             ListHeaderComponent={(
               <>
                 <View style={styles.listHeader}>{waterQualityControls}</View>
@@ -1080,52 +1147,7 @@ export default function WaterQualityScreen() {
                 <Text style={styles.emptySubtitle}>{t.waterQuality.labReportsWillAppear}</Text>
               </View>
             }
-            renderItem={({ item: pond }) => {
-              const mineralStatus = getPondLabStatusByType(pond, 'water_quality');
-              const planktonStatus = getPondLabStatusByType(pond, 'plankton');
-              const labStatusRows = [
-                { key: 'water_quality', title: t.waterQuality.mineralQuality, icon: 'water-outline' as const, status: mineralStatus },
-                { key: 'plankton', title: t.waterQuality.planktonQuality, icon: 'leaf-outline' as const, status: planktonStatus },
-              ];
-              return (
-                <TouchableOpacity style={styles.recordCard} onPress={() => setSelectedLabPond(pond)} activeOpacity={0.85}>
-                  <View style={styles.cardHeader}>
-                    <Text style={styles.pondName}>{pond.pondName}</Text>
-                    <Ionicons name="chevron-forward" size={20} color="#6b8aa0" />
-                  </View>
-                  <View style={styles.labTypeStatusGrid}>
-                    {labStatusRows.map((item) => {
-                      const labStyle = getLabStatusStyle(item.status?.status);
-                      return (
-                        <View key={item.key} style={styles.labTypeStatusCard}>
-                          <View style={styles.labTypeStatusHeader}>
-                            <View style={styles.labTypeTitleRow}>
-                              <Ionicons name={item.icon} size={15} color="#315f57" />
-                              <Text style={styles.labTypeTitle}>{item.title}</Text>
-                            </View>
-                            <View style={[styles.labBadge, { backgroundColor: item.status ? labStyle.bg : '#f1f5f9' }]}>
-                              <Text style={[styles.labBadgeText, { color: item.status ? labStyle.color : '#64748b' }]}>
-                                {item.status ? labStyle.label : t.waterQuality.noDataShort}
-                              </Text>
-                            </View>
-                          </View>
-                          <Text style={styles.labIssue} numberOfLines={2}>
-                            {item.status?.mainIssue || t.waterQuality.noConfirmedLabWarning}
-                          </Text>
-                          {item.status?.sampleDate && (
-                            <Text style={styles.labDate}>{t.waterQuality.lastLab}: {new Date(item.status.sampleDate).toLocaleDateString()}</Text>
-                          )}
-                        </View>
-                      );
-                    })}
-                  </View>
-                  <View style={styles.labCardFooter}>
-                    <Text style={styles.labCardFooterText}>{t.waterQuality.tapToViewReportHistoryPdf}</Text>
-                    <Ionicons name="document-text-outline" size={15} color="#315f57" />
-                  </View>
-                </TouchableOpacity>
-              );
-            }}
+            renderItem={renderLabPondItem}
           />
         )}
 

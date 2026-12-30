@@ -1,3 +1,4 @@
+import { areCollectionsEqual } from '../../shared/incrementalSync';
 import { create } from 'zustand';
 import { 
   collection, 
@@ -357,6 +358,7 @@ export const useAssetStore = create<AssetStore>((set, get) => ({
     });
 
     try {
+      let lastPersistedAssets: Asset[] | null = null;
       if (userId) {
         const cachedAssets = await loadOfflineCollectionWithMutations<Record<string, unknown> & { id: string }>(
           userId,
@@ -366,8 +368,10 @@ export const useAssetStore = create<AssetStore>((set, get) => ({
         );
         if (initializationVersion !== assetInitializationVersion) return () => undefined;
         if (cachedAssets.length > 0) {
+          const normalizedCachedAssets = cachedAssets.map((asset) => firestoreToAsset(asset.id, asset));
+          lastPersistedAssets = normalizedCachedAssets;
           set({
-            assets: cachedAssets.map((asset) => firestoreToAsset(asset.id, asset)),
+            assets: normalizedCachedAssets,
             currentCompanyId: companyId,
             loading: false,
           });
@@ -401,8 +405,20 @@ export const useAssetStore = create<AssetStore>((set, get) => ({
               )).map((asset) => firestoreToAsset(asset.id, asset as unknown as Record<string, unknown>))
               : remoteAssets;
             if (initializationVersion !== assetInitializationVersion || current !== version) return;
-            set({ assets, currentCompanyId: companyId, loading: false, error: null });
-            if (userId) await persistAssetCache(companyId, assets);
+            const changed = !lastPersistedAssets || !areCollectionsEqual(lastPersistedAssets, assets);
+            const currentState = get();
+            if (changed || currentState.loading || currentState.error !== null || currentState.currentCompanyId !== companyId) {
+              set({
+                ...(changed ? { assets } : {}),
+                currentCompanyId: companyId,
+                loading: false,
+                error: null,
+              });
+            }
+            if (userId && changed) {
+              lastPersistedAssets = assets;
+              await persistAssetCache(companyId, assets);
+            }
             console.log(`📦 Loaded ${assets.length} assets in real-time`);
           })().catch((error) => {
             if (initializationVersion !== assetInitializationVersion || current !== version) return;

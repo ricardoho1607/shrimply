@@ -1,4 +1,4 @@
-import React, { useMemo, useRef } from 'react';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
 import {
   NativeScrollEvent,
   NativeSyntheticEvent,
@@ -163,16 +163,30 @@ export const WaterQualityTrendChart = React.memo(function WaterQualityTrendChart
   labels,
 }: WaterQualityTrendChartProps) {
   const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const [allSlidesHydrated, setAllSlidesHydrated] = useState(false);
+
+  const sortedSamplings = useMemo(
+    () => [...samplings].sort((a, b) => a.date.localeCompare(b.date)),
+    [samplings],
+  );
 
   const seriesByMetric = useMemo(() => {
-    const sorted = [...samplings].sort((a, b) => a.date.localeCompare(b.date));
+    if (!allSlidesHydrated) {
+      return {
+        [activeMetric]: buildMetricSeries(sortedSamplings, activeMetric),
+      } as Partial<Record<WaterTrendMetric, ReturnType<typeof buildMetricSeries>>>;
+    }
     return {
-      ph: buildMetricSeries(sorted, 'ph'),
-      do: buildMetricSeries(sorted, 'do'),
-      transparency: buildMetricSeries(sorted, 'transparency'),
-      salinity: buildMetricSeries(sorted, 'salinity'),
-    };
-  }, [samplings]);
+      ph: buildMetricSeries(sortedSamplings, 'ph'),
+      do: buildMetricSeries(sortedSamplings, 'do'),
+      transparency: buildMetricSeries(sortedSamplings, 'transparency'),
+      salinity: buildMetricSeries(sortedSamplings, 'salinity'),
+    } as Partial<Record<WaterTrendMetric, ReturnType<typeof buildMetricSeries>>>;
+  }, [activeMetric, allSlidesHydrated, sortedSamplings]);
+
+  const hydrateAllSlides = useCallback(() => {
+    setAllSlidesHydrated(true);
+  }, []);
 
   const handleScrollEnd = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
     const offsetX = event.nativeEvent.contentOffset.x;
@@ -185,6 +199,7 @@ export const WaterQualityTrendChart = React.memo(function WaterQualityTrendChart
 
   const handleTapAdvance = (e: { stopPropagation: () => void }) => {
     e.stopPropagation();
+    if (!allSlidesHydrated) setAllSlidesHydrated(true);
     const nextIdx = (METRIC_ORDER.indexOf(activeMetric) + 1) % METRIC_ORDER.length;
     scrollRef.current?.scrollTo({ x: nextIdx * SLIDE_WIDTH, animated: true });
     onSelectMetric(METRIC_ORDER[nextIdx]);
@@ -201,12 +216,30 @@ export const WaterQualityTrendChart = React.memo(function WaterQualityTrendChart
         decelerationRate="fast"
         snapToInterval={SLIDE_WIDTH}
         snapToAlignment="start"
+        onScrollBeginDrag={hydrateAllSlides}
         onMomentumScrollEnd={handleScrollEnd}
         onScrollEndDrag={handleScrollEnd}
         style={styles.pager}
       >
         {METRIC_ORDER.map((metric) => {
           const series = seriesByMetric[metric];
+          if (!series) {
+            return (
+              <Pressable
+                key={metric}
+                onPress={handleTapAdvance}
+                style={styles.slide}
+                accessibilityRole="button"
+                accessibilityLabel={`${labels[metric]} trend`}
+              >
+                <View style={styles.topRow}>
+                  <Text style={styles.metricTitle} numberOfLines={1}>{labels[metric]}</Text>
+                  <Text style={styles.rangeText} numberOfLines={1}>—</Text>
+                </View>
+                <View style={styles.chartWrap} />
+              </Pressable>
+            );
+          }
           return (
             <Pressable
               key={metric}
