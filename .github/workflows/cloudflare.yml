@@ -2,7 +2,7 @@ name: Deploy website to Cloudflare
 
 on:
   push:
-    branches: [v4.5]
+    branches: [v4.6]
     paths-ignore:
       - 'docs/**'
       - 'output/**'
@@ -20,7 +20,7 @@ concurrency:
 jobs:
   deploy:
     # Creating the release branch alone does not publish production.
-    if: github.ref == 'refs/heads/v4.5' && (github.event_name != 'push' || !github.event.created)
+    if: github.ref == 'refs/heads/v4.6' && (github.event_name != 'push' || !github.event.created)
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     environment: cloudflare-production

@@ -149,11 +149,53 @@ const resolveAllocationCycleId = (row, record, getPondLookup) => {
     const lookup = getPondLookup();
     return row.pondCycleId ? lookup.byPondCycleKey.get(row.pondCycleId) : lookup.byId.get(row.pondId);
 };
-const allocationCycleId = (row, record, ponds = []) => row.cycleId || record.cycleId || ponds.find(pond => row.pondCycleId ? (pond.pondCycleId || pond.id) === row.pondCycleId : pond.id === row.pondId)?.cycleId;
+const pondCycleLookupCache = new WeakMap();
+const getCachedPondCycleLookup = (ponds) => {
+    const existing = pondCycleLookupCache.get(ponds);
+    if (existing)
+        return existing;
+    const byId = new Map();
+    const byPondCycleKey = new Map();
+    for (let i = 0; i < ponds.length; i++) {
+        const pond = ponds[i];
+        const pondCycle = pond.cycleId;
+        if (!byId.has(pond.id))
+            byId.set(pond.id, pondCycle);
+        const runKey = pond.pondCycleId || pond.id;
+        if (!byPondCycleKey.has(runKey))
+            byPondCycleKey.set(runKey, pondCycle);
+    }
+    const lookup = { byId, byPondCycleKey };
+    pondCycleLookupCache.set(ponds, lookup);
+    return lookup;
+};
+const allocationCycleId = (row, record, ponds = []) => {
+    if (row.cycleId)
+        return row.cycleId;
+    if (record.cycleId)
+        return record.cycleId;
+    if (!ponds.length)
+        return undefined;
+    const lookup = getCachedPondCycleLookup(ponds);
+    return row.pondCycleId ? lookup.byPondCycleKey.get(row.pondCycleId) : lookup.byId.get(row.pondId);
+};
 exports.allocationCycleId = allocationCycleId;
-const expenseMatchesCycle = (record, cycleId, ponds = []) => cycleId === 'all' || (record.pondAllocations?.length
-    ? record.pondAllocations.some(row => (0, exports.allocationCycleId)(row, record, ponds) === cycleId)
-    : (record.cycleId || ponds.find(pond => pond.id === record.pondId)?.cycleId) === cycleId);
+const expenseMatchesCycle = (record, cycleId, ponds = []) => {
+    if (cycleId === 'all')
+        return true;
+    if (record.pondAllocations?.length) {
+        for (let i = 0; i < record.pondAllocations.length; i++) {
+            if ((0, exports.allocationCycleId)(record.pondAllocations[i], record, ponds) === cycleId)
+                return true;
+        }
+        return false;
+    }
+    if (record.cycleId)
+        return record.cycleId === cycleId;
+    if (!record.pondId || !ponds.length)
+        return false;
+    return getCachedPondCycleLookup(ponds).byId.get(record.pondId) === cycleId;
+};
 exports.expenseMatchesCycle = expenseMatchesCycle;
 function expenseAmountForCycle(record, cycleId, ponds = []) {
     const amount = (0, financeIntegrity_1.monetaryValue)(record.amount);
@@ -161,13 +203,24 @@ function expenseAmountForCycle(record, cycleId, ponds = []) {
         return null;
     if (cycleId === 'all')
         return amount;
-    if (!(0, exports.expenseMatchesCycle)(record, cycleId, ponds))
+    const allocations = record.pondAllocations;
+    if (!allocations?.length) {
+        return (0, exports.expenseMatchesCycle)(record, cycleId, ponds) ? amount : 0;
+    }
+    let matched = false;
+    let total = 0;
+    for (let i = 0; i < allocations.length; i++) {
+        const row = allocations[i];
+        if ((0, exports.allocationCycleId)(row, record, ponds) === cycleId) {
+            matched = true;
+            total += Number(row.amount);
+        }
+    }
+    if (!matched)
         return 0;
-    if (!record.pondAllocations?.length)
-        return amount;
     if (!hasValidExpenseAllocations(record))
         return record.cycleId === cycleId ? amount : null;
-    return Math.round(record.pondAllocations.filter(row => (0, exports.allocationCycleId)(row, record, ponds) === cycleId).reduce((sum, row) => sum + Number(row.amount), 0) * 100) / 100;
+    return Math.round(total * 100) / 100;
 }
 /** A view only: never persist its scoped amount back to the invoice or use it for payments. */
 function scopeExpenseRecords(records, cycleId, ponds = []) {
