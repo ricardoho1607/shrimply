@@ -171,7 +171,12 @@ const renderMobilePdf = async ({
       if (!pages.length) throw new Error('No report pages to export.');
       const pdf = new jsPDF({ compress, unit: 'pt', format: [physicalWidth, physicalHeight], orientation });
       for (const [index, page] of pages.entries()) {
-        const canvas = await html2canvas(page, { scale: 3, useCORS: true, backgroundColor: '#fff', width: pageWidth, height: pageHeight, windowWidth: pageWidth });
+        // Skip cloning the live app DOM and sibling PDF pages on every page pass
+        // so multi-page exports scale O(P) instead of O(P^2) + P * app DOM.
+        const ignoreElements = (node: Element) =>
+          (node !== element && node.parentElement === document.body)
+          || (node !== page && Boolean(node.classList?.contains('pdf-page')));
+        const canvas = await html2canvas(page, { scale: 3, useCORS: true, backgroundColor: '#fff', width: pageWidth, height: pageHeight, windowWidth: pageWidth, ignoreElements });
         try {
           if (index) pdf.addPage([physicalWidth, physicalHeight], orientation);
           const prepared = compress && jsPDF.version === '4.2.1' && await preparePage(pdf, canvas);

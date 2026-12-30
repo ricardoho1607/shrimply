@@ -23,13 +23,15 @@ function fixture(failImage = false, blockBlob = false) {
       this.onload();
     }
   }
-  const canvases = [], images = [], sizes = [], saves = [];
+  const canvases = [], images = [], sizes = [], saves = [], html2canvasOptions = [];
   let removed = 0;
-  const pages = [{ index: 0 }, { index: 1 }, { index: 2 }];
+  const pages = [{ index: 0, classList: { contains: name => name === 'pdf-page' } }, { index: 1, classList: { contains: name => name === 'pdf-page' } }, { index: 2, classList: { contains: name => name === 'pdf-page' } }];
   const element = { style: {}, appendChild() {}, insertAdjacentHTML() {}, querySelectorAll: () => pages, remove() { removed++; } };
-  const document = { createElement: () => element, body: { appendChild() {} } };
+  const body = { appendChild() {} };
+  const document = { createElement: () => element, body };
   class DOMParser { parseFromString(html) { parsed.push(html); return { head: { querySelectorAll: () => [] }, body: { innerHTML: '<div class="pdf-page"></div>' } }; } }
   const html2canvas = async (page, options) => {
+    html2canvasOptions.push({ page, options });
     const canvas = { width: options.width * options.scale, height: options.height * options.scale,
       toDataURL(type) { assert.equal(type, 'image/png'); assert.ok(this.width > 0 && this.height > 0); return `data:image/png;base64,page${page.index}`; } };
     canvases.push(canvas); return canvas;
@@ -54,7 +56,7 @@ function fixture(failImage = false, blockBlob = false) {
     if (name === 'jspdf') return { jsPDF };
     throw Error(`Unexpected PDF dependency ${name}`);
   }, document, DOMParser, URL, Image, fetch, FileReader);
-  return { parsed, created, revoked, load: mod.exports.loadMobilePdfBrandAssets, exportPdf: mod.exports.downloadMobilePdf, canvases, images, sizes, saves, removed: () => removed };
+  return { parsed, created, revoked, load: mod.exports.loadMobilePdfBrandAssets, exportPdf: mod.exports.downloadMobilePdf, canvases, images, sizes, saves, removed: () => removed, html2canvasOptions, element, body, pages };
 }
 
 test('multi-page PDF exports keep PNG content and page dimensions while releasing every raster canvas', async () => {
@@ -127,4 +129,18 @@ test('blocked blob images and single-use assets retain their original sources', 
   await f.exportPdf(report);
   assert.deepEqual(f.parsed, [png('YQ=='), report.html]);
   assert.deepEqual(f.revoked, ['blob:test-1', 'blob:test-2']);
+});
+
+test('multi-page PDF rendering skips cloning the live app DOM and sibling pages on every pass', async () => {
+  const f = fixture();
+  await f.exportPdf({ html: '<html></html>', filename: 'report.pdf', orientation: 'landscape', renderPagesSeparately: true });
+  assert.equal(f.html2canvasOptions.length, 3);
+  const { page, options } = f.html2canvasOptions[1];
+  assert.equal(typeof options.ignoreElements, 'function');
+  const appRoot = { parentElement: f.body, classList: { contains: () => false } };
+  assert.equal(options.ignoreElements(appRoot), true, 'live app root sibling should be skipped');
+  assert.equal(options.ignoreElements(f.element), false, 'temporary PDF container must stay included');
+  assert.equal(options.ignoreElements(page), false, 'current PDF page must stay included');
+  assert.equal(options.ignoreElements(f.pages[0]), true, 'previous sibling PDF page should be skipped');
+  assert.equal(options.ignoreElements(f.pages[2]), true, 'next sibling PDF page should be skipped');
 });

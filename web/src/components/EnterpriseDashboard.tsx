@@ -1,5 +1,5 @@
 "use client";
-import React, { useMemo, useState } from 'react';
+import React, { memo, useMemo, useState } from 'react';
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useLanguage } from '@/contexts/LanguageContext';
@@ -39,10 +39,13 @@ const riskClass: Record<EnterprisePondRisk, string> = {
   'high-risk': styles.highRisk,
 };
 
-export function EnterpriseGroupedPondGrid({
+const EMPTY_PONDS: EnterprisePond[] = [];
+const DEFAULT_GET_TONE = (): EnterprisePondRisk | 'neutral' => 'neutral';
+
+export const EnterpriseGroupedPondGrid = memo(function EnterpriseGroupedPondGrid({
   ponds,
   onSelect,
-  getTone = () => 'neutral',
+  getTone = DEFAULT_GET_TONE,
   getSubtitle,
   emptyMessage,
 }: EnterpriseGroupedPondGridProps) {
@@ -51,15 +54,33 @@ export function EnterpriseGroupedPondGrid({
   const { data: blocks } = useCompanyBlocks<FarmBlock>('asc');
   const { data: members } = useCompanyMembers<CompanyMember>();
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
-  const technicians = useMemo(() => members
-    .filter((member) => member.role === 'technician')
-    .map((member) => ({
-      id: member.id,
-      uid: member.id,
-      name: member.name?.trim() || '',
-      email: member.email || '',
-    })), [members]);
-  const unassigned = useMemo(() => ponds.filter((pond) => !pond.blockId), [ponds]);
+  const techniciansByUid = useMemo(() => {
+    const map = new Map<string, { id: string; uid: string; name: string; email: string }>();
+    for (const member of members) {
+      if (member.role !== 'technician' || map.has(member.id)) continue;
+      map.set(member.id, {
+        id: member.id,
+        uid: member.id,
+        name: member.name?.trim() || '',
+        email: member.email || '',
+      });
+    }
+    return map;
+  }, [members]);
+  const { pondsByBlockId, unassigned } = useMemo(() => {
+    const byBlock = new Map<string, EnterprisePond[]>();
+    const noBlock: EnterprisePond[] = [];
+    for (const pond of ponds) {
+      if (!pond.blockId) {
+        noBlock.push(pond);
+      } else {
+        const list = byBlock.get(pond.blockId);
+        if (list) list.push(pond);
+        else byBlock.set(pond.blockId, [pond]);
+      }
+    }
+    return { pondsByBlockId: byBlock, unassigned: noBlock };
+  }, [ponds]);
   const displayBlocks = useMemo(() => [
     ...sortFarmBlocks(blocks),
     ...(unassigned.length > 0 ? [{ id: '__unassigned__', companyId: company?.id || '', name: t.enterprise.unassignedPonds }] : []),
@@ -70,9 +91,9 @@ export function EnterpriseGroupedPondGrid({
   return (
     <div className={styles.blockList}>
       {displayBlocks.map((block) => {
-        const blockPonds = block.id === '__unassigned__' ? unassigned : ponds.filter((pond) => pond.blockId === block.id);
+        const blockPonds = block.id === '__unassigned__' ? unassigned : (pondsByBlockId.get(block.id) ?? EMPTY_PONDS);
         const isExpanded = Boolean(expanded[block.id]);
-        const currentTechnician = technicians.find((technician) => technician.uid === block.assignedTechnicianId);
+        const currentTechnician = block.assignedTechnicianId ? techniciansByUid.get(block.assignedTechnicianId) : undefined;
         const technicianLabel = getEnterpriseTechnicianLabel(
           currentTechnician?.name,
           currentTechnician?.email,
@@ -113,4 +134,4 @@ export function EnterpriseGroupedPondGrid({
       })}
     </div>
   );
-}
+});

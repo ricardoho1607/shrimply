@@ -172,20 +172,64 @@ const resolveAllocationCycleId = (
   const lookup = getPondLookup();
   return row.pondCycleId ? lookup.byPondCycleKey.get(row.pondCycleId) : lookup.byId.get(row.pondId);
 };
-export const allocationCycleId = (row: ExpenseAllocationLink, record: AllocatedExpense, ponds: FinancePondRecord[] = []): string | null | undefined =>
-  row.cycleId || record.cycleId || ponds.find(pond => row.pondCycleId ? (pond.pondCycleId || pond.id) === row.pondCycleId : pond.id === row.pondId)?.cycleId;
-export const expenseMatchesCycle = (record: AllocatedExpense, cycleId: string, ponds: FinancePondRecord[] = []): boolean =>
-  cycleId === 'all' || (record.pondAllocations?.length
-    ? record.pondAllocations.some(row => allocationCycleId(row, record, ponds) === cycleId)
-    : (record.cycleId || ponds.find(pond => pond.id === record.pondId)?.cycleId) === cycleId);
+const pondCycleLookupCache = new WeakMap<readonly FinancePondRecord[], PondCycleLookup>();
+
+const getCachedPondCycleLookup = (ponds: readonly FinancePondRecord[]): PondCycleLookup => {
+  const existing = pondCycleLookupCache.get(ponds);
+  if (existing) return existing;
+  const byId = new Map<string, string | null | undefined>();
+  const byPondCycleKey = new Map<string, string | null | undefined>();
+  for (let i = 0; i < ponds.length; i++) {
+    const pond = ponds[i];
+    const pondCycle = pond.cycleId;
+    if (!byId.has(pond.id)) byId.set(pond.id, pondCycle);
+    const runKey = pond.pondCycleId || pond.id;
+    if (!byPondCycleKey.has(runKey)) byPondCycleKey.set(runKey, pondCycle);
+  }
+  const lookup = { byId, byPondCycleKey };
+  pondCycleLookupCache.set(ponds, lookup);
+  return lookup;
+};
+
+export const allocationCycleId = (row: ExpenseAllocationLink, record: AllocatedExpense, ponds: FinancePondRecord[] = []): string | null | undefined => {
+  if (row.cycleId) return row.cycleId;
+  if (record.cycleId) return record.cycleId;
+  if (!ponds.length) return undefined;
+  const lookup = getCachedPondCycleLookup(ponds);
+  return row.pondCycleId ? lookup.byPondCycleKey.get(row.pondCycleId) : lookup.byId.get(row.pondId);
+};
+export const expenseMatchesCycle = (record: AllocatedExpense, cycleId: string, ponds: FinancePondRecord[] = []): boolean => {
+  if (cycleId === 'all') return true;
+  if (record.pondAllocations?.length) {
+    for (let i = 0; i < record.pondAllocations.length; i++) {
+      if (allocationCycleId(record.pondAllocations[i], record, ponds) === cycleId) return true;
+    }
+    return false;
+  }
+  if (record.cycleId) return record.cycleId === cycleId;
+  if (!record.pondId || !ponds.length) return false;
+  return getCachedPondCycleLookup(ponds).byId.get(record.pondId) === cycleId;
+};
 export function expenseAmountForCycle(record: AllocatedExpense, cycleId: string, ponds: FinancePondRecord[] = []): number | null {
   const amount = monetaryValue(record.amount);
   if (amount === null) return null;
   if (cycleId === 'all') return amount;
-  if (!expenseMatchesCycle(record, cycleId, ponds)) return 0;
-  if (!record.pondAllocations?.length) return amount;
+  const allocations = record.pondAllocations;
+  if (!allocations?.length) {
+    return expenseMatchesCycle(record, cycleId, ponds) ? amount : 0;
+  }
+  let matched = false;
+  let total = 0;
+  for (let i = 0; i < allocations.length; i++) {
+    const row = allocations[i];
+    if (allocationCycleId(row, record, ponds) === cycleId) {
+      matched = true;
+      total += Number(row.amount);
+    }
+  }
+  if (!matched) return 0;
   if (!hasValidExpenseAllocations(record)) return record.cycleId === cycleId ? amount : null;
-  return Math.round(record.pondAllocations.filter(row => allocationCycleId(row, record, ponds) === cycleId).reduce((sum, row) => sum + Number(row.amount), 0) * 100) / 100;
+  return Math.round(total * 100) / 100;
 }
 /** A view only: never persist its scoped amount back to the invoice or use it for payments. */
 export function scopeExpenseRecords<T extends AllocatedExpense>(records: T[], cycleId: string, ponds: FinancePondRecord[] = []): (T & { billAmount?: number })[] {

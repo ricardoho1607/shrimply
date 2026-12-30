@@ -35,6 +35,7 @@ export function useWebFinanceView<T extends FinanceRecord, P>(cycle: string, tab
     ? JSON.stringify([uid, companyId, user?.role, user?.permissionOverrides, user?.founderAccessSuspended, company?.ownerId, company?.teamMembers]) : null;
   const type = tab === 'overview' ? 'overview' : tab === 'income' ? 'income' : 'expense';
   const revisions = useWebRevisions(companyId, company as unknown as WebRevisions, Boolean(identity));
+  const revisionsPending = Boolean(revisions?.__revisionsPending);
   const financeRevision = revisions?.webFinanceRevision ?? revisions?.webDataRevision ?? 0;
   const choicesRevision = revisions?.webPondChoicesRevision ?? revisions?.webDataRevision ?? 0;
   const queryKey = JSON.stringify([identity, cycle, type, search]);
@@ -123,11 +124,12 @@ export function useWebFinanceView<T extends FinanceRecord, P>(cycle: string, tab
         setState({ key, view }); setFailure(null);
       }
     });
-    const timer = cached ? undefined : setTimeout(() => { void load(); }, 100);
+    const delay = revisionsPending && financeRevision === 0 && choicesRevision === 0 ? 250 : 100;
+    const timer = cached ? undefined : setTimeout(() => { void load(); }, delay);
     const reconnect = () => { clearWebSessionCache('finance', origin.current); void load(); };
     if (typeof window !== 'undefined') window.addEventListener('online', reconnect);
     return () => { active = false; clearTimeout(timer); if (typeof window !== 'undefined') window.removeEventListener('online', reconnect); };
-  }, [identity, key, load, sessionKey, uid, invalidation]);
+  }, [identity, key, load, sessionKey, uid, invalidation, revisionsPending, financeRevision, choicesRevision]);
   const loadMore = async () => {
     if (!view?.nextCursor || loadingMore) return;
     setLoadingMore(true);

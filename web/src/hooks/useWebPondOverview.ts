@@ -19,6 +19,7 @@ export function useWebPondOverview<T>(enabled = true) {
     ? JSON.stringify([user.uid, company.id, user.role, user.permissionOverrides, user.founderAccessSuspended, company.ownerId, company.teamMembers, company.businessSize, company.timeZone]) : null;
   const scope = useMemo(() => identity ? { identity } : null, [identity]);
   const revisions = useWebRevisions(company?.id, company as unknown as WebRevisions, Boolean(identity));
+  const revisionsPending = Boolean(revisions?.__revisionsPending);
   const revision = revisions?.webPondRevision ?? revisions?.webDataRevision ?? 0;
   const sessionKey = JSON.stringify(["ponds", identity, revision, calendarDay, operationalDay]);
   const [retryNumber, setRetryNumber] = useState(0);
@@ -55,8 +56,12 @@ export function useWebPondOverview<T>(enabled = true) {
     if (cached) void Promise.resolve(cached).then(data => {
       if (active && auth.currentUser?.uid === uid && generation === webSessionGeneration('ponds')) setState({ scope, data, error: null });
     });
-    // Coalesce rapid live revisions, not the first visit to a farm.
-    const delay = requestedScope.current === scope ? 100 : 0;
+    // Wait briefly while the tiny meta/revisions doc arrives on cold load so the
+    // first callable carries the live revision and hits the server pondOverview cache.
+    // Coalesce rapid live revisions, not the first settled visit to a farm.
+    const delay = requestedScope.current === scope
+      ? 100
+      : (revisionsPending && revision === 0 ? 250 : 0);
     const timer = cached ? undefined : setTimeout(() => {
       if (!active || auth.currentUser?.uid !== uid || generation !== webSessionGeneration('ponds')) return;
       requestedScope.current = scope;
@@ -89,7 +94,7 @@ export function useWebPondOverview<T>(enabled = true) {
       });
     }, delay);
     return () => { active = false; clearTimeout(timer); };
-  }, [scope, companyId, uid, sessionKey, retryNumber]);
+  }, [scope, companyId, uid, sessionKey, retryNumber, revisionsPending, revision]);
   useEffect(() => {
     if (!scope || typeof window === 'undefined') return;
     const reconnect = () => { clearWebSessionCache('ponds', origin.current); setRetryNumber(value => value + 1); };

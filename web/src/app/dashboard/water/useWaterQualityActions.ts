@@ -7,13 +7,34 @@ import { getManualLabColumns } from '@/lib/manualLabColumns';
 import { createRecordOnce, prepareSaveData as removeUndefinedFields, updateRecordOnline, uploadSaveFile } from '@/lib/saveData';
 import { doc, runTransaction, serverTimestamp } from 'firebase/firestore';
 import { getFunctions, httpsCallable } from 'firebase/functions';
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useCallback, useDeferredValue, useMemo, useRef, useState } from 'react';
 import { validateLabRow } from "../../../../../functions/shared/labMeasurementContract";
 import { getFarmDateKey } from "../../../../../shared/farmDate";
 import { getManualLabInputUnits, toggleUniqueLabPondRow } from "./labRowState";
 import { normalizeLabRow, denormalizeLabRow } from './labRowConversion';
 import { initializeWaterDraft, isDailyWaterRecord } from "./waterFormState";
 import { LAB_PDF_PENDING_MS, LabPdfUsageType, LabPondResult, LabReport, LabReportType, LabSeverity, Pond, Sampling, getLabReportTypeLabel, hasWaterQualityHistory } from './WaterQualityModel';
+
+const latestWqByPond = new WeakMap<Pond, Sampling | null>();
+
+const getLatestWaterQuality = (pond: Pond): Sampling | null => {
+  if (latestWqByPond.has(pond)) return latestWqByPond.get(pond) ?? null;
+  const samplings = pond.samplings || [];
+  let best: Sampling | null = null;
+  let bestTime = Number.NEGATIVE_INFINITY;
+  for (let i = 0; i < samplings.length; i += 1) {
+    const sampling = samplings[i];
+    if (!hasWaterQualityHistory(sampling)) continue;
+    const time = Date.parse(sampling.date);
+    const sortKey = Number.isFinite(time) ? time : Number.NEGATIVE_INFINITY;
+    if (!best || sortKey > bestTime) {
+      best = sampling;
+      bestTime = sortKey;
+    }
+  }
+  latestWqByPond.set(pond, best);
+  return best;
+};
 
 import type { useWaterQualityState } from './useWaterQualityState';
 type Context = Pick<ReturnType<typeof useWaterQualityState>,
@@ -556,22 +577,25 @@ export function useWaterQualityActions(context: Context) {
     }
   };
 
+  const deferredSearchTerm = useDeferredValue(searchTerm);
   const filteredPonds = useMemo(() => {
-    return accessiblePonds.filter(p => p.pondName.toLowerCase().includes(searchTerm.toLowerCase()));
-  }, [accessiblePonds, searchTerm]);
+    const term = deferredSearchTerm.toLowerCase();
+    return term ? accessiblePonds.filter(p => p.pondName.toLowerCase().includes(term)) : accessiblePonds;
+  }, [accessiblePonds, deferredSearchTerm]);
 
   const filteredLabReports = useMemo(() => {
-    const term = searchTerm.toLowerCase();
+    const term = deferredSearchTerm.toLowerCase();
     return labReports.filter(report => (
       report.status === 'confirmed'
       && (
-        (report.labName || '').toLowerCase().includes(term)
+        !term
+        || (report.labName || '').toLowerCase().includes(term)
         || (report.farmName || '').toLowerCase().includes(term)
         || (report.sampleDate || '').toLowerCase().includes(term)
         || (report.pondResults || []).some(row => (row.pondCode || '').toLowerCase().includes(term))
       )
     ));
-  }, [labReports, searchTerm]);
+  }, [labReports, deferredSearchTerm]);
 
   const groupedLabReports = useMemo(() => {
     const groups = new Map<string, { key: string; label: string; timestamp: number; reports: LabReport[] }>();
@@ -596,32 +620,27 @@ export function useWaterQualityActions(context: Context) {
     return Array.from(groups.values()).sort((a, b) => b.timestamp - a.timestamp);
   }, [company?.timeZone, copy, filteredLabReports]);
 
-  const toggleLabDateGroup = (dateKey: string) => {
+  const toggleLabDateGroup = useCallback((dateKey: string) => {
     setExpandedLabDateKeys((current) =>
       current.includes(dateKey)
         ? current.filter((key) => key !== dateKey)
         : [...current, dateKey]
     );
-  };
+  }, [setExpandedLabDateKeys]);
 
-  const getSeverityStyle = (status?: LabSeverity) => {
+  const getSeverityStyle = useCallback((status?: LabSeverity) => {
     if (status === 'critical') return { label: copy('Critical'), color: '#991b1b', bg: '#fee2e2' };
     if (status === 'warning') return { label: copy('Warning'), color: '#92400e', bg: '#fef3c7' };
     if (status === 'watch') return { label: copy('Watch'), color: '#0F4C75', bg: '#E0F2FE' };
     return { label: copy('Good'), color: '#166534', bg: '#DCFCE7' };
-  };
+  }, [copy]);
 
-  const formatLabValue = (value?: string | number | null, suffix = '') => {
+  const formatLabValue = useCallback((value?: string | number | null, suffix = '') => {
     if (value === undefined || value === null || value === '') return 'N/A';
     return `${value}${suffix}`;
-  };
+  }, []);
 
-  const getLatestWQ = (pond: Pond) => {
-    const logs = (pond.samplings || [])
-      .filter(hasWaterQualityHistory)
-      .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
-    return logs[0] || null;
-  };
+  const getLatestWQ = getLatestWaterQuality;
 
   const labGridColumns = useMemo(() => getManualLabColumns(labForm.reportType).map(column => ({
     ...column,

@@ -29,7 +29,35 @@ function WaterQualityContent() {
       <WaterQualityToolbar {...model} />
 
       {/* Daily Pond Grid */}
-      <WaterQualityOverview {...model} />
+      <WaterQualityOverview
+        loading={model.loading}
+        activeView={model.activeView}
+        enterpriseOwnerView={model.enterpriseOwnerView}
+        filteredPonds={model.filteredPonds}
+        copy={model.copy}
+        company={model.company}
+        today={model.today}
+        setSelectedPondForHistory={model.setSelectedPondForHistory}
+        getLatestWQ={model.getLatestWQ}
+        getSeverityStyle={model.getSeverityStyle}
+        savePending={model.savePending}
+        t={model.t}
+        canEditWater={model.canEditWater}
+        openWaterRecord={model.openWaterRecord}
+        groupedLabReports={model.groupedLabReports}
+        toggleLabDateGroup={model.toggleLabDateGroup}
+        expandedLabDateKeys={model.expandedLabDateKeys}
+        expandedLabReportId={model.expandedLabReportId}
+        accessiblePonds={model.accessiblePonds}
+        setExpandedLabReportId={model.setExpandedLabReportId}
+        canManageLabReports={model.canManageLabReports}
+        openLabReportReview={model.openLabReportReview}
+        handleDeleteLabReport={model.handleDeleteLabReport}
+        downloadingLabReportId={model.downloadingLabReportId}
+        handleDownloadLabReport={model.handleDownloadLabReport}
+        formatLabValue={model.formatLabValue}
+        filteredLabReports={model.filteredLabReports}
+      />
 
       <Suspense fallback={<p role="status">{model.t.common.loading}</p>}>
         {model.selectedPondForHistory && <WaterHistoryDrawer {...model} />}
