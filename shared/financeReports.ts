@@ -10,13 +10,18 @@ export function buildProfitLoss(input: Parameters<typeof buildCogsReport>[0], op
 /** Reuse the ledger and pond totals while editing work in progress. */
 export function prepareProfitLoss(input: Parameters<typeof buildCogsReport>[0]) {
   const cogs = buildCogsReport(input);
+  const pondCycleById = new Map<string, string | null | undefined>();
+  for (let i = 0; i < input.ponds.length; i++) {
+    const pond = input.ponds[i];
+    if (!pondCycleById.has(pond.id)) pondCycleById.set(pond.id, pond.cycleId);
+  }
   const opexBreakdown: Record<string, number> = {};
   const otherExpenseBreakdown: Record<string, number> = {};
   let excludedCapital = 0;
   let missingAmounts = cogs.details.missingCostCount + cogs.details.missingRevenueAmountCount;
   for (const expense of input.expenses) {
     if (expense.voided || !expense.date || !isDateKeyInRange(expense.date, input.startDateKey, input.endDateKey, input.timeZone)) continue;
-    const cycleId = expense.cycleId || input.ponds.find(p => p.id === expense.pondId)?.cycleId;
+    const cycleId = expense.cycleId || (expense.pondId ? pondCycleById.get(expense.pondId) : undefined);
     if (!expenseMatchesCycle(expense, input.cycleScope, input.ponds)) continue;
     const amount = expenseAmountForCycle(expense, input.cycleScope, input.ponds);
     if (amount === null) { missingAmounts++; continue; }
@@ -29,7 +34,7 @@ export function prepareProfitLoss(input: Parameters<typeof buildCogsReport>[0]) 
   }
   const revenueBreakdown: Record<string, number> = {};
   for (const record of input.revenues) {
-    const cycleId = record.cycleId || input.ponds.find(pond => pond.id === record.pondId)?.cycleId;
+    const cycleId = record.cycleId || (record.pondId ? pondCycleById.get(record.pondId) : undefined);
     if (record.voided || !record.date || !isDateKeyInRange(record.date, input.startDateKey, input.endDateKey, input.timeZone) || (input.cycleScope !== 'all' && cycleId !== input.cycleScope)) continue;
     const category = input.normalizeCategory(record.category || 'Uncategorised');
     const amount = monetaryValue(record.amount);

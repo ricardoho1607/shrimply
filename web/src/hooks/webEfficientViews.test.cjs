@@ -418,3 +418,22 @@ test('finance view defaults to Singapore and falls back to Iowa on regional erro
     );
   }
 });
+
+test('pond overview waits briefly while meta/revisions loads on cold start and fires once with the live revision', async t => {
+  const pendingRevisions = {};
+  Object.defineProperty(pendingRevisions, '__revisionsPending', { value: true, enumerable: false });
+  const shared = { revisions: pendingRevisions };
+  const h = harness('useWebPondOverview.ts', 'useWebPondOverview', [true], shared);
+  t.after(h.cleanup);
+  await h.settle(false);
+  assert.deepEqual(h.delays, [250]);
+  assert.equal(h.calls.length, 0);
+
+  // Live meta/revisions arrives before the fallback window expires.
+  shared.revisions = { webPondRevision: 42 };
+  h.rerender();
+  await h.settle();
+  assert.deepEqual(h.delays, [250, 0]);
+  assert.equal(h.calls.length, 1);
+  assert.deepEqual(h.calls[0].data, { companyId: 'farm', revision: 42 });
+});

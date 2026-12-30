@@ -1,4 +1,5 @@
 "use client";
+import { memo, useCallback, useMemo } from 'react';
 import { EnterpriseGroupedPondGrid } from '@/components/EnterpriseDashboard';
 import {
   ChevronDown,
@@ -9,7 +10,9 @@ import {
 } from 'lucide-react';
 import { labMeasurementLabel } from "../../../../../functions/shared/labMeasurementContract";
 import {
-  getEnterprisePondStatus
+  getEnterprisePondStatus,
+  type EnterprisePond,
+  type EnterprisePondRisk,
 } from "../../../../../shared/enterpriseBlocks";
 import { Pond, getLabReportTypeLabel, hasSavedValue } from './WaterQualityModel';
 
@@ -21,6 +24,7 @@ type Props = Pick<WaterQualityViewModel,
   | 'filteredPonds'
   | 'copy'
   | 'company'
+  | 'today'
   | 'setSelectedPondForHistory'
   | 'getLatestWQ'
   | 'getSeverityStyle'
@@ -41,7 +45,24 @@ type Props = Pick<WaterQualityViewModel,
   | 'handleDownloadLabReport'
   | 'formatLabValue'
   | 'filteredLabReports'>;
-export function WaterQualityOverview({ loading, activeView, enterpriseOwnerView, filteredPonds, copy, company, setSelectedPondForHistory, getLatestWQ, getSeverityStyle, savePending, t, canEditWater, openWaterRecord, groupedLabReports, toggleLabDateGroup, expandedLabDateKeys, expandedLabReportId, accessiblePonds, setExpandedLabReportId, canManageLabReports, openLabReportReview, handleDeleteLabReport, downloadingLabReportId, handleDownloadLabReport, formatLabValue, filteredLabReports }: Props) {
+export const WaterQualityOverview = memo(function WaterQualityOverview({ loading, activeView, enterpriseOwnerView, filteredPonds, copy, company, today, setSelectedPondForHistory, getLatestWQ, getSeverityStyle, savePending, t, canEditWater, openWaterRecord, groupedLabReports, toggleLabDateGroup, expandedLabDateKeys, expandedLabReportId, accessiblePonds, setExpandedLabReportId, canManageLabReports, openLabReportReview, handleDeleteLabReport, downloadingLabReportId, handleDownloadLabReport, formatLabValue, filteredLabReports }: Props) {
+  const enterpriseToneCache = useMemo(
+    () => new WeakMap<EnterprisePond, EnterprisePondRisk>(),
+    // Invalidate cached risk tones when farm timezone or operational day changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [company?.timeZone, today],
+  );
+  const getEnterpriseTone = useCallback((pond: EnterprisePond): EnterprisePondRisk => {
+    const cached = enterpriseToneCache.get(pond);
+    if (cached) return cached;
+    const risk = getEnterprisePondStatus(pond, company?.timeZone).risk;
+    enterpriseToneCache.set(pond, risk);
+    return risk;
+  }, [company?.timeZone, enterpriseToneCache]);
+  const handleSelectEnterprisePond = useCallback(
+    (pond: EnterprisePond) => setSelectedPondForHistory(pond as Pond),
+    [setSelectedPondForHistory],
+  );
   return (<>{loading ? (
     <div style={{ display: 'flex', justifyContent: 'center', padding: '100px' }}><Loader2 className="animate-spin" size={40} color="var(--primary)" /></div>
   ) : activeView === 'daily' ? (
@@ -49,8 +70,8 @@ export function WaterQualityOverview({ loading, activeView, enterpriseOwnerView,
       <EnterpriseGroupedPondGrid
         ponds={filteredPonds}
         emptyMessage={copy('No water quality data')}
-        getTone={(pond) => getEnterprisePondStatus(pond, company?.timeZone).risk}
-        onSelect={(pond) => setSelectedPondForHistory(pond as Pond)}
+        getTone={getEnterpriseTone}
+        onSelect={handleSelectEnterprisePond}
       />
     ) : (
       <div className="water-pond-grid">
@@ -394,4 +415,4 @@ export function WaterQualityOverview({ loading, activeView, enterpriseOwnerView,
       )}
     </div>
   )}</>);
-}
+});

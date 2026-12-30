@@ -3,7 +3,6 @@ import {
   addDoc,
   arrayRemove,
   collection,
-  collectionGroup,
   deleteDoc,
   doc,
   getCountFromServer,
@@ -46,12 +45,18 @@ const DAY_MS = 86_400_000;
 const DIRECTORY_CACHE_MS = 30_000;
 let directorySnapshotCache: DirectorySnapshotCache | null = null;
 const accountCache = new Map<string, AccountCacheEntry>();
+const overviewMetricsCache = new Map<7 | 30, { value: PlatformOverviewMetrics; expiresAt: number }>();
+let detailedFarmsCache: { value: DetailedFarm[]; expiresAt: number } | null = null;
+let supportDataCache: { value: SupportOverviewData; expiresAt: number } | null = null;
 const FARM_BUSINESS_SIZES: FarmBusinessSize[] = ['small', 'medium', 'large', 'enterprise'];
 const asText = (value: unknown) => typeof value === 'string' && value.trim() ? value.trim() : '';
 
 export const clearFirestoreAdminCache = () => {
   directorySnapshotCache = null;
   accountCache.clear();
+  overviewMetricsCache.clear();
+  detailedFarmsCache = null;
+  supportDataCache = null;
 };
 
 const normalizeFarmBusinessSize = (value: unknown): FarmBusinessSize => (
@@ -629,31 +634,6 @@ const dayKey = (date: Date) => {
   return `${y}-${m}-${d}`;
 };
 
-const sumAiUsageFromFirestore = async (since: Date) => {
-  try {
-    const snapshot = await getDocs(collectionGroup(db, 'aiUsage'));
-    let total = 0;
-    let period = 0;
-
-    snapshot.forEach((item) => {
-      const data = item.data();
-      const functions = data.functions && typeof data.functions === 'object' ? data.functions as Record<string, unknown> : {};
-      const value = Object.values(functions).reduce<number>((sum, current) => (
-        typeof current === 'number' && Number.isFinite(current) ? sum + current : sum
-      ), 0);
-      total += value;
-
-      const usageDate = toDate(data.updatedAt || data.createdAt || data.date) || new Date(`${data.dateKey || item.id}T00:00:00.000Z`);
-      if (!Number.isNaN(usageDate.getTime()) && usageDate >= since) period += value;
-    });
-
-    return { total, period };
-  } catch (error) {
-    console.warn('Admin overview skipped aiUsage:', error);
-    return { total: 0, period: 0 };
-  }
-};
-
 const withInventoryDeadline = async <T>(read: () => Promise<T>, ms: number): Promise<T | null> => {
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
@@ -686,21 +666,35 @@ const createInventoryCounter = (fromCache: boolean) => {
   };
 };
 
-const sumCompanyAiUsage = async (companyId: string) => {
+const sumAiUsageDocFunctions = (data: Record<string, unknown>): number => {
+  const functions = data.functions && typeof data.functions === 'object' ? data.functions as Record<string, unknown> : {};
+  return Object.values(functions).reduce<number>((sum, current) => (
+    typeof current === 'number' && Number.isFinite(current) ? sum + current : sum
+  ), 0);
+};
+
+const summarizeCompanyAiUsage = async (companyId: string, since?: Date): Promise<{ total: number; period: number }> => {
   try {
     const snapshot = await getDocs(collection(db, 'companies', companyId, 'aiUsage'));
-    return snapshot.docs.reduce((total, item) => {
+    let total = 0;
+    let period = 0;
+    for (const item of snapshot.docs) {
       const data = item.data();
-      const functions = data.functions && typeof data.functions === 'object' ? data.functions as Record<string, unknown> : {};
-      return total + Object.values(functions).reduce<number>((sum, current) => (
-        typeof current === 'number' && Number.isFinite(current) ? sum + current : sum
-      ), 0);
-    }, 0);
+      const value = sumAiUsageDocFunctions(data);
+      total += value;
+      if (since) {
+        const usageDate = toDate(data.updatedAt || data.createdAt || data.date) || new Date(`${data.dateKey || item.id}T00:00:00.000Z`);
+        if (!Number.isNaN(usageDate.getTime()) && usageDate >= since) period += value;
+      }
+    }
+    return { total, period };
   } catch (error) {
     console.warn(`Admin overview skipped companies/${companyId}/aiUsage:`, error);
-    return 0;
+    return { total: 0, period: 0 };
   }
 };
+
+const sumCompanyAiUsage = async (companyId: string) => (await summarizeCompanyAiUsage(companyId)).total;
 
 const countDocsSince = async (collectionName: string, since: Date) => {
   try {
@@ -748,11 +742,19 @@ const createTeamLookup = (usersById: Map<string, Record<string, unknown>>) => {
 };
 
 export const getFirestoreOverviewMetrics = async (periodDays: 7 | 30 = 7): Promise<PlatformOverviewMetrics> => {
+  const cached = overviewMetricsCache.get(periodDays);
+  if (cached && cached.expiresAt > Date.now()) return cached.value;
+
   const since = startOfPeriod(periodDays);
   const [usersSnapshot, companiesSnapshot] = await Promise.all([
     getDocs(collection(db, 'users')),
     getDocs(collection(db, 'companies')),
   ]);
+  directorySnapshotCache = {
+    users: usersSnapshot.docs,
+    companies: companiesSnapshot.docs,
+    expiresAt: Date.now() + DIRECTORY_CACHE_MS,
+  };
 
   const countInventory = createInventoryCounter(usersSnapshot.metadata?.fromCache || companiesSnapshot.metadata?.fromCache);
   const usersById = new Map<string, Record<string, unknown>>();
@@ -794,22 +796,26 @@ export const getFirestoreOverviewMetrics = async (periodDays: 7 | 30 = 7): Promi
   let totalActivePonds = 0;
   let totalInactivePonds = 0;
   let totalActiveCycles = 0;
+  let aiUsageTotal = 0;
+  let aiUsagePeriod = 0;
 
   const companies: CompanyOverviewItem[] = await Promise.all(companiesSnapshot.docs.map(async (companyDoc) => {
     const company = companyDoc.data();
-    const [pondsSnapshot, physicalPondsSnapshot, cyclesSnapshot, feedItemCount, additiveItemCount, aiRequestCount] = await Promise.all([
+    const [pondsSnapshot, physicalPondsSnapshot, cyclesSnapshot, feedItemCount, additiveItemCount, aiSummary] = await Promise.all([
       getDocs(collection(db, 'companies', companyDoc.id, 'ponds')).catch(() => ({ docs: [], size: 0 })),
       getDocs(collection(db, 'companies', companyDoc.id, 'physicalPonds')).catch(() => ({ docs: [], size: 0 })),
       getDocs(collection(db, 'companies', companyDoc.id, 'cycles')).catch(() => ({ docs: [] })),
       countInventory(companyDoc.id, 'feeds'),
       countInventory(companyDoc.id, 'additives'),
-      sumCompanyAiUsage(companyDoc.id),
+      summarizeCompanyAiUsage(companyDoc.id, since),
     ]);
 
     const { pondCount, activePondCount, inactivePondCount } = getCompanyPondCounts(pondsSnapshot.docs, physicalPondsSnapshot.docs);
     totalPonds += pondCount;
     totalActivePonds += activePondCount;
     totalInactivePonds += inactivePondCount;
+    aiUsageTotal += aiSummary.total;
+    aiUsagePeriod += aiSummary.period;
 
     const activeCycleDocs = cyclesSnapshot.docs.filter((cycleDoc) => {
       const cycle = typeof cycleDoc.data === 'function' ? cycleDoc.data() : {};
@@ -840,17 +846,15 @@ export const getFirestoreOverviewMetrics = async (periodDays: 7 | 30 = 7): Promi
       activeCycleCount,
       feedItemCount,
       additiveItemCount,
-      aiRequestCount,
+      aiRequestCount: aiSummary.total,
       createdAt: toIso(company.createdAt),
     };
   }));
 
   companies.sort((a, b) => b.pondCount - a.pondCount || a.companyName.localeCompare(b.companyName));
 
-  const [marketplace, aiUsage] = await Promise.all([
-    countDocsSince('marketplace_listings', since),
-    sumAiUsageFromFirestore(since),
-  ]);
+  const marketplace = await countDocsSince('marketplace_listings', since);
+  const aiUsage = { total: aiUsageTotal, period: aiUsagePeriod };
 
   const newCompanies = companiesSnapshot.docs.filter((companyDoc) => {
     const createdAt = toDate(companyDoc.data().createdAt);
@@ -914,16 +918,21 @@ export const getFirestoreOverviewMetrics = async (periodDays: 7 | 30 = 7): Promi
     }
   });
 
+  const companyNameByOwnerId = new Map<string, string>();
+  for (const company of companies) {
+    if (company.ownerId && !companyNameByOwnerId.has(company.ownerId)) {
+      companyNameByOwnerId.set(company.ownerId, company.companyName);
+    }
+  }
+
   const usersList: AdminDirectoryUser[] = usersSnapshot.docs.map((userDoc) => {
     const user = userDoc.data();
     const joinedAt = toIso(user.joinedDate || user.createdAt);
     const lastActiveAt = toIso(user.lastActive || user.updatedAt || user.joinedDate || user.createdAt);
     const userCompanyId = asText(user.companyId);
-    let farmName = userCompanyId ? companyNamesById.get(userCompanyId) || null : null;
-    if (!farmName) {
-      const ownedCompany = companies.find((c) => c.ownerId === userDoc.id);
-      if (ownedCompany) farmName = ownedCompany.companyName;
-    }
+    const farmName = (userCompanyId ? companyNamesById.get(userCompanyId) : null)
+      || companyNameByOwnerId.get(userDoc.id)
+      || null;
     const email = asText(user.email);
     const name = asText(user.name) || asText(user.displayName) || 'Unnamed user';
     const status = deriveStatus(user.status, lastActiveAt, null);
@@ -945,7 +954,7 @@ export const getFirestoreOverviewMetrics = async (periodDays: 7 | 30 = 7): Promi
     };
   }).sort((a, b) => new Date(b.lastActiveAt || 0).getTime() - new Date(a.lastActiveAt || 0).getTime());
 
-  return {
+  const overview: PlatformOverviewMetrics = {
     generatedAt: new Date().toISOString(),
     periodDays,
     totals: {
@@ -973,6 +982,8 @@ export const getFirestoreOverviewMetrics = async (periodDays: 7 | 30 = 7): Promi
     companies,
     triage: triage.slice(0, 12),
   };
+  overviewMetricsCache.set(periodDays, { value: overview, expiresAt: Date.now() + DIRECTORY_CACHE_MS });
+  return overview;
 };
 
 export const deleteFirestoreUser = async (input: DeleteAdminUserInput): Promise<DeleteAdminUserResult> => {
@@ -1264,10 +1275,17 @@ export const getFirestorePlatformHealth = async (periodDays: number = 7): Promis
 };
 
 export const getFirestoreDetailedFarms = async (): Promise<DetailedFarm[]> => {
+  if (detailedFarmsCache && detailedFarmsCache.expiresAt > Date.now()) return detailedFarmsCache.value;
+
   const [usersSnapshot, companiesSnapshot] = await Promise.all([
     getDocs(collection(db, 'users')),
     getDocs(collection(db, 'companies')),
   ]);
+  directorySnapshotCache = {
+    users: usersSnapshot.docs,
+    companies: companiesSnapshot.docs,
+    expiresAt: Date.now() + DIRECTORY_CACHE_MS,
+  };
 
   const countInventory = createInventoryCounter(usersSnapshot.metadata?.fromCache || companiesSnapshot.metadata?.fromCache);
   const usersById = new Map<string, Record<string, unknown>>();
@@ -1308,12 +1326,26 @@ export const getFirestoreDetailedFarms = async (): Promise<DetailedFarm[]> => {
         let lastSamplingDate: string | null = null;
 
         if (samplings.length > 0) {
-          const sortedSamplings = [...samplings].sort((a, b) => {
-            const dateA = new Date(a.date || a.timestamp || a.createdAt || 0).getTime();
-            const dateB = new Date(b.date || b.timestamp || b.createdAt || 0).getTime();
-            return dateB - dateA;
-          });
-          const validSampling = sortedSamplings.find((s) => Number(s.mbw) > 0) || sortedSamplings[0];
+          let latestWithMbw: Record<string, unknown> | null = null;
+          let latestWithMbwTime = Number.NEGATIVE_INFINITY;
+          let latestAny: Record<string, unknown> | null = null;
+          let latestAnyTime = Number.NEGATIVE_INFINITY;
+          for (let i = 0; i < samplings.length; i += 1) {
+            const sampling = samplings[i];
+            if (!sampling || typeof sampling !== 'object') continue;
+            const rawDate = sampling.date || sampling.timestamp || sampling.createdAt || 0;
+            const parsedTime = new Date(rawDate).getTime();
+            const sortKey = Number.isFinite(parsedTime) ? parsedTime : Number.NEGATIVE_INFINITY;
+            if (!latestAny || sortKey > latestAnyTime) {
+              latestAny = sampling;
+              latestAnyTime = sortKey;
+            }
+            if (Number(sampling.mbw) > 0 && (!latestWithMbw || sortKey > latestWithMbwTime)) {
+              latestWithMbw = sampling;
+              latestWithMbwTime = sortKey;
+            }
+          }
+          const validSampling = latestWithMbw || latestAny;
           if (validSampling) {
             if (Number(validSampling.mbw) > 0) latestMBW = Number(validSampling.mbw);
             if (Number(validSampling.fcr) > 0) latestFCR = Number(validSampling.fcr);
@@ -1389,26 +1421,29 @@ export const getFirestoreDetailedFarms = async (): Promise<DetailedFarm[]> => {
     })
   );
 
-  return detailedFarms.sort((a, b) => b.pondCount - a.pondCount || a.companyName.localeCompare(b.companyName));
+  const sortedFarms = detailedFarms.sort((a, b) => b.pondCount - a.pondCount || a.companyName.localeCompare(b.companyName));
+  detailedFarmsCache = { value: sortedFarms, expiresAt: Date.now() + DIRECTORY_CACHE_MS };
+  return sortedFarms;
 };
 
 export const getFirestoreSupportData = async (): Promise<SupportOverviewData> => {
-  const [joinSnap, testerSnap, diseaseSnap, companiesSnap, usersSnap] = await Promise.all([
+  if (supportDataCache && supportDataCache.expiresAt > Date.now()) return supportDataCache.value;
+
+  const [joinSnap, testerSnap, diseaseSnap, directory] = await Promise.all([
     getDocs(collection(db, 'joinRequests')).catch(() => ({ docs: [] })),
     getDocs(collection(db, 'testerRequests')).catch(() => ({ docs: [] })),
     getDocs(collection(db, 'diseaseReports')).catch(() => ({ docs: [] })),
-    getDocs(collection(db, 'companies')).catch(() => ({ docs: [] })),
-    getDocs(collection(db, 'users')).catch(() => ({ docs: [] })),
+    readDirectorySnapshots().catch(() => ({ users: [], companies: [], expiresAt: 0 })),
   ]);
 
   const companyNames = new Map<string, string>();
-  companiesSnap.docs.forEach((d) => {
+  directory.companies.forEach((d) => {
     const data = d.data();
     companyNames.set(d.id, data.companyName || data.businessName || d.id);
   });
 
   const usersMap = new Map<string, Record<string, unknown>>();
-  usersSnap.docs.forEach((d) => {
+  directory.users.forEach((d) => {
     usersMap.set(d.id, d.data());
   });
 
@@ -1477,7 +1512,7 @@ export const getFirestoreSupportData = async (): Promise<SupportOverviewData> =>
     testerRequests.filter((r) => ['approved', 'invited'].includes(r.status.toLowerCase())).length +
     diseaseReports.filter((r) => r.status === 'resolved').length;
 
-  return {
+  const supportData: SupportOverviewData = {
     joinRequests,
     testerRequests,
     diseaseReports,
@@ -1488,6 +1523,8 @@ export const getFirestoreSupportData = async (): Promise<SupportOverviewData> =>
       totalResolved,
     },
   };
+  supportDataCache = { value: supportData, expiresAt: Date.now() + DIRECTORY_CACHE_MS };
+  return supportData;
 };
 
 export const updateFirestoreTesterStatus = async (requestId: string, status: string): Promise<boolean> => {
@@ -1497,6 +1534,7 @@ export const updateFirestoreTesterStatus = async (requestId: string, status: str
       status,
       updatedAt: new Date().toISOString(),
     });
+    supportDataCache = null;
 
     await addDoc(collection(db, 'adminAuditEvents'), {
       actorId: auth.currentUser?.uid || 'admin',
@@ -1522,6 +1560,7 @@ export const resolveFirestoreDiseaseReport = async (reportId: string, resolution
       resolutionNote: resolutionNote || 'Marked as resolved by platform owner',
       resolvedAt: new Date().toISOString(),
     });
+    supportDataCache = null;
 
     await addDoc(collection(db, 'adminAuditEvents'), {
       actorId: auth.currentUser?.uid || 'admin',
