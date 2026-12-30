@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from 'react';
-import type { OrsonInlineChartSpec } from '../../../../orson/chatCharts';
+import { useMemo, useState } from 'react';
+import { buildOrsonInlineCharts, type OrsonInlineChartSpec } from '../../../../orson/chatCharts';
 
 const WIDTH = 340;
 const HEIGHT = 112;
@@ -9,14 +9,39 @@ const PAD_X = 16;
 const PAD_Y = 14;
 
 export default function OrsonInlineCharts({
-  charts,
+  charts: providedCharts,
+  ponds,
+  pondId,
+  messageText,
+  promptText,
+  hasOperations,
+  timeZone,
   language,
 }: {
-  charts: OrsonInlineChartSpec[];
+  charts?: OrsonInlineChartSpec[];
+  ponds?: Record<string, any>[];
+  pondId?: string;
+  messageText?: string;
+  promptText?: string;
+  hasOperations?: boolean;
+  timeZone?: string;
   language: string;
 }) {
   const [activeIndex, setActiveIndex] = useState(0);
   const [selectedPointIndex, setSelectedPointIndex] = useState<number | null>(null);
+  const charts = useMemo(() => {
+    if (providedCharts) return providedCharts;
+    if (!ponds?.length || !messageText) return [];
+    return buildOrsonInlineCharts({
+      ponds,
+      pondId,
+      messageText,
+      promptText,
+      hasOperations,
+      language,
+      timeZone,
+    });
+  }, [providedCharts, ponds, pondId, messageText, promptText, hasOperations, language, timeZone]);
   if (!charts.length) return null;
 
   const isId = language === 'id';

@@ -1,10 +1,12 @@
 "use client";
 
+import { useMemo } from 'react';
 import { Check, CheckCircle2, ClipboardCheck, X } from 'lucide-react';
-import type { MorningRoundItem, MorningRoundsSummary } from '../../../../orson/morningRounds';
+import { buildMorningRounds, type MorningRoundItem } from '../../../../orson/morningRounds';
 
 export default function MorningRoundsPanel({
-  summary,
+  ponds,
+  timeZone,
   checkedIds,
   language,
   onToggleChecked,
@@ -12,14 +14,19 @@ export default function MorningRoundsPanel({
   onLogMorning,
   onClose,
 }: {
-  summary: MorningRoundsSummary;
+  ponds: Record<string, any>[];
+  timeZone?: string;
   checkedIds: Set<string>;
   language: string;
-  onToggleChecked: (pondId: string) => void;
+  onToggleChecked: (pondId: string, dateKey: string) => void;
   onInspectPond: (item: MorningRoundItem) => void;
-  onLogMorning: (item: MorningRoundItem) => void;
+  onLogMorning: (item: MorningRoundItem, dateKey: string) => void;
   onClose: () => void;
 }) {
+  const summary = useMemo(
+    () => buildMorningRounds(ponds, { timeZone, language }),
+    [ponds, timeZone, language],
+  );
   const isId = language === 'id';
   const checkedCount = summary.items.filter((i) => checkedIds.has(i.pondId)).length;
 
@@ -71,7 +78,7 @@ export default function MorningRoundsPanel({
                     type="button"
                     className={`orson-round-check${checked ? ' is-checked' : ''}`}
                     aria-pressed={checked}
-                    onClick={() => onToggleChecked(item.pondId)}
+                    onClick={() => onToggleChecked(item.pondId, summary.dateKey)}
                   >
                     {checked ? <CheckCircle2 size={15} aria-hidden="true" /> : <Check size={14} aria-hidden="true" />}
                     <span>{checked ? (isId ? 'Sudah dicek' : 'Checked') : (isId ? 'Tandai dicek' : 'Mark checked')}</span>
@@ -82,7 +89,7 @@ export default function MorningRoundsPanel({
                   <button type="button" className="orson-round-btn is-primary" onClick={() => onInspectPond(item)}>
                     <span>{isId ? 'Tanya Orson' : 'Ask Orson'}</span>
                   </button>
-                  <button type="button" className="orson-round-btn" onClick={() => onLogMorning(item)}>
+                  <button type="button" className="orson-round-btn" onClick={() => onLogMorning(item, summary.dateKey)}>
                     <span>{isId ? 'Catat pagi' : 'Log morning'}</span>
                   </button>
                 </div>

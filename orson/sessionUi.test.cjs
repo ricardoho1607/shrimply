@@ -137,6 +137,10 @@ const setup = (kind = 'web', farm = {}, upload) => {
     if (name === '@/hooks/useDashboardCopy') return { useDashboardCopy: () => value => value };
     if (name === '@/hooks/useDashboardData') return { useCompanyCycles: () => ({ data: [], loading: false, error: null }) };
     if (name === 'next/link') return { __esModule: true, default: 'a' };
+    if (name === 'next/dynamic') return { __esModule: true, default: (loader) => {
+      const match = String(loader).match(/(?:import|require)\(['"]([^'"]+)['"]\)/);
+      return match ? match[1] : 'DynamicComponent';
+    } };
     if (name === '@/lib/appDialogs') return { confirmAppAction: async () => true, showAppAlert() {} };
     if (name === '@/lib/firebase') return { auth, db: {} };
     if (name === '@/lib/regionalCallable') return { callRegionalCallable: async () => ({ data: {} }) };

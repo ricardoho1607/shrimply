@@ -2,6 +2,7 @@
 import { confirmAppAction } from '@/lib/appDialogs';
 
 import { memo, useState, useRef, useEffect, useCallback, useMemo } from 'react';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import {
   Activity,
@@ -29,21 +30,16 @@ import { collection, onSnapshot } from 'firebase/firestore';
 import { app, auth, db } from '@/lib/firebase';
 import { callRegionalCallable } from '@/lib/regionalCallable';
 import { getFunctions, httpsCallable } from 'firebase/functions';
-import AgentCards from '@/components/orson/AgentCards';
-import AgentInputTools from '@/components/orson/AgentInputTools';
-import OrsonInlineCharts from '@/components/orson/OrsonInlineCharts';
-import MorningRoundsPanel from '@/components/orson/MorningRoundsPanel';
-import MorningWaterCard, { type MorningEntryTarget } from '@/components/orson/MorningWaterCard';
-import { buildOrsonInlineCharts } from '../../../../../orson/chatCharts';
-import {
-  buildMorningRounds,
-  formatMorningWaterSavedSummary,
-  parseCheckedPondIds,
-  roundsCheckedStorageKey,
-  shouldAutoConfirmMorningWater,
-  type MorningRoundItem,
-} from '../../../../../orson/morningRounds';
+import type { MorningRoundItem } from '../../../../../orson/morningRounds';
+import type { MorningEntryTarget } from '@/components/orson/MorningWaterCard';
 import type { OrsonCommand } from '../../../../../shared/orsonAgentContract';
+import { getFarmDateKey } from '../../../../../shared/farmDate';
+
+const AgentCards = dynamic(() => import('@/components/orson/AgentCards'), { ssr: false });
+const AgentInputTools = dynamic(() => import('@/components/orson/AgentInputTools'), { ssr: false });
+const OrsonInlineCharts = dynamic(() => import('@/components/orson/OrsonInlineCharts'), { ssr: false });
+const MorningRoundsPanel = dynamic(() => import('@/components/orson/MorningRoundsPanel'), { ssr: false });
+const MorningWaterCard = dynamic(() => import('@/components/orson/MorningWaterCard'), { ssr: false });
 import {
   getPhotoCategoryMeta,
   isAllowedTriageImage,
@@ -389,22 +385,25 @@ function OrsonChat({ identity, companyId, uid }: { identity: string; companyId: 
     });
   }, [canUseOrson, companyId, identity, uid]);
 
-  const morningRounds = useMemo(
-    () => buildMorningRounds(ponds, { timeZone: company?.timeZone, language: currentLanguage }),
-    [company?.timeZone, currentLanguage, ponds],
-  );
+  const todayDateKey = useMemo(() => getFarmDateKey(new Date(), company?.timeZone), [company?.timeZone]);
 
   useEffect(() => {
     const store = getPersistentWebStorage();
     if (!store) return;
-    setCheckedRoundPonds(parseCheckedPondIds(store.getItem(roundsCheckedStorageKey(identity, morningRounds.dateKey))));
-  }, [identity, morningRounds.dateKey]);
+    try {
+      const raw = store.getItem(`orson_rounds_checked_v1:${identity}:${todayDateKey}`);
+      const parsed = raw ? JSON.parse(raw) : [];
+      setCheckedRoundPonds(Array.isArray(parsed) ? parsed.filter((id): id is string => typeof id === 'string') : []);
+    } catch {
+      setCheckedRoundPonds([]);
+    }
+  }, [identity, todayDateKey]);
 
-  const toggleRoundChecked = (pondId: string) => {
+  const toggleRoundChecked = (pondId: string, dateKey = todayDateKey) => {
     setCheckedRoundPonds((prev) => {
       const next = prev.includes(pondId) ? prev.filter((id) => id !== pondId) : [...prev, pondId];
       try {
-        getPersistentWebStorage()?.setItem(roundsCheckedStorageKey(identity, morningRounds.dateKey), JSON.stringify(next));
+        getPersistentWebStorage()?.setItem(`orson_rounds_checked_v1:${identity}:${dateKey}`, JSON.stringify(next));
       } catch {
         // Ignore storage errors.
       }
@@ -412,12 +411,12 @@ function OrsonChat({ identity, companyId, uid }: { identity: string; companyId: 
     });
   };
 
-  const markRoundChecked = (pondId: string) => {
+  const markRoundChecked = (pondId: string, dateKey = todayDateKey) => {
     setCheckedRoundPonds((prev) => {
       if (prev.includes(pondId)) return prev;
       const next = [...prev, pondId];
       try {
-        getPersistentWebStorage()?.setItem(roundsCheckedStorageKey(identity, morningRounds.dateKey), JSON.stringify(next));
+        getPersistentWebStorage()?.setItem(`orson_rounds_checked_v1:${identity}:${dateKey}`, JSON.stringify(next));
       } catch {
         // Ignore storage errors.
       }
@@ -856,6 +855,7 @@ function OrsonChat({ identity, companyId, uid }: { identity: string; companyId: 
       );
       return;
     }
+    const { shouldAutoConfirmMorningWater, formatMorningWaterSavedSummary } = await import('../../../../../orson/morningRounds');
     if (shouldAutoConfirmMorningWater(prepared)) {
       const rowId = prepared.rows[0].command.id;
       const confirmed = await agent.confirm(prepared, [rowId]);
@@ -866,7 +866,7 @@ function OrsonChat({ identity, companyId, uid }: { identity: string; companyId: 
           command.values,
           currentLanguage,
         );
-        markRoundChecked(morningEntryTarget.pondId);
+        markRoundChecked(morningEntryTarget.pondId, morningEntryTarget.dateKey);
         agent.dismiss(confirmed.id);
         setMorningEntryTarget(null);
         followTranscript.current = true;
@@ -959,11 +959,6 @@ function OrsonChat({ identity, companyId, uid }: { identity: string; companyId: 
             >
               <ClipboardCheck size={16} aria-hidden="true" />
               <span>{copy('Morning rounds')}</span>
-              {(morningRounds.counts.red + morningRounds.counts.amber) > 0 && (
-                <span className={`orson-thread-count${morningRounds.counts.red > 0 ? ' is-alert' : ''}`}>
-                  {morningRounds.counts.red + morningRounds.counts.amber}
-                </span>
-              )}
             </button>
             <span className="orson-sync-pill" title={syncState === 'synced' ? copy('Synced across devices') : copy('Saved on this device')}>
               <Cloud size={13} aria-hidden="true" />
@@ -1053,7 +1048,8 @@ function OrsonChat({ identity, companyId, uid }: { identity: string; companyId: 
           <section className="orson-chat-card" aria-label={copy('Aquaculture assistant')}>
             {roundsOpen && (
               <MorningRoundsPanel
-                summary={morningRounds}
+                ponds={ponds}
+                timeZone={company?.timeZone}
                 checkedIds={new Set(checkedRoundPonds)}
                 language={currentLanguage}
                 onToggleChecked={toggleRoundChecked}
@@ -1063,7 +1059,7 @@ function OrsonChat({ identity, companyId, uid }: { identity: string; companyId: 
                   setRoundsOpen(false);
                   void handleSend(item.inspectPrompt);
                 }}
-                onLogMorning={(item: MorningRoundItem) => {
+                onLogMorning={(item: MorningRoundItem, dateKey: string) => {
                   setSelectedPondId(item.pondId);
                   setSelectedCycleId('');
                   setRoundsOpen(false);
@@ -1071,7 +1067,7 @@ function OrsonChat({ identity, companyId, uid }: { identity: string; companyId: 
                   setMorningEntryTarget({
                     pondId: item.pondId,
                     pondName: item.pondName,
-                    dateKey: morningRounds.dateKey,
+                    dateKey,
                   });
                   followTranscript.current = true;
                 }}
@@ -1102,17 +1098,6 @@ function OrsonChat({ identity, companyId, uid }: { identity: string; companyId: 
               {messages.map((msg, msgIndex) => {
                 const isCompleteAi = msg.type === 'ai' && streamingReplyId !== msg.id && !msg.retryPrompt && Boolean(msg.message.trim());
                 const prevUserPrompt = msgIndex > 0 && messages[msgIndex - 1]?.type === 'user' ? messages[msgIndex - 1].message : undefined;
-                const inlineCharts = isCompleteAi
-                  ? buildOrsonInlineCharts({
-                      ponds,
-                      pondId: msg.pondId || selectedPondId || undefined,
-                      messageText: msg.message,
-                      promptText: prevUserPrompt,
-                      hasOperations: Boolean(msg.operationIds?.length),
-                      language: currentLanguage,
-                      timeZone: company?.timeZone,
-                    })
-                  : [];
                 return (
                   <div key={msg.id} data-orson-message className={`orson-message-row ${msg.type === 'user' ? 'is-user' : 'is-ai'} ${msg.operationIds?.length ? 'has-operation' : ''}`}>
                     <div className="orson-message-stack">
@@ -1130,8 +1115,16 @@ function OrsonChat({ identity, companyId, uid }: { identity: string; companyId: 
                       {msg.type === 'ai' && msg.photoNotice && (
                         <p className="orson-photo-notice">{msg.photoNotice}</p>
                       )}
-                      {inlineCharts.length > 0 && (
-                        <OrsonInlineCharts charts={inlineCharts} language={currentLanguage} />
+                      {isCompleteAi && ponds.length > 0 && (
+                        <OrsonInlineCharts
+                          ponds={ponds}
+                          pondId={msg.pondId || selectedPondId || undefined}
+                          messageText={msg.message}
+                          promptText={prevUserPrompt}
+                          hasOperations={Boolean(msg.operationIds?.length)}
+                          timeZone={company?.timeZone}
+                          language={currentLanguage}
+                        />
                       )}
                       {msg.type === 'ai' && !!msg.operationIds?.length && <AgentCards agent={agent} operationIds={msg.operationIds} showStatus={false} />}
                       {msg.savedRecords && streamingReplyId !== msg.id && (
