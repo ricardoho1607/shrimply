@@ -1999,6 +1999,21 @@ showAllLowStock: '显示全部',
     dataQualityWarning: '部分预测数据不完整。请在决策前检查记录。',
     financeLoadWarning: '无法加载一般费用。使用结果前请先核对。',
   },
+  appUpdate: {
+    title: 'Shrimply 新版本已就绪',
+    storeMessage: '我们让 Shrimply 更安全、更快速。请立即更新以继续使用。',
+    otaMessage: 'Shrimply 已有新版本可用。点击下方按钮立即下载并重启应用。',
+    updateButton: '更新 Shrimply',
+    retryButton: '重试',
+    closeButton: '关闭',
+    otaFailed: '无法下载更新。请检查网络连接后重试。',
+    checkActionTitle: '检查更新',
+    checkActionSubtitle: '查看是否有新版本可用',
+    checkingSubtitle: '正在检查更新...',
+    upToDateTitle: 'Shrimply 已是最新版本',
+    upToDateMessage: '您当前使用的已是最新版本的 Shrimply。',
+    unavailableMessage: '自动检查更新仅适用于已安装的 Android 应用。',
+  },
 };
 
 export type Translations = typeof zh;

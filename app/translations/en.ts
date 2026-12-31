@@ -2023,6 +2023,21 @@ roleSelection: {
     dataQualityWarning: 'Some projection inputs are incomplete. Review the recorded data before deciding.',
     financeLoadWarning: 'General expenses could not be loaded. Review the result before using it.',
   },
+  appUpdate: {
+    title: 'A better Shrimply is ready',
+    storeMessage: 'We’re making Shrimply safer, faster, and better for you. Please update now to continue.',
+    otaMessage: 'A new version of Shrimply is available. Tap below to download and restart the app now.',
+    updateButton: 'Update Shrimply',
+    retryButton: 'Try again',
+    closeButton: 'Close',
+    otaFailed: 'Could not download the update. Check your internet connection and try again.',
+    checkActionTitle: 'Check for updates',
+    checkActionSubtitle: 'See if a newer app version is ready',
+    checkingSubtitle: 'Checking for updates...',
+    upToDateTitle: 'Shrimply is up to date',
+    upToDateMessage: 'You are already using the latest version of Shrimply.',
+    unavailableMessage: 'Automatic update checks are only available in the installed Android app.',
+  },
 };
 
 export type Translations = typeof en;

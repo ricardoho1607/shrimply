@@ -2000,6 +2000,21 @@ buyerSetup: {
     dataQualityWarning: 'Sebagian data proyeksi belum lengkap. Tinjau data tercatat sebelum mengambil keputusan.',
     financeLoadWarning: 'Beban umum tidak dapat dimuat. Tinjau hasil sebelum digunakan.',
   },
+  appUpdate: {
+    title: 'Versi baru Shrimply tersedia',
+    storeMessage: 'Shrimply kini lebih aman, cepat, dan baik untuk Anda. Perbarui aplikasi sekarang untuk melanjutkan.',
+    otaMessage: 'Versi baru Shrimply sudah tersedia. Ketuk tombol di bawah untuk mengunduh dan memulai ulang aplikasi.',
+    updateButton: 'Perbarui Shrimply',
+    retryButton: 'Coba lagi',
+    closeButton: 'Tutup',
+    otaFailed: 'Pembaruan gagal diunduh. Periksa koneksi internet Anda lalu coba lagi.',
+    checkActionTitle: 'Cek pembaruan',
+    checkActionSubtitle: 'Periksa apakah versi aplikasi baru tersedia',
+    checkingSubtitle: 'Memeriksa pembaruan...',
+    upToDateTitle: 'Shrimply sudah versi terbaru',
+    upToDateMessage: 'Anda sudah menggunakan versi terbaru aplikasi Shrimply.',
+    unavailableMessage: 'Pengecekan pembaruan otomatis hanya tersedia di aplikasi Android terpasang.',
+  },
 };
 
 export type Translations = typeof id;

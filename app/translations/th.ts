@@ -1868,6 +1868,21 @@ common: {
     dataQualityWarning: 'ข้อมูลบางส่วนของการคาดการณ์ยังไม่ครบ โปรดตรวจสอบข้อมูลก่อนตัดสินใจ',
     financeLoadWarning: 'ไม่สามารถโหลดค่าใช้จ่ายทั่วไปได้ โปรดตรวจสอบผลลัพธ์ก่อนใช้งาน',
   },
+  appUpdate: {
+    title: 'มีเวอร์ชันใหม่ของ Shrimply แล้ว',
+    storeMessage: 'เราพัฒนา Shrimply ให้ปลอดภัยและเร็วขึ้น โปรดอัปเดตตอนนี้เพื่อใช้งานต่อ',
+    otaMessage: 'มีเวอร์ชันใหม่ของ Shrimply พร้อมใช้งาน แตะปุ่มด้านล่างเพื่อดาวน์โหลดและเริ่มแอปใหม่',
+    updateButton: 'อัปเดต Shrimply',
+    retryButton: 'ลองอีกครั้ง',
+    closeButton: 'ปิด',
+    otaFailed: 'ไม่สามารถดาวน์โหลดอัปเดตได้ โปรดตรวจสอบอินเทอร์เน็ตแล้วลองอีกครั้ง',
+    checkActionTitle: 'ตรวจสอบอัปเดต',
+    checkActionSubtitle: 'ดูว่ามีเวอร์ชันใหม่พร้อมใช้งานหรือไม่',
+    checkingSubtitle: 'กำลังตรวจสอบอัปเดต...',
+    upToDateTitle: 'Shrimply เป็นเวอร์ชันล่าสุดแล้ว',
+    upToDateMessage: 'คุณกำลังใช้งาน Shrimply เวอร์ชันล่าสุดอยู่แล้ว',
+    unavailableMessage: 'การตรวจสอบอัปเดตอัตโนมัติใช้ได้เฉพาะบนแอป Android ที่ติดตั้งไว้',
+  },
 };
 
 export type Translations = typeof th;

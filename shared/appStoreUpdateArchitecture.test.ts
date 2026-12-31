@@ -25,3 +25,18 @@ test('shows mandatory custom copy and opens the Shrimply Google Play listing', (
   assert.match(manager, /market:\/\/details\?id=/);
   assert.match(rootLayout, /<StartupUpdateManager \/>/);
 });
+
+test('shows an in-app popup for OTA updates with timeout, Sentry logging, foreground re-check, and manual check', () => {
+  const manager = readSource('app/components/StartupUpdateManager.tsx');
+  const helpSupport = readSource('app/help-support.tsx');
+
+  assert.match(manager, /STORE_CHECK_TIMEOUT_MS/);
+  assert.match(manager, /setPromptKind\('ota'\)/);
+  assert.match(manager, /Updates\.fetchUpdateAsync\(\)/);
+  assert.match(manager, /Updates\.reloadAsync\(\)/);
+  assert.match(manager, /Sentry\.captureException/);
+  assert.match(manager, /AppState\.addEventListener\('change'/);
+  assert.match(manager, /registerManualAppUpdateChecker/);
+  assert.match(helpSupport, /requestManualAppUpdateCheck/);
+  assert.match(helpSupport, /formatAppUpdateBuildLabel/);
+});

@@ -1864,6 +1864,21 @@ common: {
     dataQualityWarning: 'Một số dữ liệu dự phóng chưa đầy đủ. Hãy kiểm tra dữ liệu trước khi quyết định.',
     financeLoadWarning: 'Không thể tải chi phí chung. Hãy kiểm tra kết quả trước khi sử dụng.',
   },
+  appUpdate: {
+    title: 'Đã có phiên bản Shrimply mới',
+    storeMessage: 'Shrimply nay an toàn và nhanh hơn. Hãy cập nhật ngay để tiếp tục sử dụng.',
+    otaMessage: 'Đã có phiên bản mới của Shrimply. Nhấn nút bên dưới để tải về và khởi động lại ứng dụng.',
+    updateButton: 'Cập nhật Shrimply',
+    retryButton: 'Thử lại',
+    closeButton: 'Đóng',
+    otaFailed: 'Không thể tải bản cập nhật. Hãy kiểm tra kết nối mạng rồi thử lại.',
+    checkActionTitle: 'Kiểm tra cập nhật',
+    checkActionSubtitle: 'Xem đã có phiên bản mới hay chưa',
+    checkingSubtitle: 'Đang kiểm tra cập nhật...',
+    upToDateTitle: 'Shrimply đã là bản mới nhất',
+    upToDateMessage: 'Bạn đang sử dụng phiên bản Shrimply mới nhất.',
+    unavailableMessage: 'Tính năng kiểm tra cập nhật tự động chỉ khả dụng trên ứng dụng Android đã cài đặt.',
+  },
 };
 
 export type Translations = typeof vi;

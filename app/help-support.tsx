@@ -1,14 +1,16 @@
 import { FARM_HEADER_OVERLAP, farmEdgeStyles } from './components/FarmEdgeGradient';
 import { AppAlert as Alert } from '../components/alerts/appAlert';
 import Constants from 'expo-constants';
+import * as Updates from 'expo-updates';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { Linking, Platform, ScrollView, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Linking, Platform, ScrollView, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { farmSurfaceColors } from '../constants/Colors';
+import { formatAppUpdateBuildLabel, requestManualAppUpdateCheck } from '../shared/appUpdateCheck';
 import FarmPageHeader, { farmPageStyles } from './components/FarmPageHeader';
 import ShrimpIcon from './components/icons/ShrimpIcon';
 
@@ -129,8 +131,12 @@ export default function HelpSupportPage() {
   const { t } = useLanguage();
   const [searchQuery, setSearchQuery] = useState('');
   const [expandedTopic, setExpandedTopic] = useState<string | null>('getting-started');
+  const [checkingUpdate, setCheckingUpdate] = useState(false);
 
   const version = Constants.expoConfig?.version || '3.2.0';
+  const updateBuildLabel = formatAppUpdateBuildLabel(Updates.updateId, Updates.isEmbeddedLaunch);
+  const configRuntime = Constants.expoConfig?.android?.runtimeVersion;
+  const runtimeVersion = Updates.runtimeVersion || (typeof configRuntime === 'string' ? configRuntime : '');
   const companyName = company?.companyName?.trim() || 'Farm workspace';
   const userName = user?.name?.trim() || user?.email?.split('@')[0] || 'Shrimply user';
 
@@ -148,7 +154,8 @@ export default function HelpSupportPage() {
       `Account: ${user?.email || 'Not available'}\n`,
       `Workspace: ${companyName}\n`,
       `Role: ${formatRole(user?.role)}\n`,
-      `App version: ${version}\n`,
+      `App version: ${version} (${updateBuildLabel})\n`,
+      ...(runtimeVersion ? [`Runtime: ${runtimeVersion}\n`] : []),
     ].join('');
     const emailUrl = `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
 
@@ -174,6 +181,35 @@ export default function HelpSupportPage() {
       return;
     }
     void openSupportEmail(id === 'report' ? 'problem' : 'support');
+  };
+
+  const handleCheckForUpdates = async () => {
+    if (checkingUpdate) return;
+    setCheckingUpdate(true);
+    try {
+      const result = await requestManualAppUpdateCheck();
+      if (result.status === 'store' || result.status === 'ota') return;
+      if (result.status === 'up-to-date') {
+        Alert.alert(
+          t.appUpdate?.upToDateTitle || 'Shrimply is up to date',
+          t.appUpdate?.upToDateMessage || 'You are already using the latest version of Shrimply.',
+        );
+        return;
+      }
+      if (result.status === 'unavailable') {
+        Alert.alert(
+          t.appUpdate?.checkActionTitle || 'Check for updates',
+          t.appUpdate?.unavailableMessage || 'Automatic update checks are only available in the installed Android app.',
+        );
+        return;
+      }
+      Alert.alert(
+        t.appUpdate?.checkActionTitle || 'Check for updates',
+        result.message || t.appUpdate?.otaFailed || 'Could not download the update. Check your internet connection and try again.',
+      );
+    } finally {
+      setCheckingUpdate(false);
+    }
   };
 
   return (
@@ -312,9 +348,35 @@ export default function HelpSupportPage() {
             </View>
             <View style={styles.workspaceRow}>
               <Text style={styles.workspaceLabel}>App version</Text>
-              <Text style={styles.workspaceValue}>{version}</Text>
+              <Text style={styles.workspaceValue}>{version} ({updateBuildLabel})</Text>
             </View>
+            {runtimeVersion ? (
+              <View style={styles.workspaceRow}>
+                <Text style={styles.workspaceLabel}>Runtime</Text>
+                <Text style={styles.workspaceValue} numberOfLines={1}>{runtimeVersion}</Text>
+              </View>
+            ) : null}
           </View>
+          {Platform.OS === 'android' ? (
+            <TouchableOpacity
+              style={styles.updateCheckButton}
+              onPress={() => void handleCheckForUpdates()}
+              disabled={checkingUpdate}
+              accessibilityRole="button"
+              accessibilityLabel={t.appUpdate?.checkActionTitle || 'Check for updates'}
+            >
+              {checkingUpdate ? (
+                <ActivityIndicator size="small" color={farmSurfaceColors.primary} />
+              ) : (
+                <Ionicons name="refresh-outline" size={17} color={farmSurfaceColors.primary} />
+              )}
+              <Text style={styles.updateCheckButtonText}>
+                {checkingUpdate
+                  ? (t.appUpdate?.checkingSubtitle || 'Checking for updates...')
+                  : (t.appUpdate?.checkActionTitle || 'Check for updates')}
+              </Text>
+            </TouchableOpacity>
+          ) : null}
         </View>
 
         <View style={styles.supportCard}>
@@ -381,6 +443,8 @@ const styles = StyleSheet.create({
   workspaceRow: { minHeight: 35, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   workspaceLabel: { color: farmSurfaceColors.secondaryText, fontSize: 12 },
   workspaceValue: { flex: 1, color: farmSurfaceColors.text, fontSize: 12, fontWeight: '700', textAlign: 'right' },
+  updateCheckButton: { ...farmPageStyles.secondaryButton, marginTop: 12, minHeight: 42, flexDirection: 'row', gap: 8, backgroundColor: farmSurfaceColors.inset },
+  updateCheckButtonText: { ...farmPageStyles.secondaryButtonText, color: farmSurfaceColors.primary, fontSize: 13, fontWeight: '800' },
   supportCard: { ...farmPageStyles.card, padding: 20, alignItems: 'center' },
   supportIcon: { width: 48, height: 48, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: farmSurfaceColors.inset },
   supportTitle: { color: farmSurfaceColors.text, fontSize: 18, fontWeight: '800', marginTop: 12 },
