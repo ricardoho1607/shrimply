@@ -3,7 +3,7 @@ import { getUsageReturnCost } from '../../shared/financeIntegrity';
 import type { SupplierReturnRecord } from '../../shared/financeSync';
 import { removeAdditiveUsage } from '../../shared/additiveUsageRemoval';
 import { create } from 'zustand';
-import { collection, doc, query, where, onSnapshot, Timestamp } from 'firebase/firestore';
+import { collection, doc, query, where, onSnapshot, runTransaction, serverTimestamp, Timestamp } from 'firebase/firestore';
 import { auth, db } from '../../config/firebase';
 import NotificationService from '../services/notificationService';
 import { invalidateOfflineMutationsCache } from '../services/firebaseSync/useSyncListeners';
@@ -179,7 +179,7 @@ interface FeedAdditiveStore {
   adjustFeedUsage: (feedId: string, quantityDelta: number, pondId?: string | null, notes?: string) => Promise<void>;
   reconcileDailyFeedAllocations: (previousAllocations: FeedAllocation[], nextAllocations: FeedAllocation[], pondId: string, date: string, feedingResponse?: string | null) => Promise<void>;
   deleteDailyFeedRecord: (pondId: string, samplingId: string, date: string, updatedBy: string, candidateFeedIds?: string[]) => Promise<{ missingInventory: boolean }>;
-  deleteFeed: (feedId: string) => Promise<void>;
+  setInventoryArchived: (type: 'feed' | 'additive', id: string, archived: boolean) => Promise<'stock' | 'updated'>;
   updateFeed: (feedId: string, patch: Partial<Feed>) => Promise<void>;
   addAdditive: (additive: Partial<Additive>) => Promise<void>;
   stockInAdditive: (additiveId: string, quantity: number, price: number, notes?: string, opts?: { stockDate?: string; expiry?: string; unit?: string; operationId?: string }) => Promise<void>;
@@ -188,7 +188,6 @@ interface FeedAdditiveStore {
   createTreatmentMix: (input: { name: string; yieldLiters: number; components: TreatmentMixComponent[]; notes?: string; operationId?: string }) => Promise<string>;
   makeTreatmentMixBatch: (treatmentMixId: string, operationId?: string) => Promise<void>;
   useTreatmentMix: (treatmentMixId: string, pond: { id: string; name: string; areaM2: number }, ppm: number, notes?: string, operationId?: string) => Promise<{ quantityLiters: number; totalCost: number }>;
-  deleteAdditive: (additiveId: string) => Promise<void>;
   updateAdditive: (additiveId: string, patch: Partial<Additive>) => Promise<void>;
   getMetrics: () => FeedAdditiveMetrics;
   getRecentTransactions: (limit?: number, options?: { includeVoided?: boolean }) => any[];
@@ -1051,30 +1050,22 @@ export const useFeedAdditiveStore = create<FeedAdditiveStore>((set, get) => ({
     return { missingInventory: restoredQuantity + 0.000001 < sumFeedAllocations(allocations) };
   },
 
-  deleteFeed: async (feedId) => {
-    const { currentCompanyId } = get();
-    if (!currentCompanyId) throw new Error('No company selected');
-    const userId = auth.currentUser?.uid;
-    if (!userId) throw new Error('No authenticated user');
-    const item = get().feeds.find(item => item.id === feedId);
-    if (item && (item.stockInHistory.length || item.usageHistory.length)) throw new Error('This item has financial history and cannot be deleted.');
-    try {
-      await saveDurableMutation({
-        id: createOfflineOperationId(`feed-delete-${feedId}`),
-        userId,
-        companyId: currentCompanyId,
-        createdAt: Date.now(),
-        kind: 'delete',
-        path: ['companies', currentCompanyId, 'feeds', feedId],
-      }, { deferFlush: true });
-      const feeds = get().feeds.filter((item) => item.id !== feedId);
-      set({ feeds });
-      await persistInventoryCache(currentCompanyId, feeds, get().additives);
-      requestOfflineMutationFlush(userId, currentCompanyId);
-    } catch (e) {
-      console.error('deleteFeed failed', e);
-      throw e;
-    }
+  setInventoryArchived: async (type, id, archived) => {
+    const { currentCompanyId, feeds, additives } = get();
+    if (!currentCompanyId || !auth.currentUser) throw new Error('No active company session');
+    const collectionName = type === 'feed' ? 'feeds' : 'additives';
+    const item = (type === 'feed' ? feeds : additives).find(row => row.id === id);
+    if (!item) throw new Error('Inventory item not found');
+    // Local stock can include pending changes. Check server stock too before hiding an item.
+    if (archived && Number(item.totalStock) !== 0) return 'stock';
+    const ref = doc(db, 'companies', currentCompanyId, collectionName, id);
+    return runTransaction(db, async transaction => {
+      const snapshot = await transaction.get(ref);
+      if (!snapshot.exists()) throw new Error('Inventory item not found');
+      if (archived && Number(snapshot.data().totalStock) !== 0) return 'stock' as const;
+      transaction.update(ref, { archived, lastUpdated: serverTimestamp() });
+      return 'updated' as const;
+    });
   },
 
   updateFeed: async (feedId, patch) => {
@@ -1376,32 +1367,6 @@ export const useFeedAdditiveStore = create<FeedAdditiveStore>((set, get) => ({
     );
     set({ additives });
     return { quantityLiters: dose.requiredMixLiters, totalCost: cost.totalCost };
-  },
-
-  deleteAdditive: async (additiveId) => {
-    const { currentCompanyId } = get();
-    if (!currentCompanyId) throw new Error('No company selected');
-    const userId = auth.currentUser?.uid;
-    if (!userId) throw new Error('No authenticated user');
-    const item = get().additives.find(item => item.id === additiveId);
-    if (item && (item.stockInHistory.length || item.usageHistory.length)) throw new Error('This item has financial history and cannot be deleted.');
-    try {
-      await saveDurableMutation({
-        id: createOfflineOperationId(`additive-delete-${additiveId}`),
-        userId,
-        companyId: currentCompanyId,
-        createdAt: Date.now(),
-        kind: 'delete',
-        path: ['companies', currentCompanyId, 'additives', additiveId],
-      }, { deferFlush: true });
-      const additives = get().additives.filter((item) => item.id !== additiveId);
-      set({ additives });
-      await persistInventoryCache(currentCompanyId, get().feeds, additives);
-      requestOfflineMutationFlush(userId, currentCompanyId);
-    } catch (e) {
-      console.error('deleteAdditive failed', e);
-      throw e;
-    }
   },
 
   updateAdditive: async (additiveId, patch) => {
@@ -1719,12 +1684,13 @@ export const useFeedAdditiveStore = create<FeedAdditiveStore>((set, get) => ({
     const low: any[] = [];
 
     feeds.forEach((f) => {
+      if (f.archived) return;
       if (typeof f.reorderLevel === 'number' ? f.totalStock <= f.reorderLevel : f.totalStock <= threshold) {
         low.push({ id: f.id, type: 'Feed', name: f.feedName, stock: f.totalStock, unit: f.unit || 'kg' });
       }
     });
 
-    additives.filter((item) => item.inventoryKind !== 'treatmentMix').forEach((a) => {
+    additives.filter((item) => !item.archived && item.inventoryKind !== 'treatmentMix').forEach((a) => {
       if (typeof a.reorderLevel === 'number' ? a.totalStock <= a.reorderLevel : a.totalStock <= threshold) {
         low.push({ id: a.id, type: 'Additive', name: a.additiveName, stock: a.totalStock, unit: a.unit || 'kg' });
       }

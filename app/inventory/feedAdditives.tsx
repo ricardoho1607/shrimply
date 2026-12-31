@@ -84,7 +84,8 @@ const formatDate = (date: any): string => {
 const formatNumber = (num: number): string => num.toLocaleString('id-ID');
 
 type ItemCardLabels = {
-  delete: string;
+  archiveItem: string;
+  restoreItem: string;
   reorder: string;
   stock: string;
   avgPrice: string;
@@ -104,7 +105,7 @@ type ItemCardProps = {
   formatCurrency: (amount: number) => string;
   labels: ItemCardLabels;
   onOpenModal: (modalType: ModalType, item: Feed | Additive, type: ItemType) => void;
-  onDelete: (id: string, type: ItemType) => void;
+  onArchive?: (id: string, type: ItemType) => void;
 };
 
 const ItemCard = memo(function ItemCard({
@@ -115,7 +116,7 @@ const ItemCard = memo(function ItemCard({
   formatCurrency,
   labels,
   onOpenModal,
-  onDelete,
+  onArchive,
 }: ItemCardProps) {
   const name = type === 'feed' ? (item as Feed).feedName : (item as Additive).additiveName;
   const activeStockHistory = item.stockInHistory?.filter(h => !h.voided) || [];
@@ -136,14 +137,14 @@ const ItemCard = memo(function ItemCard({
             <Text style={styles.cardSubMeta}>{unitLabel} · {labels.reorder}: {(item.reorderLevel || 0)}</Text>
           </View>
         </View>
-        <TouchableOpacity
-          onPress={(event) => { event.stopPropagation(); onDelete(item.id, type); }}
+        {onArchive && <TouchableOpacity
+          onPress={(event) => { event.stopPropagation(); onArchive(item.id, type); }}
           style={styles.iconButton}
           accessibilityRole="button"
-          accessibilityLabel={labels.delete}
+          accessibilityLabel={item.archived ? labels.restoreItem : labels.archiveItem}
         >
-          <Ionicons name="trash-outline" size={20} color={farmSurfaceColors.danger} />
-        </TouchableOpacity>
+          <Ionicons name={item.archived ? 'arrow-undo-outline' : 'archive-outline'} size={20} color={farmSurfaceColors.secondaryText} />
+        </TouchableOpacity>}
       </TouchableOpacity>
 
       <View style={styles.statsGrid}>
@@ -171,17 +172,19 @@ const ItemCard = memo(function ItemCard({
         <Text style={styles.flowText}>{labels.cost}: {formatCurrency((item.totalCost || 0))}</Text>
       </View>
 
-      <View style={styles.actions}>
-        {item.inventoryKind !== 'feedMix' && <TouchableOpacity style={styles.actionBtn} onPress={() => onOpenModal('stockIn', item, type)}>
-          <Text style={styles.actionText}>{labels.stockIn}</Text>
-        </TouchableOpacity>}
-        <TouchableOpacity style={[styles.actionBtn, styles.actionBtnSec]} onPress={() => onOpenModal('usage', item, type)}>
-          <Text style={[styles.actionText, styles.actionTextSec]}>{labels.use}</Text>
-        </TouchableOpacity>
-        <TouchableOpacity style={[styles.actionBtn, styles.actionBtnSec]} onPress={() => onOpenModal('editReorder', item, type)}>
-          <Text style={[styles.actionText, styles.actionTextSec]}>{type === 'additive' ? 'Product' : labels.reorder}</Text>
-        </TouchableOpacity>
-      </View>
+      {!item.archived && (
+        <View style={styles.actions}>
+          {item.inventoryKind !== 'feedMix' && <TouchableOpacity style={styles.actionBtn} onPress={() => onOpenModal('stockIn', item, type)}>
+            <Text style={styles.actionText}>{labels.stockIn}</Text>
+          </TouchableOpacity>}
+          <TouchableOpacity style={[styles.actionBtn, styles.actionBtnSec]} onPress={() => onOpenModal('usage', item, type)}>
+            <Text style={[styles.actionText, styles.actionTextSec]}>{labels.use}</Text>
+          </TouchableOpacity>
+          <TouchableOpacity style={[styles.actionBtn, styles.actionBtnSec]} onPress={() => onOpenModal('editReorder', item, type)}>
+            <Text style={[styles.actionText, styles.actionTextSec]}>{type === 'additive' ? 'Product' : labels.reorder}</Text>
+          </TouchableOpacity>
+        </View>
+      )}
     </View>
   );
 });
@@ -215,8 +218,7 @@ function FeedAdditivesScreenContent() {
     useFeed,
     useAdditive,
     removeAdditiveUsage,
-    deleteFeed,
-    deleteAdditive,
+    setInventoryArchived,
     updateFeed,
     updateAdditive,
   } = useFeedAdditiveStore(
@@ -238,8 +240,7 @@ function FeedAdditivesScreenContent() {
       useFeed: state.useFeed,
       useAdditive: state.useAdditive,
       removeAdditiveUsage: state.removeAdditiveUsage,
-      deleteFeed: state.deleteFeed,
-      deleteAdditive: state.deleteAdditive,
+      setInventoryArchived: state.setInventoryArchived,
       updateFeed: state.updateFeed,
       updateAdditive: state.updateAdditive,
     })),
@@ -559,14 +560,33 @@ function FeedAdditivesScreenContent() {
     ]);
   };
 
-  const handleDelete = useCallback((id: string, type: ItemType) => {
-    const currentState = useFeedAdditiveStore.getState();
-    const item = (type === 'feed' ? currentState.feeds : currentState.additives).find(row => row.id === id);
-    Alert.alert(item?.archived ? 'Restore inventory item' : 'Archive inventory item', 'Purchase and usage history will be retained. Only items without remaining stock can be archived.', [
-      { text: 'Cancel', style: 'cancel' },
-      { text: item?.archived ? 'Restore' : 'Archive', onPress: () => handleAction(() => type === 'feed' ? deleteFeed(id) : deleteAdditive(id), 'Inventory visibility updated') }
+  const handleArchive = useCallback((id: string, type: ItemType) => {
+    const state = useFeedAdditiveStore.getState();
+    const item = (type === 'feed' ? state.feeds : state.additives).find(row => row.id === id);
+    if (!item || !canEditInventory || save.busy) return;
+    const archived = !item.archived;
+    const action = archived ? t.inventory.archiveItem : t.inventory.restoreItem;
+    Alert.alert(action, t.inventory.archiveHistory, [
+      { text: t.common.cancel, style: 'cancel' },
+      { text: action, onPress: async () => {
+        if (auth.currentUser?.uid !== user?.uid || useFeedAdditiveStore.getState().currentCompanyId !== company?.id || !save.acquire()) return;
+        try {
+          const result = await setInventoryArchived(type, id, archived);
+          if (result === 'stock') {
+            Alert.alert(t.inventory.error, t.inventory.archiveStock);
+            return;
+          }
+          save.complete();
+          Alert.alert(t.inventory.success, archived ? t.inventory.itemArchived : t.inventory.itemRestored);
+        } catch (error) {
+          console.error('Inventory archive update failed', error);
+          Alert.alert(t.inventory.error, t.inventory.archiveFailed);
+        } finally {
+          save.release();
+        }
+      } },
     ]);
-  }, [deleteFeed, deleteAdditive, handleAction]);
+  }, [canEditInventory, company?.id, save, setInventoryArchived, t, user?.uid]);
 
   const handlePrepareVoid = async (record: any) => {
     if (!canEditInventory || !canUseOrson) {
@@ -642,7 +662,8 @@ function FeedAdditivesScreenContent() {
   }, [company?.timeZone, save]);
 
   const itemCardLabels = useMemo<ItemCardLabels>(() => ({
-    delete: t.actions.delete,
+    archiveItem: t.inventory.archiveItem,
+    restoreItem: t.inventory.restoreItem,
     reorder: t.inventory.reorder,
     stock: t.inventory.stock,
     avgPrice: t.inventory.avgPrice,
@@ -652,7 +673,7 @@ function FeedAdditivesScreenContent() {
     cost: t.inventory.cost,
     stockIn: t.inventory.stockIn,
     use: t.inventory.use,
-  }), [t.actions.delete, t.inventory]);
+  }), [t.inventory]);
 
   const activeListType: ItemType = activeTab === 'additive' ? 'additive' : 'feed';
 
@@ -665,9 +686,9 @@ function FeedAdditivesScreenContent() {
       formatCurrency={formatCurrency}
       labels={itemCardLabels}
       onOpenModal={openModal}
-      onDelete={handleDelete}
+      onArchive={canEditInventory ? handleArchive : undefined}
     />
-  ), [activeListType, getCategoryLabel, getUnitLabel, formatCurrency, itemCardLabels, openModal, handleDelete]);
+  ), [activeListType, canEditInventory, getCategoryLabel, getUnitLabel, formatCurrency, itemCardLabels, openModal, handleArchive]);
 
   const renderRecentTransaction = useCallback(({ item: tx }: { item: any }) => (
     <View style={styles.txCard}>

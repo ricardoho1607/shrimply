@@ -161,3 +161,48 @@ for (const kind of ['Feed', 'Additive']) {
     assert.equal(h.admitted.get('today').inventory.adjustments[0].historyEntry.date, getFarmDateKey(new Date(), 'Asia/Jakarta'));
   });
 }
+
+for (const type of ['feed', 'additive']) {
+  test(`mobile ${type} archive and restore preserve history and check live stock`, async () => {
+    const h = harness();
+    const item = h.state[type + 's'][0];
+    item.totalStock = 0;
+    item.stockInHistory.push({ id: 'purchase' });
+    item.usageHistory.push({ id: 'usage' });
+    const remote = structuredClone(item);
+    const writes = [];
+    const archive = load('setInventoryArchived', {
+      ...h.env, db: {}, doc: (_, ...parts) => parts.join('/'), serverTimestamp: () => 'now',
+      runTransaction: (_, run) => run({
+        get: async () => ({ exists: () => true, data: () => remote }),
+        update: (ref, patch) => writes.push([ref, patch]),
+      }),
+    });
+    const ref = 'companies/company/' + type + 's/item';
+    remote.totalStock = 1;
+    assert.equal(await archive(type, 'item', true), 'stock');
+    remote.totalStock = 0;
+    item.totalStock = 1;
+    assert.equal(await archive(type, 'item', true), 'stock');
+    assert.equal(writes.length, 0);
+    item.totalStock = 0;
+    await archive(type, 'item', true);
+    remote.archived = item.archived = true;
+    await archive(type, 'item', false);
+    assert.deepEqual(writes, [
+      [ref, { archived: true, lastUpdated: 'now' }],
+      [ref, { archived: false, lastUpdated: 'now' }],
+    ]);
+    assert.equal(h.admitted.size, 0);
+  });
+}
+
+test('archived brands stay out of low stock alerts until restored', () => {
+  const h = harness();
+  const lowStock = load('getLowStockItems', h.env);
+  const items = [...h.state.feeds, ...h.state.additives];
+  items.forEach(item => { item.totalStock = 0; item.archived = true; });
+  assert.deepEqual(lowStock(), []);
+  items.forEach(item => { item.archived = false; });
+  assert.equal(lowStock().length, 2);
+});
