@@ -31,8 +31,7 @@ async function exercise(profile,model,prompt,prepare) {
         : fs.readFileSync(path.join(root,relative)));
     }
     if (profile !== 'baseline') {
-      put('CLAUDE.md',c.claude);
-      const skill = '.claude/skills/shrimply-worktree/SKILL.md';
+      const skill = '.agents/skills/shrimply-worktree/SKILL.md';
       put(skill,fs.readFileSync(path.join(root,skill)));
     }
     if (prepare) prepare(cwd,put);

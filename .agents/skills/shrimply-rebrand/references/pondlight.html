@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pondlight | Shrimply Rebrand</title>
+<link rel="stylesheet" href="pondlight.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;display=swap">
+<style>
+* { box-sizing: border-box }
+body { margin: 0; color: var(--ink); font: 500 16px/1.65 var(--sans); background: var(--paper) }
+header { text-align: center; padding: 30px 16px; min-height: max(510px,56vw); background: #c5e5fa url(../assets/pondlight.webp) center bottom/cover }
+header img { width: 104px }
+h1,h2 { font: 500 clamp(38px,4vw,68px)/1.05 var(--display); letter-spacing: -.045em; margin: 0 0 24px }
+h1 { font-size: clamp(72px,8vw,138px); margin: 3vw 0 12px }
+em { color: var(--action) }
+main { width: min(88%,1220px); margin: auto }
+section { padding: clamp(44px,6vw,88px) 0; border-bottom: 1px solid var(--border) }
+.grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 28px 18px }
+figure { margin: 0 }
+figure img,.swatch { display:block; width:100%; aspect-ratio:4/3; object-fit:cover; border-radius:20px; margin-bottom:10px }
+.swatch { aspect-ratio:3/1; background:var(--tone); border:1px solid #082f4d14 }
+span { display:block; color:var(--muted); font-size:14px }
+p { color:var(--muted); max-width: 33em }
+.split { display:grid; grid-template-columns:1fr 1.08fr; align-items:center; gap:6% }
+small { color:var(--action); font-weight:700; letter-spacing:.13em; display:block; margin-bottom:16px }
+footer { background:var(--ink); color:var(--paper); padding:42px 6%; text-align:center }
+@media(max-width:800px) {
+  header { background-image:url(../assets/pondlight-mobile.webp); min-height: max(560px,95svh); padding-top: 8vh }
+  h1 { margin-top: 5vh }
+  .grid { grid-template-columns:repeat(2,1fr); gap:20px 12px }
+  .split { grid-template-columns:1fr; gap:20px }
+  figure img,.swatch { border-radius:12px }
+  .swatch { aspect-ratio:2/1 }
+  figcaption { font-size:14px }
+}
+</style>
+</head>
+<body class="pondlight">
+<header>
+<img src="../assets/shrimply-logo.png" alt="Shrimply">
+<h1>Pond<em>light</em></h1>
+<div>Visual identity &amp; illustration guide</div>
+</header>
+<main>
+<section>
+<h2>Colours of the <em>pond.</em></h2>
+<div class="grid">
+<figure><div class="swatch" style="--tone:#082F4D"></div><figcaption>Navy · #082F4D<span>Headlines and footer</span></figcaption></figure>
+<figure><div class="swatch" style="--tone:#07569D"></div><figcaption>Blue · #07569D<span>Actions and emphasis</span></figcaption></figure>
+<figure><div class="swatch" style="--tone:#466176"></div><figcaption>Slate · #466176<span>Body text</span></figcaption></figure>
+<figure><div class="swatch" style="--tone:#C5E5FA"></div><figcaption>Sky · #C5E5FA<span>Top of the page</span></figcaption></figure>
+<figure><div class="swatch" style="--tone:#FFFCF5"></div><figcaption>Ivory · #FFFCF5<span>Reading surface</span></figcaption></figure>
+<figure><div class="swatch" style="--tone:#E2F1FC"></div><figcaption>Pale blue · #E2F1FC<span>Example panels</span></figcaption></figure>
+</div></section>
+<section class="split">
+<div><small>TYPOGRAPHY</small>
+<h2>Shrimp farming,<br><em>made simple.</em></h2>
+<p>Georgia gives the headline its shape. A short italic phrase in blue draws the eye. Use Plus Jakarta Sans for the text beneath it.</p>
+<p lang="th">ใช้ Noto Sans Thai สำหรับข้อความภาษาไทย</p>
+</div>
+<figure><img src="../assets/pond-water.webp" alt="A technician checks a water sample beside a shrimp pond."><figcaption>Water quality <span>Side profile and warm light through glass</span></figcaption></figure>
+</section>
+<section><h2>Life around <em>the farm.</em></h2>
+<p>Use the same brushwork and light across the series. Give each subject its own point of view.</p>
+<div class="grid">
+<figure><img src="../assets/pond-aerial.webp" alt="Pond geometry seen from above"><figcaption>Farm overview<span>Pond geometry seen from above</span></figcaption></figure>
+<figure><img src="../assets/pond-rounds.webp" alt="A phone in use at the water’s edge"><figcaption>Pond rounds<span>A phone in use at the water’s edge</span></figcaption></figure>
+<figure><img src="../assets/pond-feed.webp" alt="Pellets and a scoop in a shaded shed"><figcaption>Feed management<span>Pellets and a scoop in a shaded shed</span></figcaption></figure>
+<figure><img src="../assets/pond-sampling.webp" alt="A close look at shrimp in a sampling net"><figcaption>Growth sampling<span>A close look at shrimp in a sampling net</span></figcaption></figure>
+<figure><img src="../assets/pond-harvest.webp" alt="Two people lifting a full net"><figcaption>Harvest<span>Two people lifting a full net</span></figcaption></figure>
+<figure><img src="../assets/pond-alerts.webp" alt="Regional alerts seen over the farmer’s shoulder"><figcaption>Disease awareness<span>Regional alerts seen over the farmer’s shoulder</span></figcaption></figure>
+<figure><img src="../assets/pond-maintenance.webp" alt="A technician checking an aerator tag"><figcaption>Equipment<span>A technician checking an aerator tag</span></figcaption></figure>
+<figure><img src="../assets/pond-team.webp" alt="A shared tablet and a morning discussion"><figcaption>Team access<span>A shared tablet and a morning discussion</span></figcaption></figure>
+</div></section></main><footer>Shrimply · Pondlight</footer></body></html>

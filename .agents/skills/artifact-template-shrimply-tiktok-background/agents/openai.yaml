@@ -1,0 +1,7 @@
+interface:
+  display_name: "Shrimply TikTok Background"
+  short_description: "Create fresh TikTok backgrounds in the saved Shrimply theme"
+  icon_large: "./assets/preview.png"
+  default_prompt: "Use $artifact-template-shrimply-tiktok-background to create a fresh background for my topic, pasting the original corrected logo directly and preserving the saved theme and empty video space while varying the pond scene."
+policy:
+  allow_implicit_invocation: true

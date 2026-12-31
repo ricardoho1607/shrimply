@@ -1,0 +1,4 @@
+interface:
+  display_name: "Fix Bugs with Regression Tests"
+  short_description: "Fix root causes and prevent regressions"
+  default_prompt: "Use $fix-bugs-with-regression-tests to diagnose this bug, fix its root cause, and add regression protection."

@@ -5,13 +5,12 @@
   "project": [
     "../../AGENTS.md"
   ],
-  "claude": [
-    "../../CLAUDE.md"
-  ],
+  "claude": [],
   "skills": [
-    "baseline/release.md",
-    "baseline/regression.md",
-    "../../.claude/skills/shrimply-worktree/SKILL.md"
+    "../../.agents/skills/shrimply-compact-release-gate/SKILL.md",
+    "../../.agents/skills/fix-bugs-with-regression-tests/SKILL.md",
+    "../../.agents/skills/shrimply-worktree/SKILL.md",
+    "../../.agents/skills/shrimply-release-shortcuts/SKILL.md"
   ],
   "contracts": "../../scripts/workflow/agent-inputs.json"
 }

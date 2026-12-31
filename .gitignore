@@ -40,8 +40,10 @@ google-services.json
 *.log
 .firebase/
 functions/node_modules/
-.agents/
+/.agents/*
+!/.agents/skills/
 AGENTS.md
+!/AGENTS.md
 artifacts/
 web/test-results/
 

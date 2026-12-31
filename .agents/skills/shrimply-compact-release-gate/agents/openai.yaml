@@ -1,0 +1,4 @@
+interface:
+  display_name: "Shrimply Compact Release Gate"
+  short_description: "Quick pre-push safety checks for Shrimply"
+  default_prompt: "Use $shrimply-compact-release-gate to run the compact pre-push safety check."

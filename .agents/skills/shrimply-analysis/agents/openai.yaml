@@ -1,0 +1,4 @@
+interface:
+  display_name: "Shrimply Analysis"
+  short_description: "Analyze pond profit, FCR, water, and treatment use"
+  default_prompt: "Use $shrimply-analysis to compare my ponds and explain differences in productivity, profit, FCR, and treatment use with verified data and product research."

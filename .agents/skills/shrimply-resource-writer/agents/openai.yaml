@@ -1,0 +1,14 @@
+interface:
+  display_name: Shrimply Resource Writer
+  short_description: Write practical shrimp-farming resource pages
+  default_prompt: Use $shrimply-resource-writer to create a practical resource page
+    about a shrimp-farming problem.
+  icon_small: assets/icon.svg
+  icon_large: assets/icon.svg
+policy:
+  products:
+  - chatgpt
+  - codex
+  - api
+  - atlas
+  allow_implicit_invocation: true

@@ -1,0 +1,15 @@
+.pondlight {
+  --ink: #082f4d;
+  --action: #07569d;
+  --paper: #fffcf5;
+  --muted: #466176;
+  --border: #d2e1e9;
+  --ocean: #153b54;
+  --daylight: linear-gradient(#c5e5fa, #fffcf5 680px);
+  --display: Georgia, "Times New Roman", "Noto Sans Thai", serif;
+  --sans: "Plus Jakarta Sans", "Noto Sans Thai", sans-serif;
+}
+.pondlight:lang(th) {
+  --sans: "Noto Sans Thai", sans-serif;
+  --display: var(--sans);
+}

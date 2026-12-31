@@ -1,0 +1,22 @@
+<meta charset="utf-8">
+<style>
+@font-face{font-family:Jakarta;src:url(jakarta.ttf);font-weight:700}
+*{box-sizing:border-box}body{margin:0;background:#fdfaf3;color:#082f4d;font:700 36px Jakarta; width:1672px;height:941px}
+header{height:203px;margin:0 64px;display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #d2e1e9;font:500 108px Georgia;letter-spacing:-5.5px}
+em{color:#07569d}header img{width:202px}
+main{display:flex;padding:0 28px;height:503px;text-align:center}
+section{width:404px;position:relative;letter-spacing:-1.4px}
+figure{background:url(ponds.png) no-repeat;background-size:788px 788px;height:308px;width:394px;margin:0 auto 8px;background-position:0 -53px}
+section:nth-child(2) figure{background-position:right -72px}
+section:nth-child(3) figure{background-position:0 -450px}
+section:nth-child(4) figure{background-position:right -456px}
+section+section:before{content:"";position:absolute;left:0;bottom:48px;height:129px;width:2px;background:#d2e1e9}
+b{display:block;color:#07569d;font-size:56px;font-weight:700;letter-spacing:-2px;line-height:1.7}
+small{font-size:31px;letter-spacing:-1px}
+footer{height:235px;background:#082f4d;color:#fffcf5;display:grid;place-content:center;align-items:center;grid-template-columns:auto auto auto;column-gap:36px;font-size:51px;letter-spacing:-1.6px;line-height:1.65}
+strong{color:#9edbff;text-align:right;font-weight:700}
+</style>
+<header><div>Padat tebar <em>udang vaname</em></div><img src="../../assets/shrimply-logo.png"></header>
+<main></main>
+<footer><strong>Jumlah benur</strong><span>=</span><span>Luas (m²) × padat tebar (PL/m²)</span><strong>PL/m³</strong><span>=</span><span>PL/m² ÷ kedalaman air (m)</span></footer>
+<script>['Ekstensif','Semi-intensif','Intensif','Super-intensif'].forEach((v,i)=>document.querySelector('main').insertAdjacentHTML('beforeend','<section><figure></figure>'+v+'<b>'+['5-15','20-50','60-150','150-300+'][i]+' <small>PL/m²</small></b></section>'))</script>

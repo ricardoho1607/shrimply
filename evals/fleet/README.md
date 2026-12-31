@@ -49,15 +49,14 @@ It exits unsuccessfully on any newly failed decision. Read individual answers in
 | Layer | Where to edit |
 | --- | --- |
 | Agent instructions | [guidance/system.md](guidance/system.md), passed as Codex developer instructions |
-| Project rules | [AGENTS.md](../../AGENTS.md) and [CLAUDE.md](../../CLAUDE.md) |
-| Skill | [Shrimply worktree](../../.claude/skills/shrimply-worktree/SKILL.md) |
+| Project rules | [AGENTS.md](../../AGENTS.md) |
+| Skill | [Shrimply worktree](../../.agents/skills/shrimply-worktree/SKILL.md) |
 | Tool descriptions | [Worker and progress inputs](../../scripts/workflow/agent-inputs.json) |
 | Historical context | [Baseline](baseline/), including the two skill snapshots and local instructions shared by all profiles |
 
 The baseline uses the project at `43b4b3fc` plus the local instructions that were present at capture.
 The system layer is an editable reconstruction. Historical provider prompts were unavailable.
-There was no project CLAUDE.md at capture. Codex reads the supplied CLAUDE.md as text in the
-decision and live runs. No Claude model was scored. No global instructions or worker installation
+There was no project CLAUDE.md at capture. Current profiles use the shared project rules and skills. No Claude model was scored. No global instructions or worker installation
 were changed. The new tool descriptions are available locally with `npm run workflow -- agent-inputs`.
 
 ## What changed the score

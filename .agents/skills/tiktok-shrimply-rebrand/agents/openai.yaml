@@ -1,0 +1,4 @@
+interface:
+  display_name: "TikTok Shrimply Rebrand"
+  short_description: "Make portrait Shrimply videos in the Benur v2 style"
+  default_prompt: "Use $tiktok-shrimply-rebrand to turn my brief into a silent Shrimply TikTok MP4 in the approved portrait style with a fresh, unique illustration for every beat, including the closing screen."

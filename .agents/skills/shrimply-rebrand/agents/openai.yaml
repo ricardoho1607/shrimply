@@ -1,0 +1,5 @@
+interface:
+  display_name: "Shrimply Rebrand"
+  short_description: "Create Pondlight farm illustrations and branded layouts"
+  brand_color: "#07569D"
+  default_prompt: "Use $shrimply-rebrand to create a new Shrimply farm illustration and a matching page layout."

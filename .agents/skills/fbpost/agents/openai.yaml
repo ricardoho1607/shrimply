@@ -1,0 +1,5 @@
+interface:
+  display_name: "FB Post"
+  short_description: "Create uniform Shrimply Facebook post graphics"
+  brand_color: "#0F4C75"
+  default_prompt: "Use $fbpost to create a branded Shrimply Facebook post image."

@@ -1,0 +1,6 @@
+interface:
+  display_name: "Shrimply Release Gate"
+  short_description: "Certify a Shrimply release candidate safely"
+  default_prompt: "Use $shrimply-release-gate to certify the current Shrimply release candidate."
+policy:
+  allow_implicit_invocation: false
