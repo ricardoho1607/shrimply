@@ -35,3 +35,32 @@ test('agent input reference exposes worker and progress limits without running a
   assert.match(inputs.validate, /coordinator/);
   assert.match(inputs.heading, /1 to 50/);
 });
+
+test('freshness detects incoming fixes and preserves unfinished work and local commits', async t => {
+  const f = fixture(t);
+  f.git('branch', 'v4.6');
+  f.git('remote', 'add', 'origin', f.root);
+  const check = () => main(f.root, ['freshness']);
+  const base = f.git('rev-parse', 'HEAD');
+  assert.equal((await check()).state, 'equal');
+  f.git('commit', '--allow-empty', '-m', 'inventory fix');
+  const fix = f.git('rev-parse', 'HEAD');
+  assert.equal((await check()).state, 'ahead');
+  f.git('branch', '-f', 'v4.6', fix);
+  f.git('switch', '-c', 'old-task', base);
+  f.put('web/page.js', 'unfinished');
+  f.put('draft', 'untracked');
+  const status = f.git('status', '--porcelain');
+  const result = await check();
+  assert.deepEqual([result.state, result.head, result.upstream, result.behind, result.dirty],
+    ['behind', base, fix, 1, true]);
+  assert.equal(f.git('status', '--porcelain'), status);
+  assert.equal(f.git('rev-parse', 'HEAD'), base);
+  f.git('commit', '--allow-empty', '-m', 'local work');
+  const local = f.git('rev-parse', 'HEAD');
+  assert.equal((await check()).state, 'diverged');
+  assert.equal(f.git('rev-parse', 'HEAD'), local);
+  assert.equal(f.git('status', '--porcelain'), status);
+  f.git('branch', '-D', 'v4.6');
+  await assert.rejects(check(), /Latest source unverified/);
+});

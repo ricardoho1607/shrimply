@@ -5,6 +5,15 @@ pushes, deploys, publishes OTA updates, changes credentials, or edits global age
 An explicit user release request still authorizes the existing release workflow. Discussing
 or editing the workflow does not authorize a release.
 
+## Verify the current source
+
+Run `npm run workflow -- freshness` before relying on this checkout. It fetches
+only the production branch and reports the exact local and upstream commits,
+ahead and behind counts, and whether there are local edits. A nonzero exit
+means the checkout lacks upstream commits or the check failed. Read the
+[worktree guide](../.agents/skills/shrimply-worktree/SKILL.md) before continuing.
+Local commits and edits can differ from the release even when the exit code is zero.
+
 ## Start with the same tools
 
 Use the repository's `.nvmrc` (Node 24.19.0) and its matching npm. The helper supports Node 22

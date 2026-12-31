@@ -14,6 +14,8 @@
 
 # Shared instructions for Astra and Neon
 
+Before investigating bugs, auditing features, answering current behaviour questions or starting or resuming development, run `npm run workflow -- freshness` once per task. Repeat after a handoff or when newer work may have landed. Use the returned upstream commit for current behaviour, even when local work is ahead or dirty. If behind or diverged, follow the [worktree guide](.agents/skills/shrimply-worktree/SKILL.md) before editing. A failed fetch means latest source is unverified. Check deployment separately before claiming a fix is live.
+
 Read the matching `.agents/skills/<name>/SKILL.md` before starting that task. Use this checkout over personal or plugin copies. Load supporting references as needed. If required instructions are missing, report the gap. Never substitute an old release procedure.
 For work in `web/`, check local Next.js guidance and the relevant installed Next.js docs before writing code.
 

@@ -43,8 +43,30 @@ function doctor(root) {
   return { node: process.version, nodeExecutable: process.execPath, git, npm, checkout: inspectCheckout(root), readyForLocalChecks: true, readyForNpmCommands: !!npm, note: 'Local preflight only. Release CLIs and credentials must be checked before their authorized stages; no installation, login, network request, or credential read is performed.' };
 }
 
+function freshness(root) {
+  const ref = 'refs/remotes/origin/v4.6';
+  try {
+    execFileSync('git', ['fetch', '--no-tags', '--no-recurse-submodules', '--no-write-fetch-head',
+      'origin', 'refs/heads/v4.6:' + ref], {
+      cwd: root, timeout: 30000, stdio: 'pipe',
+      env: { ...process.env, GIT_TERMINAL_PROMPT: '0' },
+    });
+  } catch {
+    throw Error('Could not fetch origin/v4.6. Latest source unverified. Check connectivity and Git access.');
+  }
+  const head = s.git(root, 'rev-parse', 'HEAD');
+  const upstream = s.git(root, 'rev-parse', ref);
+  const [ahead, behind] = s.git(root, 'rev-list', '--left-right', '--count', head + '...' + upstream)
+    .split(/\s+/).map(Number);
+  const dirty = Boolean(s.git(root, 'status', '--porcelain', '--untracked-files=normal'));
+  const state = behind ? (ahead ? 'diverged' : 'behind') : (ahead ? 'ahead' : 'equal');
+  return { head, upstream, ahead, behind, dirty, state,
+    guidance: 'For current source inspect git show ' + upstream + ':<path>. Preserve local changes. Verify deployment separately.' };
+}
+
 async function main(root = ROOT, argv = process.argv.slice(2)) {
   const f = flags(argv), [command, action, detail] = f.positional;
+  if (command === 'freshness') return freshness(root);
   if (command === 'doctor') return doctor(root);
   if (command === 'agent-inputs') return require('./agent-inputs.json');
   if (command === 'check') {
@@ -66,9 +88,12 @@ async function main(root = ROOT, argv = process.argv.slice(2)) {
   if (command === 'status' || command === 'handoff') {
     return { ...doctor(root), release: release.status(root), guidance: 'Keep task packets to goal, relevant files, acceptance criteria and exact checks. Resume preserved work only after confirming its worker stopped. Keep required checkpoints and final checks; avoid overlapping test commands.' };
   }
-  if (!command || ['help', '-h'].includes(command)) return { usage: ['workflow doctor', 'workflow agent-inputs', 'workflow check workflow-tests [--fresh]', 'workflow check --tests path/to/file.test.cjs ...', 'workflow check all-tests|android-integrity|functions-syntax|orson-domain', 'workflow release start pushweb|pushall|shipall --base REF --files FILE ... [--replace]', 'workflow release status', 'workflow release record STAGE --evidence /absolute/metadata.json', 'workflow handoff'], safety: 'Local checks and evidence records only. No commits, pushes, deployments, OTA publication or global settings changes.' };
+  if (!command || ['help', '-h'].includes(command)) return { usage: ['workflow freshness', 'workflow doctor', 'workflow agent-inputs', 'workflow check workflow-tests [--fresh]', 'workflow check --tests path/to/file.test.cjs ...', 'workflow check all-tests|android-integrity|functions-syntax|orson-domain', 'workflow release start pushweb|pushall|shipall --base REF --files FILE ... [--replace]', 'workflow release status', 'workflow release record STAGE --evidence /absolute/metadata.json', 'workflow handoff'], safety: 'Freshness fetches origin/v4.6. Other commands use local checks and evidence. No commits, pushes, deployments, OTA publication or global settings changes.' };
   throw Error(`Unknown workflow command: ${command}`);
 }
 
-if (require.main === module) main().then(result => console.log(JSON.stringify(result, null, 2))).catch(error => { console.error(`Workflow blocked: ${error.message}`); process.exitCode = 1; });
+if (require.main === module) main().then(result => {
+  console.log(JSON.stringify(result, null, 2));
+  if (result.behind > 0) process.exitCode = 1;
+}).catch(error => { console.error(`Workflow blocked: ${error.message}`); process.exitCode = 1; });
 module.exports = { main, flags, doctor };
