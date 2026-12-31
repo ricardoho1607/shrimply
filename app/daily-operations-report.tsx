@@ -1,6 +1,7 @@
 import FarmEdgeGradient, { FARM_HEADER_OVERLAP, farmEdgeStyles } from './components/FarmEdgeGradient';
 import { farmSurfaceColors } from '../constants/Colors';
 import FarmPageHeader, { FarmHeaderButton, farmPageStyles } from './components/FarmPageHeader';
+import ShrimpIcon from './components/icons/ShrimpIcon';
 import { AppAlert as Alert } from '../components/alerts/appAlert';
 import { pondExistsOnReportDate } from '../shared/reportSnapshots';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -154,14 +155,21 @@ export default function DailyOperationsReportScreen() {
 
         <View style={styles.tabs} accessibilityRole="tablist">
           {([
-            { key: 'sipon' as const, label: copy.dailySipon, icon: 'fish-outline' as const },
+            { key: 'sipon' as const, label: copy.dailySipon, icon: 'shrimp' as const },
             { key: 'water' as const, label: copy.waterQuality, icon: 'water-outline' as const },
-          ]).map((tab) => (
-            <TouchableOpacity key={tab.key} accessibilityRole="tab" accessibilityLabel={tab.label} aria-selected={activeTab === tab.key} style={[styles.tab, activeTab === tab.key && styles.tabActive]} onPress={() => setActiveTab(tab.key)}>
-              <Ionicons name={tab.icon} size={17} color={activeTab === tab.key ? farmSurfaceColors.text : farmSurfaceColors.secondaryText} />
-              <Text style={[styles.tabText, activeTab === tab.key && styles.tabTextActive]}>{tab.label}</Text>
-            </TouchableOpacity>
-          ))}
+          ]).map((tab) => {
+            const iconColor = activeTab === tab.key ? farmSurfaceColors.text : farmSurfaceColors.secondaryText;
+            return (
+              <TouchableOpacity key={tab.key} accessibilityRole="tab" accessibilityLabel={tab.label} aria-selected={activeTab === tab.key} style={[styles.tab, activeTab === tab.key && styles.tabActive]} onPress={() => setActiveTab(tab.key)}>
+                {tab.icon === 'shrimp' ? (
+                  <ShrimpIcon size={17} color={iconColor} />
+                ) : (
+                  <Ionicons name={tab.icon} size={17} color={iconColor} />
+                )}
+                <Text style={[styles.tabText, activeTab === tab.key && styles.tabTextActive]}>{tab.label}</Text>
+              </TouchableOpacity>
+            );
+          })}
         </View>
 
         <View style={styles.reportCard}>

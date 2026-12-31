@@ -8,6 +8,7 @@ import { useRouter } from 'expo-router';
 import { useAuth } from '../context/AuthContext';
 import { farmSurfaceColors } from '../constants/Colors';
 import FarmPageHeader, { farmPageStyles } from './components/FarmPageHeader';
+import ShrimpIcon from './components/icons/ShrimpIcon';
 
 export default function CompanyBuyerScreen() {
   const router = useRouter();
@@ -114,7 +115,7 @@ export default function CompanyBuyerScreen() {
             <FeatureItem icon="eye-outline" text="Monitor supplier operations" />
             <FeatureItem icon="stats-chart" text="Track harvest data" />
             <FeatureItem icon="water" text="View water quality metrics" />
-            <FeatureItem icon="fish" text="Monitor feeding schedules" />
+            <FeatureItem icon="shrimp" text="Monitor feeding schedules" />
             <FeatureItem icon="location" text="Location-based marketplace filtering" />
           </View>
         </View>
@@ -159,7 +160,11 @@ InfoItem.displayName = 'InfoItem';
 
 const FeatureItem = React.memo(({ icon, text }: { icon: string; text: string }) => (
   <View style={styles.featureItem}>
-    <Ionicons name={icon as any} size={20} color={farmSurfaceColors.secondaryText} />
+    {icon === 'shrimp' ? (
+      <ShrimpIcon size={20} color={farmSurfaceColors.secondaryText} />
+    ) : (
+      <Ionicons name={icon as any} size={20} color={farmSurfaceColors.secondaryText} />
+    )}
     <Text style={styles.featureText}>{text}</Text>
   </View>
 ));

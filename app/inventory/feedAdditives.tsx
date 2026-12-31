@@ -4,6 +4,7 @@ import FarmCompactFilter from '../components/FarmCompactFilter';
 import FarmFormActions from '../components/FarmFormActions';
 import FarmModalBackdrop from '../components/FarmModalBackdrop';
 import FarmPageHeader, { FarmHeaderButton, farmPageStyles } from '../components/FarmPageHeader';
+import DashboardIcon from '../components/icons/DashboardIcon';
 import { farmSurfaceColors } from '../../constants/Colors';
 import { isInventoryTransfer } from '../../shared/financeIntegrity';
 import { getUserErrorMessage } from '../../shared/userError';
@@ -1386,7 +1387,11 @@ function FeedAdditivesScreenContent() {
                 {(modalType === 'stockIn' || modalType === 'usage' || modalType === 'editReorder') && selectedItem && (
                   <>
                     <View style={styles.banner}>
-                      <Ionicons name={itemType === 'feed' ? 'nutrition' : 'flask'} size={20} color={farmSurfaceColors.secondaryText} />
+                      {itemType === 'feed' ? (
+                        <DashboardIcon name="feed" size={20} color={farmSurfaceColors.secondaryText} />
+                      ) : (
+                        <Ionicons name="flask" size={20} color={farmSurfaceColors.secondaryText} />
+                      )}
                       <Text style={styles.bannerText}>{itemType === 'feed' ? (selectedItem as Feed).feedName : (selectedItem as Additive).additiveName}</Text>
                     </View>
 

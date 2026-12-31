@@ -10,12 +10,13 @@ import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { farmSurfaceColors } from '../constants/Colors';
 import FarmPageHeader, { farmPageStyles } from './components/FarmPageHeader';
+import ShrimpIcon from './components/icons/ShrimpIcon';
 
 const SUPPORT_EMAIL = 'shrimply.tech@gmail.com';
 
 type HelpTopic = {
   id: string;
-  icon: keyof typeof Ionicons.glyphMap;
+  icon: keyof typeof Ionicons.glyphMap | 'shrimp';
   title: string;
   description: string;
   details: string[];
@@ -68,7 +69,7 @@ const HELP_TOPICS: HelpTopic[] = [
   },
   {
     id: 'feed-inventory',
-    icon: 'fish-outline',
+    icon: 'shrimp',
     title: 'Feed & inventory',
     description: 'Track feed usage, stock, additives, and farm assets.',
     details: [
@@ -255,7 +256,11 @@ export default function HelpSupportPage() {
             >
               <View style={styles.topicHeader}>
                 <View style={styles.topicIcon}>
-                  <Ionicons name={topic.icon} size={21} color={farmSurfaceColors.primary} />
+                  {topic.icon === 'shrimp' ? (
+                    <ShrimpIcon size={21} color={farmSurfaceColors.primary} />
+                  ) : (
+                    <Ionicons name={topic.icon} size={21} color={farmSurfaceColors.primary} />
+                  )}
                 </View>
                 <View style={styles.topicCopy}>
                   <Text style={styles.topicTitle}>{topic.title}</Text>

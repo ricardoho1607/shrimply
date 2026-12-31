@@ -49,7 +49,7 @@ function screenHarness(platform) {
       if (name.endsWith('/alerts/appAlert')) return { AppAlert: { alert() {} } };
       if (name === 'react') return react;
       if (name === 'react-native') return { StyleSheet: { create: x => x }, View: 'View', Text: 'Text', ScrollView: 'ScrollView', TouchableOpacity: 'TouchableOpacity', StatusBar: 'StatusBar', ActivityIndicator: 'ActivityIndicator' };
-      if (name === 'react-native-svg') return { __esModule: true, default: 'Svg', Defs: 'Defs', LinearGradient: 'LinearGradient', Rect: 'Rect', Stop: 'Stop' };
+      if (name === 'react-native-svg') return { __esModule: true, default: 'Svg', Defs: 'Defs', LinearGradient: 'LinearGradient', Path: 'Path', Rect: 'Rect', Stop: 'Stop' };
       if (name === 'react-native-safe-area-context') return { SafeAreaView: 'SafeAreaView', useSafeAreaInsets: () => ({ top: 0, bottom: 0 }) };
       if (name === 'expo-router') return { Stack: {}, useRouter: () => ({}) };
       if (name.includes('AuthContext')) return { useAuth: () => ({ company: context.company, user: { role: 'owner' } }) };
