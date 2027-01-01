@@ -1,0 +1,4 @@
+interface:
+  display_name: "Shrimply Thread Cleanup"
+  short_description: "Settle, archive, and clean up finished Shrimply threads and merged worktrees"
+  default_prompt: "Use $shrimply-thread-cleanup to settle and archive finished threads and remove their merged worktrees, branches, and disposable caches."

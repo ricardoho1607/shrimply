@@ -32,10 +32,11 @@ For work in `web/`, check local Next.js guidance and the relevant installed Next
 | Standalone pre-push check | shrimply-compact-release-gate |
 | Explicit full release certification | shrimply-release-gate |
 | PUSHWEB, PUSHALL or SHIPALL | shrimply-release-shortcuts and shrimply-compact-release-gate |
+| CLEAR, CLEARALL or cleaning up finished threads and merged worktrees | shrimply-thread-cleanup |
 
 # Permissions and tools
 
-- Skills grant no permissions. Only an explicit release request starts a shortcut (case-insensitive). Checks, explanations and edits never authorize a release. Never skip a failed gate.
+- Skills grant no permissions. Only an explicit release request starts a release shortcut (case-insensitive), and only an explicit cleanup request (`CLEAR` or `CLEARALL`) starts thread and worktree cleanup. Checks, explanations and edits never authorize a release or cleanup. Never skip a failed gate or delete unmerged work without explicit confirmation.
 - Follow the [release procedure](.agents/skills/shrimply-release-shortcuts/SKILL.md). PUSHWEB covers web only. PUSHALL and SHIPALL include affected Firebase targets before Git push and Android OTA after Cloudflare handoff. Vercel is rollback only. No branch merges or iOS releases by default.
 - Run `npm run workflow -- doctor` for checkout readiness. Before progress headings or hybrid worker inputs, check `npm run workflow -- agent-inputs`. This does not authorize delegation.
 - Use the Node version in `.nvmrc` and the current executable for child checks. Keep tests serial by default. Share the worker budget for opt-in parallel runs.

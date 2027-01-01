@@ -45,6 +45,17 @@ test('compact checks and shortcuts use the current deployment workflow', () => {
   assert(read('.github/workflows/cloudflare.yml').includes('v4.6'));
 });
 
+test('thread cleanup shortcut enforces merge and worktree safety rules', () => {
+  const cleanup = read(skills+'/shrimply-thread-cleanup/SKILL.md');
+  assert(cleanup.includes('../shrimply-worktree/SKILL.md'));
+  assert.match(cleanup, /\bCLEAR\b/);
+  assert.match(cleanup, /\bCLEARALL\b/);
+  assert.match(cleanup, /t3_thread_organize/);
+  assert.match(cleanup, /git worktree remove/);
+  assert.match(cleanup, /origin\/v4\.6/);
+  assert.doesNotMatch(cleanup, /\u2014/);
+});
+
 test('fleet profiles resolve shared instructions', () => {
   const {layers} = require('../../evals/fleet/run.cjs');
   for (const profile of ['candidate','guidance']) {
