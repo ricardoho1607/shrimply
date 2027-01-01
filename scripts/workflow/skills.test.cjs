@@ -53,6 +53,7 @@ test('thread cleanup shortcut enforces merge and worktree safety rules', () => {
   assert.match(cleanup, /t3_thread_organize/);
   assert.match(cleanup, /git worktree remove/);
   assert.match(cleanup, /origin\/v4\.6/);
+  assert.match(cleanup, /Total data cleared:.*GB/);
   assert.doesNotMatch(cleanup, /\u2014/);
 });
 

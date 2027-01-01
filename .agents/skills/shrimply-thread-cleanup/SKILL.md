@@ -11,8 +11,8 @@ This skill works across both Astra (Codex) and Neon (Antigravity) inside T3 Code
 
 ## Shortcuts
 
-- **`CLEAR` (or `CLEARTHREAD` / "clear this thread")**: Clears the current thread and any related Codex or Antigravity threads for the same task (direct child/delegated subagent threads, parent or sibling threads sharing the same worktree, branch, or PR, plus any related thread named by the user). Removes its safely merged worktree, merged branch, and disposable caches.
-- **`CLEARALL` (or "clear all finished threads")**: Audits and clears all finished Shrimply threads (both Codex and Antigravity) whose work is safely merged or has no unmerged changes, along with their merged worktrees, stale branches, orphaned worktree folders, and safe disposable caches.
+- **`CLEAR` (or `CLEARTHREAD` / "clear this thread")**: Clears the current thread and any related Codex or Antigravity threads for the same task (direct child/delegated subagent threads, parent or sibling threads sharing the same worktree, branch, or PR, plus any related thread named by the user). Removes its safely merged worktree, merged branch, and disposable caches, and reports how many GB of data were cleared.
+- **`CLEARALL` (or "clear all finished threads")**: Audits and clears all finished Shrimply threads (both Codex and Antigravity) whose work is safely merged or has no unmerged changes, along with their merged worktrees, stale branches, orphaned worktree folders, and safe disposable caches, and reports how many GB of data were cleared.
 
 ## Hard safety rules
 
@@ -49,7 +49,7 @@ Run inspection commands from `$ROOT` (never relying on a worktree you plan to de
 2. For each candidate worktree (excluding `$ROOT` itself):
    - Confirm no active, skipped, or unrelated unarchived thread uses that `worktreePath`.
    - Check merge status against `origin/v4.6` and working tree cleanliness (`git -C "$WT" status --porcelain`).
-   - Measure size before removal (`du -sk "$WT"`) so the final summary reports exact reclaimed space.
+   - Measure size before removal (`du -sk "$WT"` and `du -sk` on every disposable cache or orphaned folder to be deleted) and sum the total kilobytes cleared so you can report exact space freed in GB (`total_kb / 1048576`, formatted to 2 decimal places, e.g. `2.45 GB` or `0.14 GB`).
    - Note that removing a merged worktree automatically reclaims its full copy of `node_modules/`, `web/node_modules/`, `functions/node_modules/`, `web/.next/`, `.expo/`, `.wrangler/`, `cloudflare/output/`, `tmp/`, `web/test-results/`, `qa-reports/`, `artifacts/`, and `.workflow-state/` (often 1 to 2.5 GB each).
 3. For **`CLEARALL`**, also check for:
    - Merged local task branches (`t3/*`, `codex/*`) that have no remaining worktree and are safely merged into `origin/v4.6`.
@@ -88,10 +88,10 @@ If the current thread is attached to a linked worktree that passed every safety 
 
 ### 5. Report results clearly
 
-Keep the final report short and factual in plain English:
+Keep the final report short and factual in plain English, and always put the total GB cleared near the top for both `CLEAR` and `CLEARALL`:
 
+- **Total data cleared:** Always report the exact total in GB (2 decimal places, e.g. `4.82 GB cleared`, or `0.00 GB cleared` if nothing on disk was removed; you may also add MB in parentheses for small amounts like `0.14 GB (142 MB)`).
 - **Threads cleared:** Each settled/archived thread with its verbatim T3 link and provider (Codex or Antigravity).
-- **Worktrees and branches removed:** Exact worktree paths, deleted local/remote branches, and space freed.
-- **Caches and Git maintenance:** Disposable caches cleaned, orphaned folders removed, and `worktree prune` / `remote prune` / `gc --auto` result.
+- **Worktrees and branches removed:** Exact worktree paths, deleted local/remote branches, and GB freed per item.
+- **Caches and Git maintenance:** Disposable caches cleaned, orphaned folders removed (with GB freed), and `worktree prune` / `remote prune` / `gc --auto` result.
 - **Skipped items:** Any thread, worktree, or branch left untouched and the exact reason (for example: unmerged commits, dirty files, running, or pinned).
-- **Total disk reclaimed:** Human-readable total freed (MB or GB).
