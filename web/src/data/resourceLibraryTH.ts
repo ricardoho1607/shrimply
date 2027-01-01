@@ -11,6 +11,7 @@ import { article as shrimpSurfacing } from "./th_articles/udang-vaname-naik-ke-p
 import { article as partialHarvest } from "./th_articles/panen-parsial-udang-vaname";
 import { article as shrimpGrading } from "./th_articles/sortir-grading-udang-vaname";
 import { article as shrimpCannibalism } from "./th_articles/udang-vaname-kanibal";
+import { article as powerOutage } from "./th_articles/listrik-padam-tambak-udang-vaname";
 import { article as blackSludge } from "./th_articles/lumpur-hitam-h2s-tambak-udang-vaname";
 import { article as ihhnvDisease } from "./th_articles/penyakit-ihhnv-udang-vaname-kerdil";
 import { article as vannameiBrackishWater } from "./th_articles/udang-vaname-air-payau-salinitas-rendah";
@@ -100,6 +101,7 @@ export const resourceArticlesTH: ResourceArticle[] = [
   partialHarvest,
   shrimpGrading,
   shrimpCannibalism,
+  powerOutage,
   blackSludge,
   ihhnvDisease,
   shrimpMortalityTracking,

@@ -58,7 +58,7 @@ export const article: ResourceArticle = {
       body: [
         "Increase aeration when pre-dawn DO approaches 5 mg/L or keeps falling. If shrimp crowd the banks or gather around paddlewheels, run all units immediately and recheck DO.",
         "Extend run time and check DO more often during rain, prolonged cloud cover, near peak biomass or after a plankton crash. Less light means less oxygen production. A sudden [change in water colour](/resources/shrimp-pond-water-colour-algae) can signal a crash.",
-        "Measure DO before dawn daily, keep backup aeration and a generator ready, and direct the flow to collect sludge in the centre.",
+        "Measure DO before dawn daily, keep [backup aeration and a generator](/resources/listrik-padam-tambak-udang-vaname) ready, and direct the flow to collect sludge in the centre.",
         "Avoid sizing by area alone. Act before shrimp crowd the banks. At high biomass, keep aerators running overnight even if switching them off would save electricity.",
       ],
     },

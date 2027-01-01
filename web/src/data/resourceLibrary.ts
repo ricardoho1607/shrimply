@@ -20,6 +20,7 @@ import { article as shrimpSurfacing } from "./en_articles/udang-vaname-naik-ke-p
 import { article as partialHarvest } from "./en_articles/panen-parsial-udang-vaname";
 import { article as shrimpGrading } from "./en_articles/sortir-grading-udang-vaname";
 import { article as shrimpCannibalism } from "./en_articles/udang-vaname-kanibal";
+import { article as powerOutage } from "./en_articles/listrik-padam-tambak-udang-vaname";
 import { article as blackSludge } from "./en_articles/lumpur-hitam-h2s-tambak-udang-vaname";
 import { article as ihhnvDisease } from "./en_articles/penyakit-ihhnv-udang-vaname-kerdil";
 import { article as vannameiBrackishWater } from "./en_articles/udang-vaname-air-payau-salinitas-rendah";
@@ -2724,6 +2725,7 @@ export const resourceArticles: ResourceArticle[] = [
   { ...partialHarvest, author: { ...defaultResourceAuthor, name: "Tim Operasional Teknis Shrimply", type: "Organization" } },
   { ...shrimpGrading, author: { ...defaultResourceAuthor, type: "Organization" } },
   { ...shrimpCannibalism, author: { ...defaultResourceAuthor, name: "Tim Operasional Teknis Shrimply", type: "Organization" } },
+  { ...powerOutage, author: { ...defaultResourceAuthor, name: "Tim Operasional Teknis Shrimply", type: "Organization" } },
   { ...blackSludge, author: { ...defaultResourceAuthor, name: "Tim Operasional Teknis Shrimply", type: "Organization" } },
   { ...ihhnvDisease, author: { ...defaultResourceAuthor, name: "Tim Operasional Teknis Shrimply", type: "Organization" } },
   { ...vannameiBrackishWater, author: { ...defaultResourceAuthor, type: "Organization" } },

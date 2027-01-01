@@ -60,7 +60,7 @@ export const article: ResourceArticle = {
       body: [
         "Tăng quạt khi DO trước bình minh giảm gần 5 mg/L hoặc liên tục đi xuống. Nếu tôm dạt bờ hay tụ quanh quạt, bật ngay tất cả các máy và đo lại DO.",
         "Kéo dài thời gian chạy và đo DO thường xuyên hơn khi mưa, âm u nhiều ngày, sinh khối gần đạt đỉnh hoặc tảo tàn. Thiếu sáng làm giảm lượng oxy do quang hợp. [Màu nước đổi đột ngột](/vi/resources/shrimp-pond-water-colour-algae) có thể báo hiệu tảo tàn.",
-        "Đo DO mỗi ngày trước bình minh, chuẩn bị máy sục khí dự phòng và máy phát điện, chỉnh dòng để gom bùn vào giữa ao.",
+        "Đo DO mỗi ngày trước bình minh, chuẩn bị [máy sục khí dự phòng và máy phát điện](/vi/resources/listrik-padam-tambak-udang-vaname), chỉnh dòng để gom bùn vào giữa ao.",
         "Đừng chỉ dựa vào diện tích hoặc đợi tôm dạt bờ mới tăng quạt. Khi sinh khối cao, đừng tắt quạt ban đêm để tiết kiệm điện.",
       ],
     },

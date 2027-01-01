@@ -60,7 +60,7 @@ export const article: ResourceArticle = {
       body: [
         "Tambah aerasi saat DO subuh mendekati 5 mg/L atau turun terus. Kalau udang menepi atau berkumpul di kincir, nyalakan semua kincir sekarang dan cek DO lagi.",
         "Saat hujan, mendung berhari-hari, biomassa mendekati puncak atau [warna air berubah mendadak](/id/resources/shrimp-pond-water-colour-algae) karena plankton mati massal, tambah jam nyala dan pantau DO lebih sering. Cahaya berkurang berarti produksi oksigen turun.",
-        "Ukur DO subuh tiap hari, siapkan aerasi cadangan dan genset, lalu atur arus supaya lumpur terkumpul di tengah.",
+        "Ukur DO subuh tiap hari, siapkan [aerasi cadangan dan genset](/id/resources/listrik-padam-tambak-udang-vaname), lalu atur arus supaya lumpur terkumpul di tengah.",
         "Jangan hitung dari luas saja atau tunggu udang menepi. Saat biomassa tinggi, jangan matikan kincir malam hari untuk hemat listrik.",
       ],
     },
