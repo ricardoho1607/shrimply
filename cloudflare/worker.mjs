@@ -1,5 +1,10 @@
 const SITE_API = 'https://us-central1-investashrimp-5d9e5.cloudfunctions.net/readOnlyApi/api/integrations/v1/site-delegation/';
-const PRIVATE_HEADERS = { 'cache-control': 'no-store', 'strict-transport-security': 'max-age=63072000' };
+const PRIVATE_HEADERS = {
+  'cache-control': 'no-store',
+  'strict-transport-security': 'max-age=63072000',
+  'x-content-type-options': 'nosniff',
+  'referrer-policy': 'strict-origin-when-cross-origin',
+};
 const SITE_ROUTES = new Map([
   ['/api/sites-mcp/status', 'status'],
   ['/api/sites-mcp/pair', 'pair-complete'],

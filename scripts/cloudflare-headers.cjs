@@ -1,6 +1,10 @@
 function buildHeaders(config) {
   const routes = new Map([
-    ['/*', new Map([['Strict-Transport-Security', 'max-age=63072000']])],
+    ['/*', new Map([
+      ['Strict-Transport-Security', 'max-age=63072000'],
+      ['X-Content-Type-Options', 'nosniff'],
+      ['Referrer-Policy', 'strict-origin-when-cross-origin'],
+    ])],
     ['/deployment.json', new Map([['Cache-Control', 'no-store']])],
     // Next gives these assets content/version identifiers; HTML and APIs stay fresh.
     ['/_next/static/*', new Map([['Cache-Control', 'public, max-age=31536000, immutable']])],

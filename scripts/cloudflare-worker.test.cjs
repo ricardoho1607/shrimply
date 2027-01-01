@@ -9,6 +9,10 @@ test('only versioned static assets get immutable caching; release metadata and p
   const { buildHeaders } = require('./cloudflare-headers.cjs');
   const config = JSON.parse(fs.readFileSync(path.join(__dirname, '../vercel.json'), 'utf8'));
   const { text } = buildHeaders(config);
+  const globalHeaders = text.split('\n\n')[0].split('\n');
+  assert.equal(globalHeaders[0], '/*');
+  assert.ok(globalHeaders.includes('  X-Content-Type-Options: nosniff'));
+  assert.ok(globalHeaders.includes('  Referrer-Policy: strict-origin-when-cross-origin'));
   const immutableBlocks = text.trim().split(/\n\n/).filter(block => block.includes('immutable'));
   assert.equal(immutableBlocks.length, 1);
   assert.ok(immutableBlocks[0].startsWith('/_next/static/*\n'));
@@ -49,6 +53,8 @@ test('proxy preserves private request bodies and auth headers without forwarding
   assert.equal(response.status, 201);
   assert.equal(response.headers.get('cache-control'), 'no-store');
   assert.equal(response.headers.get('strict-transport-security'), 'max-age=63072000');
+  assert.equal(response.headers.get('x-content-type-options'), 'nosniff');
+  assert.equal(response.headers.get('referrer-policy'), 'strict-origin-when-cross-origin');
   assert.deepEqual(await response.json(), { saved: true });
 });
 
