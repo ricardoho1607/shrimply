@@ -38,6 +38,7 @@ export const article: ResourceArticle = {
       heading: "Tôm thẻ nhiễm Vibrio có dấu hiệu gì?",
       body: [
         "Tôm nhiễm Vibrio gây AHPND có thể yếu, bỏ ăn, gan tụy nhạt màu và teo lại, rồi chết đột ngột đầu vụ.",
+        "Nếu [thân tôm phát sáng vào ban đêm](/vi/resources/vibrio-harveyi-udang-bercahaya), bạn cũng nên kiểm tra khả năng tôm mắc bệnh phát sáng.",
         "Nếu tôm chết nhiều nhất trước bình minh, đo ngay oxy hòa tan (DO), nhất là gần đáy ao của bạn. Ban đêm, tôm và vi sinh vật vẫn dùng oxy còn tảo ngừng tạo oxy khi thiếu ánh sáng. So sánh số đo với [hướng dẫn chất lượng nước ao tôm thẻ](/vi/resources/vannamei-water-quality-parameters).",
         "Tôm chết đầu vụ kèm bỏ ăn và gan tụy nhạt màu là lý do để kiểm tra AHPND. Giờ tôm chết chỉ là một dấu hiệu. Gửi mẫu tôm đến phòng xét nghiệm để tìm nguyên nhân.",
         "Nếu tôm giảm ăn đột ngột và chết nhiều hơn, nhờ phòng xét nghiệm kiểm tra cả [bệnh đốm trắng](/vi/resources/white-spot-syndrome-virus-shrimp).",

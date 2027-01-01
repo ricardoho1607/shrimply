@@ -11,6 +11,7 @@ import { article as shrimpSurfacing } from "./vi_articles/udang-vaname-naik-ke-p
 import { article as partialHarvest } from "./vi_articles/panen-parsial-udang-vaname";
 import { article as shrimpGrading } from "./vi_articles/sortir-grading-udang-vaname";
 import { article as shrimpCannibalism } from "./vi_articles/udang-vaname-kanibal";
+import { article as vibrioHarveyi } from "./vi_articles/vibrio-harveyi-udang-bercahaya";
 import { article as powerOutage } from "./vi_articles/listrik-padam-tambak-udang-vaname";
 import { article as blackSludge } from "./vi_articles/lumpur-hitam-h2s-tambak-udang-vaname";
 import { article as ihhnvDisease } from "./vi_articles/penyakit-ihhnv-udang-vaname-kerdil";
@@ -101,6 +102,7 @@ export const resourceArticlesVI: ResourceArticle[] = [
   partialHarvest,
   shrimpGrading,
   shrimpCannibalism,
+  vibrioHarveyi,
   powerOutage,
   blackSludge,
   ihhnvDisease,
