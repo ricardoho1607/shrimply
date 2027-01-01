@@ -59,6 +59,7 @@ export const article: ResourceArticle = {
         "A weekly test start is a practical routine, not a regulation. Follow the manufacturer’s instructions. Check that the alarm works and the night crew knows which equipment to start first.",
         "Base your [paddlewheel load](/resources/kincir-air-aerasi-tambak-udang-vaname) on peak biomass, the greatest total weight of live shrimp in a cycle. Shrimply’s planning guide is 1 HP per 125-250 kg. Adjust for dawn DO in your pond.",
         "Run the generator outdoors with exhaust directed away from people and buildings. Prevent power from feeding back into the grid. Only a qualified electrician should install the generator and automatic transfer switch (ATS) or work on the panel.",
+        "Worked example from real pond records. Ricardo’s 2,000 m² pond ran 16 HP of paddlewheels and yielded 2 tonnes or 2,000 kg at harvest. That gives 2,000 kg ÷ 16 HP = 125 kg per HP, or 1 HP per 125 kg. The lower estimate for aeration load is 2,000 ÷ 250 = 8 HP. The upper estimate is 2,000 ÷ 125 = 16 HP. Your generator and backup paddlewheels must handle the aeration load your pond needs in the 8-16 HP range. Running every wheel on this pond takes 16 HP. A generator that can only run lights and a small pump falls short.",
       ],
       table: {
         caption: "Power outage emergency guide",
@@ -77,14 +78,6 @@ export const article: ResourceArticle = {
       },
     },
   ],
-  example: {
-    title: "Worked example from real pond records",
-    paragraphs: [
-      "Ricardo’s 2,000 m² pond ran 16 HP of paddlewheels and yielded 2 tonnes or 2,000 kg at harvest. That gives 2,000 kg ÷ 16 HP = 125 kg per HP.",
-      "Lower estimate for aeration load is 2,000 ÷ 250 = 8 HP. Upper estimate is 2,000 ÷ 125 = 16 HP.",
-      "Plan backup power and paddlewheels for the actual load you need in the 8-16 HP range. Running every wheel on this pond takes 16 HP. A generator that can only run lights and a small pump falls short.",
-    ],
-  },
   recordWithShrimply: {
     heading: "Record it with Shrimply",
     body: "In Shrimply, record biomass and dawn DO for each pond. Add the time the power failed and the time the generator started to your pond notes. Ask Orson to review trends so you can prioritise the pond with the most biomass while checking DO. Free up to 10 ponds.",

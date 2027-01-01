@@ -61,6 +61,7 @@ export const article: ResourceArticle = {
         "Sebagai kebiasaan, coba nyalakan genset tiap minggu sesuai petunjuk pabrik. Ini saran praktis, bukan aturan. Pastikan alarm berbunyi dan petugas malam tahu urutan menyalakan alat.",
         "Hitung [kebutuhan kincir air](/id/resources/kincir-air-aerasi-tambak-udang-vaname) dari biomassa puncak, yaitu total bobot udang hidup tertinggi dalam satu siklus. Patokan Shrimply untuk beban aerasi adalah 1 HP per 125-250 kg. Sesuaikan dengan DO subuh di kolam mu.",
         "Jalankan genset di luar ruangan dan arahkan gas buang menjauhi orang serta bangunan. Jangan sampai arus balik masuk ke jaringan PLN. Serahkan pemasangan genset, sakelar pemindah otomatis (ATS) dan pekerjaan panel hanya kepada teknisi listrik yang kompeten.",
+        "Contoh hitung dari data kolam nyata. Kolam Ricardo seluas 2.000 m² memakai kincir 16 HP. Biomassa panen 2 ton atau 2.000 kg. Hasilnya 2.000 kg ÷ 16 HP = 125 kg per HP, jadi 1 HP per 125 kg. Batas bawah beban aerasi sebesar 2.000 ÷ 250 = 8 HP. Batas atas sebesar 2.000 ÷ 125 = 16 HP. Artinya, genset dan kincir cadangan harus sanggup menjalankan beban aerasi 8-16 HP sesuai kebutuhan kolam mu. Kalau kamu perlu menjalankan semua kincir di kolam ini, bebannya 16 HP. Genset yang cuma kuat untuk lampu dan pompa kecil tidak cukup.",
       ],
       table: {
         caption: "Patokan darurat listrik padam",
@@ -79,14 +80,6 @@ export const article: ResourceArticle = {
       },
     },
   ],
-  example: {
-    title: "Contoh hitung dari data kolam nyata",
-    paragraphs: [
-      "Kolam Ricardo seluas 2.000 m² memakai kincir 16 HP. Biomassa panen 2 ton atau 2.000 kg. Jadi 2.000 kg ÷ 16 HP = 125 kg per HP.",
-      "Batas bawah beban aerasi sebesar 2.000 ÷ 250 = 8 HP. Batas atas sebesar 2.000 ÷ 125 = 16 HP.",
-      "Siapkan genset dan kincir cadangan yang mampu menjalankan beban aerasi yang kamu pilih dalam kisaran 8-16 HP. Kalau kamu perlu menjalankan semua kincir di kolam ini, bebannya 16 HP. Genset yang cuma kuat untuk lampu dan pompa kecil tidak cukup.",
-    ],
-  },
   recordWithShrimply: {
     heading: "Catat dengan Shrimply",
     body: "Catat biomassa dan DO subuh tiap kolam di Shrimply. Tulis jam listrik padam dan jam genset menyala di catatan kolam mu. Minta Orson membantu membaca trennya supaya kamu bisa mendahulukan kolam dengan biomassa terbesar sambil mengecek DO. Gratis hingga 10 kolam.",

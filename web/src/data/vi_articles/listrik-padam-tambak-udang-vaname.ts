@@ -61,6 +61,7 @@ export const article: ResourceArticle = {
         "Chạy thử máy phát mỗi tuần theo hướng dẫn của nhà sản xuất là thói quen nên có, không phải quy định bắt buộc. Kiểm tra chuông báo và hướng dẫn người trực đêm thứ tự bật thiết bị.",
         "Tính [công suất quạt nước](/vi/resources/kincir-air-aerasi-tambak-udang-vaname) theo sinh khối cao nhất, tức tổng khối lượng tôm sống lớn nhất trong vụ. Shrimply gợi ý 1 HP cho mỗi 125-250 kg. Điều chỉnh theo DO lúc rạng sáng ở ao của bạn.",
         "Chạy máy phát ngoài trời, hướng khí thải ra xa người và nhà cửa. Không để điện phát ngược lên lưới. Chỉ giao cho thợ điện đủ chuyên môn lắp máy phát, bộ chuyển nguồn tự động (ATS) và làm việc trên tủ điện.",
+        "Ví dụ tính từ số liệu ao nuôi thực tế. Ao của Ricardo rộng 2.000 m², dùng quạt nước tổng công suất 16 HP và thu hoạch 2 tấn, tức 2.000 kg tôm. Ta có 2.000 kg ÷ 16 HP = 125 kg cho mỗi HP, tức 1 HP cho mỗi 125 kg. Mức thấp là 2.000 ÷ 250 = 8 HP. Mức cao là 2.000 ÷ 125 = 16 HP. Máy phát và quạt nước dự phòng phải đáp ứng tải sục khí thực tế trong khoảng 8-16 HP. Để chạy toàn bộ quạt của ao này cần 16 HP. Máy phát chỉ đủ thắp đèn và chạy máy bơm nhỏ sẽ không đủ tải.",
       ],
       table: {
         caption: "Các mốc cần nhớ khi ao mất điện",
@@ -79,14 +80,6 @@ export const article: ResourceArticle = {
       },
     },
   ],
-  example: {
-    title: "Ví dụ tính từ số liệu ao nuôi thực tế",
-    paragraphs: [
-      "Ao của Ricardo rộng 2.000 m², dùng quạt nước tổng công suất 16 HP và thu hoạch 2 tấn, tức 2.000 kg tôm. Ta có 2.000 kg ÷ 16 HP = 125 kg cho mỗi HP.",
-      "Mức thấp là 2.000 ÷ 250 = 8 HP. Mức cao là 2.000 ÷ 125 = 16 HP.",
-      "Chuẩn bị máy phát và quạt dự phòng đáp ứng tải thực tế trong khoảng 8-16 HP. Để chạy toàn bộ quạt của ao này cần 16 HP. Máy phát chỉ đủ thắp đèn và chạy máy bơm nhỏ sẽ không đủ tải.",
-    ],
-  },
   recordWithShrimply: {
     heading: "Ghi chép với Shrimply",
     body: "Ghi sinh khối và DO lúc rạng sáng của từng ao trong Shrimply. Ghi thêm giờ mất điện và giờ máy phát khởi động vào nhật ký ao. Nhờ Orson xem xu hướng để ưu tiên ao có sinh khối lớn nhất trong khi kiểm tra DO. Miễn phí đến 10 ao.",
